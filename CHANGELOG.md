@@ -4,11 +4,13 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- The [evidence review](docs/evidence-recovery/README.md) accounts for the 45 steps left open by the mapping audit. Seven additional steps separate distinct actions, two IDs were joined and reserved, and two parent steps now point to the corresponding child. All 7,358 steps have review dates. The exports contain 7,430 ATT&CK and 1,362 ATLAS links. C546 adds a client approval control.
+
 - Added [tactic-level outcomes and intervention charts](docs/step-charts/README.md) with downloadable counts, known denominators, unknowns and distinct operation totals. Individual actions and inseparable groups are separate populations.
 
 - The [safeguard split](docs/safeguard-migration/README.md) replaces the combined field and chart with separate model methods, client controls and access routes. Use `ai.safeguards` in YAML and `incident_safeguards` and `step_safeguards` in exports. The old field is rejected. All 300 existing assessments are accounted for, with eight additional reviews.
 
-- The [ATT&CK and ATLAS audit](docs/mapping-audit/README.md) covers all 1,012 records. It adds 927 steps, joins one duplicate, and documents 45 remaining verification gaps. The step and mapping exports reconcile to 7,353 observations and 8,795 links.
+- The [ATT&CK and ATLAS audit](docs/mapping-audit/README.md) covers all 1,012 records. It added 927 steps, joined one duplicate and recorded 45 gaps for follow-up. The audit snapshot contained 7,353 observations and 8,795 links.
 
 - **Incident schema v2 is required.** Declare `schema_version: 2` on every incident. The [migration ledgers](docs/migrations/steps-v2/README.md) account for all 5,814 original entries. The v1 reader and one-time converter are absent from the live package. Every step requires a note and at least one incident evidence source.
 - **Breaking export change.** `incidents` gains `schema_version` and drops `techniques`. `incident_techniques` contains only `incident`, `step_id` and `technique`. Join it to `incident_steps` for the performer, note, sources and outcome. Both tables ship in CSV, SQLite and Excel. Quantities may link to a local step.

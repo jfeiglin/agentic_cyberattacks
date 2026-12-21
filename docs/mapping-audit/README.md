@@ -1,5 +1,7 @@
 # ATT&CK and ATLAS audit · 21 December 2026
 
+This report and its ledgers describe [the mapping merge](https://github.com/jfeiglin/agentic_cyberattacks/tree/9b2bba0c8115b4749c5b2e58f423dd202d192f6d). The [subsequent evidence review](../evidence-recovery/README.md) resolved the 45 open observations. Use the merge revision to rerun the historical check below.
+
 The audit covered all **1,012 incidents in 694 operations** on [the post-review main branch](https://github.com/jfeiglin/agentic_cyberattacks/tree/40f0be5a289cc4449d10c8d14f56028dc58c8f2e). Each batch kept whole operations together. A second reader checked the first reader's proposals against linked reports, figures, transcripts and the [pinned catalogs](../../schema/mitre/README.md). The comparison uses Enterprise ATT&CK 20.1 and ATLAS 2026.11 throughout.
 
 | Coverage | Before | After |
@@ -22,7 +24,7 @@ Classify the action the source describes. A model name or AI-assisted case alone
 
 - C127's leaked credentials and the account in C156 describe the same discovery. Neither establishes a login. The C751 delivery links to the more specific observation in C1006.
 - The new ATLAS classification on C158's revised approach leaves the individual performer unknown. C190 distinguishes an operator's configuration from subsequent actions by the agent.
-- We recovered 16 of the 61 unchecked observations using original dashboard entries and public snapshots. The [evidence ledger](evidence.csv) lists every original gap, including 45 observations across 14 records that still lack usable evidence. A source may support one action while leaving another unchecked. The [revision ledger](revisions.csv) tracks changes to existing outcomes, confidence, performers, review dates and repeat links.
+- We recovered 16 of the 61 unchecked observations using original dashboard entries and public snapshots. The [evidence ledger](evidence.csv) lists every original gap, including 45 observations across 14 records that lacked usable evidence at the time. A source may support one action while leaving another unchecked. The [revision ledger](revisions.csv) tracks changes to existing outcomes, confidence, performers, review dates and repeat links.
 - Exclude unchecked rows and direct repeats from outcome comparisons. This leaves 5,342 individual observations and 1,725 aggregates. Of these 7,067 observations, 1,727 have unknown outcomes. Report the unknowns alongside the known denominator within each tactic and population. The evidence comes from selective public disclosures.
 
 ## Batch register
@@ -39,4 +41,4 @@ The [baseline](register.csv) assigns every incident to one batch. Each record ha
 | [F](f-records.csv) | 166 | 94 | 69 | 3 | [F changes](f-changes.csv) |
 | **Total** | **1,012** | **588** | **410** | **14** | |
 
-Run `acr build` and `python docs/mapping-audit/reconcile.py` on this revision. The check reconstructs the original technique sets from the previous review, applies every change, and compares the resulting steps, mappings, evidence gaps and revisions to the CSV exports.
+Run `acr build` and `python docs/mapping-audit/reconcile.py` on the mapping merge. The check reconstructs the original technique sets from the previous review, applies every change, and compares the resulting steps, mappings, evidence gaps and revisions to the CSV exports.
