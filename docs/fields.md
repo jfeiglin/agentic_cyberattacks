@@ -10,7 +10,7 @@ One file per incident: `data/incidents/C123.yaml`.
 | Field | Type | Description |
 |---|---|---|
 | `id` (required) | record id |  |
-| `schema_version` | `2` |  |
+| `schema_version` (required) | `2` |  |
 | `status` | [record_status](#record_status) |  |
 | `merged_into` | record id |  |
 | `title` (required) | text |  |
@@ -196,8 +196,8 @@ One file per incident: `data/incidents/C123.yaml`.
 | `steps[].harness_refs` | list of slug | Harnesses linked directly to this action. |
 | `steps[].aggregate` | true/false | The source combines attempts that cannot be separated. |
 | `steps[].same_as` | text matching `^C[0-9]{3,}/step-[0-9]{3,}$` | Canonical action in another record of this operation, e.g. C001/step-001. |
-| `steps[].note` | text |  |
-| `steps[].sources` | list of source id | Citations for this action, including its result and performer where known. |
+| `steps[].note` (required) | text matching `\S` | What the cited evidence establishes about this action. |
+| `steps[].sources` (required) | list of source id | Incident evidence for this action, including its result and performer where known. |
 | `steps[].checked` | date | Date this action was reviewed against its evidence. |
 | `retired_step_ids` | list of text matching `^step-[0-9]{3,}$` | Previously assigned local IDs that must not be reused. |
 | `discovery_route` | [discovery_route](#discovery_route) |  |

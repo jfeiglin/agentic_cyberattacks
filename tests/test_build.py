@@ -34,6 +34,7 @@ def test_build_rolls_children_into_operations(tmp_path):
     tables = build(load(data), out)
 
     assert [r["operation"] for r in tables["incidents"]] == ["C999", "C999", "C999"]
+    assert {r["schema_version"] for r in tables["incidents"]} == {2}
     (op,) = tables["operations"]
     assert op["records"] == 3
     assert op["victim_countries"] == "FRA; GBR; USA"
@@ -43,7 +44,11 @@ def test_build_rolls_children_into_operations(tmp_path):
         assert next(csv.DictReader(f))["operation"] == "C999"
     con = sqlite3.connect(out / "register.sqlite")
     assert con.execute("select count(*) from incident_countries").fetchone()[0] == 4
-    assert con.execute("select technique from incident_techniques where performed_by = 'ai'").fetchall() == [("T1190",)] * 3
+    assert con.execute(
+        "SELECT technique FROM incident_techniques JOIN incident_steps USING (incident, step_id)"
+        " WHERE performed_by = 'ai'"
+    ).fetchall() == [("T1190",)] * 3
+    con.close()
     assert (out / "register.xlsx").stat().st_size > 0
     assert "Records: 3" in (out / "summary.md").read_text()
 
@@ -61,7 +66,7 @@ def test_export_keeps_link_evidence_and_versions(tmp_path):
     step.harness_refs = ["artex"]
     step.model_refs = ["deepseek"]
     tables = all_tables(ds)
-    for name in ("incident_models", "incident_harnesses", "incident_phases", "incident_steps", "incident_techniques"):
+    for name in ("incident_models", "incident_harnesses", "incident_phases", "incident_steps"):
         assert list(tables[name][0]) == JOIN_COLUMNS[name]
         assert any(row["sources"] == "S001" for row in tables[name])
     assert tables["incident_harnesses"][0]["version"] == "1.2"
@@ -87,7 +92,7 @@ def test_steps_export_once_even_with_several_or_no_mappings(tmp_path):
     inc.quantities[0].step_id = "step-004"
     out = tmp_path / "build"
     tables = build(ds, out)
-    assert tables["incidents"][0]["techniques"] == "AML.T0051; T1190"
+    assert "techniques" not in tables["incidents"][0]
     steps = tables["incident_steps"]
     assert [(s["step_id"], s["step_index"], s["techniques"], s["outcome"]) for s in steps] == [
         ("step-004", 1, "T1190; AML.T0051", "blocked"),
@@ -96,29 +101,56 @@ def test_steps_export_once_even_with_several_or_no_mappings(tmp_path):
     ]
     assert steps[1]["performed_by"] == "unknown"
     assert inc.steps[1].outcome is None
+    mapping_header = ["incident", "step_id", "technique"]
+    mappings = [
+        ("C999", "step-002", "T1190"),
+        ("C999", "step-004", "T1190"),
+        ("C999", "step-004", "AML.T0051"),
+    ]
+    assert tables["incident_techniques"] == [dict(zip(mapping_header, row, strict=True)) for row in mappings]
+    with (out / "csv/incidents.csv").open() as f:
+        assert "techniques" not in next(csv.reader(f))
     with (out / "csv/incident_techniques.csv").open() as f:
-        assert list(csv.reader(f)) == [
-            ["incident", "technique", "performed_by", "note", "sources", "step_id"],
-            ["C999", "AML.T0051", "ai", "One action with two mappings.", "S001", "step-004"],
-            ["C999", "T1190", "ai", "One action with two mappings.", "S001", "step-004"],
-            ["C999", "T1190", "human", "Separate attempt.", "S001", "step-002"],
-        ]
+        header, *rows = csv.reader(f)
+        assert header == mapping_header
+        assert [tuple(row) for row in rows] == mappings
     with (out / "csv/incident_steps.csv").open() as f:
         first = next(csv.DictReader(f))
+        assert first["techniques"] == "T1190; AML.T0051"
+        assert first["performed_by"] == "ai"
+        assert first["note"] == "One action with two mappings."
+        assert first["sources"] == "S001"
         assert first["outcome_source_confidence"] == "confirmed"
         assert first["outcome_by"] == "Responder"
         assert first["checked"] == "2026-12-21"
+    with (out / "csv/quantities.csv").open() as f:
+        quantity = next(csv.DictReader(f))
+        assert (quantity["incident"], quantity["step_id"]) == ("C999", "step-004")
     con = sqlite3.connect(out / "register.sqlite")
+    assert "techniques" not in [r[1] for r in con.execute("PRAGMA table_info(incidents)")]
+    assert [r[1] for r in con.execute("PRAGMA table_info(incident_techniques)")] == mapping_header
     assert con.execute("SELECT incident_steps.outcome FROM incident_steps"
                        " JOIN quantities USING (incident, step_id)").fetchall() == [("blocked",)]
-    assert con.execute("SELECT COUNT(*) FROM incident_techniques JOIN incident_steps USING (incident, step_id)"
-                       " WHERE outcome = 'blocked'").fetchone()[0] == 2
+    assert con.execute(
+        "SELECT technique, performed_by, note, sources FROM incident_techniques"
+        " JOIN incident_steps USING (incident, step_id) WHERE outcome = 'blocked' ORDER BY technique"
+    ).fetchall() == [
+        ("AML.T0051", "ai", "One action with two mappings.", "S001"),
+        ("T1190", "ai", "One action with two mappings.", "S001"),
+    ]
     con.close()
     workbook = load_workbook(out / "register.xlsx", read_only=True)
-    for name in ("incident_steps", "incident_techniques"):
-        header, *rows = workbook[name].values
-        assert list(header) == JOIN_COLUMNS[name]
-        assert [r[header.index("step_id")] for r in rows] == [r["step_id"] for r in tables[name]]
+    assert "techniques" not in next(workbook["incidents"].values)
+    header, *rows = workbook["incident_techniques"].values
+    assert list(header) == mapping_header
+    assert rows == mappings
+    header, *rows = workbook["incident_steps"].values
+    assert list(header) == JOIN_COLUMNS["incident_steps"]
+    assert [r[header.index("step_id")] for r in rows] == [s["step_id"] for s in steps]
+    assert rows[0][header.index("techniques")] == "T1190; AML.T0051"
+    assert rows[0][header.index("note")] == "One action with two mappings."
+    header, row = workbook["quantities"].values
+    assert (row[header.index("incident")], row[header.index("step_id")]) == ("C999", "step-004")
     workbook.close()
 
 
@@ -127,7 +159,7 @@ def test_empty_step_tables_keep_headers(tmp_path):
     ds.objects["incident"]["C999"].steps = []
     out = tmp_path / "build"
     tables = build(ds, out)
-    assert tables["incidents"][0]["techniques"] == ""
+    assert "techniques" not in tables["incidents"][0]
     for name in ("incident_steps", "incident_techniques"):
         with (out / f"csv/{name}.csv").open() as f:
             assert list(csv.reader(f)) == [JOIN_COLUMNS[name]]
@@ -192,11 +224,12 @@ def test_possible_duplicate_respects_distinct_from(tmp_path):
     data = make_dataset(tmp_path)
     base = Incident.model_validate(io.loads((data / "incidents/C999.yaml").read_text()))
     victim = {"org": "acme", "description": "A company"}
+    fields = {**io.to_data(base), "schema_version": 2, "victims": [victim]}
     for cid in ("C1000", "C1001"):
-        io.write(Incident.model_validate({**io.to_data(base), "id": cid, "victims": [victim]}), "incident", data)
+        io.write(Incident.model_validate({**fields, "id": cid}), "incident", data)
     assert "possible-duplicate" in {w.rule for w in lint(load(data))}
 
-    other = Incident.model_validate({**io.to_data(base), "id": "C1001", "victims": [victim],
+    other = Incident.model_validate({**fields, "id": "C1001",
                                      "relationships": [{"type": "distinct_from", "record": "C1000"}]})
     io.write(other, "incident", data)
     assert "possible-duplicate" not in {w.rule for w in lint(load(data))}

@@ -4,8 +4,9 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
-- **Incident schema v2** replaces top-level `techniques` with `steps`. The [migration and reconciliation ledgers](docs/migrations/steps-v2/README.md) account for all 5,814 original entries. This structural change preserves the existing evidence and leaves step outcomes and review dates unset.
-- Added `incident_steps` in CSV, SQLite and Excel. The derived `incident_techniques` table keeps its original columns and adds `step_id`. The workbook includes both tables. Quantities may link to a local step.
+- **Incident schema v2 is required.** Declare `schema_version: 2` on every incident. The [migration ledgers](docs/migrations/steps-v2/README.md) account for all 5,814 original entries. The v1 reader and one-time converter are absent from the live package. Every step requires a note and at least one incident evidence source.
+- **Breaking export change.** `incidents` gains `schema_version` and drops `techniques`. `incident_techniques` contains only `incident`, `step_id` and `technique`. Join it to `incident_steps` for the performer, note, sources and outcome. Both tables ship in CSV, SQLite and Excel. Quantities may link to a local step.
+- [Step review batch 01](docs/step-review/README.md) covers 625 original entries in 22 complete operations. The technique chart counts each record once per technique. Different step performers within one record and technique appear under “Unknown or varies”.
 - Validation and chart labels use pinned Enterprise ATT&CK 20.1 and ATLAS 2026.11 releases. The [catalog generator](schema/mitre/README.md) checks each input digest before rebuilding.
 - The [model safeguard review](docs/safeguard-review-2026-12-21.md) covers 300 sourced assessments, including 85 newly documented records. The chart retains the model family breakdown and its CSV gives reported and inferred counts, categories and distinct operation totals.
 - Added classifications for switching models after a refusal, changing client controls, reducing approval checks and self-hosting when the weight type is unknown. Attempts recorded only against a decoy or blocked by a safeguard can now be counted separately.
@@ -15,7 +16,7 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 - Reviewed existing cases, corrected attributions and dates, and added victim and actor assessments, model and harness citations, attack phases, detection, responses and publication metadata.
 - The earlier review added 14 supporting sources for existing records and preserved their IDs.
 - The technique chart now includes ATLAS alongside ATT&CK. The phase chart counts records with a known performer and reports how many phase entries it excludes. The coverage chart also requires an identified performer.
-- Added optional `techniques[].sources` and validated citations on techniques, organization countries and actor assessments.
+- Validated citations on steps, organization countries and actor assessments.
 - Added ISO 639-1 codes `az`, `bg`, `cs`, `da`, `fi`, `he`, `is`, `it`, `lt`, `ms`, `nl`, `pl`, `ro`, `sv` and `th` to the source and operator language vocabulary.
 
 | Export | Added columns |
@@ -24,7 +25,7 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 | `incidents` | `contained`, `detection_method`, `detection_by`, `detection_note`, `victim_countries_status`, `actor_type_status`, `attacker_origin_status` |
 | `incident_harnesses` | `version`, `reported_as`, `confidence`, `by`, `sources`, `note` |
 | `incident_models` | `provider`, `reported_as`, `by`, `sources`, `note` |
-| `incident_phases`, `incident_techniques` | `sources` |
+| `incident_phases` | `sources` |
 | `actors` | `mitre_attack_group`, `misp_galaxy` |
 | `models` | `identifiers`, `note` |
 | `sources` | `publisher`, `language`, `retrieved` |

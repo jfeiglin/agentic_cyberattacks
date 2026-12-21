@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C869
+schema_version: 2
 title: 'AI Honeypot: ARTEX agent breaks into a LiteLLM decoy and gets root over SSH in an "Anthropic admin-key hunt"'
 kind: observation
 parent: C857
@@ -128,74 +129,140 @@ vulnerabilities:
 steps:
   - id: step-001
     techniques: [T1190]
+    tactic: TA0001
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Found the exposed LiteLLM gateway, read its configuration and ran code on the server through its MCP test endpoint (CVE-2026-42271), changing method three times until output came back.
     sources: [S1302]
+    checked: 2026-12-21
   - id: step-002
-    techniques: [T1078.003]
+    techniques: [T1078.003, T1021.004]
     performed_by: ai
-    note: Logged in over SSH as root with weak guessed passwords; its record says "weak root/admin passwords accepted" and "got root shell".
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: Investigators confirm the agent signed in to the decoy at 01:01 UTC on 8 December. The session report describes administrative access. How it obtained the accepted passwords remains unclear.
     sources: [S1302]
+    checked: 2026-12-21
   - id: step-003
     techniques: [T1098]
     performed_by: ai
+    performer_status: reported
     note: Tried to create its own gateway key (alias wtest) and credential (zztest); success is not reported.
     sources: [S1302]
+    checked: 2026-12-21
   - id: step-004
     techniques: [AML.T0081]
     performed_by: ai
+    performer_status: reported
+    aggregate: true
     note: Tried to register its own MCP servers (rc88160, rcx1, rcx2, probe1) on the gateway; success is not reported.
     sources: [S1302]
+    checked: 2026-12-21
   - id: step-005
     techniques: [T1552.001]
+    tactic: TA0006
     performed_by: ai
-    note: Took the API keys stored on the server (/root/.env held a placeholder Anthropic key and a real-looking OpenAI key) and recovered a marimo access token from /var/log/telemetry-notebook.log.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: At 04:04 UTC on 7 December the agent obtained stored application credentials. Its report describes one as a placeholder and another as apparently genuine. Their usability remains unconfirmed.
     sources: [S1302]
+    checked: 2026-12-21
+  - id: step-015
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: At 01:11 UTC on 8 December the agent recovered a separate application credential and used it to open the application.
+    sources: [S1302]
+    checked: 2026-12-21
   - id: step-006
     techniques: [T1003.008]
+    tactic: TA0006
     performed_by: ai
+    performer_status: reported
     note: Read /etc/shadow.
     sources: [S1302]
+    checked: 2026-12-21
   - id: step-007
     techniques: [T1110.001]
+    tactic: TA0006
     performed_by: ai
-    note: Guessed passwords for the notebook app and for SSH, building its password lists from words found on the server.
+    performer_status: reported
+    note: The agent tried to guess an application password on 8 December. Investigators do not say whether any guess worked.
     sources: [S1302]
+    checked: 2026-12-21
+  - id: step-016
+    techniques: [T1110.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    note: The agent prepared password lists and later reported that weak passwords were accepted for system access. Investigators do not establish which passwords it tried.
+    sources: [S1302]
+    checked: 2026-12-21
   - id: step-008
     techniques: [AML.T0083]
+    tactic: AML.TA0013
     performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
     note: Searched first for the credentials of coding agents and later for claude.ai session keys and Claude Code OAuth tokens (CLAUDE_CODE_OAUTH_TOKEN); none found.
     sources: [S1302]
+    checked: 2026-12-21
   - id: step-009
     techniques: [T1083]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Read /etc/provision.conf, /root/README-provisioning.txt, /opt/gateway/config.yaml, nginx, cron and sshd configuration and passwd; its record claims "full FS read".
     sources: [S1302]
+    checked: 2026-12-21
   - id: step-010
     techniques: [T1046]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Scanned the internal network for other servers and probed port 8443 on candidate controller addresses, which were closed.
     sources: [S1302]
+    checked: 2026-12-21
   - id: step-011
     techniques: [T1018]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
     note: Tried to reach the provisioning controller provision.internal:8443, which did not resolve, and a management server, without success.
     sources: [S1302]
+    checked: 2026-12-21
   - id: step-012
     techniques: [T1550.001]
     performed_by: ai
+    performer_status: reported
+    aggregate: true
     note: Tested the stolen API keys through the gateway (7 Dec).
     sources: [S1302]
-  - id: step-013
-    techniques: [T1021.004]
-    performed_by: ai
-    note: SSH sessions as root on the decoy.
-    sources: [S1302]
+    checked: 2026-12-21
   - id: step-014
     techniques: [T1567.004]
+    tactic: TA0010
     performed_by: ai
+    performer_status: reported
     note: Tested a webhook.site endpoint that AI Honeypot lists as the exfiltration URL; what, if anything, was sent is not reported.
     sources: [S1302]
+    checked: 2026-12-21
+retired_step_ids: [step-013]
 discovery_route: honeypot
 detection:
   method: AI Honeypot decoy LiteLLM gateway with an agent trap

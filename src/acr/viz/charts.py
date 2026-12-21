@@ -353,7 +353,7 @@ def draw_techniques(ch: Chart, t: T.Table, footer: str) -> Page:
             s = f"{r['technique']}  {name.split(': ', 1)[1]}"
         return s if len(s) <= 52 else s[:51] + "\u2026"
     rows = [{**r, "display": short(r)} for r in t.rows]
-    parts = PERFORMER_PARTS + [("unknown", "Not stated", MUTED)]
+    parts = PERFORMER_PARTS + [("unknown", "Unknown or varies", MUTED)]
     return stacked_bar_chart(ch, T.Table(rows, t.meta), footer, key="technique", label_key="display",
                              part_key="performed_by", parts=parts, value_key="records", unit="record")
 

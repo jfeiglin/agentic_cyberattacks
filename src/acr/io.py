@@ -36,7 +36,14 @@ def _without(resolvers: dict, tags: set[str]) -> dict:
 
 
 class _Loader(yaml.SafeLoader):
-    pass
+    def construct_mapping(self, node, deep=False):
+        # A repeated key could silently replace a version, claim or evidence list.
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) != len(node.value):
+            raise yaml.constructor.ConstructorError(
+                "while reading a record", node.start_mark, "duplicate YAML key", node.end_mark
+            )
+        return mapping
 
 
 _Loader.yaml_implicit_resolvers = _without(yaml.SafeLoader.yaml_implicit_resolvers, {_BOOL, _TIMESTAMP})

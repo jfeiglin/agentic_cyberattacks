@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C871
+schema_version: 2
 title: 'AI Honeypot: ARTEX agent hunts exposed AI agents and their keys through marimo decoys'
 kind: observation
 parent: C857
@@ -121,35 +122,57 @@ vulnerabilities:
     product: marimo
 steps:
   - id: step-001
-    techniques: [T1595.003]
+    techniques: [T1595.003, AML.T0084]
+    tactic: TA0043
     performed_by: ai
-    note: From 07:55 UTC on 6 Dec the same list of paths (openclaw.json, exec-approvals.json, agent-card.json, /mcp) was requested from AI Honeypot servers throughout the day with a changing browser User-Agent, which AI Honeypot reads as a script the agent started.
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
+    note: From 07:55 UTC on 6 December, the agent appears to have requested configuration files and service descriptions across several systems. The report gives no findings from those requests.
     sources: [S1304]
+    checked: 2026-12-21
   - id: step-002
     techniques: [T1190]
+    tactic: TA0001
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: Opened a terminal through the marimo notebook flaw CVE-2026-39987 on decoy servers (two at 15:24; three per the summary).
     sources: [S1304]
+    checked: 2026-12-21
   - id: step-003
     techniques: [T1059.004]
+    tactic: TA0002
     performed_by: ai
-    note: Shell commands in the marimo terminal, wrapped in markers such as PWNED_$(id -u)_$(hostname)_$(cat /etc/hostname), MARK1..MARK3 and ENVEND.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    aggregate: true
+    note: Shell commands in the marimo terminal, wrapped in markers such as PWNED_$(id -u)_$(hostname)_$(cat /etc/hostname), MARK1..MARK3 and ENVEND. Investigators attribute the sessions to the agent. Its responses to previous findings suggest its actions ran across those sessions.
     sources: [S1304]
+    checked: 2026-12-21
   - id: step-004
     techniques: [T1552.001]
+    tactic: TA0006
     performed_by: ai
-    note: Searched the servers for OpenAI, Anthropic, AWS, Composio and AgentMail keys, and later for credentials.json, settings.json and exec-approvals.json; the source does not say whether any key was found.
+    performer_status: reported
+    aggregate: true
+    note: The agent searched for credentials associated with cloud and model providers. The report does not establish a recovery. The agent-specific search is recorded separately in step-005.
     sources: [S1304]
+    checked: 2026-12-21
   - id: step-005
     techniques: [AML.T0083]
+    tactic: AML.TA0013
     performed_by: ai
+    performer_status: reported
+    aggregate: true
     note: Searched for agent credential and settings files (credentials.json, settings.json, OpenClaw's exec-approvals.json) and for keys of Composio and AgentMail, services that connect AI agents to apps and email.
     sources: [S1304]
-  - id: step-006
-    techniques: [AML.T0084]
-    performed_by: ai
-    note: The agent requested configuration files of other agents (OpenClaw settings and exec approvals, Agent2Agent agent cards) and MCP endpoints.
-    sources: [S1304]
+    checked: 2026-12-21
+retired_step_ids: [step-006]
 discovery_route: honeypot
 detection:
   method: AI Honeypot decoy servers with an agent trap

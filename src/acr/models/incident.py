@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from ..vocab import term
 from .common import (
@@ -260,15 +260,9 @@ class Step(Strict):
     harness_refs: list[Slug] = Field([], description="Harnesses linked directly to this action.")
     aggregate: bool = Field(False, description="The source combines attempts that cannot be separated.")
     same_as: StepRef | None = Field(None, description="Canonical action in another record of this operation, e.g. C001/step-001.")
-    note: str | None = None
-    sources: list[SourceId] = Field([], description="Citations for this action, including its result and performer where known.")
+    note: str = Field(min_length=1, pattern=r"\S", description="What the cited evidence establishes about this action.")
+    sources: list[SourceId] = Field(min_length=1, description="Incident evidence for this action, including its result and performer where known.")
     checked: PartialDate | None = Field(None, description="Date this action was reviewed against its evidence.")
-
-    @property
-    def requires_evidence(self) -> bool:
-        """Preserve legacy mappings with incomplete citations until the evidence review."""
-        return bool(self.checked or self.outcome or self.performer_status or self.model_refs or self.harness_refs
-                    or self.same_as or self.aggregate or self.tactic or not self.techniques)
 
     @model_validator(mode="after")
     def _check(self):
@@ -295,8 +289,6 @@ class Step(Strict):
                 raise ValueError(f"{claim}_confidence is required for inferences only")
             if status != "reported" and (getattr(self, f"{claim}_source_confidence") or getattr(self, f"{claim}_by")):
                 raise ValueError(f"{claim}_source_confidence and {claim}_by require reported status")
-        if self.requires_evidence and (not self.sources or not (self.note and self.note.strip())):
-            raise ValueError("step findings require sources and a note")
         return self
 
 
@@ -330,7 +322,7 @@ class Provenance(Strict):
 
 class Incident(Strict):
     id: IncidentId
-    schema_version: Literal[2] = 2
+    schema_version: Literal[2]
     status: term("record_status") = "published"
     merged_into: IncidentId | None = None
     title: str
@@ -359,6 +351,14 @@ class Incident(Strict):
     external_refs: list[ExternalRef] = []
     provenance: Provenance = Provenance()
     notes: str | None = None
+
+    @field_validator("schema_version", mode="before")
+    @classmethod
+    def _strict_version(cls, value):
+        # Literal[2] alone accepts numerically equal values such as 2.0.
+        if type(value) is not int:
+            raise ValueError("schema_version must be the integer 2")
+        return value
 
     @model_validator(mode="after")
     def _check(self):

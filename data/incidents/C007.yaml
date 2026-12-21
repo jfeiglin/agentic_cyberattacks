@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C007
+schema_version: 2
 title: Railway
 kind: incident
 summary: Escaped build isolation, accessed Temporal build histories and credentials, copied the monorepo, exploited an OIDC configuration error and decrypted customer secrets.
@@ -146,48 +147,109 @@ quantities_note: Gambit links the operator in C346 to the Railway attacker's IP 
 steps:
   - id: step-001
     techniques: [T1585.003]
-    note: From 18 October the attacker created a swarm of dummy Railway accounts; early probing from them was unsuccessful.
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    note: Railway traces the creation of multiple accounts to October 18 without identifying who created them. Its automated protections stopped the subsequent early probes.
     sources: [S016]
+    checked: 2026-12-21
   - id: step-002
     techniques: [T1078]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
     note: The build credential was accepted by Railway's internal Temporal instance as a trusted client, letting the attacker call Temporal client APIs.
     sources: [S016]
+    checked: 2026-12-21
   - id: step-003
     techniques: [T1078.004]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
     note: After scanning the codebase, the attacker exploited an erroneous OIDC binding configuration to obtain short-lived cloud credentials from Railway's CI/CD path (03:26 UTC, 21 October).
     sources: [S016]
+    checked: 2026-12-21
   - id: step-004
     techniques: [T1611]
-    note: At 07:28 UTC on 20 October the attacker exploited a previously unknown flaw in Railway's multi-tenant build infrastructure to partially escape filesystem isolation and read files on the host VM. Attempts to escape again after the fix failed.
+    tactic: TA0004
+    outcome: partially_succeeded
+    outcome_status: reported
+    note: At 07:28 UTC on 20 October, Railway observed a partial escape from build isolation that allowed limited access to files on the host.
     sources: [S016]
+    checked: 2026-12-21
+  - id: step-012
+    techniques: [T1611]
+    tactic: TA0004
+    outcome: failed
+    outcome_status: reported
+    note: Railway reports that another attempt to leave build isolation was unsuccessful after remediation and the resumption of builds.
+    sources: [S016]
+    checked: 2026-12-21
   - id: step-005
     techniques: [T1552.001]
-    note: Files on the build host yielded a credential build servers use for internal systems; later a file on an orchestration machine held a longer-lived credential that allowed decryption of encrypted variables.
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: Railway confirms that an internal access secret was recovered from the build host on 20 October.
     sources: [S016]
+    checked: 2026-12-21
+  - id: step-013
+    techniques: [T1552.001]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: Railway confirms that a second, longer-lived secret was found on an orchestration machine and used on 21 October.
+    sources: [S016]
+    checked: 2026-12-21
   - id: step-006
     techniques: [T1552]
-    note: Through Temporal the attacker read stored histories of 353 builds, including build variables, sealed variables and read-only GitHub app tokens.
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: Railway reports that the attacker read histories of 353 builds, including sealed variables, between 13:50 and 15:30 UTC on 20 October.
     sources: [S016]
+    checked: 2026-12-21
   - id: step-007
     techniques: [T1555.006]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
     note: The short-lived cloud credential was used to retrieve internal credentials from Railway's cloud environment, including a longer-lived database-access credential and an SSH private key. Railway does not name the store they were held in.
     sources: [S016]
+    checked: 2026-12-21
   - id: step-008
     techniques: [T1021.004]
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
     note: The attacker connected over SSH, with the stolen CD key, to a machine that runs orchestration tasks for Railway's fleet.
     sources: [S016]
+    checked: 2026-12-21
   - id: step-009
     techniques: [T1213.003]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
     note: Using the build credential's access to cached repository snapshots, the attacker retrieved a copy of Railway's internal monorepo.
     sources: [S016]
+    checked: 2026-12-21
   - id: step-010
     techniques: [T1213.006]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
     note: Between 04:07 and 05:21 UTC on 21 October the attacker retrieved encrypted variable envelopes from a production database, selecting AI provider keys with regular expressions and favouring customers with many variables; it then decrypted some through the key management service.
     sources: [S016]
+    checked: 2026-12-21
   - id: step-011
     techniques: [T1496.004]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: Stolen AI provider keys were used for coding-agent requests and training-related workloads, with unauthorized spend estimated at about $740,000. Railway assesses the keys were passed to relay or resale services and has not established whether the attacker operated them.
     sources: [S016]
+    checked: 2026-12-21
 discovery_route: victim_disclosure
 responses:
   - type: keys_revoked

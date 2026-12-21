@@ -151,17 +151,18 @@ def reference_errors(ds: Dataset) -> list[str]:
 
 
 def step_errors(inc: Incident) -> list[str]:
-    """Check local citation links and pinned mappings before a migration or a build."""
+    """Check every step's local evidence links and pinned mappings."""
     errors = []
     catalog = get_catalog()
     linked = {s.ref for s in inc.sources}
     evidence = {s.ref for s in inc.sources if s.role != "comparison_only"}
     for step in inc.steps:
         where = f"{inc.id}/{step.id}"
-        for ref in sorted(set(step.sources) - linked):
-            errors.append(f"{where}: source {ref} is missing from the incident sources")
-        if step.requires_evidence and set(step.sources) - evidence:
-            errors.append(f"{where}: step findings require sources linked as incident evidence")
+        for ref in step.sources:
+            if ref not in linked:
+                errors.append(f"{where}: source {ref} is missing from the incident sources")
+            elif ref not in evidence:
+                errors.append(f"{where}: comparison-only source {ref} cannot serve as incident evidence")
         allowed = set()
         for tid in step.techniques:
             technique = catalog.techniques.get(tid)

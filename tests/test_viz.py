@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from acr.build.tables import all_tables, count_values
+from acr.build.tables import all_tables, count_values, split_cell
 from acr.validate import load
 from acr.viz import tables as T
 
@@ -11,7 +11,8 @@ from test_validate import make_dataset
 
 
 def incident(id_, operation, role, disclosed, **kw):
-    row = {"id": id_, "operation": operation, "ai_role": role, "disclosed": disclosed, "activity_start": None,
+    row = {"schema_version": 2, "id": id_, "operation": operation, "ai_role": role,
+           "disclosed": disclosed, "activity_start": None,
            "activity_end": None, "harnesses": "", "models": "", "victim_countries": "", "victim_regions": "",
            "attacker_origin": "", "origin_cues": "", "operator_language": "unknown", "actor_type": "unattributed",
            "confidentiality": "unknown", "integrity": "", "availability": "", "discovery_route": None,
@@ -40,6 +41,8 @@ def synthetic() -> dict[str, list[dict]]:
     return {
         "incidents": inc,
         "operations": ops,
+        "incident_steps": [],
+        "incident_techniques": [],
         "incident_harnesses": [
             {"incident": "C1", "harness": "artex", "family": "artex", "status": "inferred"},
             {"incident": "C2", "harness": "artex", "family": "artex", "status": "reported"},
@@ -142,29 +145,92 @@ def test_every_country_is_on_the_basemap(live):
 
 def test_every_technique_has_a_name(live):
     names = T.attack_names()
-    used = {t["technique"] for rows in live.links["incident_techniques"].values() for t in rows}
+    used = {tid for step in live.t["incident_steps"] for tid in split_cell(step["techniques"])}
     assert used
     assert not sorted(k for k in used if not names.get(k))
 
 
 def test_technique_chart_uses_subtechniques_from_both_pins():
     tables = synthetic()
-    tables["incident_techniques"] = [
-        {"incident": "C1", "step_id": "step-001", "technique": tid, "performed_by": "human"}
-        for tid in ("T1003.001", "AML.T0018.000")
+    tables["incident_steps"] = [
+        {"incident": "C1", "step_id": "step-001", "techniques": "T1003.001; AML.T0018.000", "performed_by": "human"},
+        {"incident": "C2", "step_id": "step-001", "techniques": "", "performed_by": "ai"},
     ]
     table = T.techniques(T.Data(tables))
     assert table.meta["records_n"] == 1
+    assert {r["performed_by"] for r in table.rows if r["records"]} == {"human"}
     assert {row["technique"]: row["name"] for row in table.rows if row["records"]} == {
         "T1003.001": "OS Credential Dumping: LSASS Memory",
         "AML.T0018.000": "Manipulate AI Model Artifact: Modify AI Model Weights",
     }
 
 
+def test_techniques_assigns_one_segment_per_record_and_technique():
+    tables = synthetic()
+    tables["incident_steps"] = [
+        {"incident": "C1", "step_id": "step-001", "techniques": "T1190; T1059", "performed_by": "ai"},
+        {"incident": "C1", "step_id": "step-002", "techniques": "T1190", "performed_by": "human"},
+        {"incident": "C1", "step_id": "step-003", "techniques": "T1059", "performed_by": "ai"},
+        {"incident": "C2", "step_id": "step-001", "techniques": "T1190; T1059", "performed_by": "both"},
+        {"incident": "C2", "step_id": "step-002", "techniques": "T1059", "performed_by": "unknown"},
+        {"incident": "C3", "step_id": "step-001", "techniques": "T1190", "performed_by": "human"},
+        {"incident": "C4", "step_id": "step-001", "techniques": "T1190", "performed_by": "ai"},
+    ]
+    tables["incident_techniques"] = [
+        {"incident": step["incident"], "step_id": step["step_id"], "technique": tid}
+        for step in tables["incident_steps"] for tid in split_cell(step["techniques"])
+    ]
+    table = T.techniques(T.Data(tables))
+    assert table.meta["records_n"] == 3  # Parent and child count separately. C4 is outside the AI scope.
+    assert table.meta["techniques_n"] == 2
+    assert {(r["technique"], r["performed_by"]): r["records"] for r in table.rows if r["records"]} == {
+        ("T1190", "unknown"): 1, ("T1190", "both"): 1, ("T1190", "human"): 1,
+        ("T1059", "ai"): 1, ("T1059", "unknown"): 1,
+    }
+    for tid, total in [("T1190", 3), ("T1059", 2)]:
+        rows = [r for r in table.rows if r["technique"] == tid]
+        assert {r["total"] for r in rows} == {total}
+        assert sum(r["records"] for r in rows) == total
+    tables["incident_steps"].reverse()
+    assert T.techniques(T.Data(tables)) == table
+
+
+def test_visualizations_require_v2_step_tables():
+    tables = synthetic()
+    del tables["incident_steps"]
+    with pytest.raises(ValueError, match="v2 incident_steps"):
+        T.Data(tables)
+
+
+def test_visualizations_reject_unversioned_inputs():
+    tables = synthetic()
+    del tables["incidents"][0]["schema_version"]
+    with pytest.raises(ValueError, match="v2 incidents"):
+        T.Data(tables)
+
+
+@pytest.mark.parametrize("name,legacy", [
+    ("incidents", {"techniques": "T1190"}),
+    ("incidents", {"schema_version": 1}),
+    ("incidents", {"schema_version": 2.0}),
+    ("incident_steps", {"incident": "C1", "technique": "T1190", "performed_by": "ai"}),
+    ("incident_techniques", {"incident": "C1", "technique": "T1190", "performed_by": "ai"}),
+    ("incident_techniques", {"incident": "C1", "step_id": "step-001", "technique": "T1190", "performed_by": "ai"}),
+])
+def test_visualizations_reject_legacy_technique_shapes(name, legacy):
+    tables = synthetic()
+    if name == "incidents":
+        tables[name][0].update(legacy)
+    else:
+        tables[name].append(legacy)
+    with pytest.raises(ValueError, match=f"v2 {name}"):
+        T.Data(tables)
+
+
 def test_techniques_rejects_missing_labels_even_outside_the_display_limit():
     tables = synthetic()
-    tables["incident_techniques"] = [
-        {"incident": "C1", "technique": "AML.T9999", "performed_by": "unknown"}
+    tables["incident_steps"] = [
+        {"incident": "C1", "step_id": "step-001", "techniques": "AML.T9999", "performed_by": "unknown"}
     ]
     with pytest.raises(ValueError, match="AML.T9999"):
         T.techniques(T.Data(tables), top=0)
@@ -236,7 +302,7 @@ def test_render_all_writes_every_visual_deterministically(tmp_path, source):
 
     if source == "synthetic":
         tables = synthetic()
-        for name in ("incident_phases", "incident_techniques", "incident_responses"):
+        for name in ("incident_phases", "incident_responses"):
             tables.setdefault(name, [])
     else:  # a real dataset with almost nothing in it: every visual must still draw
         data = make_dataset(tmp_path)
