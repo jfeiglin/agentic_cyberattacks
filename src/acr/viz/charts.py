@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Callable
 
 from . import tables as T
 from .maps import BINS, bin_label, choropleth, map_aspect
 from .render import (BLUE_ORDINAL, EMPTY, GRID, INK, INK2, MARGIN, MUTED, ORANGE_ORDINAL, SLOTS, WIDTH, Page,
-                     end_labels, heatmap, hbars, month_ticks, text_width, vbars)
+                     end_labels, heatmap, hbars, month_ticks, rounded_bar, text_width, vbars)
 
 INNER = WIDTH - 2 * MARGIN
 ROW = 0.3  # inches per horizontal bar
@@ -419,6 +420,111 @@ def draw_techniques(ch: Chart, t: T.Table, footer: str) -> Page:
                              part_key="performed_by", parts=parts, value_key="records", unit="record")
 
 
+# A display threshold only. The data tables preserve the exact denominator for every tactic.
+MIN_KNOWN = 10
+REPORTING_NOTE = ("Victims may disclose mainly successful actions. Vendors and honeypots can observe more failed and "
+                  "blocked attempts. These reports cannot establish the odds of success in other attacks.")
+SAMPLE_NOTE = ("The sample excludes unchecked actions, duplicates, unsanctioned agents and records without confirmed AI use.")
+BLOCK_NOTE = "Blocked means a documented intervention prevented completion. Other unsuccessful attempts count as failed."
+
+
+def draw_tactic_outcomes(ch: Chart, t: T.Table, footer: str, *, grouped: bool = False) -> Page:
+    """Align outcome counts and within-tactic shares, keeping unknowns outside the denominator."""
+    parts = [("succeeded", "Succeeded", SLOTS[0]),
+             ("mixed", "Mixed", SLOTS[3]) if grouped else ("partially_succeeded", "Partial", SLOTS[2]),
+             ("failed", "Failed", SLOTS[1]), ("blocked", "Blocked", SLOTS[6])]
+    groups = [
+        ("MITRE ATT&CK", [r for r in t.rows if r["tactic"].startswith("TA")]),
+        ("MITRE ATLAS", [r for r in t.rows if r["tactic"].startswith("AML.")]),
+        ("Other", [r for r in t.rows if r["tactic"] == "unspecified"]),
+    ]
+    row_h, head = 0.32, 0.38
+    body = sum(head + len(rows) * row_h for _, rows in groups if rows)
+    page = ch.page(t, footer, max(0.5, body))
+    if not t.rows:
+        page.empty("No reviewed observations in this group")
+        return page
+
+    ax = page.axes(MARGIN, 0, INNER, body)
+    ax.set(xlim=(0, INNER), ylim=(body, 0))
+    ax.set_axis_off()
+    # Use inches for both axes so the space for each label stays fixed across sample sizes.
+    left, cell = 1.58, 1.02
+    known_x, unknown_x = INNER - 1.12, INNER - 0.32
+    unit = "group" if grouped else "action"
+    y = 0
+    for title, rows in groups:
+        if not rows:
+            continue
+        y += head
+        ax.text(0, y - 0.15, title, weight="bold", size=9, va="center")
+        for j, (_, label, colour) in enumerate(parts):
+            x = left + j * cell
+            ax.text(x + cell / 2, y - 0.15, label, ha="center", va="center", size=8.5, weight="bold")
+            ax.hlines(y - 0.02, x + 0.07, x + cell - 0.07, color=colour, linewidth=1.8)
+        for x, label in ((known_x, "Known / all"), (unknown_x, "Unknown")):
+            ax.text(x, y - 0.15, label, ha="center", va="center", size=8, weight="bold", color=INK2)
+        ax.vlines(left + len(parts) * cell + 0.025, y, y + len(rows) * row_h, color=GRID, linewidth=0.8)
+        for r in rows:
+            mid = y + row_h / 2
+            name = f"{r['label']} ({r['tactic']})"
+            op_tip = f"{name} across {plural(r['operations'], 'operation')}"
+            page.tip(ax.text(0, mid, r["label"], va="center", size=8.8), op_tip)
+            known, total = r["known"], r["total"]
+            for j, (key, label, colour) in enumerate(parts):
+                x0, x1 = left + j * cell + 0.10, left + (j + 1) * cell - 0.10
+                n = r[key]
+                tip = f"{name} · {label} · {n:,} of {known:,} known"
+                pct = r[f"{key}_pct"] if known >= MIN_KNOWN else None
+                if pct is not None and n:
+                    share = f"{pct:.1f}%" if n != known else "100%"
+                    tip += f" ({share})"
+                    pct_text = ax.text(x1, mid - 0.03, share, ha="right", va="center", size=7.8, color=INK2)
+                    page.tip(pct_text, tip)
+                    ax.hlines(mid + 0.08, x0, x1, color=EMPTY, linewidth=2.5)
+                    mark = rounded_bar(ax, x0, mid + 0.061, x0 + (x1 - x0) * n / known, mid + 0.099,
+                                       "right", facecolor=colour, zorder=3)
+                    page.tip(mark, tip)
+                count = ax.text(x0, mid - (0.03 if pct is not None else 0), f"{n:,}",
+                                va="center", size=8.5, color=INK if n else MUTED)
+                page.tip(count, tip)
+            sample = ax.text(known_x, mid, f"{known:,} / {total:,}", ha="center", va="center", size=8.2)
+            page.tip(sample, f"{op_tip} · {known:,} known outcomes among {plural(total, unit)}")
+            missing = ax.text(unknown_x, mid, f"{r['unknown']:,}", ha="center", va="center", color=INK2, size=8.5)
+            page.tip(missing, f"{name} · {r['unknown']:,} of {total:,} outcomes unknown")
+            y += row_h
+            ax.hlines(y, 0, INNER, color=GRID, linewidth=0.45)
+    return page
+
+
+def draw_step_interventions(ch: Chart, t: T.Table, footer: str) -> Page:
+    """Counts of blocked actions and blocked groups in parallel panels on a common count scale."""
+    rows = t.rows
+    height = max(len(rows), 1) * 0.36
+    page = ch.page(t, footer, height + 0.36)
+    if not rows:
+        page.empty("No blocks recorded in this sample")
+        return page
+    labels = [r["label"] for r in rows]
+    left = label_width(labels)
+    width = (INNER - left - 0.34) / 2
+    largest = max(max(r["individuals"], r["aggregates"]) for r in rows)
+    for i, (key, label, colour) in enumerate((("individual", "Individual actions", SLOTS[0]),
+                                             ("aggregate", "Grouped attempts", SLOTS[2]))):
+        x = MARGIN + left + i * (width + 0.34)
+        page.fig.text(x / WIDTH, (page.footer_h + height + 0.14) / page.height,
+                      label, weight="bold", size=9, va="center")
+        ax = page.axes(x, 0, width, height)
+        stacks = []
+        for r in rows:
+            n = r[f"{key}s"]
+            tip = f"{label} · {r['label']} · {n} blocked across {plural(r[f'{key}_operations'], 'operation')}"
+            stacks.append([(n, MUTED if r["intervention"] == "unknown" else colour, tip)])
+        hbars(page, ax, labels if i == 0 else [""] * len(rows), stacks, max_value=largest,
+              totals=[str(r[f"{key}s"]) for r in rows], bar=0.56)
+    return page
+
+
 def draw_outcomes(ch: Chart, t: T.Table, footer: str) -> Page:
     dims = [("confidentiality", "Confidentiality: was data exposed?"), ("integrity", "Integrity: what was changed"),
             ("availability", "Availability: what was disrupted")]
@@ -636,6 +742,24 @@ CHARTS: list[Chart] = [
     Chart("initial-access", "Actors, access and outcomes", "How attackers got in",
           T.initial_access, simple("label", "records", "record", muted=lambda r: r["vector"] == "other"),
           "Records by initial access vector. Known for {records_n} of {ai_records} records.", [NOT_AI]),
+    Chart("step-outcomes", "Actors, access and outcomes", "Individual action outcomes by tactic",
+          T.step_outcomes, draw_tactic_outcomes,
+          "{total:,} actions across {operations:,} operations, grouped by primary tactic. Outcomes were known for "
+          "{known:,} actions and unknown for {unknown:,}. Each percentage uses the known outcomes in its row.",
+          [f"Bars and percentages appear for rows with at least {MIN_KNOWN} known outcomes. Partial means the action "
+           "achieved part of its objective.", BLOCK_NOTE, SAMPLE_NOTE, REPORTING_NOTE]),
+    Chart("aggregate-outcomes", "Actors, access and outcomes", "Outcomes of grouped attempts by tactic",
+          T.aggregate_outcomes, partial(draw_tactic_outcomes, grouped=True),
+          "{total:,} groups of inseparable attempts across {operations:,} operations. Outcomes were known for "
+          "{known:,} groups and unknown for {unknown:,}. Each group counts once under its primary tactic.",
+          [f"Bars and percentages use only known outcomes in each row, with a minimum of {MIN_KNOWN}. Mixed means a "
+           "group included both successes and failures.", BLOCK_NOTE, SAMPLE_NOTE, REPORTING_NOTE]),
+    Chart("step-interventions", "Actors, access and outcomes", "Blocked actions by type of intervention",
+          T.step_interventions, draw_step_interventions,
+          "Reports document {individuals[blocked]:,} blocked individual actions in {individuals[blocked_operations]:,} "
+          "operations and {aggregates[blocked]:,} blocked groups in {aggregates[blocked_operations]:,} operations.",
+          ["Each group counts once. Unspecified means a block was documented but the type of intervention was unclear.",
+           SAMPLE_NOTE, REPORTING_NOTE]),
     Chart("outcomes", "Actors, access and outcomes", "What the attacks achieved",
           T.outcomes, draw_outcomes,
           "Operations by VERIS outcome. Confidentiality takes the strongest finding in the operation. Unknowns "
