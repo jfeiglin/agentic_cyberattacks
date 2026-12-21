@@ -4,6 +4,9 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- **Incident schema v2** replaces top-level `techniques` with `steps`. The [migration and reconciliation ledgers](docs/migrations/steps-v2/README.md) account for all 5,814 original entries. This structural change preserves the existing evidence and leaves step outcomes and review dates unset.
+- Added `incident_steps` in CSV, SQLite and Excel. The derived `incident_techniques` table keeps its original columns and adds `step_id`. The workbook includes both tables. Quantities may link to a local step.
+- Validation and chart labels use pinned Enterprise ATT&CK 20.1 and ATLAS 2026.11 releases. The [catalog generator](schema/mitre/README.md) checks each input digest before rebuilding.
 - The [model safeguard review](docs/safeguard-review-2026-12-21.md) covers 300 sourced assessments, including 85 newly documented records. The chart retains the model family breakdown and its CSV gives reported and inferred counts, categories and distinct operation totals.
 - Added classifications for switching models after a refusal, changing client controls, reducing approval checks and self-hosting when the weight type is unknown. Attempts recorded only against a decoy or blocked by a safeguard can now be counted separately.
 

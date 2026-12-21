@@ -143,30 +143,41 @@ def test_every_country_is_on_the_basemap(live):
 def test_every_technique_has_a_name(live):
     names = T.attack_names()
     used = {t["technique"] for rows in live.links["incident_techniques"].values() for t in rows}
-    assert not sorted(used - set(names)), "refresh Enterprise names or add missing ATLAS labels"
+    assert used
+    assert not sorted(k for k in used if not names.get(k))
 
 
-def test_enterprise_refresh_retains_only_used_atlas_labels(tmp_path, capsys):
-    from acr.viz.attack import refresh_attack_names
+def test_technique_chart_uses_subtechniques_from_both_pins():
+    tables = synthetic()
+    tables["incident_techniques"] = [
+        {"incident": "C1", "step_id": "step-001", "technique": tid, "performed_by": "human"}
+        for tid in ("T1003.001", "AML.T0018.000")
+    ]
+    table = T.techniques(T.Data(tables))
+    assert table.meta["records_n"] == 1
+    assert {row["technique"]: row["name"] for row in table.rows if row["records"]} == {
+        "T1003.001": "OS Credential Dumping: LSASS Memory",
+        "AML.T0018.000": "Manipulate AI Model Artifact: Modify AI Model Weights",
+    }
 
-    bundle = tmp_path / "enterprise.json"
-    bundle.write_text('{"objects": []}')
-    out = tmp_path / "names.csv"
-    out.write_text("id,name\nAML.T0054,LLM Jailbreak\nAML.T0053,AI Agent Tool Invocation\nT1003,Old label\n")
-    assert refresh_attack_names(bundle, {"AML.T0054", "T1003"}, out) == 1
-    assert out.read_text() == "id,name\nAML.T0054,LLM Jailbreak\n"
-    assert "T1003" in capsys.readouterr().err
+
+def test_techniques_rejects_missing_labels_even_outside_the_display_limit():
+    tables = synthetic()
+    tables["incident_techniques"] = [
+        {"incident": "C1", "technique": "AML.T9999", "performed_by": "unknown"}
+    ]
+    with pytest.raises(ValueError, match="AML.T9999"):
+        T.techniques(T.Data(tables), top=0)
 
 
-def test_refresh_to_new_file_uses_distributed_atlas_names_and_reports_missing_ids(tmp_path, capsys):
-    from acr.viz.attack import refresh_attack_names
+@pytest.mark.parametrize("framework,filename", [("attack", "enterprise.json"), ("atlas", "atlas.yaml")])
+def test_viz_refresh_uses_the_shared_taxonomy_command(monkeypatch, framework, filename):
+    from acr import cli, taxonomy
 
-    bundle = tmp_path / "enterprise.json"
-    bundle.write_text('{"objects": []}')
-    out = tmp_path / "other" / "names.csv"
-    assert refresh_attack_names(bundle, {"AML.T0054", "AML.T9999", "T9999"}, out) == 1
-    assert out.read_text() == "id,name\nAML.T0054,LLM Jailbreak\n"
-    assert "AML.T9999, T9999" in capsys.readouterr().err
+    calls = []
+    monkeypatch.setattr(taxonomy, "main", lambda args: calls.append(args) or 0)
+    assert cli.main(["viz", f"--refresh-{framework}-names", filename]) == 0
+    assert calls == [[f"--{framework}", filename]]
 
 
 def test_safeguards_distinguish_access_and_inference_and_count_operations_once():

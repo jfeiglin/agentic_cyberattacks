@@ -15,24 +15,21 @@ Counting rules (README, METHODOLOGY):
 
 from __future__ import annotations
 
-import csv
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from functools import lru_cache
-from pathlib import Path
 
 import pycountry
 
 from .. import vocab
 from ..build.tables import CONFIDENTIALITY_ORDER, count_values, split_cell
+from ..taxonomy import get_catalog
 
 AI_EXCLUDED = ("unconfirmed", "none")
 NOT_ATTACKER = (*AI_EXCLUDED, "unsanctioned_agent")
 ISO3 = re.compile(r"^[A-Z]{3}$")
 OTHER = "_other"
-
-ATTACK_NAMES = Path(__file__).parent / "data" / "attack_names.csv"
 
 # Shorter names than pycountry's official ones.
 COUNTRY_NAMES = {
@@ -491,12 +488,9 @@ def safeguard_bypass(d: Data, top: int = 6) -> Table:
                         "with_label": len({r["operation"] for r in recs}), "folded": len(folded), "parts": parts})
 
 
-@lru_cache(maxsize=1)
 def attack_names() -> dict[str, str]:
-    if not ATTACK_NAMES.exists():
-        return {}
-    with ATTACK_NAMES.open(encoding="utf-8") as f:
-        return {row["id"]: row["name"] for row in csv.DictReader(f)}
+    """Use the same offline ATT&CK and ATLAS releases as step validation."""
+    return {tid: technique.name for tid, technique in get_catalog().techniques.items()}
 
 
 def techniques(d: Data, top: int = 15) -> Table:
@@ -508,8 +502,10 @@ def techniques(d: Data, top: int = 15) -> Table:
             seen[(t["technique"], pb)].add(r["id"])
             totals[t["technique"]].add(r["id"])
     names = attack_names()
+    if missing := sorted(totals.keys() - names.keys()):
+        raise ValueError("No pinned technique name for " + ", ".join(missing))
     ranking = ranked(Counter({k: len(v) for k, v in totals.items()}))[:top]
-    rows = [{"technique": k, "name": names.get(k, ""), "performed_by": pb, "records": len(seen[(k, pb)]),
+    rows = [{"technique": k, "name": names[k], "performed_by": pb, "records": len(seen[(k, pb)]),
              "total": n} for k, n in ranking for pb in [*PERFORMERS, "unknown"]]
     return Table(rows, {**d.scope_meta("ai"), "records_n": len(set().union(*totals.values())) if totals else 0,
                         "techniques_n": len(totals)})

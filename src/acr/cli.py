@@ -73,6 +73,16 @@ def _cmd_build(args: argparse.Namespace) -> int:
 
 
 def _cmd_viz(args: argparse.Namespace) -> int:
+    if args.refresh_attack_names or args.refresh_atlas_names:
+        from . import taxonomy
+
+        # Keep the existing viz entry point independent of the data and plotting extras.
+        bundles = []
+        if args.refresh_attack_names:
+            bundles.extend(["--attack", args.refresh_attack_names])
+        if args.refresh_atlas_names:
+            bundles.extend(["--atlas", args.refresh_atlas_names])
+        return taxonomy.main(bundles)
     try:
         import geopandas  # noqa: F401
         import matplotlib  # noqa: F401
@@ -89,14 +99,6 @@ def _cmd_viz(args: argparse.Namespace) -> int:
     from .validate import validate
 
     ds, errors = validate(check_format=False)
-    if args.refresh_attack_names:
-        from .viz.attack import refresh_attack_names
-        from .viz.tables import ATTACK_NAMES
-
-        ids = {t.id for inc in ds.objects["incident"].values() for t in inc.techniques}
-        n = refresh_attack_names(Path(args.refresh_attack_names), ids)
-        print(f"Wrote {n} of {len(ids)} technique names to {ATTACK_NAMES}")
-        return 0 if n == len(ids) else 1
     if errors:
         for e in errors:
             print(e)
@@ -162,7 +164,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--only", nargs="+", metavar="SLUG", help="draw only these visuals (no index page)")
     p.add_argument("--refresh-basemap", metavar="ZIP", help="rebuild the basemap from a Natural Earth admin-0 zip")
     p.add_argument("--refresh-attack-names", metavar="JSON",
-                   help="refresh ATT&CK names from MITRE's enterprise-attack.json and keep cached ATLAS names in use")
+                   help="refresh the pinned Enterprise ATT&CK catalog from a MITRE STIX bundle")
+    p.add_argument("--refresh-atlas-names", metavar="YAML",
+                   help="refresh the pinned ATLAS catalog from a MITRE ATLAS release")
     p.set_defaults(func=_cmd_viz)
 
     args = parser.parse_args(argv)

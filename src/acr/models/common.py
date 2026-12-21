@@ -23,6 +23,7 @@ class Strict(BaseModel):
 # ---------------------------------------------------------------- identifiers
 
 IncidentId = Annotated[str, StringConstraints(pattern=r"^C\d{3,}$")]
+StepId = Annotated[str, StringConstraints(pattern=r"^step-[0-9]{3,}$")]
 SourceId = Annotated[str, StringConstraints(pattern=r"^S\d{3,}$")]
 LeadId = Annotated[str, StringConstraints(pattern=r"^L\d{3,}$")]
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:[-.][a-z0-9]+)*$", max_length=80)]
@@ -159,3 +160,4 @@ class Quantity(Strict):
     source_section: str | None = None
     source_date: PartialDate | None = None
     as_of: PartialDate | None = None
+    step_id: StepId | None = Field(None, description="Step in this record measured by the quantity.")
