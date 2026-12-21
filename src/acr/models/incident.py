@@ -82,6 +82,17 @@ class SafeguardBypass(Assessed):
     value: list[term("safeguard_bypass")] = Field(
         [], description="Methods or access routes linked to this record. Empty means no method established. See the note for outcomes."
     )
+    attempted_only: list[term("safeguard_bypass")] = Field(
+        [], description="Methods documented only in attempts that were blocked, reached a decoy or had no evidence of delivery."
+    )
+
+    @model_validator(mode="after")
+    def _check_attempts(self):
+        if "none_needed" in self.attempted_only or set(self.value).intersection(self.attempted_only):
+            raise ValueError("attempted_only cannot include none_needed or repeat an established method")
+        if self.attempted_only and not (self.sources and self.note):
+            raise ValueError("attempted_only requires sources and a note explaining the outcome")
+        return self
 
 
 class Artifact(Strict):

@@ -104,6 +104,7 @@ def incidents(ds: Dataset) -> list[dict]:
                 "safeguard_bypass_sources": _j(safeguards.sources),
                 "safeguard_bypass_note": safeguards.note,
                 "safeguard_bypass_checked": safeguards.checked,
+                "safeguard_bypass_attempted_only": _j(safeguards.attempted_only),
             }
         )
     return rows

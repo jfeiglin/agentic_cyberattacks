@@ -64,16 +64,19 @@ def test_export_keeps_link_evidence_and_versions(tmp_path):
 
 
 def test_safeguard_evidence_survives_export_without_a_method(tmp_path):
+    import pytest
+
     from acr.models.incident import SafeguardBypass
 
     ds = load(make_dataset(tmp_path))
     ai = ds.objects["incident"]["C999"].ai
     ai.safeguard_bypass = SafeguardBypass(
         status="reported", source_confidence="assessed", by="Incident responder", sources=["S001"],
-        note="The service refused the request.", checked="2026-12-21",
+        note="The service refused the request.", checked="2026-12-21", attempted_only=["pretext"],
     )
     row = all_tables(ds)["incidents"][0]
     assert row["safeguard_bypass"] == ""
+    assert row["safeguard_bypass_attempted_only"] == "pretext"
     assert row["safeguard_bypass_status"] == "reported"
     assert row["safeguard_bypass_by"] == "Incident responder"
     assert row["safeguard_bypass_source_confidence"] == "assessed"
@@ -87,6 +90,11 @@ def test_safeguard_evidence_survives_export_without_a_method(tmp_path):
     assert row["safeguard_bypass"] == "model_switching; modified_client"
     assert row["safeguard_bypass_confidence"] == "medium"
     assert row["safeguard_bypass_source_confidence"] is None
+    for invalid in ({"value": ["pretext"], "attempted_only": ["pretext"]}, {"attempted_only": ["none_needed"]}):
+        with pytest.raises(ValueError, match="attempted_only"):
+            SafeguardBypass(**invalid, note="Refusal.", sources=["S001"])
+    with pytest.raises(ValueError, match="sources and a note"):
+        SafeguardBypass(attempted_only=["pretext"])
 
 
 def test_lint_flags_soft_problems(tmp_path):

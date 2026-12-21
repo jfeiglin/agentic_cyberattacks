@@ -86,6 +86,7 @@ One file per incident: `data/incidents/C123.yaml`.
 | `ai.safeguard_bypass.note` | text |  |
 | `ai.safeguard_bypass.checked` | date | Last date the sources were re-read for this claim. |
 | `ai.safeguard_bypass.value` | list of [safeguard_bypass](#safeguard_bypass) | Methods or access routes linked to this record. Empty means no method established. See the note for outcomes. |
+| `ai.safeguard_bypass.attempted_only` | list of [safeguard_bypass](#safeguard_bypass) | Methods documented only in attempts that were blocked, reached a decoy or had no evidence of delivery. |
 | `ai.artifacts` | list of object | A fingerprint of the agent that defenders can look for. |
 | `ai.artifacts[].type` (required) | [artifact_type](#artifact_type) |  |
 | `ai.artifacts[].value` (required) | text |  |
@@ -836,7 +837,8 @@ Reported or inferred approaches to model safeguards, model access routes and exp
 | `self_hosted_open_weights` | Self-hosted open weights | access | Ran an open-weight model on infrastructure the attacker controlled. |
 | `self_hosted_unspecified` | Self-hosted, weights unknown | access | The operator hosted the model. The source does not establish the type of weights or whether safeguards changed. |
 | `modified_weights` | Modified weights | safeguard | Used weights altered to remove refusals (fine-tuned, abliterated or 'uncensored'). |
-| `modified_client` | Modified client controls | safeguard | The operator changed safety controls in the client or agent harness. This does not imply a change to the underlying model. |
+| `modified_client` | Modified client controls | client | The operator changed safety controls in the client or agent harness. This does not imply a change to the underlying model. |
+| `reduced_approvals` | Reduced approval checks | client | The agent client ran with human approval checks reduced or disabled. Model refusal behavior can remain unchanged. |
 | `model_switching` | Model switching after refusals | safeguard | A refusal or safety restriction prompted a change of model. Routine use of multiple models is insufficient. |
 | `jailbreak_prompt` | Jailbreak prompt | safeguard | Prompts written to defeat refusals. |
 | `pretext` | Pretext | safeguard | The operator gave the model a false benign purpose or an unsupported claim of authorization. |

@@ -174,7 +174,7 @@ def test_safeguards_distinguish_access_and_inference_and_count_operations_once()
     parent, child, other, unconfirmed = tables["incidents"]
     parent.update(safeguard_bypass="pretext; reseller_relay", safeguard_bypass_status="reported")
     child.update(safeguard_bypass="pretext", safeguard_bypass_status="inferred")
-    other.update(safeguard_bypass_note="Refusal only.")
+    other.update(safeguard_bypass_attempted_only="pretext", safeguard_bypass_note="Refusal only.")
     unconfirmed.update(safeguard_bypass="modified_weights", safeguard_bypass_status="reported")
     table = T.safeguard_bypass(T.Data(tables))
     assert table.meta["records_n"] == 2
