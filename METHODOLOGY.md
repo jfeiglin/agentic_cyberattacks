@@ -76,9 +76,20 @@ A lead is matched against existing records by source URL, victim, date and actor
   - `none`: manual activity recorded within a campaign.
 - `ai.evidence` states the observed artifacts or the investigator's assessment, and who makes it.
 - `ai.autonomy` records how much a human directed the agent. `ai.phases` records the phases described in the case and who carried them out. The phase chart and performer coverage count only phases with an identified performer.
-- The register maps described actions to MITRE ATT&CK or ATLAS techniques. These are editorial classifications unless a source explicitly supplies the mapping. The notes explain the action and flag attempts where success is unclear. A technique can occur in a test or an unsuccessful attempt.
-- `performed_by: unknown` means the account describes the action without establishing who performed it. A model or harness named elsewhere in a case does not establish that it performed an individual step.
 - Harnesses or platforms examined as targets go in `ai.targeted_platforms`, separate from the attacker's own harnesses.
+
+### Steps and outcomes
+
+An action has one entry in `steps`, with its own evidence, performer and result. The [structural migration](docs/migrations/steps-v2/README.md) preserved each legacy mapping separately. Repeated observations still need evidence review before anyone treats them as distinct real-world attempts.
+
+- **Mappings.** ATT&CK and ATLAS mappings are editorial classifications unless a source supplies them. A technique can occur in a test or an unsuccessful attempt. Record a primary `tactic` only when the evidence identifies the objective. The [pinned catalogs](schema/mitre/README.md) list which tactics a technique can serve. Historical `ai.phases` retain the older Defense Evasion category. Enterprise 20.1 distinguishes Stealth (`TA0005`) and Defense Impairment (`TA0112`). No automatic conversion is made.
+- **Performer.** The default is `unknown`. A case's AI role, named model or harness alone cannot identify the performer. An inference needs evidence for that particular action, such as logs or an investigator's account. Apply the same standard to `model_refs` and `harness_refs`. A model listed solely as an alternative or on the basis of tool prevalence is ineligible.
+- **Result.** Judge the immediate objective of this action. For discovery, identify what was learned. For initial access, look for evidence that access was gained. For exfiltration, look for evidence of transfer. Attempting the action or succeeding elsewhere in the operation cannot establish its result. Use `succeeded` for achievement, `partially_succeeded` for part of a single objective, and `failed` for documented failure without an established intervention. Omit an unestablished result, even after review.
+- **Intervention.** Use `blocked` when a defense prevented completion. A documented model refusal or provider safeguard counts. Name the type in `intervention` when known. A later account suspension alone cannot establish that a preceding action was blocked.
+- **Aggregates.** Separate attempts when the evidence allows. If a report combines inseparable attempts, mark `aggregate: true`. Use `mixed` for a documented combination of successful and unsuccessful attempts. Retain reported counts and denominators in `quantities` with the local `step_id` and original scope.
+- **Counting.** Count each step once regardless of its mappings. If the same action appears in another record of the same operation, link the duplicate directly to the canonical occurrence with `same_as`, such as `C001/step-001`. Count that occurrence once in an operation summary. An aggregate covering several targets is distinct from a single target's step. Do not sum overlapping populations.
+
+Step outcomes are separate from the incident's overall `outcome`. Compare like tactics and show unknowns and sample sizes. Disclosure patterns vary. Victims may report completed actions more often, while vendors and honeypots may observe more blocked attempts.
 
 ### Harnesses
 

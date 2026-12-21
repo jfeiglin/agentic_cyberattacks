@@ -475,7 +475,7 @@ Whether a value is stated by a source or inferred by the register maintainers.
 
 ### attack_phase
 
-Attack phases, following the MITRE ATT&CK Enterprise tactics.
+Historical ATT&CK Enterprise phases for ai.phases. Use steps[].tactic for current tactic IDs.
 
 | Value | Label | attack_id | Description |
 |---|---|---|---|
@@ -485,7 +485,7 @@ Attack phases, following the MITRE ATT&CK Enterprise tactics.
 | `execution` | Execution | TA0002 |  |
 | `persistence` | Persistence | TA0003 |  |
 | `privilege_escalation` | Privilege escalation | TA0004 |  |
-| `defense_evasion` | Defense evasion | TA0005 |  |
+| `defense_evasion` | Defense evasion | TA0005 | Historical Defense Evasion category before the split into Stealth and Defense Impairment. |
 | `credential_access` | Credential access | TA0006 |  |
 | `discovery` | Discovery | TA0007 |  |
 | `lateral_movement` | Lateral movement | TA0008 |  |

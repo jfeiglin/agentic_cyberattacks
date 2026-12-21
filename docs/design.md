@@ -104,6 +104,7 @@ Model links add `basis`, saying what an inference rests on, and `alternative`, f
 
 ## IDs and versions
 
+- **Steps** have permanent IDs scoped to a record. Use the pair `(incident, step_id)` as the key. An optional `same_as` reference points to a canonical occurrence within the operation. `incident_techniques` is derived from the step mappings. The [schema v2 migration](migrations/steps-v2/README.md) explains how the old entries map to these IDs.
 - **Record, source and lead ids** (`C`, `S`, `L` plus at least three digits) are permanent, because they are cited publicly. They sort numerically, and `acr new` hands out the next one.
 - **Entity ids** are readable slugs. An id is never reused or deleted. A merged record keeps its file with `status: merged` and `merged_into`, and a retracted one keeps it with `status: retracted`. Exports skip both.
 - **Dataset releases** are dated tags (`v2026.12.21`) with the built files attached, so anyone can cite "the register as of date X".
@@ -111,7 +112,7 @@ Model links add `basis`, saying what an inference rests on, and `alternative`, f
 
 ## Not captured yet
 
-These were considered useful but are not in schema v1. They can be added as optional fields when someone needs them:
+These potential additions can be considered when someone needs them.
 
 - Victim size band, and public vs. private.
 - Attacker cost: tokens or money spent, where reported.

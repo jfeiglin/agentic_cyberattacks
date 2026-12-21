@@ -62,12 +62,31 @@ Corrections work the same way: open a "Correction" issue or go straight to a pul
 
   Use `status: reported` with `source_confidence` (`confirmed`, `assessed`, `suspected` or `claimed`) for what a source states. Use `status: inferred` with `confidence` (`high`, `medium` or `low`) for what we conclude, and add `basis` on inferred model links. Put the evidence in `note`.
 - **Quote attributions accurately.** "Likely", "suspected" and "assessed with moderate confidence" are different. Keep the source's wording in `actor.attribution` or the note.
-- Cite the source that describes each action in `ai.phases[].sources` and `techniques[].sources`. Use `performed_by: unknown` when a report identifies only the attacker or campaign. Use `both` when the report describes a human and an agent carrying out that step together, including approval at each step.
+- Cite the source that describes each action in `ai.phases[].sources` and `steps[].sources`. Leave `performed_by` out when a report identifies only the attacker or campaign. Use `both` when the report describes a human and an agent carrying out that step together, including approval at each step.
 - Keep detection separate from subsequent investigation and attribution. A victim's country requires evidence about that victim. Explain any inference from the organization's location, and distinguish it from the operator's language or the location of telemetry.
 - **Counts go in `quantities`**, one entry per figure, with `unit`, `comparator`, `outcome`, `scope`, `source` and the exact `quote`. Never add up counts with different units. Set `additive: true` only when the count can safely be summed into unique-victim totals.
 - **Nest, don't repeat.** A case study inside a campaign gets `parent: C…`. A separate record that overlaps another gets a `relationships` entry.
 - **Dates.** `dates.activity` is when the activity happened. A report's publication date goes on the source, and the date it first became public goes in `dates.disclosed`. Never copy the report date into the activity dates.
 - **No personal data.** Don't name private individuals, including arrested people. Record arrests as `responses` with a `count`.
+
+## Recording steps
+
+Give each action one entry in `steps`. Add all supported mappings to that entry. Omit `techniques` if none fits. Give a new step the next unused number above all current and retired IDs in this incident. Keep its ID when editing or reordering. Move a removed ID to `retired_step_ids` and check any references to it.
+
+This synthetic example shows a reviewed action whose performer is unknown.
+
+```yaml
+steps:
+  - id: step-001
+    outcome: blocked
+    outcome_status: reported
+    intervention: model_refusal
+    note: The provider documented a refusal for this request. The operator was unidentified.
+    sources: [S001]
+    checked: 2026-12-21
+```
+
+Link each source on the incident and describe its relevance to the action. A comparison source cannot support a reviewed finding. Record `checked` only after checking the step against the evidence. A checked step with a known performer needs `performer_status`. A known outcome needs `outcome_status`. For each inference give the corresponding `*_confidence` and explain the evidence in `note`. For a reported claim use `*_by` and `*_source_confidence` when known. See the [coding rules](METHODOLOGY.md#steps-and-outcomes).
 
 ## Entities
 
@@ -122,7 +141,7 @@ To add a visual:
 
 Colours follow fixed rules: categories take palette slots in a fixed order and keep them, unknown or "other" values are grey, and magnitudes use a single-hue ramp. Run `uv run --extra viz acr viz --only <slug>` and look at the PNG before opening the pull request.
 
-When records add a country the basemap spells differently, `tests/test_viz.py` fails; add an alias in `src/acr/viz/basemap.py`. When they add an ATT&CK technique, refresh the names with `acr viz --refresh-attack-names enterprise-attack.json` (from MITRE's attack-stix-data repository).
+When records add a country the basemap spells differently, `tests/test_viz.py` fails. Add an alias in `src/acr/viz/basemap.py`. Both MITRE catalogs already include names for every active technique in the pinned releases. Follow the [catalog update instructions](schema/mitre/README.md) to refresh either framework or check the source digests.
 
 ## Victim sectors
 

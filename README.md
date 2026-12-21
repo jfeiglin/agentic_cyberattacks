@@ -69,11 +69,14 @@ uvx datasette build/register.sqlite
 | `incident_models`, `incident_harnesses` | link from a record to a model or harness, with how it is known |
 | `incident_victims`, `incident_countries`, `incident_actors`, `incident_sources` | link from a record to a victim, country, actor or source |
 | `quantities` | reported count: victims, requests, records, money |
-| `incident_phases`, `incident_techniques`, `incident_vulnerabilities`, `incident_responses`, `incident_artifacts` | agent-specific detail, where reported |
+| `incident_steps` | recorded action, with its performer, evidence and any known result |
+| `incident_techniques` | mapping from a step to an ATT&CK or ATLAS technique |
+| `incident_phases`, `incident_vulnerabilities`, `incident_responses`, `incident_artifacts` | agent-specific detail, where reported |
 | `organizations`, `actors`, `harnesses`, `models`, `sources`, `leads` | entity |
 
 ## Reading the data correctly
 
+- **Count actions in `incident_steps`.** A step can have zero, one or several mappings. Join the two step tables on `(incident, step_id)` and use `step_index` for order. Both tables are in CSV, Excel and SQLite. A result of `unknown` means the YAML omits the outcome. A blank `checked` means a step review has yet to be recorded. See the [schema v2 migration](docs/migrations/steps-v2/README.md) for coverage and limitations.
 - **Records nest.** A campaign record holds the source's aggregate findings, and its case studies are child records (`parent`). Count operations, not records, when you want distinct attacks. Campaign totals already include their children, so don't add them up.
 - **Victim counts overlap.** Reports from different investigators can describe the same victims. A global unique-victim total cannot be calculated from these records. `quantities[].additive` marks the few counts that may be summed.
 - **Reported vs. inferred.** Each judgement (harness, model, actor type, attacker origin, victim country) says whether a source states it (`status: reported`) or we inferred it (`status: inferred`, with a `confidence` and `basis`). Filter on `status` when you measure use by model.
@@ -90,8 +93,9 @@ data/
   organizations/ actors/ harnesses/ sources/ leads/
   models/<family>/<id>.yaml  model families, versions and derivatives
 schema/                      JSON Schema for each file type, and the controlled vocabularies (vocab/)
+schema/mitre/                pinned ATT&CK and ATLAS IDs, tactics, relationships and names
 src/acr/                     the `acr` command: validate, lint, build, viz, new, fmt
-src/acr/viz/                 charts and maps including the basemap and ATT&CK and ATLAS names
+src/acr/viz/                 charts and maps including the basemap
 docs/                        field reference and design notes
 tests/
 ```
