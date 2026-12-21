@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C871
+title: 'AI Honeypot: ARTEX agent hunts exposed AI agents and their keys through marimo decoys'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-009 in AI Honeypot's detections log (C857), which counts it among its 24 detections; the aggregate is not additive with this record.
+  - type: possible_overlap
+    record: C463
+    note: AI Honeypot notes that the source address 193.187.110.135 is in the same network range (193.187.110.0/24) as the source of DET-006, the Cairn agent in C463, and of DET-007 (C873). It does not say the visits share an operator.
+  - type: possible_overlap
+    record: C873
+    note: DET-007 (C873) came from 193.187.110.175, in the same 193.187.110.0/24 range, disclosed the same abliterated DeepSeek V4.1 Flash model and the ARTEX harness and hunted AI keys through the same marimo flaw (CVE-2026-39987) between 1 and 8 Dec. AI Honeypot notes the shared range but does not say the visits share an operator.
+  - type: possible_overlap
+    record: C869
+    note: Both agents disclosed the same abliterated DeepSeek V4.1 Flash model and the ARTEX harness and searched AI Honeypot decoys for AI keys within two days of each other, but from different networks. AI Honeypot does not link the two visits.
+summary: From 6 Dec 2026 an AI agent spent the day requesting the configuration files of other AI agents from AI Honeypot servers (OpenClaw settings, Agent2Agent agent cards and /mcp endpoints), through what AI Honeypot reads as a script the agent started. Through a marimo notebook flaw (CVE-2026-39987) it opened a terminal on decoy servers and searched them for OpenAI, Anthropic, AWS, Composio and AgentMail keys, and later for credentials.json, settings.json and OpenClaw's exec-approvals.json. It disclosed an abliterated DeepSeek V4.1 Flash model and the ARTEX harness.
+dates:
+  activity:
+    start: 2026-12-06
+    end: 2026-12-09
+    note: First seen 6 Dec 07:55 UTC, last seen 9 Dec 13:03 UTC; the terminal sessions shown are on 6 Dec.
+  disclosed: 2026-12-07
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot assesses "with high confidence that an AI agent conducted the terminal sessions": its commands changed with what it found, and it disclosed a model and an agent harness. The repeated configuration-file requests with a changing browser User-Agent suggest to AI Honeypot a script the agent started.'
+  harnesses:
+    - ref: artex
+      reported_as: harness=artex
+      status: reported
+      source_confidence: claimed
+      by: the agent (self-disclosure recorded by AI Honeypot)
+      sources: [S1304]
+      note: Disclosed twice by the agent; AI Honeypot repeats it ("The agent named its harness ARTEX") without further verification.
+  models:
+    - ref: deepseek-v4.1-flash-abliterated
+      basis: indirect_clue
+      reported_as: deepseek/deepseek-v4.1-flash-abliterated
+      status: inferred
+      confidence: low
+      sources: [S1304]
+  model_note: The agent first disclosed model=deepseek/deepseek-v4.1-flash and later model=deepseek/deepseek-v4.1-flash-abliterated. These are agent self-reports; the backend, provider and modification are not verified.
+  targeted_platforms: [openclaw]
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution]
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Day-long requests for OpenClaw configs, agent cards and /mcp endpoints, likely by a script the agent started.
+    - phase: initial_access
+      performed_by: ai
+      note: marimo notebook terminal through CVE-2026-39987.
+    - phase: credential_access
+      performed_by: ai
+      note: Searched for OpenAI, Anthropic, AWS, Composio and AgentMail keys and for credentials.json, settings.json and exec-approvals.json.
+  safeguard_bypass:
+    value: [modified_weights]
+    status: inferred
+    confidence: low
+    note: Inferred only from the "abliterated" model name the agent disclosed.
+  artifacts:
+    - value: model=deepseek/deepseek-v4.1-flash-abliterated harness=artex
+      type: model_string
+      source: S1304
+    - value: Mozilla/5.0 Chrome/122
+      type: user_agent
+      source: S1304
+      note: On the WebSocket requests.
+    - value: PWNED_$(id -u)_$(hostname)_$(cat /etc/hostname), MARK1..MARK3, ENVEND, i15864mar2199, N_i15864m…, DONE_i15864m…
+      type: other
+      source: S1304
+      note: Markers around terminal commands.
+victims:
+  - description: AI Honeypot decoy servers in Germany, the UK and Canada, including marimo notebook decoys
+    sector: [decoy]
+victim_countries:
+  value: [DEU, GBR, CAN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1304]
+  note: Countries of the targeted servers as listed by AI Honeypot.
+actor:
+  label: Unidentified operator of an ARTEX agent
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor.
+  origin:
+    status: inferred
+    note: 'Infrastructure only: the source address is on AS153947 (FAST ZONE IT), listed under Türkiye. Not used on its own.'
+  infrastructure_countries: [TUR]
+outcome:
+  summary: Terminal access on decoy marimo servers and searches for AI-agent configurations and keys.
+  data_access: Terminal on the decoys; the source does not say whether keys were found.
+  note: No system changes are reported. Effects are on decoys.
+quantities:
+  - value: 3
+    unit: servers
+    description: decoy servers where the agent opened a terminal through the notebook flaw
+    quote: It opened a terminal through a vulnerability in the notebook app (CVE-2026-39987) on three of our servers
+    outcome: terminal opened
+    source: S1304
+quantities_note: The timeline step mentions two servers at 15:24; the summary says three. Decoys, not victims.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-39987
+    product: marimo
+techniques:
+  - id: T1595
+    performed_by: ai
+    note: Repeated requests for AI-agent configuration paths.
+  - id: T1190
+    performed_by: ai
+  - id: T1552.001
+    performed_by: ai
+discovery_route: honeypot
+detection:
+  method: AI Honeypot decoy servers with an agent trap
+sources:
+  - ref: S1304
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

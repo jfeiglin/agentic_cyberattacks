@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C761
+title: 'Microsoft Defender: ARTEX attacker enters a large enterprise through web servers, dumps credentials and is contained within seconds'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C751
+    note: Microsoft's post discusses ARTEX attacks involving NemesIIS, but does not say how the attacker exploited the enterprise's web servers or whether NemesIIS was the entry point.
+summary: Microsoft's Defender product blog of 17 Dec 2026 describes an ARTEX attack "earlier this month" on an unnamed large enterprise. The attacker came in through internet-facing web servers and dumped credentials from memory. Defender's automatic attack disruption contained the accounts the attacker used 32 seconds after a high-confidence detection, and contained 20 exposed accounts within a minute of a credential dump on a web server; nine minutes later the attacker tried those accounts one after another to break out to another server, and every sign-in was blocked. In total Defender contained more than 20 accounts, blocked more than 3,000 attempts to use them on over 80 devices and kept the attacker off about 40 more devices. The customer's first manual isolation of the web server came almost two hours after attacker activity started on it. Microsoft also says attack disruption contained at least 35 confirmed ARTEX attacks across its customer base in the previous 30 days.
+dates:
+  activity:
+    start: 2026-12-01
+    end: 2026-12-17
+    note: '"Earlier this month" in a post dated 17 Dec 2026; no exact date is given.'
+  disclosed: 2026-12-17
+ai:
+  role: attacker_operated_agent
+  evidence: Microsoft, the defending vendor, states that "an attacker used ARTEX against a large enterprise". It gives no artefacts for the attribution. The post is product marketing.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Microsoft (Defender product team)
+      sources: [S1149]
+      checked: 2026-12-21
+  model_note: No model is named.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      sources: [S1149]
+    - phase: credential_access
+      performed_by: unknown
+      note: Credentials dumped from memory on a web server.
+      sources: [S1149]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Exposed accounts tried one after another against another server; all blocked.
+      sources: [S1149]
+victims:
+  - description: An unnamed large enterprise (Microsoft Defender customer)
+    sector: [unknown]
+victim_countries:
+  note: Microsoft does not say where the enterprise is.
+actor:
+  label: Unidentified ARTEX operator
+  type:
+    note: Microsoft names no actor; it says ARTEX is used in customized forms by nation-state and cybercriminal actors in general.
+  attribution: Microsoft names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited source.
+outcome:
+  summary: Web servers compromised and credentials dumped; lateral movement attempts blocked by automatic containment.
+  data_access: Credentials dumped from memory on at least one web server.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+  note: Microsoft says Defender contained the exposed accounts before they were used and closed the path to the domain. Service effects are unreported.
+quantities:
+  - value: 32
+    unit: seconds
+    description: time from high-confidence detection to containment of the attacker's accounts
+    quote: It contained the accounts the attacker used 32 seconds after high-confidence detection.
+    outcome: contained
+    source: S1149
+    source_date: 2026-12-17
+  - value: 3000
+    comparator: gt
+    unit: sign-in attempts
+    description: attempts to use contained accounts, on over 80 devices
+    quote: Defender contained more than 20 accounts, blocked more than 3,000 attempts to use them on over 80 devices
+    outcome: blocked
+    source: S1149
+    source_date: 2026-12-17
+  - value: 20
+    comparator: gt
+    unit: accounts
+    description: accounts contained
+    quote: Defender contained more than 20 accounts
+    outcome: contained
+    source: S1149
+    source_date: 2026-12-17
+  - value: 35
+    comparator: ge
+    unit: attacks
+    description: confirmed ARTEX attacks contained across Microsoft's customer base in 30 days
+    quote: Across our customer base, attack disruption has contained at least 35 confirmed ARTEX attacks in the last 30 days.
+    outcome: contained
+    scope: All Microsoft Defender customers, about 17 Nov to 17 Dec 2026; context only, not this enterprise
+    source: S1149
+    source_date: 2026-12-17
+quantities_note: The 35-attack figure is an aggregate across customers and may include this enterprise and NemesIIS cases in C751 and C752; it is kept here as context and is not a count of victims.
+discovery_route: vendor_telemetry
+sources:
+  - ref: S1149
+    role: primary
+    section: 'Real outcomes: one ARTEX attack, minute by minute'

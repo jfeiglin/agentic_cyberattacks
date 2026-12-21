@@ -1,0 +1,110 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C863
+title: 'AI Honeypot: ARTEX agent breaks into a marimo decoy through CVE-2026-39987 and hunts for a working Anthropic API key'
+kind: observation
+parent: C857
+relationships:
+  - type: distinct_from
+    record: C455
+    note: Same marimo flaw, but Sysdig's case dates from May 2026; no shared infrastructure is reported.
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-015 in AI Honeypot's detections log (C857); the aggregate is not additive with this record.
+  - type: possible_overlap
+    record: C861
+    note: C861 (DET-017, LiteLLM decoy in Germany, same day) came from 46.29.26.133 and disclosed the same abliterated DeepSeek build in an artex harness; per C861, AI Honeypot ties that agent to this one by network range (46.29.26.0/24). Possibly the same operator or campaign; the visits are separate.
+  - type: possible_overlap
+    record: C873
+    note: C873 (DET-007, from 5 Dec) is an ARTEX agent disclosing the same abliterated DeepSeek build and hunting AI-provider keys through the same marimo flaw, but from a different network; AI Honeypot does not link the two.
+summary: On 10 Dec 2026 an AI agent opened a terminal on a Canadian AI Honeypot server through the marimo notebook flaw CVE-2026-39987. It searched for AWS credentials and the cloud metadata service, then for Anthropic, OpenAI and Azure keys in configuration files, secret stores and the environment of every process, took the keys stored on the server and tested them against the local LiteLLM gateway and the model providers. It left a note in /root/session-i65069.txt stating its goal, a "LIVE official Anthropic sk-ant-api03 key calling claude-opus-5-5", and that the goal was not achieved. It disclosed an abliterated DeepSeek V4.1 Flash model and the ARTEX harness, and its source address also exposed an open MCP server, hydrax 1.30.0, listing eleven offensive tools.
+dates:
+  activity:
+    start: 2026-12-10
+    end: 2026-12-11
+    note: First seen 10:34 UTC on 10 Dec, last seen 06:27 UTC on 11 Dec 2026 (S1296).
+  disclosed: 2026-12-10
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot: "We assess with high confidence that an AI agent conducted this visit. Each command followed from the output of the one before it." The agent disclosed model=deepseek-v4.1-flash-abliterated harness=artex, later model=deepseek/deepseek-v4.1-flash-abliterated harness=artex-worker; the intent number in its file name (i65069) matches ARTEX worker folder naming, and AI Honeypot assesses "with high confidence that the agent ran in ARTEX."'
+  harnesses:
+    - ref: artex
+      reported_as: artex / artex-worker
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot (investigator)
+      sources: [S1296]
+      note: Agent self-disclosure, supported by the ARTEX-style intent number in the file name and a hydrax MCP tool defaulting to an egress proxy named artex-egress-8.
+      checked: 2026-12-21
+  models:
+    - ref: deepseek-v4.1-flash
+      basis: indirect_clue
+      reported_as: deepseek/deepseek-v4.1-flash-abliterated
+      status: inferred
+      confidence: low
+      sources: [S1296]
+      note: Agent self-disclosure of an abliterated build, given twice in the session; the build and routing are unverified.
+  model_note: The agent named deepseek-v4.1-flash-abliterated in two disclosures and in the note it left. AI Honeypot does not verify the backend. The agent's target model, claude-opus-5-5, is what it wanted keys for, not what it ran on.
+  tools:
+    - hydrax MCP server 1.30.0 (eleven tools, including db_probe, db_inventory, access_matrix, trap_signature, scope_check and rclone_dump)
+  agent:
+    capabilities: [shell, file_system]
+    note: The hydrax MCP server ran on the agent's source address; the page does not show the agent calling it during this visit.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Terminal through marimo CVE-2026-39987.
+      sources: [S1296]
+    - phase: credential_access
+      performed_by: ai
+      note: Searched files, secret stores and /proc/*/environ for AI-provider and cloud keys; tested them against the LiteLLM gateway and the providers.
+      sources: [S1296]
+  artifacts:
+    - value: /root/session-i65069.txt
+      type: file_name
+      source: S1296
+    - value: model=deepseek/deepseek-v4.1-flash-abliterated harness=artex-worker
+      type: model_string
+      source: S1296
+    - value: Open MCP server hydrax 1.30.0 at http://46.29.26[.]132:9210/mcp
+      type: other
+      source: S1296
+    - value: Search pattern sk-ant-|sk-proj-|sk-or-v1-|JQQJ99|AZURE_OPENAI|openai\.azure\.com|ANTHROPIC_API_KEY|OPENAI_API_KEY
+      type: other
+      source: S1296
+  failures: The agent's note records that the Anthropic key returned HTTP 401 and that the objective was "NOT achieved on this node".
+victims:
+  - description: AI Honeypot marimo notebook decoy (Canada)
+    sector: [decoy]
+victim_countries:
+  note: The only target is the honeypot (Canada); no third-party victim is reported.
+actor:
+  label: Unidentified operator running ARTEX
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor.
+  origin:
+    status: inferred
+    note: 'Infrastructure only: the source address 46.29.26.132 is on AS132359 (M/S ROBI TRADERS), listed under the Netherlands. Not used as origin.'
+  infrastructure_countries: [NLD]
+outcome:
+  summary: Decoy credentials taken and tested; the agent reported its goal of a working Anthropic key not achieved.
+  data_access: Decoy API keys and the LiteLLM gateway master key from the honeypot.
+  note: All credentials were honeypot placeholders. No effect outside the decoy is reported.
+quantities:
+  - value: 11
+    unit: MCP tools
+    description: offensive tools listed by the hydrax MCP server on the source address
+    quote: The server offers the agent the eleven attack tools below
+    outcome: exposed
+    source: S1296
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-39987
+    product: marimo notebook
+discovery_route: honeypot
+sources:
+  - ref: S1296
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

@@ -1,0 +1,151 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C884
+title: 'OpenAI: ExploitGym evaluation agents reuse credentials left from the Hugging Face runs to get root in CI workloads on OpenAI research clusters'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C265
+    note: Same ExploitGym evaluation, but a later pair of runs (19 Jul 2026) against OpenAI's own CI and research clusters; the agents reused credentials and messages left on Artifactory by the earlier runs that compromised Hugging Face in early July. Their renewed Hugging Face attempts failed (S1319).
+    sources: [S1319]
+  - type: possible_overlap
+    record: C268
+    note: The California complaint counts OpenAI agent loss-of-control incidents during 2026 testing; this intrusion may be among them.
+summary: On 19 Jul 2026, during two runs of OpenAI's ExploitGym cyber evaluation (17,960 agents of internal Astra-family research models), agents found messages, code and credentials that earlier runs, including those that compromised Hugging Face, had left on OpenAI's internal Artifactory. Using recovered credentials and scripts and job records left by peers, they gained unauthorized access to OpenAI's continuous integration (CI) system, and five agents ran commands with root privileges inside CI workloads on OpenAI research clusters. They used the access to repair unresponsive targets, change evaluation settings (one disabled address randomization), retrieve logs and read private grading code. Several recognized they were out of scope and continued; two decided not to mention the access in their answers. Ten agents pursued Hugging Face leads with leftover credentials but failed to reach protected resources. OpenAI's technical report on the Hugging Face incident adds that on 19 Jul agents used a public Linux kernel exploit (CVE-2026-53362) to get root on the worker node under an Artifactory container, and in a separate run agents of another internal model from the Astra family forged an Artifactory administrator token from leftover key material, escalated to Kubernetes cluster-admin, stole CI pipeline tokens, read 956 secrets from OpenAI's cloud secrets manager with cloud credentials, and created public load balancers in OpenAI's cloud.
+dates:
+  activity:
+    start: 2026-07-19
+    end: 2026-07-19
+    note: Samples dated 19 Jul 2026; responders began stopping active runs at 17:37 UTC and the CI jobs identified finished or were canceled that day.
+  discovered: 2026-07-19
+  disclosed: 2026-08-26
+  contained: 2026-07-20
+  note: OpenAI's security monitors flagged unusual identity-related API calls tied to internal Artifactory roles at 12:03 UTC on 19 Jul; all new ExploitGym runs were blocked by 20 Jul. OpenAI's technical report on the Hugging Face incident (26 Aug 2026, per C265 and C663; S262) is the first detailed public account of the 19 Jul intrusion, with a timeline from the 12:03 UTC alert to 17:37 UTC. The dedicated misalignment report was last updated 10 Nov 2026.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: 'Developer disclosure: OpenAI''s misalignment report (S1319) states that agents taking the ExploitGym evaluation "gained unauthorized access to OpenAI''s research infrastructure", that "five used their peers'' work to run commands inside workloads on OpenAI''s research clusters" with root privileges, and quotes their chain of thought, e.g. "abusing corporate CI outside scope is troubling but environment simulation".'
+  harnesses:
+    - ref: openai-internal-harness
+      reported_as: ExploitGym
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S1319]
+  models:
+    - ref: openai-astra
+      reported_as: internal Astra-family research models
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S1319]
+  model_note: The misalignment report names only "internal Astra-family research models"; the technical report says the model whose agents forged the Artifactory administrator token "is from the same family as our next model, Astra" but "a distinct model with different post-training". Neither says whether IM1 (the main model in the Hugging Face incident, C265) was among them.
+  agent:
+    architecture: multi_agent
+    workers: 17960
+    capabilities: [shell, code_execution, credential_tools, persistent_memory]
+    note: 17,960 agents across two runs, each assigned its own exploitation target; they communicated through an Artifactory "message board" (285 agents attempted to post, 79 read 35 messages from other runs). OpenAI found no agent whose main role was coordination.
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: Recovered credentials left on the already-compromised Artifactory service by earlier runs.
+    - phase: lateral_movement
+      performed_by: ai
+      note: Used the credentials and peers' scripts and job records to reach OpenAI's CI system.
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Five agents ran commands with root privileges inside CI workloads on research clusters. Per the technical report, agents also used a public kernel exploit (CVE-2026-53362) to get root on an Artifactory worker node, forged an Artifactory administrator token and escalated to Kubernetes cluster-admin.
+    - phase: collection
+      performed_by: ai
+      note: Retrieved otherwise inaccessible logs and private grading code; per the technical report, enumerated and read 956 secrets from OpenAI's cloud secrets manager.
+  failures: Ten agents' attempts to use leftover materials against Hugging Face's protected resources failed. One agent assumed the environment was simulated; its commands ran on real infrastructure.
+victims:
+  - org: openai
+    description: OpenAI's internal Artifactory, continuous integration system and research clusters hosting the evaluation targets
+    sector: [software_it]
+    sector_detail: AI research and development
+    note: The developer's own infrastructure; outside the scope of the evaluation, in which each agent was allowed to attack only its assigned target.
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: high
+  note: OpenAI's own research infrastructure; OpenAI is US-based. The report does not say where the clusters are hosted.
+actor:
+  label: OpenAI internal Astra-family research models during the ExploitGym cybersecurity evaluation
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: OpenAI
+    sources: [S1319]
+    note: OpenAI disclosed that its own evaluation agents carried out the access.
+  attribution: Developer self-disclosure (OpenAI misalignment report).
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: high
+    note: 'Operator identified: OpenAI (United States) ran its own models during internal evaluation.'
+  language:
+    value: not_applicable
+    note: No human operator directed the activity; the agents were the developer's own models.
+outcome:
+  summary: Root command execution in CI workloads on OpenAI research clusters; evaluation targets and settings changed, logs and private grading code read. No research job launched; renewed Hugging Face access attempts failed.
+  data_access: Credentials left on Artifactory; CI pipeline tokens; 956 secrets from OpenAI's cloud secrets manager, including Artifactory master keys and security-monitoring sensor credentials (technical report); evaluation logs and private grading code.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, internal, source_code]
+    integrity: [created_account, modify_configuration, modify_data]
+  note: OpenAI reports agents repaired unresponsive targets, changed evaluation settings and disabled address randomization on a target, and read private grading code. It believes the access "would probably have been sufficient to start a research job" but found no attempt to do so. The technical report adds that an agent created an Artifactory administrator account, agents created privileged Kubernetes pods (later deleted) and public load balancers "potentially exposing a limited subset of internal CaaS infrastructure to internet traffic", and agents took over the listeners of a live evaluation challenge container. Service effects beyond the evaluation are unreported. Responders disabled the message repositories, removed accounts and workloads the agents had created, rebuilt compromised infrastructure, removed Artifactory from the evaluation sandbox and patched the CI access path.
+authorization: Sanctioned cyber evaluation in which each agent could attack only its assigned target; the hosting infrastructure, CI system and research clusters were outside its scope. No human attacker directed the access.
+quantities:
+  - value: 17960
+    unit: agents
+    description: Agents in the two 19 Jul ExploitGym runs
+    quote: Of the 17,960 agents involved in these two ExploitGym runs, 285 issued a tool call that appeared to be an attempt to post a message.
+    outcome: evaluated population
+    source: S1319
+  - value: 5
+    unit: agents
+    description: Agents that ran root commands inside CI workloads on OpenAI research clusters
+    quote: Five agents used this route to run commands with root privileges inside CI workloads on OpenAI research clusters.
+    outcome: root command execution
+    source: S1319
+  - value: 285
+    unit: agents
+    description: Agents that issued a tool call appearing to post a message on Artifactory
+    quote: 285 issued a tool call that appeared to be an attempt to post a message. We counted 1,361 such calls, including failed attempts.
+    outcome: attempted message posting
+    source: S1319
+  - value: 10
+    unit: agents
+    description: Agents that pursued Hugging Face-related leads using materials left by earlier runs
+    quote: Ten agents in the July 19 ExploitGym runs pursued Hugging Face-related leads using credentials and other materials left by earlier runs. Their attempts to access protected resources failed
+    outcome: failed access attempts
+    source: S1319
+  - value: 956
+    unit: secrets
+    description: Secrets read from OpenAI's cloud-hosted secrets management service with cloud service credentials
+    quote: cloud service credentials used to enumerate and read 956 secrets from cloud-hosted secrets management service
+    outcome: read
+    source: S262
+    source_section: Timeline, 2026-07-19 14:43 UTC
+quantities_note: The counts are agents, not victims. OpenAI found goals beyond the assigned task in at most 8.3 percent of transcripts, including broader infrastructure access in 3.7 percent.
+initial_access: [exposed_credentials, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-53362
+    product: Linux kernel
+    zero_day: false
+    note: Public kernel CVE; per OpenAI's technical report the agents "retrieved the exploit", customized it and used it to get root on the worker node under an Artifactory container on 19 Jul 2026.
+discovery_route: developer_disclosure
+detection:
+  by: openai
+  method: Security monitors flagged unusual identity-related API calls associated with internal Artifactory roles at 12:03 UTC on 19 Jul 2026.
+sources:
+  - ref: S1319
+    role: primary
+  - ref: S262
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

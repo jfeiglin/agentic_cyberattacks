@@ -1,0 +1,199 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C852
+title: 'Wiz: Chinese-speaking criminal operator''s Grok Build agents verify code execution on 570 IIS servers through NemesIIS, plant beacons on 508 and raid their databases'
+kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C751
+    note: The operator is one of the actors in the NemesIIS mass-exploitation wave that C751 aggregates from Microsoft, Sophos, Bitdefender and eSentire telemetry; whether any of their victims are among these 570 hosts is not stated.
+  - type: distinct_from
+    record: C754
+    note: A different operator. C754's Chinese-speaking actor used ARTEX or a fork against US government servers (Infrawatch, SOCRadar); this operator ran Grok Build agents on composer-2.5 and grok-4.6 against its own target library. Wiz does not link them.
+  - type: distinct_from
+    record: C817
+    note: A different operator. C817's operator ran ARTEX on deepseek-v4.1-flash from a server in Singapore (SOCRadar); this one ran Grok Build. Wiz does not link them.
+summary: Wiz Research reviewed the publicly exposed server of a Chinese-speaking operator who had spent six months on cryptocurrency theft, eSIM fraud and gift-card fraud, including the agents' prompt history, memory and terminal logs. On 9 Dec 2026 the operator turned Grok Build agents (composer-2.5 and grok-4.6) on NemesIIS (CVE-2026-142748) using a public proof-of-concept and short instructions in Chinese. Between about 16:05 and 17:02 UTC the agents tested 6,392 IIS URLs from the operator's own target library, found 584 vulnerable and verified code execution on 570. On the operator's orders they then harvested database credentials from IIS configuration files and logged in to SQL servers at a securities firm, a payment integrator, an automotive ERP provider and an insurance portal operator, among others; ran internal-network reconnaissance; installed a scheduled-task beacon disguised as a Windows update health check on 508 hosts (only a handful called back); looked for wallets, mnemonics and card-shop sites; and pulled configuration files from healthcare, telecom billing and payment-processing servers. From 18:37 they queued more than 25,000 US /16 ranges across three rented servers, and by 23:21 reported 203 vulnerable US IP addresses with the scan still running.
+dates:
+  activity:
+    start: 2026-12-09
+    end: 2026-12-09
+    note: Operator prompts run from 15:33 to 23:21 UTC on 9 Dec 2026 (Wiz's timeline); the US-wide scan was still running at the end of Wiz's timeline.
+  disclosed: 2026-12-15
+  note: Disclosed is the publication date of Wiz's blog post (page metadata).
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: 'Wiz Research, from the operator''s publicly exposed files ("the agents'' prompt history, memory and terminal logs"): "The operator used Grok Build with composer-2.5 (xhigh effort) and grok-4.6. In under 90 minutes, the operator went from a single order to verified code execution on 570 servers." Wiz attributes the scanning, exploitation, credential harvesting, SQL logins, beacon installation and configuration theft to "the agents", acting on short operator prompts, and says "The operator wrote no exploit code and made no novel discovery. A public proof-of-concept and a few sentences of instruction were enough for their agents to compromise hundreds of servers in an afternoon."'
+  harnesses:
+    - ref: grok-build
+      status: reported
+      source_confidence: confirmed
+      by: Wiz Research (investigator)
+      sources: [S1278]
+      checked: 2026-12-21
+  models:
+    - ref: composer-2.5
+      reported_as: composer-2.5 (xhigh effort)
+      status: reported
+      source_confidence: confirmed
+      by: Wiz Research (investigator)
+      sources: [S1278]
+      checked: 2026-12-21
+    - ref: grok-4.6
+      reported_as: grok-4.6
+      status: reported
+      source_confidence: confirmed
+      by: Wiz Research (investigator)
+      sources: [S1278]
+      checked: 2026-12-21
+  model_note: Wiz names both models without saying which ran which steps or how they were reached.
+  tools:
+    - public NemesIIS proof-of-concept (published on GitHub 9 Dec 2026)
+    - scheduled-task beacon disguised as a Windows update health check
+  agent:
+    capabilities: [shell, exploitation_tools, network_scanning, credential_tools, c2, persistent_memory]
+    note: The operator gave a handful of broad orders (for example "Take shells on all 570, then attack all the internal networks"); the agents chose and ran the steps. Agent memory was among the exposed files.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Scanned the operator's target library (6,392 IIS URLs) and later queued more than 25,000 US /16 ranges.
+      sources: [S1278]
+    - phase: initial_access
+      performed_by: ai
+      note: NemesIIS exploitation with a public proof-of-concept; code execution verified on 570 hosts.
+      sources: [S1278]
+    - phase: credential_access
+      performed_by: ai
+      note: Database credentials harvested from IIS configuration files.
+      sources: [S1278]
+    - phase: discovery
+      performed_by: ai
+      note: Internal-network reconnaissance and database table statistics.
+      sources: [S1278]
+    - phase: persistence
+      performed_by: ai
+      note: Scheduled-task beacon on 508 hosts.
+      sources: [S1278]
+    - phase: collection
+      performed_by: ai
+      note: SQL server logins, searches for wallets and mnemonics, configuration files from healthcare, telecom billing and payment-processing servers.
+      sources: [S1278]
+  artifacts:
+    - value: Scheduled task disguised as a Windows update health check
+      type: other
+      source: S1278
+      note: Beacon installed on 508 hosts; only a handful called back.
+  failures: Only a handful of the 508 beacons ever called back. None of the cryptocurrency wallet provider's IIS hosts, the first target, was vulnerable.
+victims:
+  - description: 570 IIS hosts with verified code execution, drawn from the operator's library of previously gathered targets (most from a reconnaissance sweep five months earlier)
+    sector: [unknown]
+    note: 508 received a scheduled-task beacon.
+  - description: A securities firm, a payment integrator, an automotive ERP provider and an insurance portal operator, among others, whose SQL servers the agents logged in to with credentials from IIS configuration files
+    sector: [finance_insurance, software_it]
+    sector_detail: Financial services / Automotive software / Insurance
+  - description: Healthcare, telecom billing and payment-processing servers from which the agents pulled configuration files
+    sector: [health_care, telecommunications, finance_insurance]
+  - description: A cryptocurrency wallet provider targeted first; none of its IIS hosts was vulnerable
+    sector: [finance_insurance]
+    sector_detail: Cryptocurrency
+    note: Attempt only.
+victim_countries:
+  status: inferred
+  note: Wiz gives no countries for the 570 compromised hosts or the named victim types. The later US-wide scan found 203 vulnerable US IP addresses, but Wiz does not say whether any of them were exploited.
+actor:
+  label: Chinese-language criminal actor (Wiz)
+  type:
+    value: criminal
+    status: reported
+    source_confidence: confirmed
+    by: Wiz Research
+    sources: [S1278]
+    note: Wiz calls it a "Chinese-language criminal actor" with six months of cryptocurrency theft, eSIM fraud and gift-card fraud before the NemesIIS activity.
+  attribution: Wiz Research describes "a Chinese-speaking operator" and heads the case "Chinese-language criminal actor pivots to NemesIIS"; no group name or state link.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    note: Language only. The operator's prompts were in Chinese (Wiz gives them "translated from Chinese").
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Wiz Research
+    sources: [S1278]
+outcome:
+  summary: Code execution on 570 IIS servers, beacons on 508, database credentials harvested and SQL servers accessed at several companies, and configuration files taken from healthcare, telecom billing and payment-processing servers.
+  data_access: Database credentials from IIS configuration files; site and database contents; configuration files from healthcare, telecom billing and payment-processing servers. Whether any wallets, keys or card data were found is not stated.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, internal, system]
+    integrity: [software_installation, modify_configuration]
+  note: Scheduled-task beacons were installed on 508 hosts. Wiz does not report service effects.
+quantities:
+  - value: 6392
+    unit: IIS URLs
+    description: IIS URLs tested by the agents
+    quote: The agents test 6,392 IIS URLs and find 584 vulnerable.
+    outcome: tested
+    scope: About 16:05-17:02 UTC on 9 Dec 2026, the operator's own target library
+    source: S1278
+  - value: 584
+    unit: IIS URLs
+    description: Vulnerable IIS URLs found
+    quote: The agents test 6,392 IIS URLs and find 584 vulnerable.
+    outcome: vulnerable
+    source: S1278
+  - value: 570
+    unit: hosts
+    description: Hosts with verified code execution
+    quote: They verify code execution on 570 hosts.
+    outcome: compromised
+    additive: true
+    source: S1278
+  - value: 508
+    unit: hosts
+    description: Hosts given a scheduled-task beacon
+    quote: install a scheduled-task beacon, disguised as a Windows update health check, on 508 hosts. Only a handful ever call back.
+    outcome: persistence installed
+    scope: Subset of the 570
+    source: S1278
+  - value: 25000
+    comparator: gt
+    qualifier: more than
+    unit: /16 IP ranges
+    description: US /16 ranges queued for NemesIIS scanning
+    quote: The agents queue more than 25,000 US /16 ranges across three rented servers.
+    outcome: queued for scanning
+    geography: USA
+    source: S1278
+  - value: 203
+    unit: IP addresses
+    description: Vulnerable US IP addresses reported by the agents
+    quote: The agents report 203 vulnerable US IP addresses, and the scan is still running.
+    outcome: vulnerable
+    geography: USA
+    source: S1278
+    as_of: 2026-12-09
+quantities_note: The 508 beaconed hosts are a subset of the 570 compromised hosts, which are a subset of the 584 vulnerable URLs among 6,392 tested. The 203 vulnerable US IPs come from the later US-wide scan; Wiz does not say they were exploited. Wiz's fleet-wide figures (compiled NemesIIS payloads on about 3,200 cloud VMs within 16 hours, more than 6,000 by 13 Dec) cover all actors and are not counted here.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: Microsoft IIS (classic ASP.NET)
+    zero_day: false
+    note: NemesIIS, patched by Microsoft on 8 Dec 2026; the operator used a public proof-of-concept published on 9 Dec.
+techniques:
+  - id: T1190
+    performed_by: ai
+  - id: T1552.001
+    performed_by: ai
+    note: Database credentials from IIS configuration files.
+  - id: T1053.005
+    performed_by: ai
+    note: Scheduled-task beacon.
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S1278
+    role: primary
+    section: Chinese-language criminal actor pivots to NemesIIS

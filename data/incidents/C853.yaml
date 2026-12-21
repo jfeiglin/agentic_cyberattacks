@@ -1,0 +1,92 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C853
+title: 'Hive Pro: "AI-assisted" actor exploits CVE-2026-123903 to take over a Japanese organization''s vCenter SSO directory and steal its SAML signing key'
+kind: incident
+summary: On 29 Nov 2026, five days after Broadcom disclosed CVE-2026-123903 (VMSA-2026-0011), an actor Hive Pro calls "unattributed, AI-assisted" cloned a public proof-of-concept onto a rented VPS, ran it 46 seconds later and exploited an unpatched, internet-facing vCenter Server 8.0.0 appliance in Japan. It wrote its own helper with the PoC's safety checks and rollback removed, created a "Service Monitor" (svcmon) account in the SSO Administrators group, dumped more than 1,500 directory entries within 69 seconds, and extracted the STS SAML signing private key, the Kerberos master key and SRP verifiers for 28 accounts. Offline cracking, attempts to reach the vSphere Client, REST API and VAMI, and SSH password guessing all failed; no Golden SAML forgery was seen.
+dates:
+  activity:
+    start: 2026-11-29
+    end: 2026-11-29
+    note: Hive Pro gives 29 Nov 2026 as first seen and the day of exploitation. The offline cracking and later access attempts are not dated.
+  disclosed: 2026-12-10
+  note: Disclosed is the date of Hive Pro's advisory (TA2026374). CISA added the CVE to its Known Exploited Vulnerabilities catalog on 15 Dec 2026.
+ai:
+  role: ai_use_stated_unspecified
+  evidence: Hive Pro's advisory (titled "AI-Driven Actor Hijacks vCenter SSO") calls the actor "an unattributed, AI-assisted threat actor" but does not say what shows AI use or which steps AI carried out. The only details it gives are the speed (PoC fired 46 seconds after cloning, directory dumped within 69 seconds) and that the actor wrote its own helper reusing the exploit primitive with every safety check and automatic rollback stripped out. The Register's retelling says "the AI agent wrote its own helper"; Hive Pro's text says only that "it" wrote it. No model, framework or agent artifact is cited. The victim has not commented.
+  harness_note: No harness or framework is named.
+  model_note: No model is named.
+  tools:
+    - public CVE-2026-123903 proof-of-concept from GitHub, rewritten into a helper without safety checks
+    - offline SRP verifier cracking with common wordlists
+victims:
+  - description: Unnamed organization in Japan running an unpatched, internet-facing VMware vCenter Server 8.0.0 (build 20920323) appliance
+    sector: [unknown]
+    note: Hive Pro names no organization or sector. It says the appliance's clock and back-end services were already broken, which defeated the actor's attempts to use the vSphere Client, REST API and VAMI.
+victim_countries:
+  value: [JPN]
+  status: reported
+  source_confidence: confirmed
+  by: Hive Pro
+  sources: [S1279]
+  note: Hive Pro lists Japan as the targeted country; its attack details say "the Asia-Pacific region". The Register and SecurityWeek also say Japan.
+actor:
+  label: Unattributed, AI-assisted threat actor
+  type:
+    note: Hive Pro says the actor is unattributed. The Register calls it "an unknown, AI-assisted criminal" without giving a basis.
+  attribution: Hive Pro calls the actor "unattributed".
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources. The actor worked from a rented VPS (23.95.245[.]183, Hive Pro's only IOC); its hosting country is not given.
+outcome:
+  summary: Persistent rogue SSO administrator created; the full SSO directory, the SAML token-signing key, the Kerberos master key and 28 accounts' SRP verifiers taken. Cracking, shell access and Golden SAML forgery were not achieved.
+  data_access: More than 1,500 SSO directory entries (users, groups, service principals, ACLs, certificates, identity provider and relying party settings, product licence keys); the STS SAML signing private key, saved as a PEM file; the Kerberos master key; SRP password verifiers of 28 human, service and machine accounts.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, system, internal]
+    integrity: [created_account, modify_privileges]
+  note: The rogue account was added to the built-in Administrators group and logged in with its own password, so access no longer depends on the flaw. Hive Pro says a Golden SAML plan was drafted and scripts for shell access and repointing the identity provider were prepared, but no forgery was seen and no passwords were recovered. Availability effects are not reported; the broken clock and services predated the intrusion.
+quantities:
+  - value: 1500
+    comparator: gt
+    qualifier: more than
+    unit: directory entries
+    description: SSO directory entries dumped over the hijacked LDAP session
+    quote: Within 69 seconds of first exploitation, the actor dumped the entire SSO directory over the same LDAP session, pulling more than 1,500 entries.
+    outcome: exfiltrated
+    source: S1279
+  - value: 28
+    unit: accounts
+    description: Accounts whose SRP password verifiers were harvested
+    quote: The actor also harvested the SRP password verifiers of 28 accounts, including human administrators, service principals and machine accounts.
+    outcome: verifiers stolen; offline cracking failed
+    source: S1279
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-123903
+    product: VMware vCenter Server (VMware Directory Service, vmdir)
+    zero_day: false
+    note: CVSS 9.8 authentication bypass disclosed in VMSA-2026-0011 on 24 Nov 2026; exploited five days later with a public PoC.
+techniques:
+  - id: T1190
+    note: SASL SRP bind claiming the SSO administrator identity with a null proof; the identity is not cleared after the failed bind.
+  - id: T1136.002
+    note: '"Service Monitor" (svcmon) directory account created.'
+  - id: T1098.007
+    note: svcmon added to the built-in Administrators group.
+  - id: T1552.004
+    note: STS SAML signing private key extracted.
+  - id: T1110.002
+    note: Offline cracking of SRP verifiers; no passwords recovered.
+discovery_route: other
+detection:
+  method: Not stated. Hive Pro describes the actor's own steps (cloning the PoC on a VPS, writing the helper, drafting a Golden SAML plan), but does not say how it observed them.
+sources:
+  - ref: S1279
+    role: primary
+  - ref: S1280
+  - ref: S1281
+provenance:
+  added: 2026-12-21
+  verification: source_checked
+  note: Read Hive Pro's advisory, The Register and SecurityWeek on 21 Dec 2026. The AI link rests on Hive Pro's characterization alone.

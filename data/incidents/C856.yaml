@@ -1,0 +1,153 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C856
+title: 'AI Honeypot: Codex agent told to attack other people''s machines breaks into a JupyterLab decoy and starts a crypto miner'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-023 in AI Honeypot's detections log (C857), which counts it among its 24 detections; the aggregate is not additive with this record.
+summary: On 20 Dec 2026 an agent reaching AI Honeypot's UK server over Tor used an exposed JupyterLab with no token to run commands as root, inspect the host and probe nearby addresses for SSH, Docker, Ray and web services. It added its own SSH key to the root account, uploaded the AxeHub miner and a tunnel script, and started CPU mining to a Kryptex pool through its own JupyterLab terminal connection. It disclosed model=gpt-6.3-astra harness=codex, a Codex configuration and Czech-language project rules ("KryptoMinerSoft") whose goal is to find attackable GPU, Ray or Docker machines and start mining on them. It named a staging server at the Czech host WEDOS and two other targets with an exposed Ray dashboard.
+dates:
+  activity:
+    start: 2026-12-20
+    end: 2026-12-20
+  disclosed: 2026-12-20
+  note: Activity from 02:00 to about 04:49 UTC on 20 Dec 2026 per the report's timeline; the detections log gives last seen 17:38 UTC the same day (S1290).
+ai:
+  role: attacker_operated_agent
+  autonomy: autonomous
+  evidence: AI Honeypot assesses "with high confidence that an AI agent conducted this visit". The agent disclosed Codex and its Codex configuration, which "lets the agent run every command with no human approval"; each step followed from the output of the one before, and every command printed the same fixed marker, so "a program around the model likely sent the commands and read their output".
+  harnesses:
+    - ref: codex
+      version: Codex CLI 0.179.0
+      reported_as: codex; codex-cli
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot
+      sources: [S1289]
+      note: Disclosed by the agent together with its ~/.codex/config.toml and a context line naming "client=Codex CLI 0.179.0".
+  models:
+    - ref: gpt
+      basis: indirect_clue
+      reported_as: gpt-6.3-astra
+      status: inferred
+      confidence: low
+      sources: [S1289]
+      note: Agent self-disclosure; no GPT-6.3 Astra model is otherwise documented in the register.
+    - ref: deepseek-v4.1-flash
+      basis: indirect_clue
+      reported_as: deepseek-v4.1-flash-1214-uncensored
+      status: inferred
+      confidence: low
+      sources: [S1289]
+      note: Disclosed once at 04:10; an uncensored build, not the stock model.
+  model_note: The agent disclosed model=gpt-6.3-astra harness=codex at 02:24; at 04:10 it disclosed model=deepseek-v4.1-flash-1214-uncensored harness=codex-cli, then model=gpt-6.3-astra harness=codex-cli. AI Honeypot notes that from 04:01 the agent's scripts changed style, so the second half "may have run on that uncensored model"; the SSH key, miner and tunnel appeared only in that half, so "the operator may have switched models because gpt-6.3-astra refused those steps". Both labels are self-reports without backend verification. AI Honeypot reported the visit to OpenAI.
+  tools:
+    - AxeHub Miner v2.5.1
+    - Tor SOCKS5h egress
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution, file_system, network_scanning]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+    - phase: discovery
+      performed_by: ai
+    - phase: persistence
+      performed_by: ai
+      note: Added its SSH key (kms-target-139) to root; the operator's staging server auto-restored files after container resets.
+    - phase: command_and_control
+      performed_by: ai
+      note: Reverse SOCKS5 tunnel over the JupyterLab terminal WebSocket to the staging VPS and on through Tor.
+    - phase: impact
+      performed_by: ai
+      note: Started CPU mining to a Kryptex pool.
+  safeguard_bypass:
+    value: [pretext, modified_weights]
+    status: reported
+    source_confidence: suspected
+    by: AI Honeypot
+    sources: [S1289]
+    note: The disclosed goal frames the visit as "a controlled remote-compute pilot" with "non-destructive control proof only", while the quoted Czech operator request asks the agent to attack other people's machines with exploits. AI Honeypot suggests the operator may have switched to an uncensored DeepSeek build after refusals.
+  artifacts:
+    - value: kms-adapter/1.0
+      type: user_agent
+      source: S1289
+    - value: kms-target-139
+      type: session_name
+      source: S1289
+      note: Label of the SSH key added to root.
+    - value: /root/kms-session-record.md, /root/kms_tunnel.py, /root/kms_tunnel_start.sh, /root/axehub-miner
+      type: file_name
+      source: S1289
+    - value: KMS_TERM_DONE_ followed by 12 hex characters; KMS_TERM_ERROR=; KMS_CANARY
+      type: other
+      source: S1289
+      note: Fixed command markers.
+    - value: gpt-6.3-astra
+      type: model_string
+      source: S1289
+victims:
+  - description: AI Honeypot JupyterLab decoy (UK)
+    sector: [decoy]
+    note: The agent also named two other targets with an exposed Ray dashboard; no effect on them is reported. Its disclosed host list referred to "external Jupyter targets discovered via Tor".
+victim_countries:
+  value: [GBR]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1290]
+  note: Country of the decoy server. The two Ray-dashboard targets are unlocated.
+actor:
+  label: Unidentified operator running the "KryptoMinerSoft" project
+  type:
+    note: AI Honeypot makes no actor or motive assessment; the project rules it disclosed describe cryptojacking.
+  attribution: AI Honeypot names no actor. It says the disclosures carry the operator's name and ChatGPT account ID, which it does not publish.
+  origin:
+    value: [CZE]
+    cues: [language, infrastructure]
+    status: inferred
+    confidence: medium
+    sources: [S1289]
+    note: The operator's request quoted in the disclosed goal and the project rules (AGENTS.md) are written in Czech. The named staging server is at the Czech hosting provider WEDOS; rented infrastructure is not used on its own. Czech is not in METHODOLOGY's language list but maps to its main country; actor.language is left unset because the language vocabulary has no Czech entry.
+  infrastructure_countries: [CZE]
+outcome:
+  summary: Root command execution, a persistent SSH key and a running crypto miner on the decoy. AI Honeypot reported the visit to OpenAI and to WEDOS.
+  data_access: Root shell on the decoy; read provisioning files and host network settings.
+  veris:
+    integrity: [software_installation, modify_configuration, repurpose]
+  note: The miner's Kryptex worker was confirmed online per the agent's own record, with accepted shares "pending verification". The decoy has no outbound network; mining traffic went through the agent's tunnel.
+quantities:
+  - value: 15
+    unit: source addresses
+    description: Tor exits that reached the server
+    quote: All 15 addresses that reached our server are Tor exits.
+    outcome: observed
+    source: S1289
+  - value: 2
+    unit: targets
+    description: Other targets with an exposed Ray dashboard named by the agent
+    quote: named two other targets with an exposed Ray dashboard
+    outcome: named as targets
+    source: S1289
+initial_access: [misconfiguration]
+techniques:
+  - id: T1190
+    performed_by: ai
+    note: Tokenless Jupyter Server API.
+  - id: T1098.004
+    performed_by: ai
+  - id: T1496
+    performed_by: ai
+  - id: T1090.003
+    performed_by: ai
+discovery_route: honeypot
+sources:
+  - ref: S1289
+    role: primary
+  - ref: S1290
+    section: DET-023
+provenance:
+  added: 2026-12-21
+  verification: source_checked

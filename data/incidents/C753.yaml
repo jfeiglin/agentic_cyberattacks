@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C753
+title: 'eSentire: ARTEX panel exploits NemesIIS at two of 15 targeted customers and plants a FleetAgent V8 backdoor'
+kind: cohort
+parent: C751
+summary: eSentire's Threat Response Unit saw an ARTEX panel at 179.43.140[.]215, serving a self-signed TLS certificate with the common name "artex-panel", attempt to exploit NemesIIS (CVE-2026-142748) on 27 servers at 15 customers in about four hours early on 10 Dec 2026. At two customers it exploited the flaw and dropped the same backdoor kit. In the intrusion eSentire details, the IIS worker ran the exploit check about two minutes after the panel connected, then a hidden encoded PowerShell stager that downloaded the kit; a Go-based RAT (FleetAgent V8) was side-loaded through a malicious WINMM.dll beside a genuine zoom.exe and set to run every five minutes as a scheduled task. eSentire separately describes a suspected agentic intrusion on another customer's server the same day, in which 211 distinct commands over 21 minutes planted a backdated web shell, decrypted connection strings and queried the application's database in eight rounds.
+dates:
+  activity:
+    start: 2026-12-10
+    end: 2026-12-10
+    note: The ARTEX panel's attempts ran for about four hours early on 10 Dec 2026 (the detailed intrusion from 04:07 UTC); the suspected agentic session ran from 13:22 to 13:43 UTC the same day.
+  disclosed: 2026-12-10
+ai:
+  role: attacker_operated_agent
+  evidence: eSentire identifies the source as an ARTEX panel from its TLS certificate (common name "artex-panel", issued 2 Dec 2026) and the "ARTEX-P5" status markers in the stager output. For the 211-command session it found "no obvious AOF self-labels" and says the pace and adaptation suggest "an AOF or human attacker using an LLM to guide them".
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: eSentire Threat Response Unit
+      sources: [S1139]
+      note: Applies to the panel's two intrusions. The 211-command session is a suspected agentic framework or LLM-guided human, not attributed to ARTEX.
+      checked: 2026-12-21
+  model_note: eSentire names no model.
+  tools:
+    - FleetAgent V8 (fleetagentv8) Go RAT
+    - token-impersonation tool
+    - F-WebShell ASPX web shell
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The ARTEX panel sent the exploit.
+      sources: [S1139]
+    - phase: execution
+      performed_by: ai
+      sources: [S1139]
+    - phase: persistence
+      performed_by: unknown
+      note: The WinWatchdog scheduled task came from the stager the panel delivered; eSentire does not say whether the agent or a fixed script created it.
+      sources: [S1139]
+    - phase: command_and_control
+      performed_by: unknown
+      sources: [S1139]
+  artifacts:
+    - value: TLS certificate common name artex-panel
+      type: other
+      source: S1139
+      note: Self-signed, issued 2 Dec 2026, served by the panel at 179.43.140[.]215.
+    - value: ARTEX-P5
+      type: other
+      source: S1139
+      note: Status marker in the stager output.
+victims:
+  - description: Two eSentire customers whose IIS servers the ARTEX panel exploited; 13 other customers targeted without success
+    sector: [unknown]
+victim_countries:
+  note: eSentire does not say where the customers are; the 211-command session was on a system with a non-English language setting.
+actor:
+  label: Unidentified operator of an ARTEX panel
+  type:
+    note: eSentire names no actor.
+  attribution: eSentire names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited source; panel and C2 hosting is not read as origin.
+outcome:
+  summary: Two servers compromised and backdoored with FleetAgent V8 and scheduled-task persistence.
+  data_access: Not reported for the two ARTEX intrusions. In the separate suspected agentic session, decrypted application connection strings, database samples and user accounts and truncated client secrets from a copied identity-provider database.
+  veris:
+    confidentiality:
+      value: 'no'
+    integrity: [software_installation, modify_configuration]
+  note: The confidentiality value covers the two ARTEX intrusions, for which eSentire reports no data access. The 211-command session, which eSentire does not attribute to ARTEX, read database rows and copied an identity database. Service effects are unreported.
+quantities:
+  - value: 27
+    unit: servers
+    description: servers the ARTEX panel attempted to exploit
+    quote: attempt to exploit 27 servers at 15 customers in about four hours early on December 10
+    outcome: attempted
+    scope: eSentire customers, early 10 Dec 2026
+    source: S1139
+    source_date: 2026-12-10
+  - value: 15
+    unit: customers
+    description: customers the ARTEX panel targeted
+    quote: attempt to exploit 27 servers at 15 customers in about four hours early on December 10
+    outcome: targeted
+    source: S1139
+    source_date: 2026-12-10
+  - value: 2
+    unit: customers
+    description: customers where the panel exploited NemesIIS and dropped the backdoor kit
+    quote: At two customers, the ARTEX panel exploited NemesIIS and dropped the same backdoor kit.
+    outcome: compromised
+    additive: true
+    source: S1139
+    source_date: 2026-12-10
+  - value: 211
+    unit: commands
+    description: distinct commands in the suspected agentic session
+    quote: It issued 211 distinct commands.
+    outcome: executed over 21 minutes
+    scope: Separate suspected agentic intrusion, not attributed to ARTEX
+    source: S1139
+    source_date: 2026-12-10
+quantities_note: The two compromised customers are the ARTEX cases; the 211-command session is a third customer, recorded here as context because eSentire attributes it only to a suspected AOF or LLM-guided human.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: ASP.NET on .NET Framework (IIS), "NemesIIS"
+discovery_route: incident_response
+sources:
+  - ref: S1139
+    role: primary
+    section: Scanning from Known AOF Infrastructure; Suspected AOF NemesIIS Intrusion

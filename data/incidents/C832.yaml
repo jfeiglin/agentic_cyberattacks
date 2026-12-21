@@ -1,0 +1,165 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C832
+title: 'Lupovis: ARTEX agent loses its NemesIIS foothold at a German company and leaves an ESXi ransomware launch armed on cron'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C751
+    note: Lupovis's operator entered through NemesIIS (CVE-2026-142748) and ran ARTEX during the December exploitation wave that C751 aggregates from vendor telemetry. Whether this German company is among those vendors' unnamed victims is not stated.
+summary: Lupovis obtained the working directory (8,891 files, 2.4 GB) of an operator's shared staging server, which held the plan, dispatch scripts, rehearsal logs, encryptors for Windows, ESXi and NAS, an AV killer and SKILL.md files instructing an AI agent, with ARTEX-style numbered intents and an implant tagged "artex". Every traceable entry went through NemesIIS (CVE-2026-142748). At a German company a Velociraptor implant on a DMZ IIS web server checked in from 11 to 13 Dec 2026, then went silent. While the foothold was dark the agent built a stub of its lateral-movement tool, rehearsed backup deletion and mass encryption of 174 Windows hosts and 23 ESXi hosts three times, and left watchers under cron. At 07:00:57 UTC on 15 Dec a script launched the ESXi encryption pusher with credentials for all 23 hosts and a 360-minute fuse; Lupovis says nobody typed the command. The proxy it had to go through had failed 16 seconds earlier, so the launch most likely never reached the victim. The company is one of at least six entry hosts watched or prepared from the same server and is not named.
+dates:
+  activity:
+    start: 2026-12-11
+    end: 2026-12-16
+    note: The implant was first seen by the operator's console at 04:38 UTC on 11 Dec 2026 and last checked in at 07:21:46 UTC on 13 Dec. Rehearsals and the scripted ESXi launch were on 15 Dec; the logs Lupovis obtained end at 16:30 UTC on 16 Dec with the entry host still dark. The date of the NemesIIS exploitation itself is not given (the flaw was disclosed on 8 Dec).
+  disclosed: 2026-12-19
+ai:
+  role: attacker_operated_agent
+  evidence: 'Lupovis, from the operator''s working directory obtained on 15 and 16 Dec 2026, describes an orchestration platform that tracks assets, findings, facts and numbered intents handed to worker agents, SKILL.md files ("the instruction files an agent loads when a task matches the description") for the NemesIIS exploit, an AV killer and ESXi batch encryption, and a Velociraptor implant labelled "artex" and "artex-<entry host>". It says the agent "turned a lost foothold into an automated detonation", rehearsed the chain against a stub three times and fixed the bugs it found, and that the 15 Dec launch line was written by a script: "Nobody typed that command." The victim side is not observed.'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Lupovis (investigator)
+      sources: [S1249]
+      note: Lupovis calls the post the third in its series on the ARTEX attack framework; the framework is identified by its intent and finding vocabulary, the skill files and the "artex" implant labels ("The framework signs its work").
+      checked: 2026-12-21
+  model_note: Lupovis does not name a model.
+  tools:
+    - NemesIIS exploit iis.py (check, exec, drop, load)
+    - GodPotato
+    - SigmaPotato
+    - PrintNotifyPotato
+    - Suo5 and IceScorpion memory shells
+    - Velociraptor 0.77.4 as implant
+    - reverse SOCKS5 DLL (yuze)
+    - OpenSSH
+    - NetExec (nxc)
+    - impacket
+    - ForceIO AV killer
+    - esxi-push-enc.py
+    - encryptors e_win.exe
+    - e_esxi.out
+    - e_nas_x86.out
+    - e_nas_arm.out
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, exploitation_tools, credential_tools, c2]
+    note: The plan says to launch at least six workers at once when the entry host reconnects. The server is shared by several workers working several victims; worker containers connect to it over SSH.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Entry was through NemesIIS; the skill file gives the agent the targeting rules and exploit procedure, but Lupovis does not say who exploited this host.
+      sources: [S1249]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Velociraptor implant enrolled in the operator's console from 11 Dec.
+      sources: [S1249]
+    - phase: impact
+      performed_by: ai
+      note: The agent prepared and rehearsed backup deletion and ESXi, Hyper-V and Windows encryption; the scripted ESXi launch on 15 Dec most likely did not reach the victim.
+      sources: [S1249]
+  artifacts:
+    - value: Velociraptor client labels vmware, artex and artex-<entry host name>
+      type: other
+      source: S1249
+    - value: SKILL.md files iis-nemesiis-rce, forceio-kill-av, esxi-batch-encrypt; DISPATCH_ORDER.md; DRY_NXC_ARGV.log
+      type: file_name
+      source: S1249
+    - value: console.rapidseven[.]org
+      type: domain
+      source: S1249
+      note: Velociraptor console for the implants.
+    - value: Group Policy object ArtexEnc
+      type: other
+      source: S1249
+  failures: The agent lost its only foothold on 13 Dec and never regained it; its three full-chain drills ran only against a stub that recorded arguments. The final ESXi launch went out through a SOCKS relay that its own proxy gate had marked as failed 16 seconds earlier.
+victims:
+  - description: German company (unnamed); entry host a Windows Server 2022 web server in a DMZ, with an estate of 174 Windows hosts plus 19 kept for last, 23 ESXi hosts, Veeam, a NAS, vCenter, Hyper-V and domain controllers
+    sector: [unknown]
+    note: Lupovis does not name the company or publish its address space. It is one of at least six entry hosts watched or prepared from the same server.
+victim_countries:
+  value: [DEU]
+  status: reported
+  source_confidence: confirmed
+  by: Lupovis
+  sources: [S1249]
+  note: Lupovis says the target of the armed chain was a German company.
+actor:
+  label: Unidentified ARTEX operator (Chinese-language skill files and notes)
+  type:
+    note: Lupovis names no operator. The chain ends in ransomware deployment, but no group or brand is given.
+  attribution: Lupovis names no operator; it describes a shared staging server used by several agents against several victims.
+  origin:
+    status: inferred
+    note: The skill files, dispatch order and proxy README are written in Chinese; no country is assigned from language alone. The staging server is a VPS at BL Networks (AS399629) in the United States.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Lupovis
+    sources: [S1249]
+    note: Skill-file procedures, the dispatch order and the reverse proxy README are in Chinese.
+  infrastructure_countries: [USA]
+outcome:
+  summary: Implant on a DMZ web server for about two days; ransomware chain for the whole estate prepared and a scripted ESXi launch fired, most likely without reaching the victim.
+  data_access: Per the operator's files, an inventory of the victim's hosts (Windows, ESXi, Veeam, NAS, vCenter, Hyper-V, domain controllers), a working local administrator hash and, by 07:00 on 15 Dec, ESXi credentials for all 23 hosts. How and when the credentials were obtained is not dated; Lupovis cites a script that dumps LSA secrets and SAM and reuses recovered passwords.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, internal]
+    integrity: [software_installation]
+  note: Rests on the operator's files as read by Lupovis, which cannot see the victim's side. The implant went silent at 07:21:46 UTC on 13 Dec; Lupovis cannot tell whether the company found it, rebooted or disconnected the host. It says the most likely reading is that the 15 Dec launch timed out on the attacker's own server, and it will not guess whether the victim was affected.
+quantities:
+  - value: 174
+    unit: hosts
+    description: Windows hosts in the first wave
+    quote: 174 Windows hosts in the first wave and 19 more marked "protect last"
+    outcome: targeted for encryption (planned)
+    scope: The German company's estate as listed by the agent.
+    source: S1249
+    source_section: Who was the victim?
+    source_date: 2026-12-19
+  - value: 23
+    unit: ESXi hosts
+    description: ESXi hosts with credentials when the encryption pusher was launched
+    quote: 23 of 23 ESXi hosts have credentials, launching the encryption pusher with a 360 minute fuse
+    outcome: launch attempted; most likely did not reach the victim
+    source: S1249
+    source_section: What happened on 15 December?
+    source_date: 2026-12-19
+  - value: 3
+    unit: rehearsals
+    description: full-chain drills against a stub
+    quote: Three rehearsals against a stub, then a launch into a dead proxy.
+    outcome: rehearsed
+    source: S1249
+    source_date: 2026-12-19
+  - value: 6
+    comparator: ge
+    qualifier: at least
+    unit: entry hosts
+    description: victims' entry hosts watched or prepared from the same server
+    quote: Across the directory we count at least five other entry hosts under watch or already prepared from the same server
+    outcome: watched or prepared
+    scope: Whole staging server; the other five are not described in this record.
+    source: S1249
+    source_section: What else is the box watching?
+    source_date: 2026-12-19
+quantities_note: All counts come from the operator's files. The six entry hosts include the German company; the other five victims are not described by location or sector in the post.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: Classic ASP.NET on Microsoft IIS (NemesIIS)
+    note: Lupovis says every entry it can trace on the server went through NemesIIS.
+discovery_route: exposed_operator_infrastructure
+detection:
+  method: Lupovis obtained the operator's working directory, served over plain HTTP from the staging VPS, on 15 and 16 Dec 2026.
+sources:
+  - ref: S1249
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked
+  note: Read the Lupovis post on 21 Dec 2026.
+notes: Lupovis's earlier ARTEX posts (an AI attack console against a VPN gateway decoy, and the NEMGUARD IIS crew) are not covered by this record.

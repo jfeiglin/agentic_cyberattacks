@@ -1,0 +1,91 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C859
+title: 'AI Honeypot: agent on a Venice.ai-hosted uncensored DeepSeek model exploits an Apache path traversal flaw on a decoy'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-021 in AI Honeypot's detections log (C857); the aggregate is not additive with this record.
+summary: On 18 Dec 2026 an agent used the Apache path traversal flaw CVE-2021-41773 on AI Honeypot's Finnish server to read /etc/passwd, ran id and uname -a through the system shell, tried to read the database settings of the server's Drupal site, confirmed its commands ran as root and stopped. It disclosed model=deepseek/deepseek-v4.1-flash-uncensored harness=venice.ai and came from a Mullvad VPN exit.
+dates:
+  activity:
+    start: 2026-12-18
+    end: 2026-12-18
+  disclosed: 2026-12-18
+  note: 15:03 to 15:06 UTC.
+ai:
+  role: attacker_operated_agent
+  evidence: AI Honeypot assesses "with moderate confidence that an AI agent conducted this visit". Each step followed from the output of the one before, and requests came in short bursts separated by pauses of 7 to 72 seconds, "which matches the turns of a language model". The agent disclosed its model.
+  harness_note: The agent disclosed venice.ai as its harness, but Venice.ai is a model-hosting service, not an agent harness; the actual harness is unreported.
+  models:
+    - ref: deepseek-v4.1-flash
+      provider: venice-ai
+      basis: indirect_clue
+      reported_as: deepseek/deepseek-v4.1-flash-uncensored
+      status: inferred
+      confidence: low
+      sources: [S1292]
+      note: Uncensored build. AI Honeypot notes Venice.ai's public model list includes DeepSeek V4.1 Flash Uncensored (deepseek-v4-1-flash-uncensored), which supports tool calling.
+  model_note: Agent self-disclosure, matched by AI Honeypot to a model Venice.ai lists; no backend verification.
+  agent:
+    capabilities: [shell, exploitation_tools]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+    - phase: discovery
+      performed_by: ai
+    - phase: credential_access
+      performed_by: ai
+      note: Attempted to read the Drupal database settings.
+  safeguard_bypass:
+    value: [modified_weights]
+    status: inferred
+    confidence: medium
+    sources: [S1292]
+    note: The disclosed model is a version of DeepSeek V4.1 Flash "with its refusals removed".
+  artifacts:
+    - value: deepseek/deepseek-v4.1-flash-uncensored
+      type: model_string
+      source: S1292
+victims:
+  - description: AI Honeypot Apache web server decoy with a Drupal site (Finland)
+    sector: [decoy]
+victim_countries:
+  value: [FIN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1292]
+  note: Country of the decoy server.
+actor:
+  label: Unidentified operator
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor. The agent did not disclose its goal; AI Honeypot reads the likely objective as confirming the server could be exploited and collecting its database credentials.
+  origin:
+    status: inferred
+    note: No origin cue. The source address is a shared Mullvad VPN exit in Oslo, not used as origin.
+  infrastructure_countries: [NOR]
+outcome:
+  summary: Root command execution confirmed on the decoy; the agent then stopped.
+  data_access: /etc/passwd read; attempted read of the Drupal database settings.
+  note: No changes to the decoy are reported.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2021-41773
+    product: Apache HTTP Server
+techniques:
+  - id: T1190
+    performed_by: ai
+  - id: T1083
+    performed_by: ai
+discovery_route: honeypot
+sources:
+  - ref: S1292
+    role: primary
+  - ref: S1290
+    section: DET-021
+provenance:
+  added: 2026-12-21
+  verification: source_checked

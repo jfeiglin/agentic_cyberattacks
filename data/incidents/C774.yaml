@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C774
+title: 'Huntress: likely ARTEX agent uses SQL Server to run SYSTEM shells that hunt for credentials'
+kind: incident
+parent: C772
+summary: On 27 Nov 2026 the Microsoft SQL Server process (sqlservr.exe) on a host spawned cmd.exe processes running as NT AUTHORITY\SYSTEM, which carried out reconnaissance and searched the server for credentials. Child processes included encoded PowerShell commands, many of which only printed test strings such as OKQUOTED and OKENC, and SQL Server Agent jobs named like zz201_136494 failed during the incident window. Huntress assessed the activity as related to ARTEX.
+dates:
+  activity:
+    start: 2026-11-27
+    end: 2026-11-27
+  disclosed: 2026-12-07
+ai:
+  role: attacker_operated_agent
+  evidence: Huntress "assessed was related to ARTEX activity", citing repeated console-echo test commands (plain and encoded PowerShell printing OKQUOTED, OKENC and long runs of A) and failed SQL Server Agent jobs with zz-prefixed names, a trait Strand Intelligence earlier reported for ARTEX.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: Huntress
+      sources: [S1156]
+  model_note: Huntress names no model.
+  artifacts:
+    - value: zz201_136494
+      type: session_name
+      source: S1156
+      note: Naming pattern of failed SQL Server Agent jobs (Event ID 208).
+    - value: powershell -NoProfile -Command Write-Output OKQUOTED
+      type: other
+      source: S1156
+victims:
+  - description: An organization running Microsoft SQL Server
+    sector: [unknown]
+    note: Huntress does not name the organization or its sector.
+victim_countries:
+  note: Huntress gives no country.
+actor:
+  label: Unidentified ARTEX operator
+  type:
+    note: Huntress names no actor.
+  attribution: Huntress names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited source.
+outcome:
+  summary: SYSTEM-level command execution through SQL Server; reconnaissance and credential searching.
+  veris:
+    integrity: [alter_behavior]
+  note: Huntress does not say whether credentials were found or taken.
+initial_access: [other]
+discovery_route: incident_response
+detection:
+  method: Huntress SOC review of EDR telemetry, PowerShell Event ID 600 and SQLSERVERAGENT Event ID 208 messages.
+sources:
+  - ref: S1156
+    role: primary
+    section: The fast, the furious… and the loud
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked
+notes: Huntress does not say how SQL Server was reached; initial access is coded other.

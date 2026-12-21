@@ -1,0 +1,121 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C893
+title: 'CodeWall: autonomous agent picks McKinsey as a target and reaches the Lilli AI platform''s production database through an unauthenticated SQL injection'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C654
+    note: Same operator (CodeWall) and agent, same day (28 Feb 2026), different victim (Jack & Jill).
+  - type: distinct_from
+    record: C894
+    note: Same operator's series on the three large consulting firms; BCG X Portal, March 2026.
+  - type: distinct_from
+    record: C895
+    note: Same operator's series on the three large consulting firms; Bain Pyxis, March 2026.
+summary: On 28 Feb 2026 CodeWall's autonomous offensive agent, which CodeWall says suggested McKinsey as a target itself citing the firm's public responsible-disclosure policy and recent Lilli updates, attacked McKinsey's internal AI platform Lilli with no credentials and "no human-in-the-loop". It found public API documentation listing over 200 endpoints, 22 of them unauthenticated; one wrote search queries to the database with JSON keys concatenated into SQL. After fifteen blind iterations it was pulling live production data, and it chained the injection with an IDOR to read employees' search histories. CodeWall says the agent had full read and write access to the production database within 2 hours, exposing 46.5 million plaintext chat messages, 728,000 files, 57,000 user accounts, 95 system-prompt and model configurations and 3.68 million RAG chunks. McKinsey patched the unauthenticated endpoints on 2 Mar.
+dates:
+  activity:
+    start: 2026-02-28
+    end: 2026-02-28
+  disclosed: 2026-03-09
+  note: CodeWall's timeline puts the attack and full chain confirmation on 28 Feb 2026, the disclosure email to McKinsey on 1 Mar, McKinsey's acknowledgement and patching on 2 Mar, and public disclosure on 9 Mar.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: CodeWall's post says it pointed its "autonomous offensive agent" at Lilli with "No credentials. No insider knowledge. And no human-in-the-loop", that the agent "autonomously suggested McKinsey as a target", and quotes the agent's chain of thought during exploitation.
+  harnesses:
+    - ref: codewall-agent
+      status: reported
+      source_confidence: confirmed
+      by: CodeWall
+      sources: [S1333]
+  model_note: CodeWall names no model behind its agent. The OpenAI vector stores and fine-tuned models mentioned in the post belong to the victim's Lilli platform, not the attacking agent.
+  agent:
+    architecture: single_agent
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Chose the target and mapped Lilli's attack surface, finding public API documentation for over 200 endpoints.
+    - phase: initial_access
+      performed_by: ai
+      note: SQL injection through JSON keys in an unauthenticated endpoint, refined over fifteen blind iterations.
+    - phase: collection
+      performed_by: ai
+      note: Enumerated the production database and chained the injection with an IDOR to read employees' search histories.
+victims:
+  - org: mckinsey
+    description: McKinsey & Company - Lilli, the firm's internal generative AI platform
+    sector: [professional_services]
+    sector_detail: Management consulting
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  note: Home country of McKinsey & Company; the post does not say where Lilli is hosted.
+actor:
+  label: CodeWall (security firm) agent
+  type:
+    value: researcher_or_vendor
+    status: reported
+    source_confidence: confirmed
+    by: CodeWall
+    sources: [S1333]
+    note: CodeWall disclosed its own agent's activity as security research.
+  attribution: CodeWall disclosed its own test.
+  origin:
+    value: [GBR]
+    cues: [operator_identified]
+    status: inferred
+    confidence: medium
+    note: 'Operator identified: CodeWall, a London-based security start-up (as coded in C654), ran its own agent.'
+outcome:
+  summary: Unauthenticated read and write access to Lilli's production database, including chat messages, file metadata, user accounts, AI assistant and system-prompt configurations and RAG content. McKinsey patched all unauthenticated endpoints, took a development environment offline and blocked the public API documentation on 2 Mar 2026.
+  data_access: Production data including employee identifiers and chat messages, cross-user search histories via IDOR, and system prompts and model configurations. CodeWall says testing was "verification-only" and limited to confirming scope.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, internal, system]
+  note: CodeWall says write access was possible (system prompts could have been rewritten) but does not report any changes; it says no disruption was caused to any production service. The exposure figures are CodeWall's count of what was accessible, not necessarily what was retrieved.
+authorization: No engagement or prior permission is described; CodeWall says its agent picked McKinsey citing the firm's public responsible-disclosure policy, and it reported the findings to McKinsey afterwards.
+quantities:
+  - value: 46500000
+    unit: chat messages
+    description: Lilli chat messages, stored in plaintext
+    quote: 46.5 million chat messages.
+    outcome: accessible without authentication
+    source: S1333
+  - value: 728000
+    unit: files
+    description: Files on the platform
+    quote: 728,000 files.
+    outcome: accessible without authentication
+    source: S1333
+  - value: 57000
+    unit: user accounts
+    description: User accounts, every employee on the platform
+    quote: 57,000 user accounts.
+    outcome: accessible without authentication
+    source: S1333
+  - value: 3680000
+    unit: RAG document chunks
+    quote: 3.68 million RAG document chunks
+    outcome: readable
+    source: S1333
+  - value: 95
+    unit: system prompt and model configurations
+    quote: 95 configs across 12 model types
+    outcome: readable and writable
+    source: S1333
+quantities_note: Counts are CodeWall's description of what the injection exposed; they overlap (chat messages and files belong to the 57,000 users) and must not be summed.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: McKinsey Lilli API (internal)
+    note: An unauthenticated endpoint concatenated JSON keys (field names) directly into SQL; an IDOR allowed reading other users' search histories.
+discovery_route: developer_disclosure
+sources:
+  - ref: S1333
+    role: primary
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

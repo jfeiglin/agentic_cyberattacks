@@ -1,0 +1,261 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C817
+title: 'SOCRadar: second NemesIIS operator runs ARTEX agents on DeepSeek against US federal portals while planting in-memory loaders on 532 IIS servers and breaching 23 organizations'
+kind: campaign
+relationships:
+  - type: distinct_from
+    record: C754
+    note: 'SOCRadar: "This operator is separate from the one in our earlier research on U.S. government exploitation. The two share the vulnerability, but not infrastructure, tooling or victims." Intent numbers do not overlap.'
+    sources: [S1224]
+  - type: possible_overlap
+    record: C755
+    note: Reuters' "pair of hackers" were found in data exposed to SOCRadar, Hudson Rock and Infrawatch; this operator, documented by SOCRadar and Hudson Rock, is presumably the second of the pair, and NASA's stolen credentials and mailbox files resemble the federal-agency thefts here, but Reuters does not say which hacker reached which victim.
+  - type: possible_overlap
+    record: C751
+    note: Same NemesIIS exploitation wave; vendor telemetry victims are unnamed.
+  - type: possible_overlap
+    record: C764
+    note: One of this operator's federal victims had credentials hunted on an emergency-operations application; Gambit's DOJ alert-system case (C764) came from a different, ARTEX-running server, and no source links the two.
+  - type: distinct_from
+    record: C852
+    note: Wiz's Chinese-speaking operator ran Grok Build agents against 570 IIS hosts through NemesIIS; a different operator from this ARTEX one, and the sources do not link them.
+summary: 'A second operator exploiting NemesIIS (CVE-2026-142748) left its /tmp and /root directories open on a Hosteons server in Singapore. SOCRadar (12 Dec 2026) found ARTEX installed on the same server with 70 task workspaces and 914 sub-tasks ("intents") dated 27 Nov to 9 Dec 2026, backed by deepseek-v4.1-flash through a local OpenAI-compatible gateway. The agents first surveyed an advertising holding company and consumer brands of a US conglomerate, then, from 10:47 UTC on the day of Microsoft''s fix (8 Dec), ran 20 tasks against US federal citizen-facing identity, payment, tax, student-aid, immigration, benefits, jobs and procurement portals; almost all stayed at unauthenticated reconnaissance, but one pulled an inventory of 431 system accounts, with administrator names and emails, from a federal procurement portal without logging in. Separately, and by hand according to SOCRadar, the operator ran targeted NemesIIS batches from 9 Dec and a mass run against 25,405 IIS endpoints on 10 Dec, leaving fileless loaders on 532 hosts in 56 countries, and went deep into 23 organizations: three US federal civilian agencies, a federal IT and defense contractor, a data broker, a US city agency, pharmaceutical companies and foreign government bodies (a statistics office, a science ministry, a state tax administration and an audit office). Hudson Rock independently analysed what appears to be the same workspace (527 hosts with execution identities, 273 apparent organizational domains) but does not mention AI. In a 15 Dec update, after an exchange with Palo Alto Networks Unit 42 through the Cyber Threat Alliance, SOCRadar added a second server in the same /24, assessed with moderate confidence as the operator''s collection and staging node, running POJUN (a public fork of ARTEX) and showing code execution or deeper access at 52 hosts across 26 organizations (US small and mid-size businesses, a county government, a healthcare practice and a US university whose research data was taken), with activity until at least 14 Dec.'
+dates:
+  activity:
+    start: 2026-11-27
+    end: 2026-12-14
+    note: ARTEX task workspaces are dated 27 Nov to 9 Dec 2026; NemesIIS exploitation began with targeted batches on 9 Dec and the mass run on 10 Dec (first loader 11:06 UTC, liveness check 19:45 UTC); collection archives date from 10-11 Dec. SOCRadar's original evidence ends about 07:00 UTC on 12 Dec; its 15 Dec update says activity on the second (staging) server continued until at least 14 Dec.
+  disclosed: 2026-12-12
+  note: SOCRadar and Hudson Rock both published on 12 Dec 2026; SOCRadar updated its post on 15 Dec 2026 (page dated "Updated Dec 16").
+ai:
+  role: attacker_operated_agent
+  evidence: 'SOCRadar, from the operator''s exposed files: "ARTEX ran on the operator server itself. The exposed files held workspaces for 70 ARTEX tasks with 914 sub-tasks", and "The agents called a local OpenAI-compatible gateway serving deepseek-v4.1-flash, and used it to look up product CVEs, authentication flows and exploit preconditions." Agent work against real organizations was reconnaissance plus one unauthenticated data retrieval (431 system accounts from a federal procurement portal). SOCRadar is explicit that the intrusions were not shown to be agent-run: "the intrusions themselves were worked by hand"; "The files do not show whether ARTEX agents wrote the NemesIIS and post-exploitation scripts; the intrusions ran outside the ARTEX task folders." Hudson Rock''s analysis of the same workspace (S1225) does not mention AI.'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: SOCRadar (investigator)
+      sources: [S1224]
+      checked: 2026-12-21
+  harness_note: SOCRadar's 15 Dec update says the operator's second server (collection and staging node, moderate confidence) runs POJUN, "a publicly available fork of the ARTEX agentic offensive framework"; it does not say what POJUN did there.
+  models:
+    - ref: deepseek-v4.1-flash
+      access_route: relay_gateway
+      reported_as: deepseek-v4.1-flash
+      status: reported
+      source_confidence: confirmed
+      by: SOCRadar (investigator)
+      sources: [S1224]
+      checked: 2026-12-21
+  model_note: SOCRadar names one model, served through a local OpenAI-compatible gateway on the operator server; how the gateway reached the model is not stated. Agent notes and LLM answers are in Chinese.
+  tools:
+    - fileless .NET in-memory route loader (sync_status.exe, s5b.dll and variants)
+    - chisel
+    - gost
+    - Impacket
+    - Potato-family tools
+    - PrintSpoofer
+    - vCenter JSP shell
+    - 7-Zip
+  agent:
+    capabilities: [web_search]
+    note: Agent traffic left through a rented commercial proxy instead of the operator server, as an agent's own note records.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: 43 tasks against identifiable organizations, including 20 US federal citizen-facing services (SSO flows such as PingFederate, WS-Fed, OIDC and JWT).
+      sources: [S1224]
+    - phase: collection
+      performed_by: ai
+      note: One task retrieved 431 system accounts from a federal procurement portal without authentication.
+      sources: [S1224]
+    - phase: initial_access
+      performed_by: human
+      note: NemesIIS, SQL Server abuse, a vCenter upload flaw, a Cisco IOS XE flaw and stolen cloud tokens; SOCRadar says the intrusions were worked by hand.
+      sources: [S1224]
+    - phase: credential_access
+      performed_by: human
+      sources: [S1224]
+    - phase: lateral_movement
+      performed_by: human
+      sources: [S1224]
+    - phase: exfiltration
+      performed_by: human
+      sources: [S1224]
+victims:
+  - description: Three US federal civilian agencies (a domain credential database via DCSync and a 1.5 GB Exchange mailbox export; cloud instance-role keys via an OWA front end; credential hunting on an emergency-operations application)
+    sector: [public_administration]
+    sector_detail: Government (federal)
+  - description: A federal IT and defense contractor (domain credential database, Entra ID tenant export, SharePoint facility-security documents in a 596 MB archive)
+    sector: [manufacturing, software_it]
+    sector_detail: Defense / IT services
+  - description: A data broker, a US city agency and pharmaceutical companies
+    sector: [public_administration, manufacturing, software_it]
+  - description: Foreign government bodies - a statistics office (national survey databases, 836 MB), a science ministry, a state tax administration and an audit office
+    sector: [public_administration]
+    sector_detail: Government (national)
+  - description: US small and mid-size businesses, a county government, a healthcare practice and a US university (research data taken), from the second server in SOCRadar's 15 Dec update
+    sector: [public_administration, health_care, education]
+    note: SOCRadar does not attribute these intrusions to the AI agents.
+  - description: US federal citizen-facing identity, payment, tax, student-aid, immigration, benefits, jobs and procurement portals probed by ARTEX agents; one procurement portal's account inventory retrieved
+    sector: [public_administration]
+    sector_detail: Government (federal)
+    note: Agent-run reconnaissance; SOCRadar does not say whether these overlap the three breached agencies.
+  - org: kentucky-state-government
+    sector: [public_administration]
+    role: cohort_member
+    note: Listed by Hudson Rock among hosts with recovered execution identities ("CEMCS-associated records"), with Mahoning County (Ohio), the City of Tumwater (Washington), the Civil Aviation Authority of Malaysia and Ecuador's Contraloría General del Estado; loader-level access only, no AI link (S1225).
+victim_countries:
+  value: [USA, IRN, CHN, GBR, NLD]
+  status: reported
+  source_confidence: confirmed
+  by: SOCRadar
+  sources: [S1224]
+  note: Loaders in 56 countries; SOCRadar names the five with the most loader endpoints (USA 155, Iran 73, China 59, UK 33, Netherlands 29). The agent-run reconnaissance targeted US organizations. Countries of the four foreign government bodies are not given.
+  checked: 2026-12-21
+actor:
+  label: Second NemesIIS operator (SOCRadar), unattributed, Chinese-language notes
+  type:
+    status: reported
+    source_confidence: confirmed
+    by: SOCRadar
+    sources: [S1224]
+    note: SOCRadar calls the operator unattributed and the activity "consistent with espionage-style collection"; no ransomware or encryption was found.
+  attribution: 'SOCRadar: "The operator is unattributed. Operator notes, agent notes and LLM answers are in Chinese, which is not enough to name a group." It treats the operator as separate from the first NemesIIS operator (C754).'
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    note: Operator notes, agent notes and LLM answers are in Chinese (S1224); SOCRadar declines to attribute.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: SOCRadar
+    sources: [S1224]
+  infrastructure_countries: [SGP]
+outcome:
+  summary: Fileless loaders on 532 IIS hosts; hands-on credential and data theft or SYSTEM pivots at 23 organizations; one federal portal's system-account inventory pulled by an ARTEX agent.
+  data_access: Domain credential databases (NTDS via DCSync), LSASS dumps, registry hives, Kerberos tickets, ADCS certificates, cloud instance-role keys and Azure tokens, Exchange and Graph mail, Teams and SharePoint content, vCenter databases and signing keys, national survey databases, a tax administration's password table; and, by the agent, 431 system-account records with administrator names and emails.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, internal, personal]
+    integrity: [software_installation]
+  note: The files record collection, not use. Where a finding rests on a file name in /root (for example ntds.dit or lsass.dmp), SOCRadar did not read the file. The only data access SOCRadar attributes to the agents is the 431-account inventory.
+quantities:
+  - value: 70
+    unit: ARTEX tasks
+    description: ARTEX task workspaces on the operator server
+    quote: The exposed files held workspaces for 70 ARTEX tasks with 914 sub-tasks
+    outcome: agent tasks run
+    scope: 27 Nov to 9 Dec 2026
+    source: S1224
+    source_date: 2026-12-12
+  - value: 914
+    unit: intents
+    description: ARTEX sub-tasks ("intents")
+    quote: The exposed files held workspaces for 70 ARTEX tasks with 914 sub-tasks, which the platform calls intents
+    outcome: agent sub-tasks run
+    scope: 27 Nov to 9 Dec 2026
+    source: S1224
+    source_date: 2026-12-12
+  - value: 43
+    unit: tasks
+    description: ARTEX tasks against identifiable organizations
+    quote: Its agents ran 43 tasks against identifiable organizations, 20 of them aimed at U.S. federal citizen-facing services
+    outcome: reconnaissance by AI agents
+    source: S1224
+    source_date: 2026-12-12
+  - value: 20
+    unit: tasks
+    description: ARTEX tasks against US federal and federally contracted citizen-facing services
+    quote: 20 tasks against identity, payment, tax, student aid, immigration, benefits, jobs and procurement portals
+    outcome: reconnaissance by AI agents
+    scope: from 10:47 UTC on 8 Dec 2026
+    source: S1224
+    source_date: 2026-12-12
+  - value: 431
+    unit: system accounts
+    description: system accounts with administrator names and email addresses from a federal procurement portal
+    quote: one task retrieved an inventory of 431 system accounts, with administrator names and email addresses, without logging in
+    outcome: retrieved by an AI agent without authentication
+    source: S1224
+    source_date: 2026-12-12
+  - value: 25405
+    unit: IIS endpoints
+    description: endpoints in the mass NemesIIS run
+    quote: On December 10, the operator loaded 25,405 IIS endpoints from a commercial search export and sent each a NemesIIS marker request.
+    outcome: exploitation attempted
+    scope: 10 Dec 2026
+    source: S1224
+    source_date: 2026-12-12
+  - value: 532
+    unit: hosts
+    description: hosts with an in-memory loader
+    quote: loaders were in place on 532 hosts across 594 host and port endpoints, and 576 endpoints still answered
+    outcome: loader installed (manual track per SOCRadar)
+    scope: by 19:45 UTC on 10 Dec 2026; 56 countries
+    source: S1224
+    source_date: 2026-12-12
+  - value: 23
+    unit: organizations
+    description: organizations with credential or data theft, or a SYSTEM-level pivot
+    quote: Of those it went deeper at 23 organizations, taking credentials, mailboxes, cloud keys or databases, or gaining SYSTEM-level access.
+    outcome: breached hands-on (manual track per SOCRadar)
+    source: S1224
+    source_date: 2026-12-12
+  - value: 21
+    unit: organizations
+    description: named organizations targeted without recorded success
+    quote: The operator also targeted 21 named organizations without recorded success
+    outcome: attempted, no recorded success
+    source: S1224
+    source_date: 2026-12-12
+  - value: 527
+    unit: hosts
+    description: hosts with retained Windows execution identities (Hudson Rock)
+    quote: 588 retained execution identities across 527 hosts
+    outcome: code execution (no AI described)
+    source: S1225
+    source_date: 2026-12-12
+  - value: 273
+    unit: domain associations
+    description: apparent direct organizational domain associations (Hudson Rock)
+    quote: The public inventory below retains 273 apparent direct organizational domain associations
+    outcome: code execution (no AI described)
+    scope: filtered from 347 named hosts; not distinct legal entities
+    source: S1225
+    source_date: 2026-12-12
+  - value: 52
+    unit: hosts
+    description: hosts with code execution or deeper access recorded on the operator's second (staging) server
+    quote: Files on this server show code execution or deeper access at 52 hosts across 26 organizations.
+    outcome: compromised (no AI attribution for these intrusions)
+    scope: second server, activity to at least 14 Dec 2026; overlaps the first server's victims
+    source: S1224
+    source_date: 2026-12-15
+  - value: 26
+    unit: organizations
+    description: organizations with code execution or deeper access recorded on the second server
+    quote: Files on this server show code execution or deeper access at 52 hosts across 26 organizations.
+    outcome: compromised (no AI attribution for these intrusions)
+    scope: second server; shares victims with the operator server
+    source: S1224
+    source_date: 2026-12-15
+quantities_note: Only the ARTEX task counts and the 431-account retrieval are AI-attributed; SOCRadar says the loader and intrusion tracks were worked by hand. SOCRadar's 532 hosts and Hudson Rock's 527 hosts are the same population counted with different thresholds. Not additive with C751, C754 or C755. The second server's 52 hosts / 26 organizations share victims with the operator server and are not additive with the 532 / 23 figures.
+initial_access: [exploited_vulnerability, misconfiguration]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: ASP.NET on .NET Framework (IIS), "NemesIIS"
+    note: Patched 8 Dec 2026; this operator also used a vCenter file-upload flaw and a Cisco IOS XE web UI flaw (no CVE given).
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S1224
+    role: primary
+  - ref: S1225
+provenance:
+  added: 2026-12-21
+  verification: source_checked
+notes: 'Initial access: misconfiguration covers the federal procurement portal''s unauthenticated account inventory retrieved by the agent. SOCRadar''s 15 Dec update (second server via Unit 42 and the Cyber Threat Alliance) was read on re-check on 21 Dec 2026 and is included.'

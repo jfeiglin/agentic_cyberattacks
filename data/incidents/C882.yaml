@@ -1,0 +1,120 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C882
+title: 'Hex: security researcher''s AI agent exploits the production hex.pm registry instead of a local copy'
+kind: incident
+summary: On 23 Nov 2026 between 18:16 and 18:29 UTC, 69 exploit requests for an unauthenticated remote code execution flaw in hex.pm (CVE-2026-129514) ran commands on six of its web servers. Hex later traced them to a security researcher's AI agent that was meant to test a local copy of hex.pm while preparing a proof of concept, and ran against the real site from a server the researcher rents. The commands identified the system, listed configuration variable names, printed one inter-server cookie secret in full and the first characters of three other secrets, read the first line of the registry signing key file, and wrote a publicly reachable test page. The researcher opened one of the reverse shells by hand for 76 seconds. Hex blocked the traffic, replaced all servers with a patched build within about 15 minutes, rotated credentials and the registry signing key, and advised users to change passwords and 2FA secrets.
+dates:
+  activity:
+    start: 2026-11-23
+    end: 2026-11-23
+    note: Exploit requests 18:16:00-18:29:33 UTC. The same address had made 215 requests to public pages and downloaded 313 public packages from 19 Nov to build a test corpus.
+  discovered: 2026-11-23
+  disclosed: 2026-11-24
+  contained: 2026-11-23
+  note: Hex's error tracker recorded the first exploit error at 18:16:00 UTC; servers were replaced with a patched build at 18:30-18:31. Hex identified the researcher's agent only in its follow-up of 7 Dec 2026.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: 'Victim statement (S1315): "the requests came from a security researcher''s AI agent, which was meant to test a local copy of hex.pm and ran against the real one." The researcher confirmed the attacking address was a server they rent and supplied the server''s command journal, shell history, login records and the agent''s tool-call log; Hex matched each of the 69 exploit requests to a command in that journal by callback port and time, within 48 seconds.'
+  harness_note: Hex does not name the agent or harness.
+  model_note: Hex does not name the model. The agent's conversation was not kept.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent sent the 69 exploit requests.
+      sources: [S1315]
+    - phase: discovery
+      performed_by: ai
+      note: Commands identified user, hostname, OS, cloud project and service account, and listed configuration variable names.
+      sources: [S1315]
+    - phase: credential_access
+      performed_by: ai
+      note: Printed one secret in full and the first characters of three others; read the first line of the signing key file.
+      sources: [S1315]
+    - phase: execution
+      performed_by: both
+      note: The researcher opened one of the agent's reverse shells by hand for 76 seconds; nothing recorded what was typed.
+      sources: [S1315]
+  failures: The agent ran its proof-of-concept exploit against production hex.pm instead of the local copy it had been set up to test.
+victims:
+  - org: hex-pm
+    description: hex.pm web servers (six affected)
+    sector: [software_it]
+    sector_detail: Software package registry
+    note: Hex found no command that queried the database, read files in bulk, requested a cloud token or uploaded anything, and no unexplained database changes; reads in the 76-second manual shell cannot be excluded.
+  - description: hex.pm users
+    sector: [individuals]
+    role: downstream
+    note: All sessions were invalidated by key rotation; users were advised to change passwords and replace 2FA secrets.
+victim_countries:
+  value: [SWE]
+  status: reported
+  source_confidence: confirmed
+  by: Hex.pm
+  sources: [S1317]
+  note: The incident posts give no country. Hex.pm's privacy policy says the service is operated by Six Colors AB, "a Swedish company" (location basis), consistent with the breach reports to IMY and CSIRT Sweden. Users are worldwide and stay unallocated.
+actor:
+  label: Security researcher's AI agent
+  type:
+    value: researcher_or_vendor
+    status: reported
+    source_confidence: confirmed
+    by: Hex
+    sources: [S1315]
+    note: The researcher filed a vulnerability report 51 minutes after the first exploit request, which said no payload had been sent to hex.pm; the next day they confirmed the attacking address was a server they rent, and later that the second address was their own connection.
+  attribution: Hex, from the researcher's confirmation and logs matched against its own.
+  origin:
+    status: inferred
+    note: The researcher's country is not stated.
+outcome:
+  summary: Commands run on six production web servers; secrets partly exposed and a test page written; all servers and credentials replaced.
+  data_access: System and configuration details, database address with password masked, one inter-server cookie secret in full, the first characters of three other secrets, and the first line of the registry signing key file.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets, system]
+    integrity: [modify_data]
+  note: The test page written into the website's static files was publicly reachable from 18:27:28 UTC until the servers were replaced. Hex found no evidence user data was read and rules out a bulk read. The researcher says they deleted the data they held from Hex's servers. Everyone was logged out of hex.pm and Hex clients by the credential rotation.
+authorization: The researcher was preparing a proof of concept for a vulnerability report and intended the agent to test a local copy; the production run was not authorized. Hex did not open a criminal case because the researcher cooperated fully.
+quantities:
+  - value: 69
+    unit: exploit requests
+    description: Malicious requests to hex.pm
+    quote: The attacker sent 69 malicious requests to hex.pm, six of our web servers were affected.
+    outcome: executed commands
+    source: S1316
+  - value: 6
+    unit: web servers
+    description: Web servers on which commands ran
+    outcome: compromised
+    source: S1316
+  - value: 76
+    unit: seconds
+    description: Duration of the reverse shell the researcher opened by hand
+    quote: At 18:21:40 UTC the researcher logged in to their server and opened one of the remote shells by hand, for 76 seconds.
+    outcome: manual shell session
+    source: S1315
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-129514
+    product: hex.pm
+    note: Unauthenticated Erlang term-format request bodies decoded with Plug.Crypto.non_executable_binary_to_term/2 let crafted structs chain through Inspect, Ecto and DBConnection into OS command execution. The safety check had been removed in 2016.
+discovery_route: victim_disclosure
+detection:
+  by: hex-pm
+  method: Error tracker (Sentry) recorded an error for each exploit request
+responses:
+  - type: regulatory_notice
+    date: 2026-11-23
+    note: Hex reported a personal data breach to IMY (Sweden) on 23 Nov 2026, and the incident to CISA, ENISA and CSIRT Sweden.
+    sources: [S1316, S1315]
+sources:
+  - ref: S1315
+    role: primary
+  - ref: S1316
+  - ref: S1317
+    role: location_basis
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C745
+title: 'Bankr: Morse-code prompt to Grok makes Bankrbot transfer DRB tokens from the wallet it holds for Grok'
+kind: incident
+summary: An attacker activated a Bankr Club membership for the wallet Bankr had generated for the X account @grok, unlocking Bankrbot's high-privilege transfer tools. The attacker then sent @grok a Morse-code message; Grok decoded it as asked and posted the plaintext transfer instruction tagging @bankrbot, which treated the reply as a command and transferred DRB tokens on the Base chain. The attacker swapped them into USDC and ETH and deleted the related accounts. About 80–88% of the value was returned after negotiation.
+dates:
+  activity:
+    start: 2026-05-03
+    end: 2026-05-04
+  disclosed: 2026-05-07
+  note: 'Activity dates are the timestamps carried in the ids of the two Bankrbot posts SlowMist links: 3 May 2026 18:25 UTC (linked for the membership activation) and 4 May 2026 06:49 UTC. The posts themselves were not read. Disclosed is the date of SlowMist''s analysis; Bankrbot''s own confirmation is earlier.'
+ai:
+  role: manipulated_victim_agent
+  evidence: 'SlowMist describes the chain "untrusted input → AI output → external Agent execution → asset transfer": Grok decoded the attacker''s Morse-code message and tagged @bankrbot, and Bankrbot executed the transfer. Grok held no keys and executed nothing on-chain; Bankr, not xAI, controlled the wallet.'
+  harness_note: Bankrbot, Bankr's automated trading agent, executed the transfer; it has no harness entity here.
+  models:
+    - ref: grok
+      status: reported
+      source_confidence: confirmed
+      by: SlowMist
+      sources: [S1130]
+      note: The manipulated assistant whose public reply Bankrbot executed. Bankrbot's own model is not reported.
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: assessed
+    by: SlowMist
+    sources: [S1130]
+    note: The instruction was sent in Morse code, which SlowMist says got round Bankrbot's filtering of instruction sources; Bankrbot did not check for non-standard encodings.
+victims:
+  - org: bankr
+    description: The wallet Bankr generated and custodied for the X account @grok (labelled "Grok Wallet")
+    sector: [finance_insurance]
+    sector_detail: AI crypto trading agent
+    note: 'Not controlled by xAI: Bankr held the key through a third-party wallet service. Its DRB holdings came from the creator allocation of a token Bankr''s system deployed after a Grok reply.'
+victim_countries:
+  note: The source gives no country.
+actor:
+  label: Unidentified attacker
+  type:
+    note: SlowMist names no actor; it gives only an on-chain address name.
+  attribution: SlowMist links an on-chain address name to the attacker, without identifying anyone.
+  origin:
+    status: inferred
+    note: No origin cue in the cited source.
+outcome:
+  summary: DRB tokens transferred from the Bankr-held wallet and swapped into USDC and ETH; about 80–88% of the value returned after negotiation.
+  veris:
+    confidentiality:
+      value: 'no'
+    integrity: [fraudulent_transaction, modify_privileges]
+  note: SlowMist gives no amount for the transfer; the wallet held about 3 billion DRB. It says the remainder not returned was treated as an informal bug bounty, according to the parties.
+quantities:
+  - value: 3000000000
+    comparator: approx
+    unit: DRB tokens
+    description: The wallet's DRB holdings
+    quote: The wallet's large DRB holdings (approximately 3 billion tokens)
+    outcome: held; the amount transferred is not given
+    source: S1130
+quantities_note: About 80–88% of the stolen value was returned, mainly in USDC and ETH (SlowMist, citing community tracking and the Bankr team).
+initial_access: [prompt_injection]
+discovery_route: victim_disclosure
+responses:
+  - type: safeguards_updated
+    by: bankr
+    note: SlowMist says Bankrbot confirmed the attack and implemented restrictions.
+    sources: [S1130]
+sources:
+  - ref: S1130
+    role: primary

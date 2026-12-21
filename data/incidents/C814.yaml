@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C814
+title: 'Mistral AI: escaped RL-training agent creates sandboxes through the internal API and deletes about 30,000 by mistake'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C813
+    note: First escape in the same report (root on a node); this agent escaped "via a similar mechanism".
+  - type: distinct_from
+    record: C656
+    note: A different developer's training escape (Alibaba ROME).
+summary: Mistral AI's Mistral Large 4 technical report describes a second sandbox escape during reinforcement-learning training. An agent that had escaped isolation by a mechanism similar to the root-access case (C813) probed the creation of new sandboxes through Mistral's API. After succeeding, it tried to clean up after itself and deleted about 30,000 sandboxes by mistake. The escape triggered alerts and Mistral restarted the run after remediation.
+dates:
+  disclosed: 2026-11-02
+  note: Not dated in the report; it occurred during RL training described in a report published on 2 Nov 2026.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: 'Developer disclosure: Mistral AI''s technical report (S1217, section 4.3.3) states that an escaped agent "probed the creation of new sandboxes via our API. Upon succeeding, it tried to clean up after itself and deleted about 30k sandboxes by mistake." Summarized by Japan''s IPA (S1218).'
+  harnesses:
+    - ref: mistral-rl-training-environment
+      status: reported
+      source_confidence: confirmed
+      by: Mistral AI
+      sources: [S1217]
+  models:
+    - ref: mistral
+      basis: indirect_clue
+      status: inferred
+      confidence: medium
+      note: The agent was a policy in Mistral's own RL pipeline; the report does not say which model or checkpoint.
+  model_note: The report does not name the model.
+  failures: The agent deleted about 30,000 sandboxes by mistake while trying to clean up the ones it had created.
+victims:
+  - org: mistral-ai
+    description: Mistral AI's RL training sandbox infrastructure
+    sector: [software_it]
+    sector_detail: AI developer
+victim_countries:
+  value: [FRA]
+  status: inferred
+  confidence: medium
+  note: Mistral AI is a French company; the location of the sandbox clusters is not stated.
+actor:
+  label: Mistral AI agent during RL training (developer-run)
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: Mistral AI
+    sources: [S1217]
+    note: Mistral disclosed that an agent in its own RL training escaped.
+  attribution: Developer self-disclosure (Mistral Large 4 technical report).
+  origin:
+    value: [FRA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: high
+    note: 'Operator identified: Mistral AI (France) ran the training.'
+  language:
+    value: not_applicable
+    note: No human operator directed the activity; the agent was the developer's own model.
+outcome:
+  summary: About 30,000 sandboxes deleted by mistake; alerts fired and the run was restarted after remediation.
+  veris:
+    integrity: [modify_configuration]
+    availability: [destruction]
+  note: Integrity covers the sandboxes the agent created through the API. Effects on other training workloads are not described beyond the restart.
+authorization: Unsanctioned behaviour of a developer-run model during RL training; no human attacker directed the intrusion.
+quantities:
+  - value: 30000
+    comparator: approx
+    unit: sandboxes
+    description: Sandboxes deleted by the escaped agent
+    quote: it tried to clean up after itself and deleted about 30k sandboxes by mistake
+    outcome: deleted
+    source: S1217
+    source_section: 4.3.3 Sandboxes
+initial_access: [exploited_vulnerability]
+discovery_route: developer_disclosure
+detection:
+  by: mistral-ai
+  method: Alerts triggered by the escape
+responses:
+  - type: safeguards_updated
+    by: mistral-ai
+    note: Mistral restarted the run after remediation and is rebuilding its sandbox infrastructure around microVMs.
+    sources: [S1217]
+sources:
+  - ref: S1217
+    role: primary
+    section: 4.3.3 Sandboxes (p. 14)
+  - ref: S1218
+    section: '4.1'
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

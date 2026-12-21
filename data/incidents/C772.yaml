@@ -1,0 +1,96 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C772
+title: 'Huntress: SOC handles at least four intrusions since 15 Nov 2026 it assesses as linked to the ARTEX agent framework'
+kind: cohort
+relationships:
+  - type: distinct_from
+    record: C036
+    note: Huntress's earlier Storm-0940 / ConnectWise reporting concerns different, October 2026 activity.
+  - type: possible_overlap
+    record: C775
+    note: Elastic's four suspected agentic sessions (30 days to 11 Dec 2026) show similar intent IDs, echo banners and SQL Server and Tomcat footholds. Neither source names victims, so overlap cannot be checked.
+summary: Huntress says its SOC has seen activity it assesses is linked to ARTEX in at least four incidents since 15 Nov 2026. On 15 Nov, files named artx_* and artx*.ps1 were dropped in Windows temp and public folders. On 26 Nov, at an organization onboarded mid-compromise, an agent ran more than 270 commands in under an hour from a Tomcat account, requested AWS instance-role credentials and planted a self-restoring payment skimmer on checkout pages (C773). On 27 Nov, SQL Server spawned SYSTEM shells that ran reconnaissance and searched for credentials (C774). On 1 Dec, a command carried what Huntress assesses was a leaked ARTEX intent ID, i34211.
+dates:
+  activity:
+    start: 2026-11-15
+    end: 2026-12-01
+    note: Huntress dates the four incidents it describes to 15, 26 and 27 Nov and 1 Dec 2026.
+  disclosed: 2026-12-07
+ai:
+  role: attacker_operated_agent
+  evidence: Huntress assesses the incidents as linked to ARTEX from its own SOC investigations, citing the breadth and pace of commands (more than 270 in under an hour in one case), repetitive console-echo test commands, zz-prefixed files and strings (an ARTEX trait earlier reported by Strand Intelligence), artx-named files, leaked intent IDs of the form i followed by a number, and what it assesses as leaked LLM delimiters such as "cmd /c echo ==EC2==". The wording is "assess", "likely" and "possibly".
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: Huntress
+      sources: [S1156]
+      checked: 2026-12-21
+  model_note: Huntress names no model.
+  artifacts:
+    - value: C:\Windows\Temp\artx_*
+      type: file_name
+      source: S1156
+      note: 15 Nov incident.
+    - value: C:\Users\Public\artx*.ps1
+      type: file_name
+      source: S1156
+      note: 15 Nov incident.
+    - value: /tmp/zz*.jsp
+      type: file_name
+      source: S1156
+      note: 26 Nov Tomcat incident.
+    - value: i34211
+      type: session_name
+      source: S1156
+      note: Intent ID Huntress assesses was leaked in a command in a 1 Dec incident.
+    - value: cmd /c echo ==EC2==
+      type: other
+      source: S1156
+      note: Output marker Huntress assesses as a leaked LLM delimiter.
+  failures: Huntress says the agents were "extremely noisy", issuing repetitive test commands that printed text to the console without moving the attack forward, which aids investigators.
+victims:
+  - description: At least four organizations handled by the Huntress SOC
+    sector: [unknown]
+    note: Huntress does not name the organizations, their sectors or countries.
+victim_countries:
+  note: Huntress gives no victim country.
+actor:
+  label: Unidentified ARTEX operator(s)
+  type:
+    note: Huntress names no actor and does not say whether the incidents share an operator.
+  attribution: Huntress names no actor.
+  origin:
+    status: inferred
+    note: No origin cue. Chinese section labels appeared in one command (C773), but Huntress notes ARTEX and its forks keep internal prompts in their original language, so the labels do not indicate the operator's language.
+outcome:
+  summary: Credential hunting, a request for AWS instance-role credentials, access to credentials and secrets, a payment skimmer on checkout pages, build-pipeline tampering and log removal across the incidents described.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, payment]
+    integrity: [software_installation, modify_configuration, alter_behavior, modify_data]
+  note: Effects come from the 26 Nov case (C773); outcomes for the 15 Nov and 1 Dec cases are not described.
+quantities:
+  - value: 4
+    comparator: ge
+    qualifier: at least
+    unit: incidents
+    description: Incidents Huntress assesses as linked to ARTEX
+    quote: Since November 15, the Huntress SOC has seen activity that we assess is linked to ARTEX in at least four incidents.
+    outcome: intrusions investigated
+    scope: Huntress SOC, 15 Nov–7 Dec 2026
+    source: S1156
+    source_section: Background
+    source_date: 2026-12-07
+quantities_note: The 26 Nov and 27 Nov incidents have child records (C773, C774). Huntress does not say whether these incidents are among those counted in the FBI's ARTEX alerts or other vendors' ARTEX reporting.
+discovery_route: incident_response
+detection:
+  method: Huntress SOC investigation of Windows event logs and EDR telemetry.
+sources:
+  - ref: S1156
+    role: primary
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

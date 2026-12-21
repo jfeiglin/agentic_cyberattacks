@@ -1,0 +1,117 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C883
+title: 'Lightdash: attack it believes was run by a fleet of AI agents downloads export files of 47 customer organizations'
+kind: incident
+summary: Between 09:46 UTC on 6 Dec and 02:10 UTC on 7 Dec 2026 an attacker self-registered organizations on Lightdash Cloud and used two previously unknown flaws. A BigQuery connection test sent the servers' Google identity tokens to an attacker endpoint (GHSA-xrw9-27fh-f28w), and a DuckDB SQL-check bypass gave file reads and internal requests from the application server (GHSA-r366-33mp-92px). With the stolen identities the attacker downloaded export files of 47 customer organizations from shared EU storage, listed US buckets and reached the management API of Lightdash's database servers, changing and reverting network settings on three of them. Through DuckDB it read several customers' cached dbt project files. A third, undisclosed route gave an organization-admin session on Lightdash's internal analytics instance. Lightdash says the fingerprints suggest an autonomous attack by a fleet of AI agents resembling ARTEX. It took Lightdash Cloud offline until just after midnight UTC on 8 Dec.
+dates:
+  activity:
+    start: 2026-12-06
+    end: 2026-12-07
+    note: Attack window 09:46 UTC 6 Dec to 02:10 UTC 7 Dec 2026, when Lightdash took Cloud offline while the attacker was still active. A rented server registered seven test accounts at 02:32 UTC on 6 Dec; Lightdash also saw automated probes on 26 Oct and 23 Nov 2026 that look like the same tooling, with no unauthorized access found.
+  discovered: 2026-12-06
+  disclosed: 2026-12-08
+  contained: 2026-12-07
+  note: An on-call engineer noticed suspicious activity at 22:01 UTC on 6 Dec; Lightdash declared an incident at 00:08 UTC on 7 Dec and notified all Cloud customers at 10:13 UTC on 7 Dec. Disclosed is the date of the public incident report (last updated 8 Dec 17:00 UTC). Cloud was restored just after midnight UTC on 8 Dec.
+ai:
+  role: attacker_operated_agent
+  evidence: 'Victim assessment from its own logs: Lightdash says the attack had "fingerprints suggesting an autonomous attack using a fleet of AI agents" and "was automated, sophisticated and used significant AI resources". Its cues are requests from thousands of source addresses (mostly residential proxies, often one address per request), tooling that numbered its own probes, rotated its collection endpoints and requested non-existent API paths, and repeated attempts to find which AI model providers it could reach, which LLM services were running and AI provider credentials. Lightdash says the behaviour resembles ARTEX but found no direct identifier of the framework.'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: suspected
+      by: Lightdash
+      sources: [S1318]
+      note: 'Resemblance only: "This behavior resembles ARTEX, an autonomous penetration-testing framework described in recent public reporting. We found no direct identifier of the framework in our logs, and the resemblance does not tell us who operated it."'
+      checked: 2026-12-21
+  harness_note: ARTEX is named by resemblance of behaviour, not from an artifact.
+  model_note: No model is named. The attacker probed for reachable AI model providers and tried to obtain Lightdash's AI provider credentials; Lightdash found no evidence any attempt to read secrets succeeded.
+victims:
+  - org: lightdash
+    sector: [software_it]
+    sector_detail: Business intelligence and analytics software
+    note: Lightdash Cloud shared US and EU instances, 14 empty dedicated instances the attacker registered on, database-server management API and internal analytics instance.
+  - description: 47 Lightdash Cloud customer organizations whose export files were downloaded from shared EU storage, plus a handful whose cached dbt project files were read (one of them not among the 47)
+    sector: [unknown]
+    sector_detail: Lightdash customers (various)
+    role: downstream
+    note: Lightdash notified each affected customer directly with the list of files seen and downloaded.
+victim_countries:
+  value: [GBR]
+  status: inferred
+  confidence: medium
+  sources: [S1318]
+  note: Lightdash, which reported the incident to the UK ICO as data controller (S1318). Customer organizations' countries are not given; their downloaded files were in EU storage.
+actor:
+  label: Unidentified attacker (suspected autonomous AI agent fleet)
+  type:
+    note: Lightdash has not identified the attacker and says it cannot be certain of their intent.
+  attribution: 'Lightdash: "We have not identified the attacker". The ARTEX resemblance "does not tell us who operated it." Lightdash is seeking records from service providers that could help identify the attacker.'
+  origin:
+    status: inferred
+    note: No origin cue. Traffic came through a residential proxy service and a rented server that a threat-intelligence service lists as an internet-wide scanner seen against destinations in 47 countries.
+outcome:
+  summary: Export files of 47 customer organizations downloaded; several customers' dbt project files read; internal user list and settings read; Lightdash Cloud taken offline for about 22 hours. No evidence of access to application databases, the encryption key, customers' stored credentials or data warehouses.
+  data_access: Google service-identity tokens of Lightdash servers and a cluster credential; dashboard and CSV exports, query results, support bundles, data-app files and usage data of 47 customer organizations; cached dbt project files (model SQL and metadata, no data rows) of a handful of organizations; listings of US and EU export file names; Lightdash user names and emails; the user list and settings of Lightdash's internal analytics instance.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, internal, source_code, credentials]
+    integrity: [created_account, modify_configuration]
+    availability: [interruption]
+  note: The attacker created accounts and organizations on shared and 14 dedicated instances, registered 16 apps on the sign-in server for Lightdash's internal console, changed and then reverted network settings on three database servers, and wrote then deleted a test file in US storage. All 43 database login attempts failed; attempts to create users, reset passwords, export databases, create cluster secrets or workloads, or run commands were refused. The availability effect is Lightdash's own precautionary shutdown of Lightdash Cloud from 02:10 UTC 7 Dec to just after midnight UTC 8 Dec.
+quantities:
+  - value: 47
+    unit: organizations
+    description: Customer organizations whose export files were downloaded from EU storage
+    quote: Export files belonging to 47 organizations, all from EU storage were downloaded by the attacker.
+    outcome: export files downloaded
+    source: S1318
+    source_section: Customer impact, Vector 1
+    source_date: 2026-12-08
+    as_of: 2026-12-08
+  - value: 14
+    unit: instances
+    description: Empty single-tenant instances the attacker registered on
+    quote: The attacker registered on 14 empty single-tenant instances. None of those instances held customer data.
+    outcome: accounts registered; no customer data
+    source: S1318
+    source_section: Timeline, December 6
+  - value: 43
+    unit: login attempts
+    description: Database login attempts using the stolen database-management identity
+    quote: All 43 login attempts failed
+    outcome: failed
+    source: S1318
+    source_section: Timeline, December 6
+  - value: 16
+    unit: apps
+    description: Apps the attacker registered on the sign-in server for Lightdash's internal console
+    quote: We deleted 16 apps the attacker had registered on the sign-in server for our internal console the day before.
+    outcome: created by attacker; deleted
+    source: S1318
+    source_section: Timeline, December 7
+quantities_note: The 47 organizations are Lightdash customers affected through Vector 1; a handful of organizations had dbt project files read through Vector 2, one of them not among the 47. Lightdash says the attack came from "thousands of source addresses" without an exact figure. A small number of read files could not be matched to a customer.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Lightdash (BigQuery connection settings)
+    zero_day: true
+    note: GHSA-xrw9-27fh-f28w, versions 2.165.0 to 3.546.0; a custom BigQuery API endpoint made the server send its own Google identity token to an attacker address. Fixed in 3.546.1 on 7 Dec 2026.
+  - product: Lightdash (DuckDB query engine)
+    zero_day: true
+    note: GHSA-r366-33mp-92px, versions 0.2533.0 to 3.550.6; user SQL could call blocked DuckDB functions, giving file reads and outbound requests from the application server. Fixed in 3.547.5, with further restrictions up to 3.550.7.
+discovery_route: victim_disclosure
+detection:
+  by: lightdash
+  method: An on-call engineer noticed suspicious activity at 22:01 UTC on 6 Dec; error monitoring had posted the attacker's errors to an engineering channel from 10:12 UTC as application errors, not security alerts.
+responses:
+  - type: regulatory_notice
+    country: GBR
+    note: Lightdash reported the incident to the UK Information Commissioner's Office and to data-protection authorities in the countries where its users are based, and plans to report to UK and US law-enforcement and cyber-security authorities where required.
+    sources: [S1318]
+sources:
+  - ref: S1318
+    role: primary
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

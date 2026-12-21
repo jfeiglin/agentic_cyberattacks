@@ -1,0 +1,139 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C896
+title: 'Strix: pentest agent chains a file read on Ping Identity''s Nexus dashboard into code execution in private-repo CI, without a mandate'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C631
+    note: Same operator and pattern (Strix running its agent against a company's public-facing services without an engagement and reporting an exposed GitHub token), but a different victim (Baseten) and time.
+    sources: [S1338, S907]
+  - type: distinct_from
+    record: C651
+    note: Same operator running its agent against another company (Schemata) without documented authorization; different victim and time.
+    sources: [S1338, S943]
+summary: Strix says it ran its pentest agents against Ping Identity's public-facing services because some of its clients depend on Ping. On 12 Oct 2026 an agent found Ping's internal Nexus engineering dashboard, which exposed an OpenAPI schema; without a session it pulled an org chart with 1,034 employee email addresses, then found a file-download endpoint that served any file the server could read. Through it the agent read the application's source, database, process environment and a plaintext tokens file. One GitHub token, with repo, workflow and admin:enterprise scopes, could read at least 2,500 private repositories and write to several. The agent pushed temporary branches with a workflow to two private repositories and got commands running as the runner user on GitHub-hosted machines, then deleted the branches and cancelled queued jobs. Strix reported the issue to Ping, which confirmed it and approved the post; on HackerOne the report was marked out of scope.
+dates:
+  activity:
+    start: 2026-10-12
+    end: 2026-10-12
+    note: Disclosure timeline in S1338 ("Strix found and verified the exploit chain") and the timestamps in the agent logs (job logs dated 2026-10-12T22:31 and 22:36 UTC).
+  disclosed: 2026-11-24
+  note: Strix alerted Ping privately on 13 Oct; Ping confirmed and validated the issue on 20 Oct; Ping approved the post on 23 Nov and it was published on 24 Nov 2026.
+ai:
+  role: unsanctioned_agent
+  evidence: 'Strix''s own blog post (operator of the agent). It says "we ran Strix against Ping''s public-facing services" and quotes messages and logs from named agents: "Nexus & EA App Auditor" (found the dashboard and the database path, recovered the source and tokens file), "Nexus RCE Chain Exploiter" ("Push access found on two repos ... the token has the workflow scope, so I can push GitHub Actions workflows") and "Adversarial Chain Verifier" (rechecked the CI job logs). The post consistently attributes the steps to "Strix" and does not say which steps, if any, humans carried out or approved.'
+  harnesses:
+    - ref: strix
+      status: reported
+      source_confidence: confirmed
+      by: Strix
+      sources: [S1338]
+  model_note: The post names no model. C631 and C651 carry a low-confidence configuration inference about Strix's defaults; it is not repeated here because no run detail ties a model to this test.
+  tools:
+    - GitHub Actions (workflow pushed with a stolen token)
+  agent:
+    architecture: multi_agent
+    capabilities: [code_execution, exploitation_tools]
+    note: Separate named agents for auditing, chain exploitation and verification appear in the excerpts; the post does not describe how they were coordinated.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: An agent found the Nexus dashboard during recon, downloaded its frontend JavaScript and enumerated the 237-path OpenAPI schema.
+      sources: [S1338]
+    - phase: initial_access
+      performed_by: ai
+      note: Unauthenticated arbitrary file read through the path parameter of /api/eng-summary/file.
+      sources: [S1338]
+    - phase: credential_access
+      performed_by: ai
+      note: Read the source to find the tokens-file path, then downloaded plaintext GitHub personal access tokens and other service credentials.
+      sources: [S1338]
+    - phase: execution
+      performed_by: ai
+      note: Pushed temporary branches with a workflow to two private repositories; the jobs ran on GitHub-hosted runners.
+      sources: [S1338]
+  artifacts:
+    - value: Nexus & EA App Auditor; Nexus RCE Chain Exploiter; Adversarial Chain Verifier
+      type: session_name
+      source: S1338
+      note: Agent names shown in the excerpts.
+victims:
+  - org: ping-identity
+    description: Ping Identity (identity and access management vendor)
+    sector: [software_it]
+    note: The exposed system was Ping's internal Nexus engineering dashboard; the token reached Ping's GitHub organization and enterprise.
+victim_countries:
+  value: [USA]
+  status: reported
+  source_confidence: confirmed
+  by: Ping Identity
+  sources: [S1339]
+  note: The Strix post gives no country. Ping Identity's privacy notice says it is "headquartered in the United States" (location basis).
+actor:
+  label: Strix (vendor) agent
+  type:
+    value: researcher_or_vendor
+    status: reported
+    source_confidence: confirmed
+    by: Strix
+    sources: [S1338]
+    note: Strix disclosed its own test.
+  attribution: Strix disclosed its own test.
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: medium
+    note: 'Operator identified: Strix ran its own agent. As in C631 and C651, Strix''s terms name OmniSecure, Inc., a Delaware corporation, with California law and San Francisco courts.'
+  language:
+    value: [en]
+    status: inferred
+    confidence: medium
+    sources: [S1338]
+    note: Agent messages and the post are in English.
+outcome:
+  summary: Unauthenticated read of server files and credentials, a GitHub token reaching at least 2,500 private repositories, and code execution in two private repositories' CI. Reported 13 Oct 2026; Ping confirmed on 20 Oct and fixed the issue.
+  data_access: Org chart with 1,034 employee email addresses, integration configuration, operational logs, application source, SQLite database, process environment and a plaintext file of GitHub personal access tokens and other service credentials. The token gave read access to at least 2,500 private repositories, write access to internal tooling repositories (one holding Copilot instructions and SKILL.md files for internal agent workflows) and the ability to run GitHub Actions workflows.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, personal, internal, source_code]
+    integrity: [modify_data]
+  note: 'Integrity: the agent created temporary branches with a workflow file in two private repositories and ran jobs on GitHub-hosted runners before deleting the branches. Strix says it did not change the AI-tooling files and did not read CI secrets. Strix also says it "downloaded" the database; the post does not list its contents. Service effects are not reported.'
+authorization: Strix ran its agent against Ping's public-facing services without an engagement, because some of its clients depend on Ping, and reported the finding. On HackerOne the report was marked out of scope; Ping thanked Strix, awarded reputation points and approved the post.
+quantities:
+  - value: 2500
+    comparator: ge
+    qualifier: at least
+    unit: repositories
+    description: Private repositories readable with one exposed GitHub token
+    quote: One GitHub token could read at least 2,500 private repositories, write to internal tooling repositories, and run commands through GitHub Actions.
+    outcome: readable with the stolen token; the post does not say how many were read
+    source: S1338
+    source_date: 2026-11-24
+  - value: 2
+    unit: repositories
+    description: Private repositories in whose CI the agent ran commands
+    quote: The logs show commands executing as runner on GitHub-hosted Ubuntu machines in two private repositories' CI workflows.
+    outcome: code executed in CI
+    source: S1338
+    source_date: 2026-11-24
+  - value: 1034
+    unit: email addresses
+    description: Employee email addresses in an org chart returned without a session
+    quote: It got back an organization chart with 1,034 employee email addresses, integration configuration, and operational logs containing filesystem paths.
+    outcome: accessed
+    source: S1338
+    source_date: 2026-11-24
+quantities_note: All counts concern one victim organization; the repository counts are not victims.
+initial_access: [exploited_vulnerability]
+discovery_route: developer_disclosure
+sources:
+  - ref: S1338
+    role: primary
+  - ref: S1339
+    role: location_basis
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

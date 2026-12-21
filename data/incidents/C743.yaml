@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C743
+title: 'Cline: third party publishes an unauthorized Cline CLI release with a token the researcher says came from prompt-injecting Cline''s Claude issue triager'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C373
+    note: Both are npm supply-chain compromises involving AI coding agents, but they are separate events. In s1ngularity (Nx, Aug 2025) the malicious install script drove AI CLIs on victims' machines after the token was stolen; here Cline's own CI triage agent is the reported way in, and the unauthorized release only installed OpenClaw.
+    sources: [S1126, S1127]
+summary: From 21 Dec 2025 Cline's "Claude Issue Triage" GitHub Actions workflow ran claude-code-action with Bash access on issues opened by any GitHub user, with the issue title placed in the prompt. Researcher Adnan Khan reported that an injected title could make Claude run attacker code and, through GitHub Actions cache poisoning, reach the nightly release workflows' publication secrets. He tested this only on a mirror and disclosed it on 9 Feb 2026. He says a different actor found his proof of concept and used it against Cline to obtain the publication credentials. On 17 Feb 2026 a third party used an npm publish token that Cline had failed to revoke to publish cline@2.3.0, whose only change was a postinstall script that installed OpenClaw globally.
+dates:
+  activity:
+    start: 2026-01-31
+    end: 2026-02-17
+    note: The researcher saw nightly workflow failures carrying his cache-poisoning tool's indicator of compromise from 31 Jan to 3 Feb 2026 and writes that "It appears that someone successfully poisoned Cline's caches". The unauthorized cline@2.3.0 was published at 3:26 AM PT on 17 Feb 2026 and replaced by 2.4.0 at 11:23 AM PT, when the token was revoked.
+  disclosed: 2026-02-18
+  contained: 2026-02-17
+  note: Disclosed is the researcher's dated update ("UPDATE - 02/18"); Cline's post-mortem followed on 23 Feb 2026.
+ai:
+  role: manipulated_victim_agent
+  evidence: The researcher states that "A different actor found my PoC on my test repository and used it to directly attack Cline and obtain the publication credentials." His proof of concept was a prompt injection that made Claude in Cline's triage workflow run an attacker's npm install. Elsewhere in the same post he writes, "It's unclear if their initial vector was the issue triage workflow, but it is the most obvious path," and he gives no logs or issues from the live attack. Cline's post-mortem confirms the vulnerable workflow ("any GitHub user could open an issue and Claude would analyze it with the ability to execute shell commands") and the cache-poisoning path, but describes them conditionally and does not say the third party used them.
+  harnesses:
+    - ref: claude-code
+      reported_as: claude-code-action ("Claude Issue Triage" workflow)
+      status: reported
+      source_confidence: assessed
+      by: Adnan Khan (researcher); Cline (victim) for the workflow
+      sources: [S1126, S1127]
+      note: The workflow allowed the Bash, Write and Edit tools and accepted issues from any user (allowed_non_write_users "*"). Its use in the live attack rests on the researcher's statement.
+  models:
+    - ref: claude-opus-4.5
+      basis: configuration
+      reported_as: claude-opus-4-5-20251101
+      status: inferred
+      confidence: medium
+      sources: [S1126]
+      note: The model set in the triage workflow's configuration; it applies only if the third party went through that workflow.
+  model_note: The researcher quotes the workflow's model flag (--model claude-opus-4-5-20251101). His own tests ran on a mirror of the repository with his own API key and are not part of this record.
+  tools:
+    - Cacheract (GitHub Actions cache-poisoning tool; the researcher suspects it was used)
+victims:
+  - org: cline
+    description: Cline's GitHub Actions release pipeline and its npm package (cline)
+    sector: [software_it]
+  - description: Users who installed cline@2.3.0 from npm during the roughly eight-hour window
+    sector: [individuals]
+    role: downstream
+    note: The postinstall script ran "npm install -g openclaw@latest"; Cline gives no download count.
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  sources: [S1128]
+  note: Cline's terms of service name "Cline Bot Inc." as the provider and choose Delaware law. Downstream users are not allocated to countries.
+actor:
+  label: Unidentified third party ("a different actor" per the researcher; "an unauthorized party" per Cline)
+  type:
+    note: Neither source names the actor; the researcher says it is unclear whether earlier cache activity came from another researcher or a threat actor.
+  attribution: Neither the researcher nor Cline names the actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: Unauthorized cline@2.3.0 was available on npm for about eight hours and installed OpenClaw globally on machines that installed it. Cline says no user data was accessed or exfiltrated, and that the VS Code extension, the JetBrains plugin and the source repository were not compromised.
+  data_access: Cline's npm publish token for the cline package; the researcher says the actor obtained the publication credentials.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [modify_data, software_installation]
+  note: 'Confidentiality: Cline confirms "a compromised npm publish token", left active because "the wrong token was deleted while the exposed one remained active". Integrity: an unauthorized package version was published, and its postinstall script installed OpenClaw, which Cline says was "not authorized or intended"; the CLI binary was otherwise byte-identical. Service effects are unreported. The researcher''s private reproduction on a mirror is not a live incident and is excluded.'
+quantities:
+  - value: 1
+    unit: package versions
+    description: unauthorized Cline CLI version (cline@2.3.0)
+    outcome: Published to npm without authorization, then deprecated
+    source: S1127
+    source_date: 2026-02-23
+  - value: 8
+    comparator: approx
+    qualifier: approximately
+    unit: hours
+    description: exposure window of the unauthorized release
+    quote: approximately 8 hours
+    outcome: Available on npm
+    scope: 3:26 AM PT to 11:23 AM PT, 17 Feb 2026
+    source: S1127
+    source_date: 2026-02-23
+initial_access: [prompt_injection]
+vulnerabilities:
+  - product: Cline "Claude Issue Triage" GitHub Actions workflow (claude-code-action)
+    note: Issue titles were interpolated into the prompt of a workflow that any GitHub user could trigger and that allowed Bash; it shared a cache scope with the nightly release workflows. Reported privately on 1 Jan 2026, disclosed on 9 Feb 2026 and removed by Cline within 30 minutes; Cline published advisory GHSA-9ppg-jx86-fqw7.
+sources:
+  - ref: S1126
+    role: primary
+    section: UPDATE - NPM Package; Evidence of Exploitation
+  - ref: S1127
+  - ref: S1128
+    role: location_basis

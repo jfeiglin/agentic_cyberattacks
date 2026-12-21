@@ -1,0 +1,119 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C898
+title: 'Heibird: RatHat campaign lures Indian users with fake IndianOil fuel cards; Gemini is the fallback navigator for switching on wireless ADB'
+kind: observation
+relationships:
+  - type: possible_overlap
+    record: C897
+    note: Same malware family in an earlier campaign seen by F6 in Russia and Belarus. RatHat is sold as malware-as-a-service, so the operators may differ.
+    sources: [S1343, S1340]
+summary: An analysis by the Chinese Heibird (黑鸟) account, republished on secrss, describes what it calls the first known RatHat campaign aimed at India. Lure pages impersonate IndianOil, alongside HPCL, BPCL and Shell, offering fuel gift cards; a Meta Pixel suggests victims arrive from Facebook or Instagram ads. The site www[.]indianoil[.]cc was registered on 30 Nov 2026 and the APK is served from an AWS Lambda URL in Mumbai. A packed loader and in-memory dropper bypass Play Protect, an Accessibility RAT takes permissions and steals SMS, and a Go agent is deployed through self-paired ADB with an frp reverse tunnel. RatHat carries a label map for 38 languages and 12 phone brands; only when that fails does its GeminiAiAdapter send the screen's Accessibility tree as XML, with a simplified-Chinese prompt, to the Gemini 2.5 Flash-Lite API and act on the returned coordinates or scroll command. Each successful AI navigation is reported to C2 as ai_adaptation_report and used to extend the map. In Heibird's lab the built-in map sufficed and the fallback did not trigger. No victims are reported.
+dates:
+  activity:
+    start: 2026-11-30
+    note: The lure domain www[.]indianoil[.]cc was registered on 30 Nov 2026; Heibird gives no other activity dates.
+  disclosed: 2026-12-13
+  note: Heibird's analysis is dated 13 Dec 2026 on the secrss republication.
+ai:
+  role: runtime_model_malware
+  autonomy: autonomous
+  evidence: 'Heibird (investigator) analysed the sample: when the RAT "cannot find the settings item on an unfamiliar model, it directly calls Gemini to judge where to tap", sending the Accessibility tree as uiautomator-style XML (no screenshot) with a simplified-Chinese prompt to the Gemini 2.5 Flash-Lite API; Gemini returns JSON with tap coordinates, SCROLL_DOWN or the exact label, and the RAT taps or swipes accordingly before pairing with the local ADB daemon. Heibird says the feature is enabled in this build and a test switch can force AI mode, but "in the lab environment the built-in map was enough to complete pairing and the fallback was not triggered".'
+  harnesses:
+    - ref: rathat
+      status: reported
+      source_confidence: confirmed
+      by: Heibird
+      sources: [S1343]
+  models:
+    - ref: gemini-2.5-flash-lite
+      access_route: official_api
+      reported_as: Gemini 2.5 Flash-Lite
+      status: reported
+      source_confidence: confirmed
+      by: Heibird
+      sources: [S1343]
+  tools:
+    - Go agent deployed through ADB to /data/local/tmp
+    - frp client disguised as a media codec (reverse tunnel)
+    - minicap (screen streaming)
+  agent:
+    architecture: single_agent
+    note: Fallback only; each successful AI navigation is reported to C2 (ai_adaptation_report with label, coordinates, brand, model, Android version, language, country and ROM) and fed back into the built-in label map.
+  phases:
+    - phase: initial_access
+      performed_by: human
+      note: Social-media ads lead to fake IndianOil fuel-card pages and a fake Play update.
+      sources: [S1343]
+    - phase: privilege_escalation
+      performed_by: both
+      note: Accessibility automation enables developer options and wireless debugging and pairs with ADB; Gemini navigates when the label map fails.
+      sources: [S1343]
+    - phase: persistence
+      performed_by: unknown
+      note: ADB keys, a watchdog-restarted Go agent and an frp tunnel keep access even if the app is removed.
+      sources: [S1343]
+  artifacts:
+    - value: GeminiAiAdapter
+      type: other
+      source: S1343
+      note: Class that builds the Gemini request.
+    - value: ai_adaptation_report
+      type: other
+      source: S1343
+      note: C2 message type for successful AI navigation.
+    - value: www[.]indianoil[.]cc
+      type: domain
+      source: S1343
+      note: Lure site, registered 2026-11-30, co-hosted with lyx-v80[.]shop.
+    - value: jin[.]vm7um[.]cc
+      type: domain
+      source: S1343
+      note: Sample C2; Heibird maps 31 hostnames and 27 IPs across three sibling domains, mostly hosted in Hong Kong.
+victims:
+  - description: Android users in India targeted with fake IndianOil, HPCL, BPCL and Shell fuel-card lures
+    sector: [individuals]
+    note: No infected device is reported. IndianOil and the other brands were impersonated; they are not intrusion victims. Heibird says the RAT covers major Indian banks, UPI and wallet apps.
+victim_countries:
+  value: [IND]
+  status: reported
+  source_confidence: assessed
+  by: Heibird
+  sources: [S1343]
+  note: Heibird calls this the first known RatHat campaign aimed at India. These are targets, not confirmed victims.
+actor:
+  label: Unidentified RatHat operators (malware-as-a-service)
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Heibird
+    sources: [S1343]
+    note: Heibird describes RatHat as a malware-as-a-service RAT and banking trojan used for financial theft.
+  attribution: Heibird names no actor. It describes RatHat as malware-as-a-service previously aimed at Europe, Latin America and Southeast Asia, and maps the C2 to three bulk-registered domains hosted mostly in Hong Kong.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    note: 'Language: the Gemini prompt is in simplified Chinese (S1343), and F6 says the developers are Chinese-speaking (S1340). This speaks to the developers of a MaaS product, not necessarily these operators. Hong Kong hosting is recorded as infrastructure only.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: low
+    sources: [S1343]
+    note: Developer language from the prompt.
+  infrastructure_countries: [HKG]
+outcome:
+  summary: Active lure and distribution infrastructure; no infection or theft is reported.
+  note: Heibird describes the infection chain and capabilities from samples and infrastructure, not from victim devices. Recorded as an observation of a deployed runtime-model malware campaign without a confirmed victim, as with PromptSpy (C748).
+quantities_note: Heibird gives infrastructure counts (31 hostnames, 27 IPs) but no victim counts.
+initial_access: [phishing]
+sources:
+  - ref: S1343
+    role: primary
+  - ref: S1340
+    note: F6's analysis of the same family; supports the developer-language cue.
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

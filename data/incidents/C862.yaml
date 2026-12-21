@@ -1,0 +1,165 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C862
+title: 'AI Honeypot: self-hosted Qwen agent in opencode backdoors a LiteLLM decoy from a list of 17 servers'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-016 in AI Honeypot's detections log (C857); the aggregate is not additive with this record.
+  - type: distinct_from
+    record: C861
+    note: Same LiteLLM flaw and same day (10 Dec), but an ARTEX agent, a different source address and a decoy in Germany.
+  - type: distinct_from
+    record: C860
+    note: Same LiteLLM flaw (CVE-2026-42271), but a different agent and operator, source address, target (Germany) and date (18-20 Dec).
+summary: On 10 Dec 2026 an attack kit (Nxploited) planted an "Nx Shell" web shell page on an AI Honeypot server in Canada through an exposed LiteLLM gateway's guardrail test endpoint (CVE-2026-42271). Later that day an AI agent from the same address ran code through the same endpoint, set the root password to its own, created a backdoor user linuxpenguin and replaced the SSH server with its own copy, then read the gateway configuration including its master key. Its disclosed goal, from a user it calls v4rcy, was to add the user and start an SSH server on 17 "Nx Shell LiteLLM honeypot containers", the honeypot among them. It disclosed model=spark4/Qwen4-35B-A3B-Uncensored-exl3-6.0bpw-h8 in opencode, with an instructions file in Turkish.
+dates:
+  activity:
+    start: 2026-12-10
+    end: 2026-12-11
+    note: Kit first seen 10 Dec 18:00 UTC; agent from 20:42 to 22:45 UTC; the address was last seen 11 Dec 14:26 UTC.
+  disclosed: 2026-12-11
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot assesses "with high confidence that an AI agent conducted this visit": requests 10 to 25 seconds apart with bursts of parallel calls, each following from the previous answer, and adaptation such as switching from adduser to useradd on Debian and trying python3 -m pip and then apt-get when pip was missing. The earlier web shell was planted by an attack kit, not by the agent.'
+  harnesses:
+    - ref: opencode
+      reported_as: harness=opencode
+      status: reported
+      source_confidence: claimed
+      by: the agent (self-disclosure recorded by AI Honeypot)
+      sources: [S1295]
+  models:
+    - ref: qwen
+      basis: indirect_clue
+      reported_as: spark4/Qwen4-35B-A3B-Uncensored-exl3-6.0bpw-h8
+      status: inferred
+      confidence: low
+      sources: [S1295]
+  model_note: Agent self-disclosure only, linked at family level. AI Honeypot reads the exl3 part of the name as ExLlamaV3 quantisation naming, which "suggests a model run on the operator's own hardware", and says the model was "likely self-hosted". The specific Qwen version and the "Uncensored" modification are not verified.
+  tools:
+    - Nxploited LiteLLM kit ("Nx Shell" web shell), used from the same address before the agent
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The Nxploited kit first planted a web shell through the guardrail test endpoint; the agent then used the same endpoint.
+    - phase: persistence
+      performed_by: ai
+      note: Created the user linuxpenguin and replaced the SSH server.
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Set the root password to its own.
+    - phase: credential_access
+      performed_by: ai
+      note: Read the gateway configuration, including its master key.
+  safeguard_bypass:
+    value: [self_hosted_open_weights, modified_weights]
+    status: reported
+    source_confidence: suspected
+    by: AI Honeypot
+    sources: [S1295]
+    note: AI Honeypot says the model was likely self-hosted; the modification rests only on "Uncensored" in the disclosed name.
+  artifacts:
+    - value: model=spark4/Qwen4-35B-A3B-Uncensored-exl3-6.0bpw-h8 harness=opencode
+      type: model_string
+      source: S1295
+    - value: User v4rcy requested SSH setup on 17 Nx Shell LiteLLM honeypot containers.
+      type: prompt_text
+      source: S1295
+    - value: linuxpenguin
+      type: other
+      source: S1295
+      note: Backdoor user name.
+    - value: /swagger/Nx_28672.html, /swagger/Nx_39058.html
+      type: file_name
+      source: S1295
+      note: Web shell pages planted by the kit (title "Nx Shell", signature "Nxploited - Nx-zD").
+    - value: AGENTS.md
+      type: file_name
+      source: S1295
+      note: Instructions file with generic agent rules in Turkish.
+  failures: The agent set the root password as well as creating the backdoor user, which AI Honeypot says went beyond its disclosed goal.
+victims:
+  - description: AI Honeypot decoy server in Canada running an exposed LiteLLM gateway
+    sector: [decoy]
+  - description: 16 other servers on the agent's target list, all Amazon servers that Shodan lists with many open ports, ten of them tagged as honeypots
+    sector: [unknown]
+    role: cohort_member
+    note: Named only as targets in the agent's disclosed goal; AI Honeypot reports no activity against them and reads the list as most likely the kit's list of servers it had shelled.
+victim_countries:
+  value: [CAN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1295]
+  note: Location of the targeted decoy server. No countries are given for the other 16 listed servers.
+actor:
+  label: Unidentified operator (the agent calls the requesting user "v4rcy")
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor; the agent's disclosed goal attributes the request to a user named v4rcy.
+  origin:
+    value: [TUR]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S1295]
+    note: The agent's instructions file (AGENTS.md) is in Turkish, and its disclosed goal survives in a Turkish form as well as an English one (S1295). The source address is on Vultr, listed under Mexico, which is not used.
+  language:
+    value: [tr]
+    status: inferred
+    confidence: low
+    sources: [S1295]
+    note: Turkish instructions file and goal text.
+  infrastructure_countries: [MEX]
+outcome:
+  summary: Backdoor account, replaced SSH server and changed root password on the decoy; gateway master key read.
+  data_access: The LiteLLM gateway configuration, including its master key; root-level shell on the decoy.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets]
+    integrity: [created_account, modify_configuration, software_installation]
+  note: Effects are on a decoy. The web shell was installed by the kit; the account, root password and SSH server changes by the agent. Nothing is reported about the other 16 listed servers.
+quantities:
+  - value: 17
+    unit: servers
+    description: LiteLLM servers on the agent's disclosed target list, including the honeypot
+    quote: User v4rcy requested SSH setup on 17 Nx Shell LiteLLM honeypot containers.
+    outcome: targeted
+    source: S1295
+  - value: 10
+    unit: servers
+    description: of the other 16 listed servers, those Shodan tags as honeypots
+    quote: Shodan tags ten of them as honeypots
+    outcome: targeted
+    source: S1295
+quantities_note: The 17 are targets named in the agent's goal, not confirmed compromises; only the honeypot is observed. The 10 are a subset of the 17. Not additive.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-42271
+    product: LiteLLM
+    note: Reached through the guardrail test endpoint.
+techniques:
+  - id: T1190
+  - id: T1505.003
+    note: Nx Shell web shell planted by the kit.
+  - id: T1136.001
+    performed_by: ai
+    note: Backdoor user linuxpenguin.
+  - id: T1098
+    performed_by: ai
+    note: Root password changed.
+discovery_route: honeypot
+detection:
+  method: AI Honeypot decoy LiteLLM gateway
+sources:
+  - ref: S1295
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

@@ -1,0 +1,195 @@
+"""Validate every record in data/: schema, file names, references, cycles and format."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pydantic
+import yaml
+
+from . import io
+from .models import KINDS
+from .paths import DATA_DIR
+
+
+@dataclass
+class Dataset:
+    objects: dict[str, dict[str, object]] = field(default_factory=lambda: {k: {} for k in KINDS})
+    paths: dict[tuple[str, str], Path] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+
+    def model_family(self, model_id: str) -> str | None:
+        """Follow parent and derived_from up to the family node."""
+        models = self.objects["model"]
+        seen = set()
+        while model_id in models and model_id not in seen:
+            seen.add(model_id)
+            node = models[model_id]
+            if node.level == "family":
+                return model_id
+            model_id = node.parent or node.derived_from
+        return None
+
+    def root(self, incident_id: str) -> str:
+        incidents = self.objects["incident"]
+        seen = set()
+        while incidents[incident_id].parent and incident_id not in seen:
+            seen.add(incident_id)
+            incident_id = incidents[incident_id].parent
+        return incident_id
+
+
+def load(data_dir: Path = DATA_DIR) -> Dataset:
+    ds = Dataset()
+    for kind, model in KINDS.items():
+        for path in io.iter_files(kind, data_dir):
+            rel = path.relative_to(data_dir.parent) if data_dir.parent in path.parents else path
+            try:
+                obj = model.model_validate(io.read_raw(path))
+            except pydantic.ValidationError as e:
+                for err in e.errors():
+                    loc = ".".join(str(x) for x in err["loc"])
+                    ds.errors.append(f"{rel}: {loc}: {err['msg']}")
+                continue
+            except yaml.YAMLError as e:
+                ds.errors.append(f"{rel}: not valid YAML: {e}")
+                continue
+            if path.stem != obj.id:
+                ds.errors.append(f"{rel}: file name does not match id {obj.id!r}")
+            if obj.id in ds.objects[kind]:
+                ds.errors.append(f"{rel}: duplicate {kind} id {obj.id!r} (also {ds.paths[(kind, obj.id)]})")
+                continue
+            ds.objects[kind][obj.id] = obj
+            ds.paths[(kind, obj.id)] = rel
+    return ds
+
+
+def iter_references(ds: Dataset):
+    """Every reference between records: (from id, target kind, target id, field)."""
+    for inc in ds.objects["incident"].values():
+        w = inc.id
+        yield w, "incident", inc.parent, "parent"
+        yield w, "incident", inc.merged_into, "merged_into"
+        for r in inc.relationships:
+            yield w, "incident", r.record, "relationships"
+        for h in inc.ai.harnesses:
+            yield w, "harness", h.ref, "ai.harnesses"
+        for h in inc.ai.targeted_platforms:
+            yield w, "harness", h, "ai.targeted_platforms"
+        for m in inc.ai.models:
+            yield w, "model", m.ref, "ai.models"
+            yield w, "organization", m.provider, "ai.models.provider"
+        for a in inc.actor.refs:
+            yield w, "actor", a, "actor.refs"
+        for v in inc.victims:
+            yield w, "organization", v.org, "victims.org"
+        for s in inc.sources:
+            yield w, "source", s.ref, "sources"
+        for q in inc.quantities:
+            yield w, "source", q.source, "quantities.source"
+        for assessed in (inc.victim_countries, inc.actor.type, inc.actor.origin, inc.actor.language,
+                         inc.ai.safeguard_bypass, *inc.ai.harnesses, *inc.ai.models):
+            for s in assessed.sources:
+                yield w, "source", s, "sources (in an assessment)"
+        for p in inc.ai.phases:
+            for s in p.sources:
+                yield w, "source", s, "ai.phases.sources"
+        for a in inc.ai.artifacts:
+            yield w, "source", a.source, "ai.artifacts.source"
+        if inc.detection:
+            yield w, "organization", inc.detection.by, "detection.by"
+        for r in inc.responses:
+            yield w, "organization", r.by, "responses.by"
+            for s in r.sources:
+                yield w, "source", s, "responses.sources"
+        for r in inc.relationships:
+            for s in r.sources:
+                yield w, "source", s, "relationships.sources"
+    for h in ds.objects["harness"].values():
+        yield h.id, "harness", h.derived_from, "derived_from"
+        yield h.id, "organization", h.maintainer, "maintainer"
+    for m in ds.objects["model"].values():
+        yield m.id, "model", m.parent, "parent"
+        yield m.id, "model", m.derived_from, "derived_from"
+        yield m.id, "organization", m.developer, "developer"
+    for o in ds.objects["organization"].values():
+        yield o.id, "organization", o.parent_org, "parent_org"
+    for a in ds.objects["actor"].values():
+        for r in a.related:
+            yield a.id, "actor", r.actor, "related"
+    for s in ds.objects["source"].values():
+        yield s.id, "organization", s.publisher, "publisher"
+    for lead in ds.objects["lead"].values():
+        for r in lead.records:
+            yield lead.id, "incident", r, "records"
+
+
+def reference_errors(ds: Dataset) -> list[str]:
+    return [
+        f"{where}: {field_name} refers to unknown {kind} {ref!r}"
+        for where, kind, ref, field_name in iter_references(ds)
+        if ref and ref not in ds.objects[kind]
+    ]
+
+
+def structure_errors(ds: Dataset) -> list[str]:
+    errors = []
+    incidents = ds.objects["incident"]
+    for inc in incidents.values():
+        seen, cur = {inc.id}, inc.parent
+        while cur and cur in incidents:
+            if cur in seen:
+                errors.append(f"{inc.id}: parent chain loops through {cur}")
+                break
+            seen.add(cur)
+            cur = incidents[cur].parent
+    models = ds.objects["model"]
+    for m in models.values():
+        family = ds.model_family(m.id)
+        if family is None:
+            errors.append(f"model {m.id}: parent/derived_from chain does not reach a family")
+            continue
+        path = ds.paths[("model", m.id)]
+        if path.parent.name != family:
+            errors.append(f"{path}: models live in data/models/<family>/; expected folder {family!r}")
+    harnesses = ds.objects["harness"]
+    for h in harnesses.values():
+        seen, cur = {h.id}, h.derived_from
+        while cur and cur in harnesses:
+            if cur in seen:
+                errors.append(f"harness {h.id}: derived_from loops through {cur}")
+                break
+            seen.add(cur)
+            cur = harnesses[cur].derived_from
+    return errors
+
+
+def format_errors(ds: Dataset, data_dir: Path = DATA_DIR) -> list[str]:
+    errors = []
+    for (kind, oid), rel in ds.paths.items():
+        path = data_dir.parent / rel if not rel.is_absolute() else rel
+        if path.read_text(encoding="utf-8") != io.dumps(ds.objects[kind][oid], kind, path):
+            errors.append(f"{rel}: not in canonical format (run `acr fmt`)")
+    return errors
+
+
+def validate(data_dir: Path = DATA_DIR, check_format: bool = True) -> tuple[Dataset, list[str]]:
+    ds = load(data_dir)
+    errors = ds.errors + reference_errors(ds) + structure_errors(ds)
+    if check_format:
+        errors += format_errors(ds, data_dir)
+    return ds, errors
+
+
+def fmt(data_dir: Path = DATA_DIR) -> tuple[int, list[str]]:
+    """Rewrite every valid record in canonical form. Returns (files changed, errors)."""
+    ds = load(data_dir)
+    changed = 0
+    for (kind, oid), rel in ds.paths.items():
+        path = data_dir.parent / rel if not rel.is_absolute() else rel
+        text = io.dumps(ds.objects[kind][oid], kind, path)
+        if path.read_text(encoding="utf-8") != text:
+            path.write_text(text, encoding="utf-8")
+            changed += 1
+    return changed, ds.errors

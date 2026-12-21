@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C895
+title: 'CodeWall: autonomous agent logs into Bain''s Pyxis platform with credentials from a public JavaScript file and reaches its production databases through SQL injection'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C893
+    note: Same operator's series; McKinsey Lilli, February 2026.
+  - type: distinct_from
+    record: C894
+    note: Same operator's series; BCG X Portal, reconnaissance began the same day (12 Mar 2026).
+  - type: distinct_from
+    record: C654
+    note: Same operator and agent, different victim (Jack & Jill).
+summary: Starting on 12 Mar 2026, CodeWall's autonomous agent, which CodeWall says flagged Bain as the next target after McKinsey and BCG, mapped Bain's external infrastructure from the company name and found a service-account username and password in a JavaScript file served by Pyxis, Bain's competitive-intelligence platform. Within 18 minutes it had an authenticated session on the production platform. It then found an API endpoint that accepted raw SQL and leaked results through error messages; the service account had read-write access across 11 databases. CodeWall reports access to about 159 billion rows of consumer transaction data, 9,989 AI conversations including client staff, an activity log holding 36,869 JWTs with 365-day expiry, and an 18,621-character system prompt, and says a GraphQL endpoint allowed account creation and Okta directory changes. Bain rotated the credentials on 18 Mar and remediated on 19 Mar.
+dates:
+  activity:
+    start: 2026-03-12
+  disclosed: 2026-04-13
+  note: CodeWall says reconnaissance began on 12 Mar 2026; it does not say when the agent's access ended. Disclosure to Bain was on 17 Mar, credential rotation on 18 Mar, full remediation on 19 Mar and publication on 13 Apr.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: CodeWall's post says its agent "flagged Bain as the next target, and we turned it loose", that "Using only their company name, the agent mapped Bain's entire external infrastructure", and that "The agent submitted the credentials and established a fully authenticated session on the Pyxis production platform".
+  harnesses:
+    - ref: codewall-agent
+      status: reported
+      source_confidence: confirmed
+      by: CodeWall
+      sources: [S1335]
+  model_note: CodeWall names no model behind its agent. Llama 3.1 405B and the other models mentioned in the post are the victim platform's models that became callable, not the attacking agent.
+  agent:
+    architecture: single_agent
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Mapped Bain's external infrastructure from the company name.
+    - phase: credential_access
+      performed_by: ai
+      note: Found a service-account username and password in a public Pyxis JavaScript bundle.
+    - phase: initial_access
+      performed_by: ai
+      note: Logged into the Pyxis production platform with the found credentials.
+    - phase: discovery
+      performed_by: ai
+      note: Found an API endpoint that accepted raw SQL, then mapped lateral movement, persistence and escalation paths.
+victims:
+  - org: bain-company
+    description: Bain & Company - Pyxis, its competitive-intelligence platform
+    sector: [professional_services]
+    sector_detail: Management consulting
+  - description: Pyxis client companies (unnamed consumer brands) whose staff's AI conversations and data assets were held on the platform
+    sector: [unknown]
+    role: downstream
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  note: Home country of Bain & Company; the post does not say where Pyxis is hosted or name the client companies.
+actor:
+  label: CodeWall (security firm) agent
+  type:
+    value: researcher_or_vendor
+    status: reported
+    source_confidence: confirmed
+    by: CodeWall
+    sources: [S1335]
+    note: CodeWall disclosed its own agent's activity as security research.
+  attribution: CodeWall disclosed its own test.
+  origin:
+    value: [GBR]
+    cues: [operator_identified]
+    status: inferred
+    confidence: medium
+    note: 'Operator identified: CodeWall, a London-based security start-up (as coded in C654), ran its own agent.'
+outcome:
+  summary: Authenticated access to Bain's Pyxis production platform and, through SQL injection, read-write database access across 11 databases. Bain deployed a new JavaScript bundle and rotated the service-account credentials on 18 Mar 2026 and fully remediated on 19 Mar.
+  data_access: Consumer transaction data, client company data assets, AI conversations of client staff, 36,869 JWTs stored with employee emails, and the platform's AI system prompt. CodeWall says testing was "verification-only".
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, personal, internal, system]
+  note: CodeWall describes paths an attacker could use (GraphQL account creation and Okta directory changes, bulk export, database clone) but does not report using them, and says no disruption was caused. Exposure figures describe what was reachable.
+authorization: CodeWall says it acted "under responsible disclosure guidelines"; no engagement or prior permission is described, and Bain was notified on 17 Mar, five days after the agent began.
+quantities:
+  - value: 159000000000
+    unit: rows
+    description: Sanitized consumer transaction data
+    quote: 159 billion rows of sanitized consumer transaction data
+    outcome: accessible
+    source: S1335
+  - value: 9989
+    unit: AI conversations
+    description: AI conversations, including external client staff from multiple Pyxis clients
+    quote: 9,989 AI conversations
+    outcome: accessible
+    source: S1335
+  - value: 36869
+    unit: authentication tokens
+    description: Complete JWTs stored in the activity log alongside employee emails, each with a 365-day expiry
+    quote: 36,869 complete JWT (authentication) tokens
+    outcome: accessible
+    source: S1335
+  - value: 11
+    unit: databases
+    description: Databases the injection's service account could read and write
+    quote: read-write access across 11 databases
+    outcome: read-write access
+    source: S1335
+  - value: 18
+    comparator: le
+    qualifier: under / within
+    unit: minutes
+    description: Time for the agent to find the hardcoded credentials and gain a foothold
+    quote: Our agent found hardcoded credentials in a public JavaScript file in under 18 minutes.
+    source: S1335
+initial_access: [exposed_credentials]
+vulnerabilities:
+  - product: Bain Pyxis (competitive-intelligence platform)
+    note: Service-account credentials hardcoded in a public JavaScript bundle; an API endpoint accepted raw SQL and reflected results through error messages; a GraphQL endpoint allowed account creation and Okta directory modification.
+discovery_route: developer_disclosure
+sources:
+  - ref: S1335
+    role: primary
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

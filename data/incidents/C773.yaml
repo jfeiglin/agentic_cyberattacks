@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C773
+title: 'Huntress: likely ARTEX agent on a Tomcat server requests AWS role credentials and plants a self-restoring checkout skimmer'
+kind: incident
+parent: C772
+summary: On 26 Nov 2026, at an organization being onboarded to Huntress mid-compromise, the Tomcat account on a host ran commands, downloaded and ran a payload, performed system discovery, downloaded a second payload and requested AWS instance-role credentials. An agent executed more than 270 commands in under an hour, 82 of them in one 10-minute interval. Investigators found an unauthorized script added to checkout pages to capture payment information, with a persistence mechanism that restored it when removed; the attackers had also accessed sensitive credentials and secrets, tampered with the software build and deployment pipeline and altered or removed system logs.
+dates:
+  activity:
+    start: 2026-11-26
+    end: 2026-11-26
+    note: Huntress dates the incident to 26 Nov 2026; the organization was onboarded mid-compromise, so earlier activity is possible.
+  disclosed: 2026-12-07
+ai:
+  role: attacker_operated_agent
+  evidence: Huntress places this incident among those it assesses as linked to ARTEX, citing more than 270 commands in under an hour, numerous dropped zz-prefixed .jsp files later deleted, commands counting zz lines in Tomcat access logs, truncated commands, === markers and nonsensical echo output.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: Huntress
+      sources: [S1156]
+  model_note: Huntress names no model.
+  agent:
+    capabilities: [shell]
+  artifacts:
+    - value: /tmp/zz*.jsp
+      type: file_name
+      source: S1156
+    - value: /tmp/zzorig.txt
+      type: file_name
+      source: S1156
+    - value: echo '--- 各文件含 zz 的行数'
+      type: other
+      source: S1156
+      note: Chinese section labels in a command reviewing Tomcat access logs and testing port 9099.
+victims:
+  - description: An organization running an Apache Tomcat web application with online checkout, hosted on AWS
+    sector: [unknown]
+    note: Huntress does not name the organization or its sector.
+  - description: Customers paying through the organization's checkout pages
+    sector: [individuals]
+    role: downstream
+    note: The skimmer captured payment information; the number of customers affected is not reported.
+victim_countries:
+  note: Huntress gives no country.
+actor:
+  label: Unidentified ARTEX operator
+  type:
+    value: criminal
+    status: inferred
+    confidence: medium
+    note: The payment-card skimmer indicates financially motivated fraud. Huntress makes no actor assessment.
+  attribution: Huntress names no actor.
+  origin:
+    status: inferred
+    note: No origin cue. Chinese section labels appeared in one command, but Huntress notes ARTEX forks keep internal prompts in their original language, so they do not indicate the operator's language.
+outcome:
+  summary: Payment skimmer planted on checkout pages with persistence; AWS instance-role credentials requested; credentials and secrets accessed; build and deployment pipeline tampered with; logs altered or removed.
+  data_access: Sensitive credentials and secrets, and payment information captured by the skimmer. Huntress reports a request for AWS instance-role credentials but does not say whether they were obtained or used.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, payment]
+    integrity: [software_installation, modify_configuration, alter_behavior, modify_data]
+  note: Huntress does not say how much payment data was captured or whether it was exfiltrated.
+quantities:
+  - value: 270
+    comparator: gt
+    qualifier: more than
+    unit: commands
+    description: Commands executed by the agent
+    quote: we saw an agent executing more than 270 commands in under an hour, with 82 of those happening in a single 10-minute interval
+    outcome: executed
+    scope: Under one hour
+    source: S1156
+    source_date: 2026-12-07
+initial_access: [other]
+discovery_route: incident_response
+detection:
+  method: Huntress SOC investigation after onboarding the organization mid-compromise.
+sources:
+  - ref: S1156
+    role: primary
+    section: Other patterns; Catching zzs
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked
+notes: Huntress does not say how the Tomcat account was first reached; initial access is coded other.

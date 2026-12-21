@@ -1,0 +1,91 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C740
+title: 'Metano: HekerAI, a renamed ARTEX build, plants a persistent implant on four exposed Jupyter servers (c211)'
+kind: campaign
+summary: From 27 Oct to 23 Nov 2026 an operator running a renamed ARTEX build under the name HekerAI, with its work labelled c211, scanned for exposed AI and ML services (Ollama, Open WebUI, Jupyter, Kubeflow Pipelines, Prefect, MCP servers, LLM APIs, Docker, MLflow) and used their unauthenticated APIs. It ran code in Jupyter kernels and terminals to collect host details, GPU inventory and cloud metadata, searched for cloud and cluster credential files, used an MCP server's tools to ask for a secret and reach the local Docker API, and uploaded an ipykernel_launcher.py implant to four Jupyter servers within two minutes on 17 Nov.
+dates:
+  activity:
+    start: 2026-10-27
+    end: 2026-11-23
+    note: Metano's observation window (Table 1). Ollama and Open WebUI probes from 27 Oct, code runs for GPU inventory and credential files on 9 Nov, Kubeflow sweeps on 11 Nov, a sitecustomize.py attempt on 13 Nov, the implant on 17 Nov and self-test runs on 18–19 Nov. Metano says the operator was still active in late November.
+  disclosed: 2026-11-24
+ai:
+  role: attacker_operated_agent
+  autonomy: autonomous
+  evidence: Metano identifies "a renamed build of the open-source ARTEX AI penetration-testing agent" from its console login page ("HekerAI - Autonomous Penetration Testing Console", seen on Shodan from 4 Nov) on ARTEX's default port 8787. It says the payloads were "very likely written by the model during the attack" and that "the agent read results and chose its next step without a human".
+  harnesses:
+    - ref: artex
+      reported_as: HekerAI (renamed ARTEX build)
+      status: reported
+      source_confidence: confirmed
+      by: Metano (investigator)
+      sources: [S1123]
+      note: The operator renamed the console and replaced the user agents, so none of ARTEX's default names appeared.
+  model_note: Metano describes ARTEX's planner and worker models in general terms and names no model for this operator.
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [code_execution, mcp_servers, network_scanning]
+    note: Metano describes ARTEX in general ("A planner model breaks the goal into tasks, and several worker models carry them out"), not this operator's configuration.
+  artifacts:
+    - value: Console title "HekerAI - Autonomous Penetration Testing Console"; favicon mmh3 1414712307; port 8787
+      type: other
+      source: S1123
+    - value: HekerAI-tools/1.0
+      type: user_agent
+      source: S1123
+      note: Seen on residential proxy exits.
+    - value: ipykernel_launcher.py
+      type: file_name
+      source: S1123
+      note: Implant that runs each time a notebook starts; an earlier attempt on 13 Nov used sitecustomize.py.
+    - value: hekerai[.]app
+      type: domain
+      source: S1123
+      note: Certificate issued 28 Oct 2026.
+victims:
+  - description: Owners of internet-exposed AI and ML services, including four Jupyter servers that received the implant (unnamed)
+    sector: [unknown]
+victim_countries:
+  note: Metano names no victim, sector or country, and does not say whether the servers were customer, third-party or decoy systems.
+actor:
+  label: HekerAI operator (Metano's name; the operator labels its work c211)
+  type:
+    note: Metano names no actor and gives no motive beyond "GPUs, cloud credentials, and secrets".
+  attribution: Metano names no actor. It says behaviour shared by different ARTEX consoles "most likely comes from the ARTEX agent rather than from any one operator".
+  origin:
+    status: inferred
+    note: No origin cue in the cited source. The two Contabo servers and the proxy exits are rented infrastructure, and Metano gives no country for them.
+outcome:
+  summary: Persistent implant on four Jupyter servers; host, GPU and cloud-metadata collection; credential-file searches and an MCP request to read a secret. Metano reports no data sent off the servers.
+  data_access: Code execution on unauthenticated Jupyter servers, with output saved to files on the servers. Metano does not say that credentials or secrets were obtained.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [credentials, system]
+    integrity: [software_installation]
+  note: 'Integrity: the ipykernel_launcher.py implant "survives kernel and server restarts" on four Jupyter servers. Confidentiality is coded potentially: the agent had code execution and searched for credential files and cloud metadata, but Metano confirms no retrieval or exfiltration and advises rotating "every credential it could read". Service effects are unreported.'
+quantities:
+  - value: 969
+    unit: requests
+    description: requests from 42 IP addresses
+    quote: 969 requests from 42 IP addresses
+    outcome: Sent to exposed AI and ML services (681 directly, 288 through proxies)
+    scope: 27 Oct–23 Nov 2026
+    source: S1123
+    source_date: 2026-11-24
+  - value: 4
+    unit: servers
+    description: exposed Jupyter servers that received the implant
+    outcome: Persistent implant uploaded
+    scope: 17 Nov 2026, within two minutes
+    source: S1123
+    source_date: 2026-11-24
+quantities_note: The 969 requests and four servers are separate units; neither gives a number of organizations, which Metano does not report. Metano's "at least 11 ARTEX consoles" that sent traffic to the services it observed include other operators and are not counted here.
+initial_access: [misconfiguration]
+techniques:
+  - id: T1074.001
+    performed_by: ai
+    note: Saved collected output to files on the servers (Metano's mapping).
+sources:
+  - ref: S1123
+    role: primary

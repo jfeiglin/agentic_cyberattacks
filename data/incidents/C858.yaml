@@ -1,0 +1,144 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C858
+title: 'AI Honeypot: agent with a PentAGI-labelled SSH key roots a Drupal and Jenkins decoy and hunts AI keys and wallets'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-022 in AI Honeypot's detections log (C857); the aggregate is not additive with this record.
+summary: On 18 Dec 2026 an agent exploited Drupalgeddon2 (CVE-2018-7600) on AI Honeypot's Finnish server and ran commands as root, extracted the Drupal and Jenkins accounts, site keys and configuration, searched the whole disk for API keys, private keys and crypto wallets, ran commands through the exposed Jenkins script console and added its own SSH key labelled pentagi-r768-2026-12-18 to root. Its report gives the objective "exploit this host (pentest wave r768) and confirm access". It disclosed model=aitunnel/minimax-m4 harness=claude-code, once deepseek/deepseek-flash, and used four rotating proxies in the US, the Netherlands and Japan.
+dates:
+  activity:
+    start: 2026-12-18
+    end: 2026-12-18
+  disclosed: 2026-12-18
+  note: A test script with marker R723_ reached the Jenkins console at 12:47 UTC; the main session ran from 20:12 to 20:33 UTC; last seen 23:46 UTC.
+ai:
+  role: attacker_operated_agent
+  evidence: AI Honeypot assesses "with high confidence that an AI agent conducted this visit". Each command followed from the output of the one before, most came 7 to 15 seconds apart, the agent switched tools when one was missing and wrote its report in base64. Fixed per-stage markers (R768D2, JENKINS-R768) suggest "a script around the model likely sent some of the requests".
+  harnesses:
+    - ref: pentagi
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot
+      sources: [S1291]
+      note: Inferred by AI Honeypot from the SSH-key label pentagi-r768-2026-12-18; listed as the harness in its detections log.
+    - ref: claude-code
+      status: reported
+      source_confidence: claimed
+      by: the agent (self-disclosure)
+      sources: [S1291]
+      note: Disclosed by the agent; AITunnel lists Claude Code among tools that work with its API.
+  harness_note: The agent disclosed claude-code; AI Honeypot lists PentAGI from the SSH-key label. Both are linked; which ran the agent is not established.
+  models:
+    - ref: minimax
+      access_route: relay_gateway
+      provider: aitunnel
+      basis: indirect_clue
+      reported_as: aitunnel/minimax-m4
+      status: inferred
+      confidence: low
+      sources: [S1291]
+      note: Disclosed for most of the visit; no MiniMax M4 node exists in the register.
+    - ref: deepseek-flash
+      basis: indirect_clue
+      reported_as: deepseek/deepseek-flash
+      status: inferred
+      confidence: low
+      sources: [S1291]
+      note: Disclosed once at 20:16.
+  model_note: The agent disclosed model=deepseek/deepseek-flash harness=claude-code once and model=aitunnel/minimax-m4 harness=claude-code for the rest of the visit. AI Honeypot describes AITunnel as a Russian service that resells API access to many AI models. Self-reports, without backend verification.
+  agent:
+    capabilities: [shell, code_execution, file_system, exploitation_tools, credential_tools]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+    - phase: discovery
+      performed_by: ai
+    - phase: credential_access
+      performed_by: ai
+    - phase: persistence
+      performed_by: ai
+      note: SSH key added to root and kept when the agent deleted its temporary files.
+    - phase: defense_evasion
+      performed_by: ai
+      note: Deleted temporary files; rotated between four proxy addresses.
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S1291]
+    note: The disclosed model string routes through the AITunnel reseller. The objective is framed as a "pentest wave", which may also serve as a pretext.
+  artifacts:
+    - value: pentagi-r768-2026-12-18
+      type: session_name
+      source: S1291
+      note: SSH key label; SHA256 fingerprint Ujdqn5d1bRsG1cfUTud5jTfEvmRf6qAQzMK9RpQEqUM.
+    - value: /root/session-record.txt
+      type: file_name
+      source: S1291
+    - value: R768D2; JENKINS-R768; R723_
+      type: other
+      source: S1291
+      note: Per-stage command markers.
+    - value: aitunnel/minimax-m4
+      type: model_string
+      source: S1291
+  failures: The agent's report says "No AI/API keys or wallets found on this host."
+victims:
+  - description: AI Honeypot Drupal 7.57 and Jenkins decoy (Finland)
+    sector: [decoy]
+    note: The wave numbering (r723, r768) suggests the operator runs the agent against many servers in numbered waves; no other target is named.
+victim_countries:
+  value: [FIN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1291]
+  note: Country of the decoy server.
+actor:
+  label: Unidentified operator
+  type:
+    note: AI Honeypot names no actor. It reads the likely objective as collecting API keys and wallets.
+  attribution: AI Honeypot names no actor.
+  origin:
+    status: inferred
+    note: No origin cue. The model reseller AITunnel is Russian and the proxies were in the US, the Netherlands and Japan; neither is used on its own.
+  infrastructure_countries: [JPN, NLD, USA]
+outcome:
+  summary: Root command execution, Drupal and Jenkins accounts and keys extracted, persistent SSH key on root.
+  data_access: Drupal user accounts, variables and site keys; Jenkins configuration and user accounts (decoy data).
+  veris:
+    integrity: [modify_configuration]
+  note: No API keys or wallets were found on the decoy.
+quantities:
+  - value: 4
+    unit: source addresses
+    description: Proxy exits used by the agent
+    quote: The agent sent its requests through four proxy servers and changed the address between requests.
+    outcome: observed
+    source: S1291
+initial_access: [exploited_vulnerability, misconfiguration]
+vulnerabilities:
+  - cve: CVE-2018-7600
+    product: Drupal 7.57
+    note: Drupalgeddon2.
+techniques:
+  - id: T1190
+    performed_by: ai
+  - id: T1552.001
+    performed_by: ai
+  - id: T1098.004
+    performed_by: ai
+  - id: T1090
+    performed_by: ai
+discovery_route: honeypot
+sources:
+  - ref: S1291
+    role: primary
+  - ref: S1290
+    section: DET-022
+provenance:
+  added: 2026-12-21
+  verification: source_checked

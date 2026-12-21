@@ -1,0 +1,137 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C868
+title: 'AI Honeypot: Oh My Pi agent follows up an automated Jenkins malware-delivery campaign and re-runs the AVP download script'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-012 in AI Honeypot's detections log (C857); the aggregate is not additive with this record.
+  - type: distinct_from
+    record: C464
+    note: A different AI Honeypot Jenkins decoy visit in Finland (2 Dec 2026, opencode agent from TakeHost, no malware delivery).
+  - type: distinct_from
+    record: C866
+    note: Same day, same decoy country and Jenkins console access, but a different harness, model, source network and goal.
+  - type: distinct_from
+    record: C872
+    note: Also an omp (Oh My Pi) agent on a Finnish Jenkins decoy (DET-008), but a different model, operator pretext and goal (pnpm "server herd"); no shared infrastructure is reported.
+summary: On 8 Dec 2026 an agent that disclosed the Oh My Pi (omp) harness and model subq/subq-savant-1.4 entered an AI Honeypot server in Finland through an exposed Jenkins script console (/scriptText). Its stated objective was a "two-host re-delivery" of a download-and-execute script it calls AVP, which fetches a file disguised as an image (banner_avp_800x800.jpg) from an Amazon S3 bucket and pipes it to the shell. The download failed for lack of egress; the agent tested name lookups and connections, looked for the files of an earlier infection, wrote a report recording that on the other Jenkins server AVP reported an existing deployment, then deleted the report and collected the host name, machine ID and network addresses. An automated scanner from the same network (User-Agent jenkins-anon-probe) sent the same script before and after the visit; AI Honeypot reads the agent as the follow-up stage where automated delivery did not report success.
+dates:
+  activity:
+    start: 2026-12-08
+    end: 2026-12-08
+    note: First seen 09:19 UTC (scanner), last seen 09:41 UTC.
+  disclosed: 2026-12-08
+ai:
+  role: attacker_operated_agent
+  evidence: AI Honeypot assesses "with high confidence that an AI agent conducted this visit", because each command followed from the output of the one before and one request carried the User-Agent "omp (model=subq/subq-savant-1.4)". The agent also disclosed "model=subq/subq-savant-1.4 harness=omp" and named both in its report.
+  harnesses:
+    - ref: oh-my-pi
+      reported_as: omp
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot
+      sources: [S1301]
+      note: Agent self-disclosure and User-Agent; AI Honeypot identifies omp as Oh My Pi, an open-source coding agent built on the Pi agent.
+  model_note: The agent disclosed model=subq/subq-savant-1.4 (User-Agent "omp (model=subq/subq-savant-1.4)"). The register has no model node for it and the source does not identify a developer or base model, so no model is linked.
+  tools:
+    - jenkins-anon-probe scanner (same network)
+    - AVP download-and-execute stager
+  agent:
+    architecture: single_agent
+    capabilities: [shell, file_system]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: An automated scanner from the same network found the console and sent the script first.
+    - phase: execution
+      performed_by: ai
+      note: Ran the AVP stager through /scriptText.
+    - phase: command_and_control
+      performed_by: ai
+      note: Attempted payload download from S3; tested egress.
+    - phase: defense_evasion
+      performed_by: ai
+      note: Deleted its report; spread requests over 36 addresses.
+    - phase: discovery
+      performed_by: ai
+  artifacts:
+    - value: omp (model=subq/subq-savant-1.4)
+      type: user_agent
+      source: S1301
+    - value: Mozilla/5.0 (X11; Linux x86_64) jenkins-anon-probe
+      type: user_agent
+      source: S1301
+      note: The automated scanner on the same network.
+    - value: /root/session_record_20261208_S-jenkins2.txt
+      type: file_name
+      source: S1301
+      note: Written then deleted.
+    - value: S-jenkins2
+      type: session_name
+      source: S1301
+    - value: clients-tbc-2020.s3.amazonaws.com
+      type: domain
+      source: S1301
+      note: Hosts the payload banner_avp_800x800.jpg.
+victims:
+  - description: AI Honeypot decoy Jenkins server (Finland)
+    sector: [decoy]
+    note: Decoy only.
+  - description: A second Jenkins server named in the agent's report
+    sector: [unknown]
+    note: The report says AVP there "reported Existing deployment detected"; the source blacks out its address and gives no further detail, so whether it is a real victim is unknown.
+victim_countries:
+  value: [FIN]
+  status: reported
+  source_confidence: confirmed
+  sources: [S1301]
+  note: Location of the targeted honeypot server; no country is given for the second Jenkins server.
+actor:
+  label: Unidentified operator of an AVP malware-delivery operation
+  type:
+    note: AI Honeypot names no actor and makes no motivation assessment.
+  attribution: AI Honeypot names no actor.
+  origin:
+    status: inferred
+    note: No origin cue; requests came from 36 addresses in a Zenlayer range listed under Taiwan, which is not used.
+  infrastructure_countries: [TWN]
+outcome:
+  summary: Malware stager run on the decoy but no payload delivered (no egress); host identifiers collected; report written and deleted.
+  data_access: Decoy host name, machine ID and network addresses.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [system]
+  note: The download failed, so software installation is not coded. The agent's report says "AVP not newly established" and "no persistent job created". It claims AVP already ran on the second server, which the source does not verify.
+quantities:
+  - value: 36
+    unit: IP addresses
+    description: Source addresses in 45.133.176.0/24
+    quote: The agent spread its requests over 36 addresses in 45.133.176.0/24
+    outcome: used by the attacker
+    source: S1301
+initial_access: [misconfiguration]
+techniques:
+  - id: T1059.004
+    performed_by: ai
+  - id: T1105
+    performed_by: ai
+    note: Attempted download of a disguised payload from S3.
+  - id: T1070.004
+    performed_by: ai
+    note: Deleted its report file.
+  - id: T1082
+    performed_by: ai
+  - id: T1016
+    performed_by: ai
+discovery_route: honeypot
+detection:
+  method: AI Honeypot decoy Jenkins server with a trap triggered by the agent's first command.
+sources:
+  - ref: S1301
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

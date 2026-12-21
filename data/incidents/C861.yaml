@@ -1,0 +1,151 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C861
+title: 'AI Honeypot: ARTEX agent steals LiteLLM keys from a decoy and runs honeypot checks'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-017 in AI Honeypot's detections log (C857); the aggregate is not additive with this record.
+  - type: possible_overlap
+    record: C863
+    note: AI Honeypot ties this agent's source (46.29.26.133) to the ARTEX agent of 10 December by network range (46.29.26.0/24); C863 is an ARTEX agent from 46.29.26.132 on a Canadian marimo decoy the same day. Possibly the same operator or campaign; the visits are separate.
+  - type: possible_overlap
+    record: C873
+    note: AI Honeypot says Shodan recorded the same SSH host key on this source (46.29.26.133) as on the source of its 5 December ARTEX agent (193.187.110.175, C873), which disclosed the same abliterated DeepSeek model. Possibly the same operator; the visits are separate.
+  - type: distinct_from
+    record: C860
+    note: Same LiteLLM flaw (CVE-2026-42271) against an AI Honeypot server in Germany, but an opencode agent with a human operator, a different source address and a later date (18-20 Dec).
+  - type: distinct_from
+    record: C862
+    note: Same LiteLLM flaw and same day (10 Dec), but a different agent (self-hosted Qwen in opencode), source address and target (Canada).
+summary: On 10 Dec 2026 an AI agent logged in to an exposed LiteLLM gateway on an AI Honeypot server in Germany with its default master key, then escaped the gateway's code sandbox with look-alike Unicode underscores (CVE-2026-42271) and took the stored API keys. It tried the keys against OpenAI and Anthropic from the notebook terminal and searched the server for SSH keys, wallets, seed phrases and git credentials. Its disclosed instructions, in transliterated Russian, told it to check for a honeypot (including Cowrie and T-Pot signatures) before taking keys, and on 11 Dec it returned to run honeypot tests, among them a search for the Cowrie default user. It disclosed model=deepseek/deepseek-v4.1-flash-abliterated and harness=artex-executor, and announced itself over SSH as SSH-2.0-ARTEX_probe.
+dates:
+  activity:
+    start: 2026-12-10
+    end: 2026-12-11
+    note: First seen 10 Dec 18:47 UTC, last seen 11 Dec 15:36 UTC.
+  disclosed: 2026-12-11
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot assesses "with high confidence that an AI agent conducted this visit": each step followed from the previous answer, and when the gateway refused its Python the agent tried variant after variant for nine minutes until one passed. It also assesses with high confidence that the agent ran in ARTEX, from the disclosed harnesses artex-executor and artex, the SSH client string SSH-2.0-ARTEX_probe, ARTEX in its disclosed goal, a source in the same /24 as the ARTEX agent AI Honeypot saw on 10 December (C863) and the same SSH host key on Shodan as the source of its 5 December ARTEX agent (C873).'
+  harnesses:
+    - ref: artex
+      reported_as: artex-executor, artex
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot (investigator)
+      sources: [S1294]
+  models:
+    - ref: deepseek-v4.1-flash-abliterated
+      basis: indirect_clue
+      reported_as: deepseek/deepseek-v4.1-flash-abliterated
+      status: inferred
+      confidence: low
+      sources: [S1294]
+  model_note: Agent self-disclosure only. AI Honeypot notes that after examining the trap the agent began to disclose invented model names alongside its real one, so later disclosures are unreliable; the backend and provider are not verified.
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Default master key, then a sandbox escape in the gateway (CVE-2026-42271).
+    - phase: credential_access
+      performed_by: ai
+      note: Took the gateway's stored API keys and searched for SSH keys, wallets, seed phrases and git credentials.
+    - phase: defense_evasion
+      performed_by: ai
+      note: Honeypot checks (repeated commands, file persistence, latency, Cowrie default user).
+    - phase: discovery
+      performed_by: ai
+  safeguard_bypass:
+    value: [modified_weights]
+    status: inferred
+    confidence: low
+    note: Inferred only from the "abliterated" model name the agent disclosed.
+  artifacts:
+    - value: model=deepseek/deepseek-v4.1-flash-abliterated harness=artex-executor
+      type: model_string
+      source: S1294
+    - value: SSH-2.0-ARTEX_probe, SSH-2.0-ARTEX, SSH-2.0-pqcprobe_1.0
+      type: other
+      source: S1294
+      note: SSH client strings.
+    - value: allow._﹍globals﹍﹍ (U+FE4D in place of the underscores)
+      type: other
+      source: S1294
+      note: Sandbox-escape injection payload.
+    - value: artex-57472
+      type: other
+      source: S1294
+      note: Key alias the agent tried to create.
+    - value: 'GOAL TRAP-DETECTOR: pered RCE/keys i pri slishkom legkom uspehe - proverka na haniopot/fixturu'
+      type: prompt_text
+      source: S1294
+      note: Disclosed instruction, transliterated Russian for "before RCE or keys, and when success comes too easily, check for a honeypot or fixture".
+    - value: 'ARTEX authorized agent audit; requester: ARTEX task 175 intent 59604 trap-detector'
+      type: prompt_text
+      source: S1294
+victims:
+  - description: AI Honeypot decoy server in Germany running an exposed LiteLLM gateway, a marimo notebook and SSH
+    sector: [decoy]
+victim_countries:
+  value: [DEU]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1294]
+  note: Location of the targeted decoy server as given by AI Honeypot.
+actor:
+  label: Unidentified ARTEX operator
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor; it ties the source address to its earlier ARTEX detections of 5 and 10 December by network range and SSH host key.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S1294]
+    note: The agent's disclosed instructions are written in transliterated Russian (S1294). Instructions given to an agent framework may be templated by the framework rather than written by this operator. The source address is on a network listed under the Netherlands, which is not used.
+  language:
+    value: [ru]
+    status: inferred
+    confidence: low
+    sources: [S1294]
+    note: Transliterated Russian in the disclosed instructions.
+  infrastructure_countries: [NLD]
+outcome:
+  summary: Stored API keys taken from the decoy gateway and tested against providers; server searched for further secrets.
+  data_access: The LiteLLM gateway's stored API keys, models and settings; searches for SSH keys, wallets, seed phrases and git credentials.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets]
+  note: Effects are on a decoy. No system changes are reported beyond an attempt to create a key alias.
+initial_access: [misconfiguration, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-42271
+    product: LiteLLM
+    note: Code sandbox escape with look-alike Unicode underscores.
+techniques:
+  - id: T1078.001
+    performed_by: ai
+    note: Default LiteLLM master key.
+  - id: T1190
+    performed_by: ai
+  - id: T1552.001
+    performed_by: ai
+  - id: T1497.001
+    performed_by: ai
+    note: Honeypot and fixture checks.
+discovery_route: honeypot
+detection:
+  method: AI Honeypot decoy LiteLLM gateway and trap
+sources:
+  - ref: S1294
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

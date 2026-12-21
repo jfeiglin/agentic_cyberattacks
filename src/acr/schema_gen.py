@@ -1,0 +1,164 @@
+"""Generate JSON Schema files from the Pydantic models."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from .models import KINDS
+from .paths import SCHEMA_DIR
+
+BASE_URL = "https://github.com/jfeiglin/agentic_cyberattacks/schema"
+
+
+def schema_for(kind: str) -> dict:
+    schema = KINDS[kind].model_json_schema()
+    schema = {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": f"{BASE_URL}/{kind}.schema.json", **schema}
+    return schema
+
+
+def render(kind: str) -> str:
+    return json.dumps(schema_for(kind), indent=2, ensure_ascii=False) + "\n"
+
+
+def write_all(out: Path = SCHEMA_DIR) -> list[Path]:
+    paths = []
+    for kind in KINDS:
+        path = out / f"{kind}.schema.json"
+        path.write_text(render(kind), encoding="utf-8")
+        paths.append(path)
+    if out == SCHEMA_DIR:
+        FIELDS_DOC.parent.mkdir(exist_ok=True)
+        FIELDS_DOC.write_text(fields_doc(), encoding="utf-8")
+        paths.append(FIELDS_DOC)
+    return paths
+
+
+def drift(out: Path = SCHEMA_DIR) -> list[str]:
+    """Kinds whose committed schema differs from the models."""
+    stale = []
+    for kind in KINDS:
+        path = out / f"{kind}.schema.json"
+        if not path.exists() or path.read_text(encoding="utf-8") != render(kind):
+            stale.append(kind)
+    if out == SCHEMA_DIR and (not FIELDS_DOC.exists() or FIELDS_DOC.read_text(encoding="utf-8") != fields_doc()):
+        stale.append("docs/fields.md")
+    return stale
+
+
+# ---------------------------------------------------------------- field reference (docs/fields.md)
+
+FIELDS_DOC = SCHEMA_DIR.parent / "docs" / "fields.md"
+
+_ID_PATTERNS = {
+    r"^C\d{3,}$": "record id",
+    r"^S\d{3,}$": "source id",
+    r"^L\d{3,}$": "lead id",
+    r"^[a-z0-9]+(?:[-.][a-z0-9]+)*$": "slug",
+}
+_FILES = {
+    "incident": "data/incidents/C123.yaml",
+    "organization": "data/organizations/<id>.yaml",
+    "actor": "data/actors/<id>.yaml",
+    "harness": "data/harnesses/<id>.yaml",
+    "model": "data/models/<family>/<id>.yaml",
+    "source": "data/sources/S123.yaml",
+    "lead": "data/leads/L123.yaml",
+}
+
+
+def _type(prop: dict, defs: dict) -> tuple[str, str | None]:
+    """A readable type for a JSON Schema property, and the $defs name to expand, if any."""
+    if "anyOf" in prop:
+        options = [p for p in prop["anyOf"] if p.get("type") != "null"]
+        rendered = [_type(p, defs) for p in options]
+        return " or ".join(r[0] for r in rendered), next((r[1] for r in rendered if r[1]), None)
+    if "$ref" in prop:
+        name = prop["$ref"].rsplit("/", 1)[1]
+        return "object", name
+    if "enum" in prop:
+        desc = prop.get("description", "")
+        if desc.startswith("Vocabulary: "):
+            vocab = desc.removeprefix("Vocabulary: ")
+            return f"[{vocab}](#{vocab})", None
+        return "one of " + ", ".join(f"`{v}`" for v in prop["enum"]), None
+    if "const" in prop:
+        return f"`{prop['const']}`", None
+    t = prop.get("type")
+    if t == "array":
+        inner, ref = _type(prop.get("items", {}), defs)
+        return f"list of {inner}", ref
+    if t == "string":
+        if prop.get("pattern") in _ID_PATTERNS:
+            return _ID_PATTERNS[prop["pattern"]], None
+        if "pattern" in prop:
+            return "text matching `" + prop["pattern"] + "`", None
+        desc = prop.get("description", "")
+        if desc.startswith("A date at"):
+            return "date", None
+        if "alpha-3" in desc:
+            return "country (ISO 3166-1 alpha-3)", None
+        return "text", None
+    return {"boolean": "true/false", "integer": "integer", "number": "number"}.get(t, t or "any"), None
+
+
+def _desc(prop: dict, defs: dict, ref: str | None) -> str:
+    desc = prop.get("description", "")
+    if desc.startswith(("Vocabulary: ", "A date at", "ISO 3166")):
+        desc = ""
+    if not desc and ref:
+        desc = defs[ref].get("description", "")
+    if "anyOf" in prop and not desc:
+        for p in prop["anyOf"]:
+            d = p.get("description", "")
+            if d and not d.startswith(("Vocabulary: ", "A date at", "ISO 3166")):
+                desc = d
+    return " ".join(desc.split()).replace("|", "\\|")
+
+
+def _rows(props: dict, required: set, defs: dict, prefix: str, seen: tuple) -> list[str]:
+    rows = []
+    for name, prop in props.items():
+        typ, ref = _type(prop, defs)
+        path = f"{prefix}{name}"
+        req = " (required)" if name in required else ""
+        rows.append(f"| `{path}`{req} | {typ} | {_desc(prop, defs, ref)} |")
+        if ref and ref not in seen:
+            sub = defs[ref]
+            child = f"{path}[]." if typ.startswith("list of") else f"{path}."
+            rows += _rows(sub.get("properties", {}), set(sub.get("required", [])), defs, child, seen + (ref,))
+    return rows
+
+
+def fields_doc() -> str:
+    from .vocab import all_vocabularies
+
+    lines = [
+        "# Field reference",
+        "",
+        "Generated by `acr schema` from the models in `src/acr/models/`. Do not edit by hand.",
+        "Optional fields can be left out; a missing value means unknown or not reported.",
+        "",
+    ]
+    for kind in KINDS:
+        schema = schema_for(kind)
+        defs = schema.get("$defs", {})
+        lines += [f"## {kind.capitalize()}", "", f"One file per {kind}: `{_FILES[kind]}`.", ""]
+        if schema.get("description"):
+            lines += [" ".join(schema["description"].split()), ""]
+        lines += ["| Field | Type | Description |", "|---|---|---|"]
+        lines += _rows(schema["properties"], set(schema.get("required", [])), defs, "", ())
+        lines.append("")
+    lines += ["## Vocabularies", "", "Allowed values live in `schema/vocab/<name>.yaml`.", ""]
+    for name, vocab in all_vocabularies().items():
+        lines += [f"### {name}", ""]
+        if vocab.description:
+            lines += [vocab.description, ""]
+        extra_keys = sorted({k for e in vocab.entries for k in e.extra})
+        header = ["Value", "Label", *extra_keys, "Description"]
+        lines += ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+        for e in vocab.entries:
+            cells = [f"`{e.id}`", e.label, *[str(e.extra.get(k, "")) for k in extra_keys], " ".join(e.description.split())]
+            lines.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
+        lines.append("")
+    return "\n".join(lines)

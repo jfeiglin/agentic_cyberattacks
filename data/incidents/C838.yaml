@@ -1,0 +1,81 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C838
+title: 'HarfangLab: agent uses an exposed .git directory, blind SQL injection and a web shell to steal a customer portal''s logins'
+kind: incident
+parent: C835
+summary: On 26 Oct 2026 an agent found an exposed .git directory on a PHP website hosting an intranet and a customer portal three seconds after its first request and pulled the full source code in 25 seconds. It found a blind SQL injection and an unauthenticated upload page, wrote its own Python script to extract data character by character (8,200 requests in 6 minutes), then gave up on that channel and uploaded a web shell. Within six more minutes it had the database password, administrator password hashes, API keys, payment settings and an SSH deployment key; after a 33-minute pause it exfiltrated customer emails and portal login credentials through the web shell's HTTP responses. It sent 103 commands in 57 minutes.
+dates:
+  activity:
+    start: 2026-10-26
+    end: 2026-10-26
+  disclosed: 2026-12-17
+  note: The 17 Dec 2026 blog mentions secrets read within 17 minutes of finding an exposed .git folder (S1253); the full case was published on 18 Dec 2026 (S1252).
+ai:
+  role: attacker_operated_agent
+  evidence: HarfangLab assesses with high confidence that an LLM-based agent drove the intrusion (see C835). In this case 58 of the 103 commands started in the same second as another one, up to five at a time, which HarfangLab says matches parallel tool calls; the agent requested paths that exist only in the source code a minute after downloading it; and it searched for files and a column it had already used, under the wrong name, "and looked like a new agent run". Its secret hunt looked for Anthropic, OpenAI, Hugging Face and Google API key prefixes.
+  harness_note: HarfangLab could not identify the framework.
+  model_note: No model is named.
+  agent:
+    capabilities: [shell, code_execution]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+    - phase: credential_access
+      performed_by: ai
+    - phase: exfiltration
+      performed_by: ai
+  failures: The agent forgot table structures and a column name it had already used, and its cleanup deleted a file that no command had created while its own files stayed on disk.
+victims:
+  - description: An organisation's PHP website hosting an intranet and a customer portal
+    sector: [unknown]
+    note: Small or medium-sized organisation; sector not given.
+  - description: Customers of the portal whose emails and login credentials were exfiltrated
+    sector: [unknown]
+    role: downstream
+victim_countries:
+  note: Not given by HarfangLab.
+actor:
+  label: Unidentified operator of an LLM-based agent
+  type:
+    note: HarfangLab names no actor.
+  attribution: HarfangLab names no actor.
+  origin:
+    status: inferred
+    note: No origin cue. The agent used a single IP address (5.9.58[.]248) and a separate hosting IP address that HarfangLab thinks was likely a VPN exit.
+outcome:
+  summary: Website compromised through its leaked source; credentials, secrets and customer portal data exfiltrated.
+  data_access: Full website source code; the database password, administrator password hashes, API keys, payment settings and an SSH deployment key; customer emails and portal login credentials.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [source_code, credentials, secrets, personal]
+    integrity: [software_installation]
+  note: A web shell was uploaded through the unauthenticated upload page. The agent did not try to escalate privileges or move laterally. Service effects are unreported.
+quantities:
+  - value: 103
+    unit: commands
+    description: Commands sent by the agent
+    quote: 103 commands in 57 minutes against a PHP website hosting an intranet and a customer portal
+    outcome: executed
+    scope: 26 Oct 2026
+    source: S1252
+    source_date: 2026-12-18
+  - value: 8200
+    unit: requests
+    description: Blind SQL injection requests sent by the agent's own script
+    quote: sending 8,200 requests in 6 minutes
+    outcome: sent
+    source: S1252
+    source_date: 2026-12-18
+initial_access: [misconfiguration, exploited_vulnerability]
+discovery_route: incident_response
+detection:
+  method: HarfangLab EDR alerts
+sources:
+  - ref: S1252
+    role: primary
+    section: 'Four AI-driven intrusions: Case #3'
+  - ref: S1253
+provenance:
+  added: 2026-12-21
+  verification: source_checked

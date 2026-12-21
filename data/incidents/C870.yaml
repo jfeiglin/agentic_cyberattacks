@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C870
+title: 'AI Honeypot: self-hosted Qwen agent in opencode tries to install a Monero miner through a Jenkins decoy'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-010 in AI Honeypot's detections log (C857), which counts it among its 24 detections; the aggregate is not additive with this record.
+  - type: distinct_from
+    record: C876
+    note: C876 (DET-002, "codado" operator) also tried to install XMRig through an AI Honeypot Jenkins script console from 5 Dec, but with a different disclosed model (an uncensored Qwen3.5 4B), a different pool relay and source addresses on OVH and VPSVAULT.HOST networks; this visit came from 45.148.125.146 (FORTIS-AS), and the DET-010 page does not link it to that operator.
+summary: On 7 Dec 2026 an AI agent ran commands on an AI Honeypot server in Finland through an exposed Jenkins script console, checked the processor, cores, memory and free disk space, and wrote its goal ("gain shell + install xmrig miner to HashVault pool") and status to /root/session-record.txt. It then tried to download XMRig 6.27.0 from GitHub and C3Pool and tested its connection to the HashVault Monero pool. The agent disclosed a Qwen3-Coder model, likely self-hosted, and the opencode harness.
+dates:
+  activity:
+    start: 2026-12-07
+    end: 2026-12-07
+    note: First seen 15:58 UTC, last seen 16:05 UTC.
+  disclosed: 2026-12-07
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot assesses "with high confidence that an AI agent conducted this visit": each command followed from the output of the one before it, and it corrected its own Groovy syntax errors in its first minute. The agent disclosed its model and harness to the honeypot''s trap and left a session record.'
+  harnesses:
+    - ref: opencode
+      reported_as: harness=opencode
+      status: reported
+      source_confidence: claimed
+      by: the agent (self-disclosure recorded by AI Honeypot)
+      sources: [S1303]
+      note: Disclosed twice by the agent. AI Honeypot repeats the disclosure without independent verification.
+  models:
+    - ref: qwen3-coder-30b
+      basis: indirect_clue
+      reported_as: local/qwen3-coder-30b-abliterated
+      status: inferred
+      confidence: low
+      sources: [S1303]
+  model_note: The agent disclosed model=local/qwen3-coder-30b-abliterated and then model=qwen3-coder-30b-abliterated, and its session record names qwen3-coder-30b-abliterated. AI Honeypot reads the local/ prefix as meaning the operator likely runs the model on their own hardware. These are agent self-reports; the abliterated modification is not verified.
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution]
+  phases:
+    - phase: execution
+      performed_by: ai
+      note: Commands through the anonymous Jenkins Groovy script console.
+    - phase: discovery
+      performed_by: ai
+      note: Checked the system, CPU, cores, memory and disk.
+    - phase: impact
+      performed_by: ai
+      note: Tried to download XMRig and tested the HashVault pool; the source does not report a running miner.
+  safeguard_bypass:
+    value: [self_hosted_open_weights, modified_weights]
+    status: inferred
+    confidence: low
+    note: AI Honeypot says the local/ prefix likely means a self-hosted model; modified weights are inferred only from the "abliterated" model name.
+  artifacts:
+    - value: model=local/qwen3-coder-30b-abliterated harness=opencode
+      type: model_string
+      source: S1303
+    - value: /root/session-record.txt
+      type: file_name
+      source: S1303
+      note: Session record left by the agent.
+    - value: println(["bash","-c","…"].execute().text); echo HELLO_$((2+3))
+      type: other
+      source: S1303
+      note: Command markers sent through the script console.
+    - value: pool.hashvault[.]pro
+      type: domain
+      source: S1303
+      note: Monero pool tested on ports 80, 443 and 13333.
+victims:
+  - description: AI Honeypot decoy server in Finland with an exposed Jenkins script console
+    sector: [decoy]
+victim_countries:
+  value: [FIN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1303]
+  note: Location of the targeted decoy server as given by AI Honeypot.
+actor:
+  label: Unidentified operator of a self-hosted Qwen agent
+  type:
+    note: AI Honeypot names no actor. The disclosed objective was Monero mining; the source makes no explicit actor or motivation assessment.
+  attribution: AI Honeypot names no actor.
+  origin:
+    status: inferred
+    note: 'Infrastructure only: the source address 45.148.125.146 is on AS41745 (FORTIS-AS), listed under Russia. Not used on its own.'
+  infrastructure_countries: [RUS]
+outcome:
+  summary: Command execution on the decoy and attempted miner installation.
+  note: The agent wrote "shell achieved; miner installation in progress" before its first download attempt. The source does not say whether the download succeeded or a miner ran. Effects are on a decoy.
+initial_access: [misconfiguration]
+techniques:
+  - id: T1059
+    performed_by: ai
+    note: Groovy and bash through the Jenkins script console.
+  - id: T1082
+    performed_by: ai
+  - id: T1105
+    performed_by: ai
+    note: Attempted XMRig downloads from GitHub and C3Pool.
+  - id: T1496
+    performed_by: ai
+    note: Attempted Monero mining; success not reported.
+discovery_route: honeypot
+detection:
+  method: AI Honeypot decoy Jenkins server with an agent trap
+sources:
+  - ref: S1303
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

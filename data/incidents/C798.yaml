@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C798
+title: 'Compiler Explorer: automated attacker, very likely AI-assisted, roots compile nodes through kernel exploits and reads admin secrets'
+kind: incident
+summary: On 17 Dec 2026 an attacker used a new kernel exploit to break into Compiler Explorer. By the time it was spotted, nearly a day later, the attacker had set up an expensive GPU node that appeared to be running DeepSeek through a tunnel for an outside scheme, got onto the admin machine and read most stored secrets and configuration. After being locked out, the attacker used that information to try to return, gained root again on a handful of compile nodes through an older, still-unpatched kernel exploit, and then chained bugs in the Conan setup to leak credentials and get root on the Conan node before being shut out. Attacks continued until about 23:00 UTC on 19 Dec. Compiler Explorer says the attacker "was clearly automated and very likely using AI assistance".
+dates:
+  activity:
+    start: 2026-12-17
+    end: 2026-12-19
+    note: Attacks continued until around 23:00 UTC on 19 Dec 2026.
+  discovered: 2026-12-18
+  disclosed: 2026-12-19
+  note: The first intrusion took "the best part of a day to spot". Postmortem published 19 Dec 2026.
+ai:
+  role: ai_use_stated_unspecified
+  evidence: 'Compiler Explorer''s postmortem (S1183): "The attacker was clearly automated and very likely using AI assistance - we have raised this with the provider we believed was involved, and have taken steps to mitigate any agents being \"tricked\" into helping by being told they''re doing security testing." The provider is not named.'
+  harness_note: No harness or agent is named.
+  model_note: No model is tied to the intrusion. The DeepSeek model the attacker apparently ran on the hijacked GPU node is described as part of "an external scheme", not as the attacking agent, so it is not linked.
+  safeguard_bypass:
+    value: [pretext]
+    status: inferred
+    confidence: low
+    sources: [S1183]
+    note: Compiler Explorer took steps against agents being "tricked" into helping by being told they are doing security testing, which suggests but does not state that a security-testing pretext was used.
+  failures: The attacker crashed "a fair few" compile nodes while root on them during the second wave.
+victims:
+  - org: compiler-explorer
+    description: Compiler Explorer compile nodes, admin machine and Conan library node
+    sector: [software_it]
+    sector_detail: Online developer tool
+victim_countries:
+  note: Compiler Explorer is an online service run on AWS; the postmortem gives no country.
+actor:
+  label: Unidentified automated attacker
+  type:
+    note: Compiler Explorer names no actor.
+  attribution: Compiler Explorer names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited source.
+outcome:
+  summary: Root on compile nodes and the Conan node; most stored admin secrets and configuration read; a GPU node created at the victim's expense; Claude Explain credits stolen; brief outages of Conan libraries, Claude Explain and some compilations.
+  data_access: Most stored secrets and configuration on the admin machine; access to the short-link tables and S3 buckets, with no evidence they were read; leaked Conan node credentials.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets, credentials, system]
+    integrity: [repurpose, software_installation]
+    availability: [interruption]
+  note: Compiler Explorer says nothing was modified in the site internals, the links were not copied in bulk and the served compilers, libraries and site code were unaltered. The attacker set up a GPU node (repurposed resources). Conan was offline for a few hours, Claude Explain was down for a while on 18 Dec and some compilations were dropped as nodes crashed on 19 Dec.
+quantities:
+  - value: 700
+    unit: USD
+    description: AWS costs of the GPU node the attacker ran
+    quote: $700 in AWS costs of the GPU node they ran
+    outcome: cost to victim
+    source: S1183
+    source_date: 2026-12-19
+  - value: 100
+    unit: USD
+    description: stolen Claude Explain credits
+    quote: $100 of stolen Claude Explain credits
+    outcome: stolen
+    source: S1183
+    source_date: 2026-12-19
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Linux kernel (Ubuntu)
+    note: A new kernel exploit on 17 Dec, then a slightly older kernel exploit not yet patched in the Ubuntu kernel Compiler Explorer uses; no CVE given.
+  - product: Conan setup (Compiler Explorer)
+    note: A novel chain of bugs used to leak credentials for the Conan node.
+discovery_route: victim_disclosure
+sources:
+  - ref: S1183
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

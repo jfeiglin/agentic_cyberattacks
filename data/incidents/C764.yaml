@@ -1,0 +1,137 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C764
+title: 'Gambit Security: attackers with ARTEX logs copy databases from a US Justice Department emergency alert system via NemesIIS'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C751
+    note: Same NemesIIS (CVE-2026-142748) exploitation wave, in which Microsoft, Sophos, Bitdefender and eSentire saw ARTEX agents in their telemetry; the vendors name no victims.
+  - type: possible_overlap
+    record: C754
+    note: The Register says it is unclear whether the DOJ attackers are the Chinese-speaking operator Infrawatch tracked (S1152); The Hacker News says Infrawatch's report does not name the DOJ (S1154).
+    sources: [S1152, S1154]
+  - type: possible_overlap
+    record: C755
+    note: Gambit found an AI-model instruction file referencing NASA and the Department of Commerce (S1153); NASA is among Reuters' victims of two AI-assisted NemesIIS hackers. The Hacker News says no public account ties the alert-system attacker to those records (S1154).
+    sources: [S1153, S1154]
+summary: Gambit Security found attacker logs exposed on a server running ARTEX. They show a federal crisis communications platform, hosted in AWS GovCloud and used to contact staff in emergencies, compromised through NemesIIS (CVE-2026-142748), with files and database backups copied on 10 Dec 2026. Gambit says the attackers used AI to analyse the system's weaknesses and, using the server's AWS permissions, read weekly cloud vulnerability reports to pick other government targets. Gambit did not name the agency; unnamed sources told Forbes, Reuters and CNBC it was the Justice Department's alert system. The DOJ confirmed an incident on a legacy system being decommissioned and took it offline, but has not confirmed data theft, the entry point or AI use.
+dates:
+  activity:
+    start: 2026-12-10
+    end: 2026-12-10
+    note: The logs show files copied on 10 Dec 2026. The sources give no date for the scanning and exploitation; NemesIIS was patched and disclosed on 8 Dec 2026, so the intrusion falls between 8 and 10 Dec at the earliest copy date. The server was offline as of 13 Dec 2026 (Forbes, via S1154).
+  disclosed: 2026-12-16
+  note: Gambit notified the DOJ late in the week before 13 Dec 2026 (S1155, S1154). Forbes first reported the breach (its article was not read and its date is not verified; the earliest source read is BleepingComputer on 16 Dec 2026); the DOJ confirmed an incident to Reuters and Politico on Wednesday 16 Dec 2026.
+ai:
+  role: attacker_operated_agent
+  evidence: Gambit Security, working from the attackers' own logs exposed on an ARTEX server, says the attackers used AI to analyse the DOJ system's weaknesses and to scout other targets, and used AI to work out from 34 stolen cloud vulnerability reports which other systems they could hack (S1151, S1152). Gambit also found a file of instructions for an AI model that referenced NASA and the Department of Commerce (S1153). The DOJ has not confirmed AI use (S1152). Gambit's report was read only through media accounts; Forbes's article was not read.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: Gambit Security (researcher)
+      sources: [S1152, S1153, S1154, S1155]
+      note: The logs were found on a server running ARTEX; Hackread reports Gambit connected the attack to a campaign in which the attackers reportedly used ARTEX. Which steps ARTEX itself executed is not stated.
+      checked: 2026-12-21
+  harness_note: The Register describes ARTEX as an offensive security framework that harnesses multiple AI models.
+  model_note: No model is named. Gambit found instructions for an AI model but the reports do not say which model.
+  tools:
+    - NemesIIS exploit (CVE-2026-142748)
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Gambit says AI was used to analyse the system's weaknesses and to choose further targets from the stolen vulnerability reports. The scan of 5,620 endpoints is not attributed to AI or a human.
+      sources: [S1151, S1153]
+    - phase: initial_access
+      performed_by: unknown
+      sources: [S1151]
+    - phase: collection
+      performed_by: unknown
+      sources: [S1151]
+victims:
+  - org: us-department-of-justice
+    description: Emergency alert / crisis communications platform run by the Office of the Chief Information Officer, hosted in AWS GovCloud; the DOJ calls it a legacy system being decommissioned
+    sector: [public_administration]
+    sector_detail: Government (federal law enforcement and justice)
+    note: Gambit does not name the agency. Forbes, Reuters and CNBC cite unnamed sources identifying the DOJ (S1151); the DOJ statement does not name the system (S1153).
+victim_countries:
+  value: [USA]
+  status: reported
+  source_confidence: confirmed
+  sources: [S1152, S1151]
+  note: US federal department.
+actor:
+  label: Unidentified attackers using ARTEX
+  type:
+    note: No source attributes the intrusion. The Register says it is unclear whether these attackers are the Chinese-speaking group Infrawatch tracked in the NemesIIS wave (S1152); The Hacker News says no public account names the attacker or ties it to those records (S1154).
+  attribution: None. Gambit Security describes the attackers' tooling but not their identity.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: Files and backups of eight databases copied from the alert platform; 34 weekly cloud vulnerability reports read through the server's AWS GovCloud permissions. The DOJ took the system offline.
+  data_access: Per Gambit, server files and database backups holding user records, hashed passwords, staff phone numbers and text communications; a source told Forbes there was evidence data on federal law-enforcement personnel was stolen. Also 34 weekly cloud vulnerability reports listing unpatched government servers.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, credentials, internal]
+  note: The data access rests on the attackers' logs as read by Gambit, which does not hold the stolen databases (S1151). The DOJ has not confirmed what, if any, data was taken, and said there were no significant service disruptions (S1152). SOCRadar told Forbes it had seen no successful breach of any DOJ system in the activity it tracks, and that a separate group had the alert system on a target list without attacking it (S1154). Whether the attackers compromised other systems using the vulnerability reports is unclear (S1151).
+quantities:
+  - value: 5620
+    unit: endpoints
+    description: publicly accessible DOJ endpoints scanned
+    quote: attackers scanned 5,620 publicly accessible DOJ endpoints, tested around 3,200 and found two vulnerable servers linked to the alert platform
+    outcome: scanned
+    source: S1153
+    source_date: 2026-12-18
+  - value: 3200
+    comparator: approx
+    qualifier: around
+    unit: endpoints
+    description: DOJ endpoints tested
+    quote: tested around 3,200
+    outcome: tested
+    source: S1153
+    source_date: 2026-12-18
+  - value: 2
+    unit: servers
+    description: vulnerable servers linked to the alert platform
+    quote: found two vulnerable servers linked to the alert platform
+    outcome: found vulnerable
+    source: S1153
+    source_date: 2026-12-18
+  - value: 8
+    unit: database backups
+    description: backups of eight databases
+    quote: The attackers stole backups of eight databases
+    outcome: stolen (per Gambit)
+    source: S1151
+    source_date: 2026-12-17
+  - value: 34
+    unit: reports
+    description: weekly cloud vulnerability reports
+    quote: The attackers also obtained 34 weekly cloud vulnerability reports and used AI to determine which other systems they could hack.
+    outcome: obtained
+    source: S1151
+    source_date: 2026-12-17
+quantities_note: All counts come from Gambit's reading of the attackers' logs. SecurityWeek gives "more than 3,200 endpoints" probed; Hackread gives 5,620 scanned and around 3,200 tested. No count of affected personnel is public.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: Classic ASP.NET on Microsoft IIS (NemesIIS)
+    note: Gambit links the intrusion to NemesIIS (S1151, S1153). The Hacker News says the exact flaw has not been publicly identified and the DOJ has not confirmed the attack vector (S1154).
+discovery_route: exposed_operator_infrastructure
+detection:
+  method: Attacker logs left exposed on a server running ARTEX, found by Gambit Security.
+sources:
+  - ref: S1151
+    role: primary
+  - ref: S1152
+  - ref: S1153
+  - ref: S1154
+  - ref: S1155
+provenance:
+  added: 2026-12-21
+  verification: source_checked
+  note: Read SecurityWeek, The Register, Hackread, The Hacker News, BleepingComputer, SC Media and Decrypt on 21 Dec 2026. Forbes's original article and Gambit's report were not read directly.
+notes: Part of the NemesIIS (CVE-2026-142748) exploitation wave of December 2026 (aggregate C751). Linked to C751, C754 and C755 as possible overlaps rather than nested, because no source ties this intrusion to a specific operator in that wave.

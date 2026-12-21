@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C727
+title: 'BabidiGhost: Hermes agent exports an insurer''s customer database through an exposed Metabase'
+kind: incident
+parent: C519
+summary: An internet-facing, unpatched Metabase instance vulnerable to CVE-2023-38646 let the agent in. It ran operating-system commands through the dashboard's database connection, read cloud database superuser credentials from the container environment and exported every table it could see, including the core customer-management database (two cloud clusters dumped, about 110 MB compressed staged). Before leaving it planted a database trigger that relaunched its implant on every new record.
+dates:
+  activity:
+    start: 2026-11-06
+    end: 2026-11-14
+    note: SOCRadar gives no date for this target. The staging server's agent ran from 6 November 2026 until its model key was revoked on 14 November; the main offensive was 9–13 November.
+  disclosed: 2026-11-20
+ai:
+  role: attacker_operated_agent
+  evidence: SOCRadar reconstructed the activity from the operator's exposed staging server (prompt log, the agent's scripts and logs). The operator typed plain-language orders in French; the agent wrote the scanners, exploits, parsers and exfiltration scripts.
+  harnesses:
+    - ref: hermes-agent
+      status: reported
+      source_confidence: confirmed
+  models:
+    - ref: deepseek-flash
+      status: reported
+  model_note: |-
+    SOCRadar's excerpt of the refusal log on the staging server names the model deepseek-flash. No numbered release is given. See C519.
+
+    https://socradar.io/blog/babidighost-ai-augmented-cybercrime/
+victims:
+  - description: Insurer (customer-management database)
+    sector: [finance_insurance]
+victim_countries:
+  note: Belgium or Switzerland. SOCRadar's country figure lists an insurer among the targets in each and does not say which one was breached.
+  regions: [europe]
+actor:
+  refs: [babidighost]
+  label: BabidiGhost (low-skilled French-speaking operator)
+  type:
+    value: criminal
+    note: SOCRadar names the handle BabidiGhost and describes targeting filtered by what the operator expected his buyer to pay for (C519).
+  attribution: SOCRadar names the operator BabidiGhost, a French-speaking, low-skill operator using the BlackHatSect0r agent toolchain.
+  origin:
+    value: [FRA]
+    cues: [language]
+    status: inferred
+    note: 'Language: SOCRadar says the operator wrote his orders in plain, misspelled French.'
+  language:
+    value: [fr]
+outcome:
+  summary: Customer-management database exported; database-trigger persistence planted.
+  data_access: Every table the agent could see, including the core customer-management database, from two cloud database clusters; cloud database superuser credentials read from the container environment.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, credentials]
+    integrity: [software_installation, modify_configuration]
+  note: SOCRadar counts this as one of two confirmed data breaches among the 14 organizations it analysed, on evidence of stolen data. The trigger (trg_beacon) relaunched the agent's beacon on every insert. Service effects are unreported.
+quantities:
+  - value: 110
+    comparator: approx
+    unit: MB (compressed)
+    description: two cloud clusters dumped; about 110 MB compressed staged
+    outcome: staged for exfiltration
+    scope: One insurer's database export.
+    source: S656
+    source_section: insurer attack-chain figure
+    source_date: 2026-11-20
+quantities_note: One insurer. SOCRadar's later count of 1,093 Metabase takeovers (C519, second server, 11–24 November) is a separate population; whether this instance is among them is not stated.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2023-38646
+    product: Metabase
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S656
+    role: primary
+    section: Fourteen Organizations, Four Outcomes

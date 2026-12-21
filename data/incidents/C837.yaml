@@ -1,0 +1,101 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C837
+title: 'HarfangLab: agent logs in with a service account, roots three Linux servers and steals an organisation''s certificate authority private key'
+kind: incident
+parent: C835
+summary: On 22 Oct 2026 an attacker logged in over SSH to an organisation's internal Linux servers with a service account's valid credentials, minutes after the agent had searched the organisation's helpdesk knowledge base for that account's password and VPN and SSH access details. The agent became root in 44 minutes by swapping a system binary that a passwordless sudo rule ran as root, then restored and backdated it. As root it stole a staff member's SSH keys and the private key of the organisation's certificate authority, became root on two more servers within the hour, and left a persistence kit disguised as WirePlumber session files that followed users across servers through NFS-shared home directories. It sent 466 commands over 3 hours 20 minutes.
+dates:
+  activity:
+    start: 2026-10-22
+    end: 2026-10-22
+  disclosed: 2026-12-17
+  note: The 17 Dec 2026 blog mentions root access in 44 minutes from a service account (S1253); the full case was published on 18 Dec 2026 (S1252).
+ai:
+  role: attacker_operated_agent
+  evidence: HarfangLab assesses with high confidence that an LLM-based agent drove the intrusion (see C835). In this case the first commands carried section banners in Chinese (such as "== 我的 sudoers ==", "my sudoers"); after a 17-minute gap the banners switched to English and the agent re-ran the survey it had done an hour earlier. It made six numbered attempts at privilege escalation, checked its own files against defender keywords under a banner "## keyword scan (must be empty)", wrote outputs titled "PERSISTENCE EVIDENCE", and ran two scripts (aiks.sh, aiks2.sh) that scanned process environments for LLM provider API keys.
+  harness_note: HarfangLab could not identify the framework.
+  model_note: No model is named. The key-hunting scripts looked for OpenAI, Anthropic, Gemini and Mistral variables and several Chinese providers (DashScope, DeepSeek, Qwen, Moonshot, Zhipu).
+  agent:
+    capabilities: [shell, code_execution, credential_tools]
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: The agent searched the helpdesk knowledge base for the service account's password minutes before the SSH login; how the credentials were obtained remains unclear to HarfangLab.
+    - phase: privilege_escalation
+      performed_by: ai
+    - phase: lateral_movement
+      performed_by: ai
+    - phase: persistence
+      performed_by: ai
+  artifacts:
+    - value: == 我的 sudoers ==
+      type: other
+      source: S1252
+      note: Chinese section banner in the agent's commands.
+    - value: '## keyword scan (must be empty)'
+      type: other
+      source: S1252
+    - value: aiks.sh, aiks2.sh
+      type: file_name
+      source: S1252
+      note: Scripts scanning running processes' environments for LLM API keys.
+  failures: After a pause the agent re-ran a survey it had already done, which HarfangLab reads as a forgotten earlier context. Its pentest-style outputs were convincing enough that incident responders asked the customer to confirm no penetration test had been authorised (HarfangLab does not say in which case).
+victims:
+  - description: An organisation's internal Linux server farm with staff home directories shared over NFS
+    sector: [unknown]
+    note: Small or medium-sized organisation; sector not given.
+victim_countries:
+  note: Not given by HarfangLab.
+actor:
+  label: Unidentified operator of an LLM-based agent
+  type:
+    note: HarfangLab names no actor.
+  attribution: HarfangLab names no actor. The access appeared to have been prepared beforehand.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    note: 'Language: the agent''s first commands carried Chinese section banners (S1252), which may reflect the language of the operator''s prompt; they switched to English after a pause, and HarfangLab draws no attribution from them. Egress used a commercial consumer VPN (iTop VPN).'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: low
+    note: Inferred only from Chinese banners in the agent-generated commands.
+outcome:
+  summary: Root on three servers; a staff member's SSH keys and the organisation's CA private key stolen; NFS-propagating persistence left behind.
+  data_access: A staff member's SSH keys and the private key of the organisation's certificate authority.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets, credentials]
+    integrity: [software_installation, modify_configuration]
+  note: A system binary was replaced and later restored and backdated; a persistence kit disguised as WirePlumber session files was installed. Service effects are unreported.
+quantities:
+  - value: 466
+    unit: commands
+    description: Commands sent by the agent
+    quote: The agent sent 466 commands over 3 hours and 20 minutes, and escalated to root on three servers.
+    outcome: executed
+    scope: 22 Oct 2026
+    source: S1252
+    source_date: 2026-12-18
+  - value: 3
+    unit: servers
+    description: Servers on which the agent became root
+    quote: escalated to root on three servers
+    outcome: compromised (root)
+    source: S1252
+    source_date: 2026-12-18
+initial_access: [valid_accounts]
+discovery_route: incident_response
+detection:
+  method: HarfangLab EDR alerts
+sources:
+  - ref: S1252
+    role: primary
+    section: 'Four AI-driven intrusions: Case #2'
+  - ref: S1253
+provenance:
+  added: 2026-12-21
+  verification: source_checked

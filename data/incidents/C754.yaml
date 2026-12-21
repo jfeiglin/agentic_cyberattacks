@@ -1,0 +1,229 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C754
+title: 'Infrawatch and SOCRadar: Chinese-speaking operator, almost certainly using ARTEX or a fork, plants web shells on 81 US government servers via NemesIIS in under 13 hours'
+kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C755
+    note: Reuters' roughly 80 government victims come from data exposed by "the pair of hackers", which Reuters checked against SOCRadar's, Hudson Rock's and Infrawatch's data. Reuters does not say which hacker reached which victim, so its named victims cannot be placed in this operator's register.
+    sources: [S1142, S1144]
+  - type: possible_overlap
+    record: C751
+    note: This operator is one of many exploiting NemesIIS in the wave the vendors describe.
+  - type: distinct_from
+    record: C817
+    note: 'SOCRadar''s second NemesIIS operator: "The two share the vulnerability, but not infrastructure, tooling or victims."'
+  - type: distinct_from
+    record: C716
+    note: C716 is an Infrawatch property-tax database case from its November study of 128 intrusions, before NemesIIS was disclosed.
+summary: An open directory on a Chinese-speaking actor's staging server held its own register of web shells. Infrawatch (11 Dec 2026) found working web shells on 81 US government servers at 65 entities, planted between 13:24 UTC on 9 Dec and 02:09 UTC on 10 Dec 2026 through NemesIIS (CVE-2026-142748), with full SYSTEM control on 31. They comprised 11 servers at 10 federal entities (seven agencies, six of them in three cabinet departments, and three federal courts, one a Circuit Court), 16 servers at 10 state agencies and 54 servers at 45 local bodies in 24 states, plus two SYSTEM-level shells on a Central Asian foreign ministry server. Attempts on at least 1,386 US military servers, a defence contractor and two federal health agencies failed. On 10 Dec the actor took database secrets from a county land-records server. SOCRadar's analysis of what appears to be the same server, updated with files written through 11 Dec, counts 150 web shells on 92 hosts at 78 organizations, SYSTEM on 38 hosts, code execution at 96 organizations, and machine-key status recorded for more than 30 hosts. Infrawatch says it disclosed its findings to CISA and other defenders before publishing.
+dates:
+  activity:
+    start: 2026-12-09
+    end: 2026-12-11
+    note: The register's first record is 13:24 UTC on 9 Dec and the last of Infrawatch's 81 servers 02:09 UTC on 10 Dec 2026; the land-records exfiltration was at 04:34 UTC on 10 Dec. SOCRadar says the operator kept working through 11 Dec.
+  disclosed: 2026-12-11
+  note: Infrawatch and SOCRadar both published on 11 Dec 2026; SOCRadar updated its counts on 12 Dec.
+ai:
+  role: attacker_operated_agent
+  evidence: 'Infrawatch, from the operator''s logs: "The attack was AI-driven. It is highly likely the threat actor used ARTEX to orchestrate the intrusions in parallel"; it assesses the actor "almost certainly used ARTEX or a fork". Its evidence: each log entry carries a task number that advanced by 928 (from 3726 to 4654) in under 13 hours; the logs call each task an "intent", the ARTEX term; the scripts ran from the task directory ARTEX uses in its official container image; helper script names match ARTEX working folders from unrelated intrusions; and an LLM-written script cites a numbered memory record. "Off-the-shelf exploit tooling was customised by a Large Language Model (LLM) working inside the offensive framework", including a 23-variant harness to pass WAFs and load balancers. SOCRadar is more cautious: numbered intents (#3726 to #4771), status codes and rapid script rewrites are "consistent with an agentic offensive framework driving the campaign, with low to moderate confidence"; ARTEX is "likely, though not certain", because the server held no framework name, configuration or API key.'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: Infrawatch (almost certain, ARTEX or a fork); SOCRadar (likely, not certain)
+      sources: [S1140, S1141]
+      checked: 2026-12-21
+  harness_note: Infrawatch cannot separate ARTEX from a fork of it. SOCRadar says ARTEX use was detected on two of the other servers it examined, not on this one.
+  model_note: No model is named; SOCRadar found no configuration or API key on the server.
+  tools:
+    - public NemesIIS proofs of concept (one documented in Chinese)
+    - PrintSpoofer
+    - EfsPotato
+    - PrintNotifyPotato
+    - GodPotato
+    - password-gated ASPX web shells
+    - modified chisel build
+  agent:
+    capabilities: [code_execution, exploitation_tools, persistent_memory]
+    note: Infrawatch says the agent carried out at least 928 tasks in 13 hours and an LLM-written script cited a numbered memory record.
+  phases:
+    - phase: resource_development
+      performed_by: ai
+      note: The LLM adapted public proof-of-concept code into a 23-variant WAF-bypass harness (Infrawatch).
+      sources: [S1140]
+    - phase: initial_access
+      performed_by: both
+      note: Infrawatch says the actor first tried the public proof of concept manually against a small pool of military mail and portal servers before the agent-run operation.
+      sources: [S1140, S1141]
+    - phase: persistence
+      performed_by: ai
+      sources: [S1140]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: SYSTEM via public potato and PrintSpoofer tools on 31 servers (Infrawatch) or 38 hosts (SOCRadar).
+      sources: [S1140, S1141]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Database secrets from a county land-records server.
+      sources: [S1140]
+  artifacts:
+    - value: nemesiis-cve-2026-142748-poc
+      type: user_agent
+      source: S1140
+      note: Inherited from the public proof of concept.
+    - value: numbered "intent" tasks 3726 to 4654 (Infrawatch) / 3726 to 4771 (SOCRadar)
+      type: session_name
+      source: S1140
+    - value: g<10 hex digits>.aspx and *.q7x
+      type: file_name
+      source: S1140
+      note: Hidden web shells, about 1.5 KB.
+  failures: When a target blocked the actor's main address, the agent recorded the block and moved its traffic to the staging server (Infrawatch). The actor exposed its own working folder and home directory, which is how the campaign came to light.
+victims:
+  - description: 'Seven US federal agencies: six in three cabinet departments (three of them with national-security responsibilities) and an independent financial regulator; 11 federal servers including the courts. SOCRadar mentions judiciary, Interior and Energy Department systems'
+    sector: [public_administration]
+    sector_detail: Government (federal)
+  - description: Three US federal courts, including a Circuit Court of Appeals and a district court that alone carried five backdoors
+    sector: [public_administration]
+    sector_detail: Judiciary (federal)
+    note: Unnamed. ComplexDiscovery found no confirmation from the courts, the Administrative Office of the US Courts or CISA as of 16 Dec 2026 (S1144).
+  - description: Ten state agencies in ten states (health, emergency medical services, trauma care, environmental and fire mapping, a state legislature, a professional licensing regulator)
+    sector: [public_administration]
+    sector_detail: Government (state)
+  - description: 45 local government bodies in 24 states (21 cities, 18 counties, four towns, a village and a public authority), including a county land-records server
+    sector: [public_administration]
+    sector_detail: Government (local)
+  - description: A Central Asian government foreign ministry
+    sector: [public_administration]
+    sector_detail: Government (foreign)
+victim_countries:
+  value: [USA]
+  regions: [asia]
+  status: reported
+  source_confidence: confirmed
+  by: Infrawatch, SOCRadar
+  sources: [S1140, S1141]
+  note: All but one victim are US government bodies. The foreign ministry is in Central Asia (country not named).
+actor:
+  label: Chinese-speaking actor using ARTEX (Infrawatch); unattributed operator (SOCRadar)
+  type:
+    note: Neither firm names a group or assesses motive or state links; SOCRadar says the operator is unattributed.
+  attribution: Infrawatch describes "a Chinese-speaking actor" whose working notes are partly in Chinese. SOCRadar notes Simplified Chinese status notes and says they "may reflect the language the operator used to instruct the agent; on its own, it is not an attribution". Politico, cited by Times of San Diego, calls the attackers Chinese-speaking hackers (S1146).
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    note: 'Language only: working notes partly in Chinese (Infrawatch) and Simplified Chinese status notes (SOCRadar). SOCRadar cautions that the notes may reflect the language used to instruct the agent.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Infrawatch, SOCRadar
+    sources: [S1140, S1141]
+outcome:
+  summary: Working web shells on 81 US government servers (SYSTEM on 31); machine keys exposed; database secrets taken from one county server.
+  data_access: Web shells able to list, read and write files and extract ASP.NET machine keys; machine-key status recorded for more than 30 hosts (SOCRadar); database secrets exfiltrated from a county land-records server (Infrawatch).
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets, credentials]
+    integrity: [software_installation, modify_configuration, modify_privileges]
+  note: SOCRadar says the files show access to the web servers only, "with no sign of lateral movement, Active Directory compromise, ransomware or bulk data theft", though shells ran under domain accounts on at least two hosts. Counts are the operator's own records and have not been independently confirmed. Some shells used a web.config change to register a .q7x extension. Service effects are unreported.
+quantities:
+  - value: 81
+    unit: servers
+    description: US government servers with at least one working web shell
+    quote: The actor established web-shell backdoors across 81 US government servers between 9 December and 10 December 2026, a window of under 13 hours.
+    outcome: backdoored
+    scope: Actor's register, 13:24 UTC 9 Dec to 02:09 UTC 10 Dec 2026
+    source: S1140
+    source_date: 2026-12-11
+  - value: 65
+    unit: government entities
+    description: US government entities with working web shells (10 federal, 10 state, 45 local)
+    quote: Total | 65 | 81 | 31
+    outcome: backdoored
+    scope: Infrawatch Table 1
+    source: S1140
+    source_date: 2026-12-11
+  - value: 31
+    unit: servers
+    description: servers with full system-level control
+    quote: On 31 of those servers, it recorded full system-level control.
+    outcome: SYSTEM access
+    source: S1140
+    source_date: 2026-12-11
+  - value: 928
+    comparator: ge
+    unit: tasks
+    description: agent tasks in under 13 hours
+    quote: The agent carried out at least 928 individual tasks across 13 hours, more than one task a minute.
+    outcome: executed
+    source: S1140
+    source_date: 2026-12-11
+  - value: 1386
+    comparator: ge
+    unit: servers
+    description: US military servers attempted
+    quote: The actor also attempted to exploit at least 1,386 U.S. military servers, with each attempt ending in failure.
+    outcome: attempted, failed
+    source: S1140
+    source_date: 2026-12-11
+  - value: 92
+    unit: hosts
+    description: hosts with web shells (150 shells) at 78 organizations
+    quote: The logs now record 150 webshells on 92 hosts at 78 organizations
+    outcome: backdoored
+    scope: Operator's files through 11 Dec 2026, all organizations including non-US
+    source: S1141
+    source_date: 2026-12-12
+    as_of: 2026-12-11
+  - value: 96
+    unit: organizations
+    description: organizations with confirmed code execution
+    quote: which brings the total to 96 organizations with confirmed code execution
+    outcome: code execution
+    scope: Operator's files through 11 Dec 2026
+    source: S1141
+    source_date: 2026-12-12
+    as_of: 2026-12-11
+  - value: 38
+    unit: hosts
+    description: hosts with SYSTEM-level execution
+    quote: SYSTEM-level execution on 38 hosts, up from 25
+    outcome: SYSTEM access
+    source: S1141
+    source_date: 2026-12-12
+    as_of: 2026-12-11
+  - value: 4944
+    unit: hosts
+    description: hosts fingerprinted at 748 organizations
+    quote: The operator fingerprinted 4,944 hosts at 748 organizations
+    outcome: reconnaissance
+    source: S1141
+    source_date: 2026-12-12
+quantities_note: Infrawatch's 81 servers / 65 entities cover the register to 02:09 UTC on 10 Dec; SOCRadar's 92 hosts / 78 organizations (96 with code execution) cover files through 11 Dec and include non-US and non-government hosts. ComplexDiscovery notes both describe a task counter starting at 3726 and matching file hashes. Do not add the two firms' counts, and do not add them to Reuters' roughly 80 victims (C755).
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: ASP.NET on .NET Framework (IIS), "NemesIIS"
+techniques:
+  - id: T1190
+  - id: T1505.003
+  - id: T1134.001
+  - id: T1552
+    note: ASP.NET machine keys read from memory by the web shells (SOCRadar).
+discovery_route: exposed_operator_infrastructure
+detection:
+  method: Internet scanning found an open directory on the actor's staging server (Infrawatch); SOCRadar's threat radar detected the staging server.
+sources:
+  - ref: S1140
+    role: primary
+  - ref: S1141
+    section: Who Was Targeted; Signs of an Agent-Driven Operation
+  - ref: S1144
+    note: Comparison of the Infrawatch and SOCRadar accounts and the federal-court victims.
+  - ref: S1146
+    role: attribution

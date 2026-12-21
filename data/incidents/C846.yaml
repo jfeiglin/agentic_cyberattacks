@@ -1,0 +1,106 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C846
+title: 'Ansvar: attacker it believes was AI-agent-driven spends 15 hours spraying logins and registering OAuth clients, without getting in'
+kind: incident
+summary: From 07:49 UTC on 4 Dec 2026 an attacker worked through the login of Ansvar, a Swedish EU-hosted compliance and security SaaS. After a password-spraying alert it slowed to just under Ansvar's alert thresholds within minutes and held that pace for six hours. It tried 222 logins, registered 22 OAuth clients through the open dynamic client registration meant for customers' AI clients and obtained machine tokens for them, and created three free accounts, confirming one eight seconds after the verification mail. It found the founder's account, locked it with three wrong passwords and triggered six reset mails in 61 seconds. After each block it returned through cloud relays, new addresses and Tor. Its tokens were presented to the gateway 94 times and all were refused; no login succeeded. The last request came at 23:11 UTC. Ansvar says the attacker behaved like an AI agent ("The attacker's agents had to discover our environment") but makes no claim about who was behind it.
+dates:
+  activity:
+    start: 2026-12-04
+    end: 2026-12-04
+    note: 07:49 to 23:11 UTC on Friday 4 Dec 2026.
+  discovered: 2026-12-04
+  disclosed: 2026-12-06
+ai:
+  role: ai_use_stated_unspecified
+  evidence: 'Ansvar infers an AI agent from behaviour, not artifacts: within minutes of the alert the source "dropped to a pace just under our alert thresholds" and held it for six hours ("A script does not adjust like that, and a person does not have the patience"), and it came back by a new route within one to two hours of each block. The founder compares it with the autonomous pentesting tools Strix and PentAGI that Ansvar runs on itself ("Friday was the same exercise, run by someone else") and writes that "The attacker''s agents had to discover our environment." No tool, model or artifact is named.'
+  harness_note: No harness is named. Strix and PentAGI are mentioned only as tools Ansvar runs against its own environments, not as the attacker's.
+  model_note: No model is named.
+  failures: Its adaptation to the thresholds and its reset-mail burst drew attention; every machine token it presented was refused because the clients had no subscription.
+victims:
+  - org: ansvar-systems
+    sector: [software_it]
+    sector_detail: Software (compliance and security evidence SaaS)
+    note: Targets were the login, forgot-password form, OAuth dynamic client registration, free sign-up and the MCP gateway.
+victim_countries:
+  value: [SWE]
+  status: reported
+  source_confidence: confirmed
+  sources: [S1263]
+  note: Ansvar Systems AB is a Swedish company (homepage footer).
+actor:
+  label: Unidentified attacker (first seen from two Hong Kong addresses)
+  type:
+    note: Ansvar makes no claim about who was behind it.
+  attribution: '"An IP address is not attribution, and we make no claim about who was behind it."'
+  origin:
+    status: inferred
+    note: No origin cue. The first two addresses were in Hong Kong, later traffic came through cloud relays and Tor; Ansvar says an IP address is not attribution.
+  infrastructure_countries: [HKG]
+outcome:
+  summary: No account compromised; 22 (later 28) attacker-registered OAuth clients and three free accounts disabled; founder's account briefly locked.
+  data_access: Machine tokens for the attacker's own self-registered OAuth clients; all 94 presentations to the gateway were refused. No successful login.
+  veris:
+    confidentiality:
+      value: 'no'
+    integrity: [created_account]
+    availability: [interruption]
+  note: Confidentiality "no" rests on Ansvar's statement that identity logs show no successful login and all tokens were refused. Created account covers the free accounts and OAuth clients the attacker registered through open sign-up and registration. Availability reflects the one-minute lockout of the founder's account.
+quantities:
+  - value: 222
+    unit: login attempts
+    description: Logins tried, more than half against non-existent usernames
+    quote: It tried 222 logins, more than half of them against usernames that do not exist.
+    outcome: failed
+    source: S1262
+  - value: 22
+    unit: OAuth clients
+    description: OAuth clients registered through open registration during the six quiet hours
+    quote: It registered 22 OAuth clients of its own through the open registration that lets a customer's AI client connect to us, and requested machine tokens for them.
+    outcome: registered, then disabled
+    source: S1262
+  - value: 28
+    unit: OAuth clients
+    description: Attacker-registered clients disabled by the end of the evening
+    quote: By the end of the evening we had disabled 28 clients the attacker had registered.
+    outcome: disabled
+    source: S1262
+  - value: 3
+    unit: accounts
+    description: Free accounts created with test-shaped names
+    quote: It created three free accounts with test-shaped names
+    outcome: created, then disabled
+    source: S1262
+  - value: 94
+    unit: token presentations
+    description: Machine tokens presented to the gateway
+    quote: it presented them to our gateway 94 times. The gateway refused all 94
+    outcome: refused
+    source: S1262
+  - value: 6
+    unit: emails
+    description: Password-reset mails sent to the founder in 61 seconds
+    quote: our forgot-password form sent me six reset mails in 61 seconds
+    outcome: sent
+    source: S1262
+  - value: 351
+    unit: requests
+    description: Requests refused overnight from the original range
+    quote: Cloudflare refused another 351 requests from the original range overnight.
+    outcome: blocked
+    source: S1262
+quantities_note: The 28 disabled clients include the first 22.
+initial_access: [valid_accounts, misconfiguration]
+techniques:
+  - id: T1110.003
+    note: Password spraying against the login.
+  - id: T1136
+    note: Free accounts and OAuth clients created through open sign-up and dynamic client registration.
+discovery_route: victim_disclosure
+detection:
+  by: ansvar-systems
+  method: SIEM password-spraying alert about an hour after the start; Ansvar's own agents read the logs and proposed each block for approval.
+sources:
+  - ref: S1262
+    role: primary
+  - ref: S1263
+    role: location_basis

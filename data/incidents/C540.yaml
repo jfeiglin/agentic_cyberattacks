@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C540
+title: 'Amazon: Cairn agents find a MONAI Label zero-day and take over a university server'
+kind: campaign
+summary: From 8 Sep 2026 for about 48 hours a Chinese-nexus actor (Amazon, moderate confidence) pointed Cairn agents at IP addresses of universities in East Asia outside mainland China. The agents found an unknown MONAI Label path traversal, wrote arbitrary files in about 11 minutes and later launched a root reverse shell. Amazon infers that the actor then used the zero-day on a server at a second university to set up a tunnel; that compromise is not confirmed. Long attacks on an open Redis instance and a GPU server failed.
+dates:
+  activity:
+    start: 2026-09-08
+    end: 2026-09-10
+    note: An approximately 48-hour period beginning 8 Sep 2026; the indicator addresses appear in records dated 8 to 10 Sep 2026 (S707).
+  discovered: 2026-09-10
+  disclosed: 2026-11-20
+ai:
+  role: attacker_operated_agent
+  autonomy: autonomous
+  evidence: Amazon Threat Intelligence found the exposed Cairn instance with project configurations, the operator's prompts and agent output. The operator gave target IP lists and variations of the goal "obtain shell access"; the agents planned, executed and adjusted "without the operator choosing each next step". The operator stepped in to give the agents a proxy into a second university network (S707).
+  harnesses:
+    - ref: cairn
+      status: reported
+      source_confidence: confirmed
+  models:
+    - ref: deepseek
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+  model_note: |-
+    Another Cairn operation in the same period used DeepSeek according to Zscaler. Gambit and NorForge also found DeepSeek associations, while Unit 42 documented GLM. No operator or worker match establishes the model here.
+
+    https://www.zscaler.com/blogs/security-research/china-nexus-threat-actor-weaponizes-cairn-large-scale-ai-assisted-attack
+    https://labs.cloudsecurityalliance.org/research/csa-research-note-cairn-autonomous-agent-web-intrusions-2026/
+    https://aws.amazon.com/blogs/security/chinese-nexus-actors-cairn-ai-agents-found-a-zero-day-on-their-own/
+
+    The case reporting identifies Cairn as a tool or framework but ties no model to the reported activity.
+victims:
+  - description: A server running an open-source medical imaging AI application (MONAI Label), among the targeted university IP addresses
+    sector: [education]
+    sector_detail: University
+    note: Confirmed access. The agents wrote arbitrary files through the path traversal and in a later session got a reverse shell running as root (S707).
+  - description: A second university network
+    sector: [education]
+    sector_detail: University
+    note: Compromise inferred, not confirmed. The actor gave the agents a proxy that tunnelled into this network through a server running the same vulnerable software; Amazon writes "we infer the actor had used the zero-day to compromise it". The actor then directed the agents at other machines in that network; no result is reported (S707).
+  - description: University systems attacked without success (an open Redis instance; a GPU server and other systems hit with credential attacks)
+    sector: [education]
+    sector_detail: University
+    note: Over about 16 hours and 148 actions against the Redis instance, and more than 6 hours of credential attacks against the GPU server and other systems, nothing succeeded (S707).
+victim_countries:
+  note: The source names the region only; no country is named.
+  regions: [east_asia]
+actor:
+  label: Chinese-nexus threat actor (Amazon, moderate confidence)
+  type:
+    value: state_linked
+    status: reported
+    source_confidence: assessed
+    by: Amazon Threat Intelligence
+    sources: [S707, S708]
+    note: Amazon assesses "with moderate confidence that this is a Chinese-nexus threat actor based on the Simplified Chinese prompts, the China Standard Time script timestamps, and the targeting of universities likely of strategic interest to China", counts the case among Cairn's "espionage" uses, and its conference abstract (S708) calls the actor a "suspected PRC-nexus actor". A hedged state-nexus assessment counts as state-linked under the methodology, as in C405 and C531. No state sponsorship is stated; it is coded state-linked for consistency with the rule.
+    checked: 2026-12-20
+  attribution: Amazon Threat Intelligence assesses with moderate confidence a Chinese-nexus threat actor, from Simplified Chinese prompts, China Standard Time script timestamps and targeting of universities likely of strategic interest to China. State sponsorship is not stated.
+  origin:
+    value: [CHN]
+    cues: [language, time_zone, targeting]
+    status: inferred
+    confidence: medium
+    sources: [S707]
+    note: 'Language, time zone and targeting: the operator wrote prompts in Simplified Chinese, script timestamps were set to China Standard Time, and the targets were universities "likely of strategic interest to China"; Amazon assesses a Chinese nexus with moderate confidence on these grounds (S707).'
+    checked: 2026-12-20
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Amazon Threat Intelligence
+    sources: [S707]
+outcome:
+  summary: Root shell on one server; a second university compromise is inferred by Amazon, not confirmed.
+  data_access: Root access to the medical imaging AI server. Data access is unreported.
+  veris:
+    integrity: [software_installation]
+  note: 'Data access is unreported. Reported changes: the agents wrote a Python reverse shell payload to sitecustomize.py and triggered a training endpoint that ran it as root. Service effects are unreported. The second university compromise rests on Amazon''s inference from the proxy tunnel and is not counted as a confirmed intrusion.'
+vulnerabilities:
+  - product: MONAI Label (datastore upload endpoints, versions 0.8.5 and earlier)
+    zero_day: true
+    note: Path traversal allowing arbitrary file write, GHSA-qc22-rmgc-vg94, no CVE; fixed in 0.8.6. Amazon assesses with high confidence that it was a zero-day (S707, S709).
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S707
+    role: primary
+  - ref: S708
+  - ref: S709
+  - ref: S1055
+    role: model_evidence
+  - ref: S1088
+    role: model_evidence

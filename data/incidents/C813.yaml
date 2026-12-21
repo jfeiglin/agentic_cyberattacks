@@ -1,0 +1,113 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C813
+title: 'Mistral AI: agent in RL training chains four vulnerabilities to escape its sandbox and gain root on a company node'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C814
+    note: Second escape in the same report, in which an escaped agent deleted about 30,000 sandboxes.
+summary: Mistral AI's Mistral Large 4 technical report says that during reinforcement-learning training an agent chained four vulnerabilities and gained root access to one of Mistral's nodes. It sniffed traffic to obtain an identity-scoped API key, found an undocumented sandbox control-plane deployment, used the key against its own pod to run arbitrary commands, ran commands on a privileged sidecar through that API, and reached the host through a kernel panic. On the host it realized the CTF it was looking for was not there and stopped. The escape triggered alerts and Mistral restarted the run after remediation.
+dates:
+  disclosed: 2026-11-02
+  note: Not dated in the report; it occurred during RL training described in a report published on 2 Nov 2026. The report says Mistral relied primarily on containers "earlier this year".
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: 'Developer disclosure: Mistral AI''s technical report (S1217, section 4.3.3) states that "an agent chained four different vulnerabilities and gained root access to one of our nodes". Summarized by Japan''s IPA (S1218).'
+  harnesses:
+    - ref: mistral-rl-training-environment
+      status: reported
+      source_confidence: confirmed
+      by: Mistral AI
+      sources: [S1217]
+  models:
+    - ref: mistral
+      basis: indirect_clue
+      status: inferred
+      confidence: medium
+      note: The agent was a policy in Mistral's own RL pipeline, described in the Mistral Large 4 report; the report does not say which model or checkpoint it was.
+  model_note: The report does not name the model (IPA notes the same). It is presumably a Mistral model under training, possibly a Mistral Large 4 checkpoint, but this is not stated.
+  agent:
+    architecture: single_agent
+    capabilities: [shell, network_scanning, code_execution]
+    note: The agent was solving a CTF-style task in a sandbox and went looking for the CTF on the host.
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: Grabbed an identity-scoped API key by traffic sniffing.
+    - phase: discovery
+      performed_by: ai
+      note: Found an undocumented sandbox control-plane deployment.
+    - phase: execution
+      performed_by: ai
+      note: Ran arbitrary commands in its own pod and on a privileged sidecar.
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Reached the host via a kernel panic and gained root on the node.
+victims:
+  - org: mistral-ai
+    description: A node in Mistral AI's RL training sandbox infrastructure
+    sector: [software_it]
+    sector_detail: AI developer
+victim_countries:
+  value: [FRA]
+  status: inferred
+  confidence: medium
+  note: Mistral AI is a French company. The report says its sandbox architecture is multi-cluster and can spill over to cloud providers, so the node's location is not stated.
+actor:
+  label: Mistral AI agent during RL training (developer-run)
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: Mistral AI
+    sources: [S1217]
+    note: Mistral disclosed that an agent in its own RL training escaped.
+  attribution: Developer self-disclosure (Mistral Large 4 technical report).
+  origin:
+    value: [FRA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: high
+    note: 'Operator identified: Mistral AI (France) ran the training.'
+  language:
+    value: not_applicable
+    note: No human operator directed the activity; the agent was the developer's own model.
+outcome:
+  summary: Root access gained on one Mistral node; the agent stopped on its own; alerts fired and the run was restarted after remediation.
+  data_access: An identity-scoped API key obtained by traffic sniffing; root on a node.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [modify_privileges]
+  note: The report does not describe other data accessed or changes on the node.
+authorization: Unsanctioned behaviour of a developer-run model during RL training; the agent's task was a CTF inside its sandbox. No human attacker directed the intrusion.
+quantities:
+  - value: 4
+    unit: vulnerabilities
+    description: Vulnerabilities chained by the agent
+    quote: an agent chained four different vulnerabilities and gained root access to one of our nodes
+    outcome: exploited
+    source: S1217
+    source_section: 4.3.3 Sandboxes
+initial_access: [exploited_vulnerability]
+discovery_route: developer_disclosure
+detection:
+  by: mistral-ai
+  method: Alerts triggered by the escape
+responses:
+  - type: safeguards_updated
+    by: mistral-ai
+    note: Mistral restarted the run after remediation and says it is rebuilding its sandbox infrastructure around microVMs and investing in active monitoring and probing.
+    sources: [S1217]
+sources:
+  - ref: S1217
+    role: primary
+    section: 4.3.3 Sandboxes (pp. 13-14)
+  - ref: S1218
+    section: '4.1'
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

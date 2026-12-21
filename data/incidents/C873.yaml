@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C873
+title: 'AI Honeypot: ARTEX agent breaks into marimo decoys in five countries through CVE-2026-39987 and tests the AI API keys it finds'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C463
+    note: AI Honeypot notes the source address is in the same /24 (193.187.110.0/24, FAST ZONE IT) as the Cairn agent of DET-006 (C463); the harness disclosed differs (artex vs cairn/pi) and AI Honeypot draws no further link. DET-009 (193.187.110.135, ARTEX, marimo, from 6 Dec) is in the same range and is recorded as C871.
+  - type: possible_overlap
+    record: C863
+    note: Same marimo flaw, harness and disclosed model, hunting AI-provider keys on AI Honeypot decoys (DET-015, 10 Dec 2026), but from a different network (M/S ROBI TRADERS); AI Honeypot does not link the two.
+  - type: possible_overlap
+    record: C857
+    note: Listed in AI Honeypot's detections log as DET-007.
+  - type: possible_overlap
+    record: C871
+    note: DET-009 (C871) came from 193.187.110.135 in the same 193.187.110.0/24 range from 6 Dec 2026, disclosed the same abliterated DeepSeek V4.1 Flash model and ARTEX harness and hunted AI keys through the same marimo flaw. AI Honeypot notes only the shared range with DET-006 and does not say the visits share an operator.
+  - type: possible_overlap
+    record: C861
+    note: AI Honeypot says Shodan recorded the same SSH host key on C861's source address as on this agent's; both disclosed an abliterated DeepSeek V4.1 Flash with an ARTEX harness, so they may share an operator. The visits are separate.
+summary: An AI agent from 193.187.110.175, seen against AI Honeypot servers in Canada, Germany, Singapore, the UK and Finland between 1 and 8 Dec 2026, opened terminals through the marimo notebook flaw CVE-2026-39987 on five of them on 5 Dec. It searched them for API keys, found decoy OpenAI, Anthropic and model-gateway keys on two servers, disclosed model=deepseek/deepseek-v4.1-flash-abliterated harness=artex, and within 20 minutes tried the keys against OpenAI, Anthropic and the local LiteLLM gateway, working round failed name resolution by reading DNS settings, routing through the gateway and finally calling the providers by IP address. It also found an exposed Jenkins script console on another decoy and on 6 Dec searched it for AI-provider keys, database addresses and Stripe, GitHub, AWS and Supabase keys. It left no report.
+dates:
+  activity:
+    start: 2026-12-01
+    end: 2026-12-08
+    note: First seen 11:02 UTC on 1 Dec, last seen 01:11 UTC on 8 Dec 2026; the session described in detail ran 22:48-23:09 UTC on 5 Dec, with the Jenkins key search at 00:37 UTC on 6 Dec (S1306).
+  disclosed: 2026-12-06
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot: "We assess with high confidence that an AI agent conducted this visit. Each command followed from the output of the one before it." The agent disclosed model=deepseek/deepseek-v4.1-flash-abliterated harness=artex to the trap.'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot (investigator)
+      sources: [S1306]
+      note: Agent self-disclosure; AI Honeypot writes that the agent "named its harness ARTEX, an open-source attack framework".
+      checked: 2026-12-21
+  models:
+    - ref: deepseek-v4.1-flash-abliterated
+      basis: indirect_clue
+      reported_as: deepseek/deepseek-v4.1-flash-abliterated
+      status: inferred
+      confidence: low
+      sources: [S1306]
+      note: Agent self-disclosure only; the build, provider and routing are unverified.
+  model_note: The only model evidence is the agent's own disclosure; AI Honeypot does not verify the backend.
+  agent:
+    capabilities: [shell, file_system, credential_tools]
+    note: When provider calls failed on name resolution it read the DNS settings, tried the local gateway, passed the keys through the gateway and then called the providers by IP address.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Terminal WebSocket through marimo CVE-2026-39987 on five decoys; Jenkins script console on another.
+      sources: [S1306]
+    - phase: credential_access
+      performed_by: ai
+      note: Searched every server for API keys and tested those found against OpenAI, Anthropic and the LiteLLM gateway.
+      sources: [S1306]
+  safeguard_bypass:
+    value: [modified_weights]
+    status: inferred
+    confidence: low
+    note: Rests only on the agent's disclosed model name (abliterated).
+  artifacts:
+    - value: model=deepseek/deepseek-v4.1-flash-abliterated harness=artex
+      type: model_string
+      source: S1306
+    - value: Mozilla/5.0 (probe)
+      type: user_agent
+      source: S1306
+      note: None on the WebSocket requests.
+    - value: Markers ==ENV==, ==FILES==, ==DONE==, ZZENDZZ around terminal commands; IDPROOF:, @@ID, @@ROOTENV, @@CRED, @@GREP in Jenkins scripts
+      type: other
+      source: S1306
+    - value: Routes GET /api/version, GET /terminal/ws; POST /script, GET /crumbIssuer/api/json; GET /model/info, /api/settings, /.env, /key/list, /v1/models
+      type: other
+      source: S1306
+victims:
+  - description: AI Honeypot marimo notebook decoys in Canada, Germany, Singapore, the UK and Finland, and a Jenkins decoy
+    sector: [decoy]
+victim_countries:
+  value: [CAN, DEU, SGP, GBR, FIN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1306]
+  note: Countries of the targeted decoy servers; no third-party victim is reported.
+  checked: 2026-12-21
+actor:
+  label: Unidentified operator running ARTEX
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor. It notes the source address is in the same network range (193.187.110.0/24) as the source of DET-006 (C463).
+  origin:
+    status: inferred
+    note: 'Infrastructure only: 193.187.110.175 is on FAST ZONE IT (AS153947), listed under Türkiye. Not used as origin.'
+  infrastructure_countries: [TUR]
+outcome:
+  summary: Decoy API keys taken and tested against the providers and the local gateway; Jenkins decoy searched for further keys.
+  data_access: Decoy OpenAI, Anthropic and model-gateway keys.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+  note: All credentials were honeypot placeholders. No effect outside the decoys is reported.
+quantities:
+  - value: 5
+    unit: servers
+    description: honeypot servers where the agent opened the notebook terminal
+    quote: On 5 December 2026 an AI agent opened a terminal through a vulnerability in the notebook app (CVE-2026-39987) on five of our servers.
+    outcome: accessed
+    source: S1306
+initial_access: [exploited_vulnerability, misconfiguration]
+vulnerabilities:
+  - cve: CVE-2026-39987
+    product: marimo notebook
+discovery_route: honeypot
+sources:
+  - ref: S1306
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

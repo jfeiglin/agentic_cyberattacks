@@ -1,0 +1,197 @@
+import re
+
+import pytest
+
+from acr.build.tables import all_tables, count_values
+from acr.validate import load
+from acr.viz import tables as T
+
+from test_build import add_child
+from test_validate import make_dataset
+
+
+def incident(id_, operation, role, disclosed, **kw):
+    row = {"id": id_, "operation": operation, "ai_role": role, "disclosed": disclosed, "activity_start": None,
+           "activity_end": None, "harnesses": "", "models": "", "victim_countries": "", "victim_regions": "",
+           "attacker_origin": "", "origin_cues": "", "operator_language": "unknown", "actor_type": "unattributed",
+           "confidentiality": "unknown", "integrity": "", "availability": "", "discovery_route": None,
+           "safeguard_bypass": "", "initial_access": "", "ai_phases": "", "autonomy": "unknown"}
+    row.update(kw)
+    return row
+
+
+def synthetic() -> dict[str, list[dict]]:
+    """Four records in three operations: C1 (with child C2), C3 (an unsanctioned agent), C4 (AI unconfirmed)."""
+    inc = [
+        incident("C1", "C1", "attacker_operated_agent", "2026-10-05", activity_start="2026-09-20", harnesses="artex",
+                 models="deepseek-v4", victim_countries="USA", attacker_origin="CHN", origin_cues="language",
+                 confidentiality="potentially", victim_sectors="finance_insurance; software_it"),
+        incident("C2", "C1", "ai_use_stated_unspecified", "2026-11-02", harnesses="artex", victim_countries="GBR",
+                 attacker_origin="CHN", origin_cues="attribution", confidentiality="yes",
+                 victim_sectors="finance_insurance"),
+        incident("C3", "C3", "unsanctioned_agent", "2026-11-10", harnesses="claude-code", models="claude-x",
+                 victim_countries="USA", actor_type="ai_developer", confidentiality="yes", victim_sectors="unknown"),
+        incident("C4", "C4", "unconfirmed", "2026-09-01", victim_countries="FRA", victim_sectors="retail"),
+    ]
+    ops = [{"operation": o, "ai_roles": "; ".join(sorted({r["ai_role"] for r in inc if r["operation"] == o})),
+            "harness_families": "; ".join(sorted({r["harnesses"] for r in inc if r["operation"] == o and r["harnesses"]})),
+            "victim_countries": "; ".join(sorted({r["victim_countries"] for r in inc if r["operation"] == o}))}
+           for o in ("C1", "C3", "C4")]
+    return {
+        "incidents": inc,
+        "operations": ops,
+        "incident_harnesses": [
+            {"incident": "C1", "harness": "artex", "family": "artex", "status": "inferred"},
+            {"incident": "C2", "harness": "artex", "family": "artex", "status": "reported"},
+            {"incident": "C3", "harness": "claude-code", "family": "claude-code", "status": "reported"},
+        ],
+        "incident_models": [
+            {"incident": "C1", "model": "deepseek-v4", "family": "deepseek", "status": "inferred"},
+            {"incident": "C3", "model": "claude-x", "family": "claude", "status": "reported"},
+        ],
+        "incident_countries": [{"incident": r["id"], "country": r["victim_countries"]} for r in inc],
+        "harnesses": [{"id": "artex", "name": "ARTEX"}, {"id": "claude-code", "name": "Claude Code"}],
+        "models": [{"id": "deepseek", "name": "DeepSeek"}, {"id": "claude", "name": "Claude"}],
+        "sources": [{"id": "S1", "author_type": "media"}, {"id": "S2", "author_type": None}],
+        "leads": [{"id": "L1", "reported": "2026-10-01", "verdict": "added"},
+                  {"id": "L2", "reported": "2026-10-20", "verdict": "folded_in"},
+                  {"id": "L3", "reported": None, "verdict": "pending"}],
+    }
+
+
+def rows_by(table, *keys):
+    return {tuple(r[k] for k in keys): r for r in table.rows}
+
+
+def test_operations_by_month_leaves_out_records_without_ai_use():
+    t = T.operations_by_month(T.Data(synthetic()))
+    by = rows_by(t, "basis", "month")
+    assert by[("disclosed", "2026-10")]["operations"] == 1
+    assert by[("disclosed", "2026-11")]["operations"] == 1
+    assert by[("activity_start", "2026-09")]["operations"] == 1
+    assert by[("disclosed", "2026-09")]["operations"] == 0  # C4 is unconfirmed
+    assert t.meta["ops_n"] == 2 and t.meta["records_left_out"] == 1
+
+
+def test_families_count_reported_once_per_operation_and_leave_out_unsanctioned():
+    d = T.Data(synthetic())
+    h = rows_by(T.harness_families(d), "family", "status")
+    assert h[("artex", "reported")]["operations"] == 1
+    assert h[("artex", "inferred")]["operations"] == 0
+    assert ("claude-code", "reported") not in h
+    m = rows_by(T.model_families(d), "family", "status")
+    assert m[("deepseek", "inferred")]["operations"] == 1
+    assert ("claude", "reported") not in m
+    assert T.harness_families(d).meta["unsanctioned_ops"] == 1
+
+
+def test_geography_and_origin():
+    d = T.Data(synthetic())
+    v = {r["iso3"]: r["operations"] for r in T.victim_countries(d).rows}
+    assert v == {"USA": 2, "GBR": 1}
+    o = rows_by(T.attacker_origin(d), "iso3", "cue")
+    assert o[("CHN", "Law enforcement or attribution")]["operations"] == 1  # strongest cue wins
+    assert T.origin_to_victim(d).meta["ops_with_pair"] == 1
+
+
+def test_ai_role_flags_non_evidence_and_outcomes_take_strongest():
+    d = T.Data(synthetic())
+    roles = {r["role"]: r for r in T.ai_role(d).rows}
+    assert roles["unconfirmed"]["excluded"] and not roles["unsanctioned_agent"]["excluded"]
+    assert list(roles)[-1] == "unconfirmed"
+    conf = rows_by(T.outcomes(d), "dimension", "value")
+    assert conf[("confidentiality", "yes")]["operations"] == 1
+    assert conf[("confidentiality", "potentially")]["operations"] == 0
+
+
+def test_lead_verdicts_group_and_skip_undated():
+    t = T.lead_verdicts(T.Data(synthetic()))
+    by = rows_by(t, "month", "verdict")
+    assert by[("2026-10", "Added")]["leads"] == 1
+    assert by[("2026-10", "Duplicate or merged")]["leads"] == 1
+    assert t.meta["undated"] == 1
+
+
+def test_month_range_crosses_years():
+    assert T.month_range(["2026-02", "2025-11"]) == ["2025-11", "2025-12", "2026-01", "2026-02"]
+
+
+@pytest.fixture(scope="module")
+def live():
+    return T.Data(all_tables(load()))
+
+
+def test_operation_counts_match_summary(live):
+    """With no scope filter, the visuals count exactly what build/summary.md counts."""
+    ops = live.ops
+    assert live.op_count("all", live.harness_families) == count_values(ops, "harness_families")
+    assert live.op_count("all", live.model_families) == count_values(ops, "model_families")
+    assert live.op_count("all", live.victim_countries) == count_values(ops, "victim_countries")
+    assert live.op_count("all", lambda r: [r["ai_role"]]) == count_values(ops, "ai_roles")
+
+
+def test_every_country_is_on_the_basemap(live):
+    pytest.importorskip("geopandas")
+    from acr.viz.basemap import basemap_key, load_basemap
+
+    keys = set(load_basemap()["iso3"])
+    codes = {c for r in live.inc for c in live.victim_countries(r)} | {c for r in live.inc for c in live.origins(r)}
+    missing = sorted(c for c in codes if basemap_key(c) not in keys)
+    assert not missing, f"countries the maps would drop: {missing}; add an alias in viz/basemap.py"
+
+
+def test_every_technique_has_a_name(live):
+    names = T.attack_names()
+    used = {t["technique"] for rows in live.links["incident_techniques"].values() for t in rows}
+    assert not sorted(used - set(names)), "run acr viz --refresh-attack-names"
+
+
+@pytest.mark.parametrize("source", ["synthetic", "fixture"])
+def test_render_all_writes_every_visual_deterministically(tmp_path, source):
+    pytest.importorskip("geopandas")
+    from acr.viz.charts import CHARTS
+    from acr.viz.output import render_all
+
+    if source == "synthetic":
+        tables = synthetic()
+        for name in ("incident_phases", "incident_techniques", "incident_responses"):
+            tables.setdefault(name, [])
+    else:  # a real dataset with almost nothing in it: every visual must still draw
+        data = make_dataset(tmp_path)
+        add_child(data, "C1000", "C999", ["USA"], "yes")
+        tables = all_tables(load(data))
+    runs = []
+    for k in range(2):
+        out = tmp_path / f"run{k}"
+        render_all(tables, out, stamp=("abc1234", "2026-12-21"))
+        runs.append(out)
+    for ch in CHARTS:
+        for ext in ("svg", "png", "csv"):
+            assert (runs[0] / f"{ch.slug}.{ext}").stat().st_size > 0
+        for ext in ("svg", "csv"):
+            assert (runs[0] / f"{ch.slug}.{ext}").read_bytes() == (runs[1] / f"{ch.slug}.{ext}").read_bytes()
+    index = (runs[0] / "index.html").read_text()
+    assert all(f'id="{ch.slug}"' in index for ch in CHARTS)
+    assert re.search(r'<g id="t-[^"]+"[^>]*><title>', index)
+
+
+def test_victim_sectors_count_once_per_operation_with_non_values_last():
+    d = T.Data(synthetic())
+    t = T.victim_sectors(d)
+    assert [r["sector"] for r in t.rows] == ["finance_insurance", "software_it", "unknown"]
+    by = rows_by(t, "sector")
+    assert by[("finance_insurance",)]["operations"] == 1  # C1 and its child C2 are one operation
+    assert by[("unknown",)]["muted"] and not by[("software_it",)]["muted"]
+    assert ("retail",) not in by  # C4 is unconfirmed
+    assert t.meta["ops_with_sector"] == 1 and t.meta["ops_unassessed"] == 0
+
+
+def test_sector_crosses_use_real_sectors_only():
+    d = T.Data(synthetic())
+    by = rows_by(T.sector_by_country(d), "sector", "country")
+    assert by[("finance_insurance", "USA")]["operations"] == 1
+    assert by[("finance_insurance", "GBR")]["operations"] == 1
+    assert not any(k[0] == "unknown" for k in by)
+    h = rows_by(T.sector_by_harness(d), "sector", "harness")
+    assert h[("software_it", "artex")]["operations"] == 1
+    assert not any(k[1] == "claude-code" for k in h)  # unsanctioned agent left out

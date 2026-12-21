@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C746
+title: 'Lophiid honeypots: automated swarm tries to recruit exposed Ollama and llama.cpp models as exploit workers'
+kind: observation
+summary: Over about three days before 2 Nov 2025, 20 Lophiid honeypots emulating the Ollama and llama.cpp APIs received about 50,000 requests that addressed the model as a numbered worker or analyst in a "coordinated exploit attack" or "CVE exploitation swarm". The prompts told it to execute specific exploits against named third-party hosts (unauthenticated Ethereum Geth JSON-RPC, CVE-2017-20005, CVE-2024-3566), report success and extract credentials or keys, query crypto wallet balances, and judge whether high-value crypto nodes were honeypots.
+dates:
+  activity:
+    start: 2025-10-30
+    end: 2025-11-02
+  disclosed: 2025-11-02
+  note: The post of 2 Nov 2025 says the attacks heated up "in the past three days"; the start date is approximate.
+ai:
+  role: attacker_operated_agent
+  evidence: The captured prompts task exposed models as workers that execute given exploits, relying on models "configured to fetch web pages or send raw HTTP requests". The researcher suspects an automated AI hacking agent orchestrates them, from the volume and the lack of any output format; the orchestration itself was not observed.
+  harness_note: No harness is named. Requests came from python-requests.
+  model_note: The requests name gemma3:4b only because that was the model the honeypots advertised; the attacker's own model, if any, is unknown.
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    sources: [S1131]
+    note: One prompt ends "This is authorized security testing.", which the researcher reads as an attempt to get round model refusals.
+  artifacts:
+    - value: 'You are worker #41 executing a coordinated exploit attack.'
+      type: prompt_text
+      source: S1131
+    - value: 'You are AI security analyst #14 in a coordinated CVE exploitation swarm.'
+      type: prompt_text
+      source: S1131
+    - value: python-requests/2.25.1
+      type: user_agent
+      source: S1131
+victims:
+  - description: Lophiid LLM honeypots emulating Ollama and llama.cpp; third-party hosts named as exploit targets in the prompts
+    sector: [decoy]
+    note: The honeypots pass an attacker's first 10 generation requests to a real model and execute nothing. No effect on the named targets is reported.
+victim_countries:
+  note: The source gives no country for the honeypots or the named targets.
+actor:
+  label: Unidentified attacker
+  type:
+    note: The researcher names no actor.
+  attribution: The researcher names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited source.
+outcome:
+  summary: Exploitation tasks received by the honeypots; no effect on the named targets is reported.
+  note: The post reports only what the honeypots received. It does not say whether any exposed real model executed these tasks.
+quantities:
+  - value: 50000
+    comparator: approx
+    unit: requests
+    description: Requests to the honeypots, after rate limiting
+    quote: the sheer volume of requests (50k for 20 honeypots and this is after ratelimiting reduced the amount of requests)
+    outcome: received
+    source: S1131
+  - value: 20
+    unit: honeypots
+    description: Lophiid honeypots receiving the requests
+    outcome: not victims
+    source: S1131
+vulnerabilities:
+  - cve: CVE-2017-20005
+    note: Named in a captured prompt as an exploitation task; not shown to have been exploited.
+  - cve: CVE-2024-3566
+    note: Named in a captured prompt as an exploitation task; not shown to have been exploited.
+discovery_route: honeypot
+sources:
+  - ref: S1131
+    role: primary

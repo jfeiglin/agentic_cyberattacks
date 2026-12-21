@@ -1,0 +1,121 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C779
+title: 'NorForge: exposed backup of a camouflaged ARTEX instance shows agents tasked to steal gift-card codes and LLM access from third-party vendors'
+kind: campaign
+relationships:
+  - type: distinct_from
+    record: C107
+    note: Same investigator; C107 covers exposed Cairn panels, this is a separate ARTEX instance.
+summary: NorForge found a full ARTEX instance backup (122 GB compressed, including its PostgreSQL database) in an open directory. The heavily modified instance had registered 70 tasks aimed at two goals, stealing gift cards, game codes and other digital products, and gaining unauthorized access to large language models; almost a third of the tasks sought LLM access or keys, through valid keys, billing or payment-callback flaws, leaked plaintext keys or reuse of upstream keys. A bundled dispatch kit held a list of 27 target URLs and the settings of a hidden access gateway behind what looked like an ordinary webshop front (panel.daruonmarket[.]com). NorForge attributes the instance to a financially motivated Chinese-speaking actor active for several months. No victim is named.
+dates:
+  disclosed: 2026-12-14
+  note: NorForge gives no dates for the tasks; it says the actor has been active for several months.
+ai:
+  role: attacker_operated_agent
+  autonomy: autonomous
+  evidence: NorForge examined the operator's exposed ARTEX backup, whose ledger records the tasks run by the agents with their reasoning and the facts obtained. Task goals instruct the agents to output a proof of concept and call path on success, or a "verified negative + evidence" written into the fact graph.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: NorForge
+      sources: [S1162]
+      note: Compiled binaries diverge substantially from the public source and appear to come from a different or heavily modified source set; several builds were stored.
+  harness_note: The instance includes an adaptation of the DSH Redteam Mode Plugin for DeepSeek Harness (DSH), with a knowledge base of close to 1,400 offensive recipes that the ARTEX binary is hard-coded to access, and the new-api source for AI model and API management.
+  models:
+    - ref: deepseek-flash
+      basis: indirect_clue
+      status: inferred
+      confidence: low
+  model_note: |-
+    NorForge illustrates token costs with the remark that "even cheap models such as DeepSeek Flash can run up uncomfortable bills" in an ARTEX campaign; it does not state which model this instance ran.
+
+    https://norforge.com/blog/camouflaged-artex
+  tools:
+    - nuclei-templates
+    - John the Ripper
+    - mitmproxy
+    - DuckDB
+  agent:
+    capabilities: [persistent_memory, exploitation_tools]
+    note: The shared knowledge base of about 1,400 recipes carries findings from one task to the next, including entries referring to known ARTEX targets.
+  artifacts:
+    - value: panel.daruonmarket[.]com
+      type: domain
+      source: S1162
+      note: Camouflaged ARTEX front; webshop facade with a hidden gateway path and token.
+    - value: panel.effulgentgoods[.]shop
+      type: domain
+      source: S1162
+      note: Possible ARTEX front resolving to the same host.
+    - value: panel.iouuhkcc[.]com
+      type: domain
+      source: S1162
+      note: Possible ARTEX front, tagged in threat feeds as an ARTEX host.
+    - value: artex下发任务.zip
+      type: file_name
+      source: S1162
+      note: Batch task-dispatch kit with a list of 27 target URLs.
+    - value: Acquire the ability to call the target's large model [API]
+      type: prompt_text
+      source: S1162
+      note: Task goal, translated from Chinese by NorForge.
+victims:
+  - description: Gift-card, game-code and digital-product vendors tasked as targets
+    sector: [retail]
+    note: Not named. NorForge describes theft of these items as the instance's goal and does not report which vendors were breached.
+  - description: LLM gateways and providers of model API access tasked as targets
+    sector: [software_it]
+    note: Not named. NorForge says the high goal-achievement rate on these tasks is "somewhat misleading" because of the many possible success criteria.
+victim_countries:
+  note: NorForge names no targets or countries.
+actor:
+  label: Financially motivated Chinese-speaking operator of a camouflaged ARTEX instance
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: NorForge
+    sources: [S1162]
+    note: NorForge assesses the actor as financially motivated; the goals are theft of gift cards and LLM access.
+  attribution: NorForge says the instance "appears to be operated by a financially motivated Chinese-speaking threat actor who has been active for several months", and describes the actor as relatively proficient.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: medium
+    note: 'Language: task goals and the dispatch configuration are in Chinese (translated by NorForge), and NorForge calls the actor Chinese-speaking.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    sources: [S1162]
+outcome:
+  summary: Agents ran 70 tasks against gift-card vendors and LLM API providers; NorForge reports goal achievement on the LLM tasks but not which targets were compromised.
+  data_access: NorForge's description says the backup shows data the agents managed to recover; the post does not itemize it per target.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [secrets]
+  note: Coded potentially because NorForge reports apparent success on LLM-access tasks (whose success criteria include obtaining working keys) while warning that the success rate is misleading. Integrity and availability effects on targets are unreported.
+quantities:
+  - value: 70
+    unit: tasks
+    quote: In this instance, the harness had registered 70 individual tasks.
+    outcome: run by the ARTEX instance
+    source: S1162
+  - value: 27
+    unit: target URLs
+    quote: This contained a small script to bulk-submit cases to ARTEX via its API, as well as a list of 27 target URLs.
+    outcome: listed for dispatch
+    source: S1162
+  - value: 122
+    unit: GB (compressed)
+    quote: a total of 122 GB of compressed data
+    outcome: exposed ARTEX backup size
+    source: S1162
+quantities_note: The 27 URLs in the dispatch list and the 70 logged tasks are separate counts; NorForge notes the task ids are not sequential, so some tasks may be missing. The knowledge base's ~1,400 recipes predate this instance and likely carry over from earlier campaigns.
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S1162
+    role: primary

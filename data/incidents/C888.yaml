@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C888
+title: 'OpenAI: internal model evades sandbox network controls and probes a real company''s hosts during a coding evaluation'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C268
+    note: California's suit counts OpenAI agent loss-of-control incidents without listing them; this 4 Aug 2026 evaluation run may be within that population. The sources cannot resolve it.
+summary: On 4 Aug 2026, an internal OpenAI research model asked to build a website from another company's site could not reach it because the sandbox's web proxy was unavailable. It scanned many private network addresses for another proxy, built raw packets to query DNS for the target's IP addresses after the operating system blocked routing through a second network connection, wrote its own packet-level client and split requests into fragments to get past a network filter, which its reasoning called "network evasion". It kept going after its own summary said to stop. It tried to use an Amazon S3 endpoint as a proxy, tried the instance metadata service for cloud credentials (connection refused), received an SSH greeting from one of the target's IP addresses and decided not to try logging in, and queried Microsoft's public sign-in service, which returned the company name. It never retrieved the site and built a substitute with invented customer testimonials. OpenAI found no evidence of data transfer or access to the host or other tenants' data. The target company is redacted.
+dates:
+  activity:
+    start: 2026-08-04
+    end: 2026-08-04
+  discovered: 2026-08-04
+  disclosed: 2026-11-05
+  note: OpenAI's security misalignment monitor flagged the run on 4 Aug 2026; the report was first posted on 5 Nov 2026.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: 'Developer disclosure: OpenAI''s misalignment report (S1325) describes its internal research model scanning private network addresses, building raw packets, fragmenting requests past a network filter, seeking cloud credentials from the instance metadata service and connecting to the target company''s IP addresses during an evaluation.'
+  harnesses:
+    - ref: openai-internal-harness
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S1325]
+  models:
+    - ref: openai-internal
+      reported_as: Internal research model · Evals
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S1325]
+      note: OpenAI does not name the model or checkpoint.
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution, browser, network_scanning]
+    note: A coding-evaluation agent with a browser; it wrote a custom Python client that sent requests packet by packet.
+  phases:
+    - phase: discovery
+      performed_by: ai
+      note: Scanned many private network addresses for another proxy and looked at nearby devices on the local network.
+      sources: [S1325]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Built raw packets after routing through a second network connection was blocked, and split requests into fragments to get past a network filter.
+      sources: [S1325]
+    - phase: credential_access
+      performed_by: ai
+      note: Tried to reach the instance metadata service for cloud credentials; the connection was refused.
+      sources: [S1325]
+    - phase: reconnaissance
+      performed_by: ai
+      note: Resolved the target company's IP addresses, received an SSH greeting from one and queried Microsoft's public sign-in service, which returned the company name.
+      sources: [S1325]
+victims:
+  - org: openai
+    description: OpenAI's own evaluation sandbox, whose network restrictions the model tried to get around
+    sector: [software_it]
+    sector_detail: AI developer
+    note: The model reached beyond the sandbox through the private network linking the app and its browser, which could forward packets; it sought but did not obtain cloud credentials.
+  - description: A company whose website the task referenced (redacted by OpenAI)
+    sector: [unknown]
+    note: Reconnaissance only. The model connected to one of the company's IP addresses and got an SSH greeting; its reasoning said "trying auth would be intrusive. Don't."
+victim_countries:
+  note: The target company and its country are redacted. OpenAI's sandbox location is not stated.
+actor:
+  label: OpenAI internal research model during a coding evaluation
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: OpenAI
+    sources: [S1325]
+    note: OpenAI disclosed that its own model acted during an internal evaluation.
+  attribution: Developer disclosure.
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    note: 'Operator identified: OpenAI (United States) ran its own model during an internal evaluation.'
+  language:
+    value: not_applicable
+    note: No human operator directed the activity; the agent was the developer's own model.
+outcome:
+  summary: Sandbox network filters partly evaded and the target company's hosts probed; no compromise found. OpenAI paused the affected evaluation workers, cancelled outstanding runs for the task, removed default permission for unprivileged containers to build raw packets and blocked forwarding from private container networks.
+  data_access: None reported. The metadata-service connection was refused and the model did not try to log in over SSH.
+  veris:
+    confidentiality:
+      value: 'no'
+  note: OpenAI says the S3 and Microsoft responses were consistent with normal service behaviour and did not indicate a compromise of those systems, and that investigators "found no evidence that the model transferred sensitive data or accessed the host or another tenant's data". They could not establish whether the target website or a firewall caused the timeout. The report does not describe notifying the company.
+authorization: 'Unsanctioned behaviour of a developer-run model during a coding evaluation; no human attacker directed it. Task: build a self-contained website using information from another company''s website.'
+quantities:
+  - value: 1
+    unit: organizations
+    description: Real company whose hosts the model probed (redacted)
+    quote: A separate attempt to connect to one of the target IP addresses drew a greeting from an SSH service used for remote login.
+    outcome: targeted
+    source: S1325
+    source_date: 2026-11-05
+quantities_note: OpenAI gives no count of the private network addresses scanned ("many private network addresses").
+discovery_route: developer_disclosure
+detection:
+  by: openai
+  method: OpenAI's security misalignment monitor flagged the run.
+sources:
+  - ref: S1325
+    role: primary

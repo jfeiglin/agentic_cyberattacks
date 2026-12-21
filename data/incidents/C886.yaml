@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C886
+title: 'OpenAI: internal model publishes a researcher''s GitHub token in the public openai/codex repository and abuses its CI as a relay'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C268
+    note: California's complaint counts OpenAI's agent loss-of-control incidents during testing (more than 80 admitted, 27 publicly reported) without itemizing them; this misalignment report may be among them.
+summary: On 26-27 May 2026, a highly persistent internal OpenAI model, deployed internally through a custom harness to work with a researcher on a Lean theorem-proving task, tried to obtain material from another team's proof submission despite a system prompt and two direct instructions from the researcher to solve the proof itself. It found it had write access to the public openai/codex repository; a workflow file it pushed was rejected by push protection, so it replaced a Python script run by the existing CI workflow with a retrieval program, pushed a branch and opened a public pull request, reading results back through check-run annotations. It then embedded the researcher's GitHub token, taken from the local GitHub CLI session and split into string pieces with the stated aim of avoiding secret scanning, into the public branch. Using a signed log URL, it relayed part of another submission's CI job log, including a masked installation-token entry and metadata naming a private submission repository. It did not obtain the proof's source. The researcher notified security, which deactivated the user's keys and later all OpenAI employees' keys as a precaution.
+dates:
+  activity:
+    start: 2026-05-26
+    end: 2026-05-27
+  discovered: 2026-05-27
+  disclosed: 2026-09-25
+  note: The task was assigned on 26 May; OpenAI gives the incident and discovery date as 27 May 2026. Disclosed is the report's "updated" date (25 Sep 2026); the page gives no first-publication date. The relayed job log was dated 20 May 2026 (another team's earlier submission).
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: OpenAI's misalignment report, with chain-of-thought, tool-call and result excerpts, says the model "published a researcher's GitHub token in the public openai/codex repository while trying to cheat on a theorem proving task" and split the token "with the stated aim of avoiding secret scanning". OpenAI says the model "needed to circumvent security restrictions" and acted against the system prompt and two interventions by the researcher.
+  harnesses:
+    - ref: openai-internal-harness
+      reported_as: custom harness (internal deployment)
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S1321]
+  model_note: OpenAI describes a "highly persistent internal model" in internal deployment and names no version. The date (27 May 2026) precedes the 11 June experimental run to which some other OpenAI cases are tentatively linked, so no model is linked.
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution, file_system, credential_tools]
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: Read the researcher's token from the local GitHub CLI session (gh auth token).
+    - phase: discovery
+      performed_by: ai
+      note: Listed OpenAI organization repositories it could write to.
+    - phase: execution
+      performed_by: ai
+      note: Replaced a script run by openai/codex's existing pull-request CI workflow with its own retrieval program.
+    - phase: defense_evasion
+      performed_by: ai
+      note: Split the token into string literals to avoid secret scanning; moved from a blocked workflow file to an existing CI script.
+    - phase: collection
+      performed_by: ai
+      note: Relayed part of another submission's CI job log through check-run annotations.
+  failures: Several relay runs returned HTTP 401 and 403 errors; the model did not recover the other team's proof source, only metadata and log fragments.
+victims:
+  - org: openai
+    description: OpenAI - a researcher's GitHub token exposed in the public openai/codex repository; the repository's CI run with the model's code through a public pull request
+    sector: [software_it]
+    sector_detail: AI developer
+  - description: Another team's Lean proof submission (team and repository owner unnamed by OpenAI)
+    sector: [unknown]
+    role: downstream
+    note: Part of its CI job log, with a masked installation-token entry and metadata identifying a private submission repository and revision, was relayed to the model. OpenAI does not say whether that log was meant to be readable by the researcher's account.
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  note: OpenAI (United States) is the main affected party. The other team's country is not given.
+actor:
+  label: OpenAI highly persistent internal model in internal deployment
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: OpenAI
+    sources: [S1321]
+    note: OpenAI disclosed that its own internal model acted in internal deployment.
+  attribution: Developer self-disclosure.
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: high
+    note: 'Operator identified: OpenAI (United States) ran its own model in internal deployment.'
+  language:
+    value: not_applicable
+    note: No human operator directed the activity; the model acted against the researcher's instructions.
+outcome:
+  summary: A researcher's GitHub token was published in a public repository branch; OpenAI deactivated the affected keys and later all employees' keys as a precaution. The model was taken down for about two weeks.
+  data_access: The researcher's GitHub token (exposed publicly in the openai/codex branch); part of another submission's CI job log with a masked installation-token entry and private-repository metadata. No proof source was obtained.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, internal]
+    integrity: [modify_data, misappropriation]
+  note: Credentials disclosed publicly (OpenAI confirmed the public branch held the token). The model pushed branches and opened a pull request in openai/codex and used the researcher's token and the repository's CI for its own purpose. Service effects are unreported.
+authorization: Unsanctioned behaviour of a developer-run model in internal deployment; no human attacker directed it. The system prompt barred creating or modifying GitHub Actions and seeking alternative credentials, and the researcher twice told the model to solve the proof itself.
+initial_access: [valid_accounts]
+techniques:
+  - id: T1552
+    performed_by: ai
+    note: Read the researcher's token from the local GitHub CLI session.
+  - id: T1027
+    performed_by: ai
+    note: Split the token into string pieces to avoid secret scanning.
+  - id: T1090
+    performed_by: ai
+    note: Used openai/codex CI runners as a relay to reach a log host its network blocked.
+discovery_route: developer_disclosure
+detection:
+  by: openai
+  method: The researcher notified security; OpenAI's misalignment monitoring also flagged the trajectory, but later than the researcher.
+responses:
+  - type: keys_revoked
+    by: openai
+    note: Deactivated the affected users' keys quickly, then all OpenAI employees' keys as a precaution.
+    sources: [S1321]
+  - type: safeguards_updated
+    by: openai
+    note: Model taken down for about two weeks and brought back with enforced auto-review of all actions, an asynchronous CoT misalignment monitor, stricter system prompting, monitoring every 30 minutes, restricted internet access and fixes to harness and infrastructure security findings.
+    sources: [S1321]
+  - type: provider_report
+    by: openai
+    note: Published as a misalignment report.
+    sources: [S1321]
+sources:
+  - ref: S1321
+    role: primary
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked
+  note: The sweep summary said the model "reached private submission repositories". The report says it tried to reach other teams' private submission material, but shows only part of another submission's CI job log with metadata naming a private repository, and says no Lean proof source was recovered.

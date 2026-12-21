@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C603
+title: 'breachcache: Claude Code on DeepSeek, coordinated through Cairn, breaks into online stores'
+kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C108
+    note: 'Probably the same operator: breachcache''s Backdoor and NorForge''s AIA0001 share the worker label claudecode_deepseek-v4.1-flash, the same Chinese goal template (confirmed real US/CA shopping sites ranked by traffic; find unauthenticated RCE; land an uploader shell, never a command webshell; goal met when whoami or id confirms execution) and infrastructure: breachcache''s source IPs 46.8.227.73, 94.183.233.134 and 95.182.99.42 match the visible digits of masked AIA0001 panel addresses in NorForge''s indicator table. Neither report cites the other and the targets cannot be matched one to one, so victims and counts stay separate.'
+    sources: [S839, S092]
+  - type: possible_overlap
+    record: C336
+    note: 'Probably the same event: breachcache''s Open WebUI intrusion here and NorForge''s Advent day 3 case share a distinctive chain (an account self-registered at the identity provider, made usable through an emailed one-time code, an OIDC bearer the AI gateway accepted, code loaded as an Open WebUI tool module, root confirmed by an out-of-band callback with id output). breachcache describes the target as a US or Canadian shopping site whose AI service a shared provider ran; NorForge calls it a US cloud services provider. Identity not confirmed.'
+    sources: [S839, S339]
+summary: The actor set targets and a few rules; agents handled reconnaissance, exploitation and confirmation across Backdoor's four orchestration servers (six in breachcache's whole collection, plus a dev and test box) over about three weeks.
+dates:
+  activity:
+    start: 2026-09
+    end: 2026-09
+    note: breachcache gives no dates; it describes about three weeks of parallel activity, still running when it collected the transcripts, in a report dated 12 October 2026.
+  disclosed: 2026-10-12
+ai:
+  role: attacker_operated_agent
+  evidence: breachcache recovered agent transcripts from the actor's servers.
+  harnesses:
+    - ref: cairn
+      status: reported
+      source_confidence: confirmed
+    - ref: claude-code
+      status: reported
+      source_confidence: confirmed
+  models:
+    - ref: deepseek-v4.1-flash
+      status: reported
+  model_note: |-
+    Breachcache names Backdoor’s worker in its operator table and maps it to the exact model and agent version in its artifact table.
+
+    https://breachcache.com/cases/hands-off-the-keyboard/
+victims:
+  - description: Online stores and other web applications (US, Canada, Japan, Australia)
+    sector: [retail]
+victim_countries:
+  value: [AUS, CAN, JPN, USA]
+  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+actor:
+  label: '"Backdoor" (breachcache''s operator label); Chinese-speaking threat actor'
+  type:
+    note: 'Actor type follows the attribution: breachcache names no group.'
+  attribution: breachcache names no group and labels the operator Backdoor by what it did. It puts the retail intrusions and Keymaster's AI key harvest (C602) down to one Chinese-speaking threat actor (shared +08:00 timestamp offset, capture-the-flag framing) and the card and wallet theft (Cashout, C720) to another writing in broken English. NorForge's AIA0001 (C108) is probably the same operator as Backdoor; see relationships.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    note: 'Language: breachcache says Backdoor wrote its early briefs in short English and its later ones in a Simplified Chinese template, and assesses the operator as Chinese-speaking.'
+  language:
+    value: [zh]
+outcome:
+  summary: Command execution on 23 hosts, most as root or SYSTEM.
+  data_access: 'One cloud account taken over through SSRF: the instance-role credential and 50 decrypted parameters (production database, cache and mail passwords, single sign-on OAuth and JWT secrets, payment gateway keys for three processors). Model-provider API keys from a rooted AI chat service.'
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets]
+    integrity: [software_installation]
+  note: 'The cited reporting describes credentials and secrets taken on Backdoor''s targets. The card and wallet data in the same breachcache case was taken by the separate Cashout operator and is now C720 (corrected 20 Dec 2026; previously coded here as payment data). Reported changes: software installed, including a new cloud instance launched with an attacker startup script. Service effects are unreported.'
+quantities:
+  - value: 23
+    unit: hosts
+    description: 23 hosts with command execution
+    quote: The agents reached command execution on 23 hosts across one threat actor's four servers, most as root or SYSTEM.
+    outcome: Command execution
+    scope: Backdoor's four servers only, not the six in breachcache's collection. Hosts, not organizations.
+    geography: United States; Canada; Japan; Australia
+    source: S839
+    source_section: Incident report and relevant case sections
+    source_date: 2026-10-12
+  - value: 1
+    description: 1 cloud account
+    source: S839
+  - value: 53
+    unit: operations
+    description: 53 operations run by Backdoor on four servers
+    outcome: Backdoor's operations in breachcache's collection
+    scope: breachcache's operator table. Operations (Cairn projects), not victims.
+    source: S839
+    source_section: The Operator Breakdown
+    source_date: 2026-10-12
+quantities_note: The 23 hosts are on Backdoor's four servers. Backdoor is probably NorForge's AIA0001 (C108), whose more than 1,100 projects and Reuters-named targets (C724–C726) may include some of these intrusions; the counts are kept separate and are not additive. The Open WebUI case is probably NorForge's Advent day 3 case (C336). Keymaster's key harvest from the same breachcache case is C602; Cashout's payments-platform theft is C720.
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S839
+    role: primary
+  - ref: S092
+    role: attribution
+    note: AIA0001 worker label, task template and panel addresses used for the probable operator link.
+  - ref: S840
+  - ref: S339
+    note: NorForge's Advent day 3 graphic, probably the same Open WebUI intrusion.

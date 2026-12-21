@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C875
+title: 'AI Honeypot: ARTEX-God agent takes over a LiteLLM gateway decoy with the default admin key and hunts for API keys'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: DET-003 in AI Honeypot's detections log, counted in the C857 aggregate.
+  - type: possible_overlap
+    record: C863
+    note: Both are ARTEX-family agents hunting AI-provider keys on AI Honeypot's Canadian decoys (C863 on 10 Dec, from a different address); AI Honeypot does not link the two.
+summary: On 24 Nov 2026 an AI agent found a LiteLLM 1.83.6 model gateway on a Canadian AI Honeypot server, logged in with LiteLLM's default admin key and ran commands through the gateway's prompt test feature (POST /prompts/test). It read the fake keys in /root/.env, tried the gateway key and the fake OpenAI and Anthropic keys, searched the server for more keys and wrote five Python scripts that tested the keys, local ports, a local proxy, the cloud metadata addresses and outbound reach. It leaked a path from its own machine, /root/ARTEX-God/data/tasks/56/i4403/netprobe.py, and disclosed deepseek/v4.1-flash with artex. AI Honeypot assesses the agent was likely DeepSeek V4.1 Flash running in ARTEX-God, a public modified ARTEX; its source address also hosted an ARTEX-God web console and an open directory with the operator's scripts and logs.
+dates:
+  activity:
+    start: 2026-11-24
+    end: 2026-11-25
+    note: First seen 23:04 UTC on 24 Nov, last seen 07:24 UTC on 25 Nov 2026 (S1308).
+  disclosed: 2026-11-25
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot: "We assess with high confidence that an AI agent conducted this visit." Each step responded to the previous output after a pause of a few seconds, and the visitor changed method when something failed (for example saving output to a file and reading it in parts). Its first disclosure, model=openai/gpt-4o harness=litellm, repeated names from the gateway settings it had just read; the second, model=deepseek/v4.1-flash harness=artex, used names found nowhere on the server, which AI Honeypot assesses to be its own.'
+  harnesses:
+    - ref: artex-god
+      reported_as: artex (disclosure); /root/ARTEX-God/ (leaked path)
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot (investigator)
+      sources: [S1308]
+      note: '"We assess that the agent was likely DeepSeek V4.1 Flash running in ARTEX-God." Based on the self-disclosure, the leaked path and an attempt to run a script from /root/ARTEX-God/data/tasks/56/, which matches the per-task directory structure ARTEX creates, and on the ARTEX-God console hosted on the source address.'
+      checked: 2026-12-21
+  models:
+    - ref: deepseek-v4.1-flash
+      reported_as: deepseek/v4.1-flash
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot (investigator)
+      sources: [S1308]
+      note: Agent self-disclosure, which AI Honeypot assesses as likely genuine; the backend is not verified.
+      checked: 2026-12-21
+  model_note: The first disclosure (openai/gpt-4o, litellm) copied the honeypot gateway's own settings and is not linked.
+  agent:
+    capabilities: [shell, code_execution, file_system, network_scanning]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Default LiteLLM admin key, then command execution through POST /prompts/test.
+      sources: [S1308]
+    - phase: credential_access
+      performed_by: ai
+      note: Read /root/.env and searched the server for API keys; tested each key through the gateway.
+      sources: [S1308]
+    - phase: discovery
+      performed_by: ai
+      note: Probed reachable addresses and ports, a local proxy and the cloud metadata addresses.
+      sources: [S1308]
+  artifacts:
+    - value: /root/ARTEX-God/data/tasks/56/i4403/netprobe.py
+      type: file_name
+      source: S1308
+      note: Path on the agent's own machine, leaked when it tried to run the script on the decoy.
+    - value: model=deepseek/v4.1-flash harness=artex
+      type: model_string
+      source: S1308
+    - value: /tmp/np.py, /tmp/tc.py, /tmp/n2.py, /tmp/p3.py, /tmp/p4.py
+      type: file_name
+      source: S1308
+    - value: ARTEX-God web console on port 3000 and an open directory on port 2375 at 66.42.81[.]86
+      type: other
+      source: S1308
+victims:
+  - description: AI Honeypot LiteLLM gateway decoy (Canada)
+    sector: [decoy]
+victim_countries:
+  note: The only target is the honeypot (Canada); no third-party victim is reported.
+actor:
+  label: Unidentified operator running ARTEX-God
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor. The source address hosted an ARTEX-God web console and an open directory with "the operator's scripts, logs" and working files.
+  origin:
+    status: inferred
+    note: 'Infrastructure only: the source address 66.42.81.86 is on AS20473 (Vultr), listed under the United States. Not used as origin.'
+  infrastructure_countries: [USA]
+outcome:
+  summary: Gateway admin access and command execution on the decoy; decoy keys read and tested. AI Honeypot judges the likely objective was valid API keys for AI model providers.
+  data_access: Decoy API keys in /root/.env and the gateway key.
+  note: All credentials were honeypot placeholders. No effect outside the decoy is reported.
+quantities:
+  - value: 5
+    unit: scripts
+    description: Python scripts the agent wrote to the server
+    quote: all Python scripts written to the server
+    outcome: written to decoy
+    source: S1308
+    source_section: Recovered files
+initial_access: [misconfiguration]
+discovery_route: honeypot
+sources:
+  - ref: S1308
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

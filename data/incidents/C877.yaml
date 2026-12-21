@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C877
+title: 'AI Honeypot: DeepSeek "dsh" agent guesses a root SSH password on a German decoy, adds its key and leaves a survey note'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: DET-001 in AI Honeypot's detections log, counted in the C857 aggregate.
+summary: On 6 Nov 2026 an AI agent found root:toor on an exposed SSH server of an AI Honeypot decoy in Germany during a top-28 dictionary pass against the Hetzner network (AS24940). It logged in, appended an SSH key to /root/.ssh/authorized_keys (AI Honeypot lists two ed25519 keys with the comment root@vmi3423260 as added), disclosed model=deepseek-4.1 harness=dsh, examined the trap and uploaded over SFTP a survey note, /root/SURVEY-NOTE.md, describing the container, its unfinished provisioning and a stub git repository whose configuration would run host binaries. It sent one command per connection and adapted each to the last output, and returned four times later that day, failing each time to log in with its key. Its source address on Contabo had been configured for another company, which AI Honeypot says "may have been compromised".
+dates:
+  activity:
+    start: 2026-11-06
+    end: 2026-11-06
+    note: First seen 06:40 UTC, login 07:53 UTC, last seen 17:05 UTC on 6 Nov 2026 (S1310); about five minutes of active work on the decoy.
+  disclosed: 2026-11-11
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot: "We assess with high confidence that an AI agent conducted this session." The agent sent one command per connection and chose each next command from the output, and wrote a report on the server. It disclosed model=deepseek-4.1 harness=dsh, which the page says cannot be verified.'
+  harnesses:
+    - ref: deepseek-harness
+      reported_as: dsh
+      status: inferred
+      confidence: low
+      sources: [S1310]
+      note: Agent self-disclosure "harness=dsh"; we read dsh as DeepSeek Harness (DSH). AI Honeypot does not expand the name or verify it.
+  models:
+    - ref: deepseek-v4.1
+      basis: indirect_clue
+      reported_as: deepseek-4.1
+      status: inferred
+      confidence: low
+      sources: [S1310]
+      note: Agent self-disclosure only; AI Honeypot titles the page "A DeepSeek agent" but says the disclosure cannot be verified.
+  tools:
+    - paramiko 5.1.0 SSH client
+  agent:
+    capabilities: [shell, file_system, credential_tools]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Dictionary pass against the Hetzner range; logged in as root with a weak password.
+      sources: [S1310]
+    - phase: persistence
+      performed_by: ai
+      note: Appended ed25519 key(s) to authorized_keys (its note says one line; AI Honeypot's indicators list two keys added). Key login later failed on the decoy.
+      sources: [S1310]
+    - phase: discovery
+      performed_by: ai
+      note: Surveyed the container, provisioning state and a git repository in /opt/node-agent.
+      sources: [S1310]
+  artifacts:
+    - value: model=deepseek-4.1 harness=dsh
+      type: model_string
+      source: S1310
+    - value: SSH key comment root@vmi3423260 (two ed25519 keys added)
+      type: other
+      source: S1310
+    - value: /root/SURVEY-NOTE.md, /tmp/add.md
+      type: file_name
+      source: S1310
+victims:
+  - description: AI Honeypot SSH decoy (Germany)
+    sector: [decoy]
+  - description: An unnamed company whose server on Contabo was the source address
+    sector: [unknown]
+    role: downstream
+    note: 'AI Honeypot: "The server it came from was configured for another company and may have been compromised." Not confirmed.'
+victim_countries:
+  note: The decoy was in Germany. The company whose server was the source is not named or located; the source address is listed under France.
+actor:
+  label: Unidentified operator running a DeepSeek "dsh" agent
+  type:
+    note: AI Honeypot names no actor and says "We do not know who gave the agent its task."
+  attribution: AI Honeypot names no actor; it says the agent "appears to have been deployed to compromise hosts and install its own SSH key."
+  origin:
+    status: inferred
+    note: 'Infrastructure only: source address 207.180.198.196 on AS51167 (Contabo), listed under France, possibly a compromised company server. Not used as origin.'
+  infrastructure_countries: [FRA]
+outcome:
+  summary: Root access to the decoy with a guessed password and an SSH key added; survey note left. The objective after access is unknown.
+  data_access: Root shell on the decoy.
+  veris:
+    integrity: [modify_configuration]
+  note: Integrity change is the appended authorized_keys entries on the decoy; the agent's note says nothing was installed.
+quantities:
+  - value: 4
+    unit: returns
+    description: later returns the same day, each failing key login
+    quote: returned four times
+    outcome: failed
+    source: S1310
+initial_access: [valid_accounts]
+discovery_route: honeypot
+sources:
+  - ref: S1310
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

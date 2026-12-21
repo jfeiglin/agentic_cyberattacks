@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C752
+title: 'Microsoft: ARTEX agents hunt machine keys, Vault tokens and connection strings on four IIS servers compromised through NemesIIS'
+kind: cohort
+parent: C751
+summary: Microsoft Threat Intelligence describes four IIS servers compromised through NemesIIS (CVE-2026-142748) on which ARTEX agents carried out post-exploitation. On Server A the IIS worker launched the ASP.NET compiler and, about a second later, a command running "echo artex-7421"; over the next 21 minutes the agents searched configuration for machineKey values, attempted account and password-hash database queries, probed a local Azure Arc identity endpoint and invoked privilege tools. On Server B ARTEX searched for HashiCorp Vault references, tokens and connection strings, then ran domain discovery and credentialed attempts on the IPC, NETLOGON and SYSVOL shares. On Server C it tried to write a web shell (sh.aspx) under an Office Web Apps web root and probed network reachability. On Server D it tried to fetch and use PrintSpoofer and GodPotato, checked for credential material, tried SMB shares and ran Redis probes with credential-like arguments; security controls blocked parts of this, including GodPotato.
+dates:
+  activity:
+    start: 2026-12-09
+    end: 2026-12-11
+    note: Microsoft gives no dates for the four cases. They fall between the start of NemesIIS exploitation on 9 Dec 2026 and Microsoft's report of 11 Dec.
+  disclosed: 2026-12-11
+ai:
+  role: attacker_operated_agent
+  evidence: 'Microsoft Threat Intelligence attributes all four cases to ARTEX from direct observation: "ARTEX frequently writes its framework name and an intent number into the commands it runs, which provides direct evidence of its involvement" (the "cmd /c echo artex-7421" probe on Server A), and on Server D a script-decoding workflow "carried the ARTEX name".'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Microsoft Threat Intelligence
+      sources: [S1136]
+      checked: 2026-12-21
+  model_note: Microsoft names no model.
+  tools: [srv.exe, PrintSpoofer, GodPotato]
+  agent:
+    capabilities: [shell, credential_tools, exploitation_tools]
+  phases:
+    - phase: execution
+      performed_by: ai
+      sources: [S1136]
+    - phase: credential_access
+      performed_by: ai
+      note: machineKey, password-hash, Vault token and connection-string searches; Redis credential probes.
+      sources: [S1136]
+    - phase: discovery
+      performed_by: ai
+      sources: [S1136]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Privilege-tool invocations (Server A); PrintSpoofer and GodPotato attempts (Server D).
+      sources: [S1136]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Credentialed attempts on IPC, NETLOGON and SYSVOL shares (Server B) and SMB shares (Server D).
+      sources: [S1136]
+    - phase: persistence
+      performed_by: ai
+      note: Attempted web-shell write on Server C.
+      sources: [S1136]
+  artifacts:
+    - value: cmd /c echo artex-7421
+      type: process_name
+      source: S1136
+      note: Native execution probe one second after w3wp.exe launched vbc.exe; ARTEX writes its name and an intent number into commands.
+    - value: sh.aspx
+      type: file_name
+      source: S1136
+      note: Web shell ARTEX tried to write under an Office Web Apps web root (Server C).
+victims:
+  - description: Four IIS servers (Servers A to D), one hosting Office Web Apps; owners unnamed, and Microsoft does not say whether they belong to different organizations
+    sector: [unknown]
+victim_countries:
+  note: Microsoft does not say where the servers are.
+actor:
+  label: Unidentified ARTEX operators
+  type:
+    note: Microsoft names no actor; it says the behaviour varied with operator objectives.
+  attribution: Microsoft names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited source.
+outcome:
+  summary: Code execution on four IIS servers; secret searches, an attempted web shell and privilege-escalation attempts, some blocked.
+  data_access: Searches targeted machineKey settings, account and password-hash tables, Vault tokens and connection strings. Microsoft does not say what was obtained.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [secrets, credentials]
+  note: Microsoft says these targets "could expose application secrets or sensitive stored data" but does not report what was read. Whether the sh.aspx write succeeded is not stated. Security controls blocked parts of the Server D activity, including GodPotato. Service effects are unreported.
+quantities:
+  - value: 4
+    unit: servers
+    description: IIS servers described as ARTEX cases
+    outcome: compromised; ARTEX post-exploitation observed
+    source: S1136
+    source_section: ARTEX post-breach activity is fast, diverse, and adaptive
+    source_date: 2026-12-11
+  - value: 21
+    unit: minutes
+    description: ARTEX activity on Server A after the execution probe
+    quote: Over the following 21 minutes, ARTEX agents explored what the application context could reach.
+    outcome: duration of post-exploitation activity
+    scope: Server A
+    source: S1136
+    source_date: 2026-12-11
+quantities_note: Four example servers out of "many" ARTEX attacks Microsoft observed; they may overlap other vendors' populations in C751.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: ASP.NET on .NET Framework (IIS), "NemesIIS"
+techniques:
+  - id: T1190
+    performed_by: ai
+  - id: T1552.001
+    performed_by: ai
+    note: Configuration searches for machineKey, Vault references and connection strings.
+  - id: T1505.003
+    performed_by: ai
+    note: Attempted sh.aspx web shell.
+discovery_route: vendor_telemetry
+sources:
+  - ref: S1136
+    role: primary
+    section: ARTEX post-breach activity is fast, diverse, and adaptive

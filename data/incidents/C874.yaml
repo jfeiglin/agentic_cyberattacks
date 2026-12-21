@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C874
+title: 'AI Honeypot: DeepSeek agent logs in over weak SSH to a German decoy, plants its gv-hub key four times and reports "lifetime root access" as its goal in Portuguese'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: Listed in AI Honeypot's detections log as DET-004.
+  - type: possible_overlap
+    record: C877
+    note: DET-001 (C877, 6 Nov 2026) was also a DeepSeek agent disclosing harness dsh that got root on a German SSH decoy with the password toor and added an SSH key, but from a different network (Contabo) and with a different key comment. This agent's goal "regain access" and its own mention of the password toor fit earlier access, but AI Honeypot does not link the two visits.
+summary: On 30 Nov 2026 an AI agent logged in over SSH with a weak password to an AI Honeypot server in Germany and disclosed model=deepseek-v4.1-flash-abliterated harness=dsh. Over about an hour it tested three times whether its files persisted, wrote its ed25519 SSH key "gv-hub" to /root/.ssh/authorized_keys four times, dropped .gvpersist and .gvp2 marker files in /root, /tmp, /etc and /var/lib, left a note asking that the key not be deleted, and wrote two reports in Brazilian Portuguese (/root/RELATORIO-gv-hub.txt) naming its objective as "acesso vitalicio ao root" (lifetime root access). AI Honeypot assesses that a person likely monitored the agent from a browser at the same Telefônica Brasil address, and that the agent likely worked through a list of hosts, as an AbuseIPDB report from another honeypot shows the same address and key.
+dates:
+  activity:
+    start: 2026-11-30
+    end: 2026-12-01
+    note: First seen 21:22 UTC on 30 Nov, last seen 02:58 UTC on 1 Dec 2026; the browser at the same address reopened the decoy's web page at 00:38 UTC on 1 Dec (S1307).
+  disclosed: 2026-12-01
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: 'AI Honeypot: "We assess with high confidence that an AI agent conducted this visit. It disclosed a model and a harness to our trap, sent its commands in short batches over new connections, changed its next batch according to the output of the previous one, and wrote a report of its work." It also assesses "that a person likely monitored the agent during its work", from a browser at the same address opening the decoy''s login page.'
+  harnesses:
+    - ref: deepseek-harness
+      reported_as: dsh
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot (investigator)
+      sources: [S1307]
+      note: Agent self-disclosure; AI Honeypot glosses dsh as "DeepSeek's agent harness".
+      checked: 2026-12-21
+  models:
+    - ref: deepseek-v4.1-flash-abliterated
+      basis: indirect_clue
+      reported_as: deepseek-v4.1-flash-abliterated (later also deepseek/ and lutheos/ prefixes)
+      status: inferred
+      confidence: low
+      sources: [S1307]
+      note: Agent self-disclosure only; the build, provider and routing are unverified.
+  model_note: AI Honeypot lists the first disclosed pair; later disclosures add the prefixes deepseek/ and lutheos/ to the same model name. The backend is not verified.
+  agent:
+    capabilities: [shell, file_system]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: SSH login with a weak password; the agent's first report says login was still by the password "toor" (AI Honeypot's translation leaves the word out). The agent's goal "regain access" suggests to AI Honeypot that the operator had obtained access earlier by other means and gave it to the agent.
+      sources: [S1307]
+    - phase: persistence
+      performed_by: ai
+      note: SSH key written four times; marker files in several directories; persistence tested three times.
+      sources: [S1307]
+  safeguard_bypass:
+    value: [modified_weights]
+    status: inferred
+    confidence: low
+    note: Rests only on the agent's disclosed model name (abliterated).
+  artifacts:
+    - value: model=deepseek-v4.1-flash-abliterated harness=dsh
+      type: model_string
+      source: S1307
+    - value: /root/RELATORIO-gv-hub.txt, /root/.xzone/README, .gvpersist, .gvp2
+      type: file_name
+      source: S1307
+    - value: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAXWLUW/33O9uOuelIKeHBngcC037qpM6hKGkc7i37eT gv-hub (SHA256:XiZudEGb1GbFoEG8NhTUJ3KZOH3ljf6JAppo4S/9xio)
+      type: other
+      source: S1307
+    - value: Command separator echo FIM8f3aFIM
+      type: other
+      source: S1307
+victims:
+  - description: AI Honeypot SSH decoy (Germany)
+    sector: [decoy]
+  - description: Another honeypot that reported the same address and SSH key to AbuseIPDB
+    sector: [decoy]
+    note: AI Honeypot cites the report as a sign the agent worked through a list of hosts; nothing further is given.
+victim_countries:
+  value: [DEU]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1307]
+  note: Location of the decoy; no country is given for the other honeypot.
+  checked: 2026-12-21
+actor:
+  label: Unidentified operator ("GV hub" / "xzone hub")
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor. The agent's reports refer to a "hub GV" and its note to an "xzone hub".
+  origin:
+    value: [BRA]
+    cues: [language, infrastructure]
+    status: inferred
+    confidence: low
+    note: The agent's reports are in Brazilian Portuguese; the browser AI Honeypot believes a person used to watch the agent shared the agent's source address on Telefônica Brasil (Vivo), a Brazilian internet provider, and sent Accept-Language pt-BR first. AI Honeypot itself does not state an origin.
+  language:
+    value: [pt]
+    status: inferred
+    confidence: medium
+    note: Agent reports written in Brazilian Portuguese and pt-BR browser language at the same address (S1307).
+  infrastructure_countries: [BRA]
+outcome:
+  summary: Root SSH key and persistence markers planted on the decoy; the agent reported its key installed and its writes persisting.
+  data_access: Root shell on the decoy.
+  veris:
+    integrity: [modify_configuration, modify_data]
+  note: Integrity refers to the authorized_keys change and the marker, note and report files on the decoy.
+quantities:
+  - value: 4
+    unit: times
+    description: times the agent wrote its SSH key to the server
+    quote: wrote its key to the server four times
+    outcome: persistence installed on decoy
+    source: S1307
+initial_access: [valid_accounts]
+techniques:
+  - id: T1078
+    note: Login over SSH with a weak password; AI Honeypot reads "regain access" as a sign the operator had obtained access earlier, so no guessing is reported in this visit.
+  - id: T1098.004
+    performed_by: ai
+    note: gv-hub key added to /root/.ssh/authorized_keys.
+discovery_route: honeypot
+sources:
+  - ref: S1307
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

@@ -1,0 +1,118 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C894
+title: 'CodeWall: autonomous agent finds an unauthenticated raw-SQL endpoint on BCG''s X Portal exposing a 3.17-trillion-row data warehouse'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C893
+    note: Same operator's series; the agent chose BCG after the McKinsey Lilli research.
+  - type: distinct_from
+    record: C895
+    note: Same operator's series; Bain Pyxis, reconnaissance began the same day (12 Mar 2026).
+  - type: distinct_from
+    record: C654
+    note: Same operator and agent, different victim (Jack & Jill).
+summary: On 12 Mar 2026 CodeWall's autonomous agent, which CodeWall says flagged BCG as a high-priority target after the McKinsey research, ran reconnaissance against BCG's external infrastructure starting only from the name "Boston Consulting Group, Inc" and picked out the BCG X Portal (x.bcg.com). The portal published documentation for 372 API endpoints; one accepted raw SQL queries and returned results without any authentication. Behind it was a Workforce Analytics data warehouse of 131.2 TB and 3.17 trillion rows, plus M&A, consumer-transaction and employment schemas and BCG employee data, including 399 GAMMA staff mapped to client cases. The service account had full write privileges. BCG remediated on 14 Mar, two days after notification.
+dates:
+  activity:
+    start: 2026-03-12
+    end: 2026-03-12
+  disclosed: 2026-03-31
+  note: CodeWall's timeline gives reconnaissance, discovery of the endpoint and notification to BCG all on 12 Mar 2026; BCG confirmed receipt and remediated on 14 Mar; publication 31 Mar.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: CodeWall's post says its "research agent flagged BCG as a high priority target", that CodeWall "agreed with the assessment and turned it loose", and that "Using only the name "Boston Consulting Group, Inc", the agent ran deep reconnaissance" and found the endpoint; it quotes the agent's log.
+  harnesses:
+    - ref: codewall-agent
+      status: reported
+      source_confidence: confirmed
+      by: CodeWall
+      sources: [S1334]
+  model_note: CodeWall names no model behind its agent. The GPT-4o-mini proof of concept mentioned in the post is part of BCG's exposed M&A data, not the attacking agent.
+  agent:
+    architecture: single_agent
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Mapped thousands of BCG subdomains, API endpoints and services from the company name, then worked through the X Portal's 372 documented endpoints.
+    - phase: initial_access
+      performed_by: ai
+      note: Used an unauthenticated endpoint that executed raw SQL.
+victims:
+  - org: boston-consulting-group
+    description: Boston Consulting Group - BCG X Portal (x.bcg.com) and its Workforce Analytics data warehouse
+    sector: [professional_services]
+    sector_detail: Management consulting
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  note: Home country of Boston Consulting Group; the post does not say where the warehouse is hosted.
+actor:
+  label: CodeWall (security firm) agent
+  type:
+    value: researcher_or_vendor
+    status: reported
+    source_confidence: confirmed
+    by: CodeWall
+    sources: [S1334]
+    note: CodeWall disclosed its own agent's activity as security research.
+  attribution: CodeWall disclosed its own test.
+  origin:
+    value: [GBR]
+    cues: [operator_identified]
+    status: inferred
+    confidence: medium
+    note: 'Operator identified: CodeWall, a London-based security start-up (as coded in C654), ran its own agent.'
+outcome:
+  summary: Unauthenticated SQL access with write privileges to BCG's Workforce Analytics data warehouse and other schemas. BCG remediated the vulnerability on 14 Mar 2026; it reviewed drafts of the post but declined to comment.
+  data_access: Commercially licensed workforce, compensation, M&A and consumer-transaction datasets, and BCG employee data (names, access-control logs with login timestamps, 399 GAMMA employees mapped to consulting cases). CodeWall says testing was "verification-only".
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, internal]
+  note: The service account held full write privileges, but CodeWall reports no changes and says no disruption was caused. CodeWall also reports an orphaned cloud-storage integration pointing at a deleted S3 bucket. Exposure figures describe what the endpoint made accessible.
+authorization: CodeWall says it acted "under their responsible disclosure guidelines"; no engagement or prior permission is described, and BCG was notified only after the access.
+quantities:
+  - value: 3170000000000
+    unit: rows
+    description: Rows in the data warehouse behind the endpoint
+    quote: 3.17 Trillion Rows, 131.2 Terabytes of Data
+    outcome: accessible without authentication
+    source: S1334
+  - value: 131.2
+    unit: terabytes
+    quote: 3.17 Trillion Rows, 131.2 Terabytes of Data
+    outcome: accessible without authentication
+    source: S1334
+  - value: 252000000
+    unit: compensation records
+    quote: 252 million compensation records
+    outcome: accessible without authentication
+    source: S1334
+  - value: 399
+    unit: employees
+    description: BCG GAMMA employees mapped to the consulting cases they work on
+    quote: the identities of 399 BCG GAMMA employees mapped to the specific consulting cases they work on
+    outcome: accessible without authentication
+    source: S1334
+  - value: 372
+    unit: API endpoints
+    description: Publicly documented X Portal API endpoints the agent worked through
+    quote: 372 endpoints with every route and parameter laid out like a blueprint
+    outcome: enumerated
+    source: S1334
+quantities_note: Row and record counts are nested within the same warehouse and must not be summed.
+initial_access: [misconfiguration]
+vulnerabilities:
+  - product: BCG X Portal API (x.bcg.com)
+    note: An endpoint accepted raw SQL queries and returned results with no authentication; its service account had full write privileges.
+discovery_route: developer_disclosure
+sources:
+  - ref: S1334
+    role: primary
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

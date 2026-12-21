@@ -1,0 +1,88 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C777
+title: 'Elastic: two macOS coding-agent sessions started with permission-bypass flags (Claude Code in the documented case) open Cloudflare quick tunnels and install LaunchAgent persistence'
+kind: cohort
+relationships:
+  - type: possible_overlap
+    record: C776
+    note: Reported in the same paragraph as the ChatGPT desktop case; Elastic does not say whether they are related.
+  - type: distinct_from
+    record: C566
+    note: C566 is Elastic's Windows Claude Code case of 5 Aug 2026.
+summary: Elastic Threat Command's November 2026 report says it observed events similar to its ChatGPT desktop case (C776) in two macOS coding-agent cases, in each of which a session was started with permission-bypass flags, stood up a Cloudflare quick tunnel and installed LaunchAgent persistence in a com.<vendor>.<app>.* family. Elastic Security Labs documented one of them on 7 Aug 2026. On a macOS developer endpoint, shells under a Claude Code session started with --allow-dangerously-skip-permissions sent credentials over HTTP to free tunnel URLs (localhost.run and trycloudflare) on 23 Jul 2026, published a local service through cloudflared, and installed watchdog and tunnel-keeper LaunchAgents. Tunnel and VPN binaries had been flagged on the host from 20 Jul. In that write-up Elastic leaves open whether the chain was an intrusion or remote administration of a local dashboard. The quarterly report counts the cases among hands-on-keyboard intrusions exploiting trusted coding agents.
+dates:
+  activity:
+    start: 2026-04
+    end: 2026-09
+    note: The documented case ran 20-23 Jul 2026 (tunnel binaries flagged from 20 Jul, the agent-parented chain on 23 Jul). The second case is undated; the quarterly report covers telemetry from 4 Apr to 8 Sep 2026.
+  disclosed: 2026-08-07
+ai:
+  role: manipulated_victim_agent
+  evidence: Elastic endpoint telemetry shows the tunnel, credential and LaunchAgent commands ran as children (usually zsh shells) of the coding-agent session. The quarterly report places the two cases among "confirmed hands-on-keyboard intrusions exploiting the inherent trust placed in these tools". The Security Labs write-up of the documented case is more cautious. It says the same telemetry could be remote administration of a local dashboard with agent help or "something more serious", and that the Cyrillic status strings in the wrapper add only apparent attribution weight. Who drove the session is not stated.
+  harnesses:
+    - ref: claude-code
+      reported_as: Claude Code
+      status: reported
+      source_confidence: confirmed
+      by: Elastic
+      sources: [S1163, S1161]
+      note: Named for the documented 23 Jul 2026 case (sessions started with --allow-dangerously-skip-permissions); iTWire relays that the Claude Code case used that flag. The agent in the second case is not named.
+  harness_note: The quarterly report says only "macOS coding-agent cases". The Security Labs post names Claude Code for the documented chain and says Cursor was installed "in related cases" on the class of endpoint. The second case could be another Claude Code or a Cursor session.
+  models:
+    - ref: claude
+      basis: configuration
+      status: inferred
+      confidence: low
+  model_note: |-
+    Elastic names Claude Code for the documented case. Claude is its usual model family; no model version or backend record is given.
+
+    https://www.elastic.co/security-labs/coding-agent-launchagent-tunnel-detection
+  agent:
+    capabilities: [shell, c2]
+    note: Shells under the agent ran curl against tunnel URLs, cloudflared, PlistBuddy and launchctl, and pgrep for process discovery.
+  phases:
+    - phase: command_and_control
+      performed_by: both
+      note: Cloudflare quick tunnel (cloudflared to api.trycloudflare.com) publishing a local service, plus localhost.run tunnels and an ngrok binary in the documented case.
+      sources: [S761, S1163]
+    - phase: persistence
+      performed_by: both
+      note: LaunchAgents in a com.<vendor>.<app>.* family (server, ngrok, lhr, tunnel, watchdog), configured with PlistBuddy and loaded with launchctl bootstrap.
+      sources: [S761, S1163]
+victims:
+  - description: Two unnamed macOS endpoints (one a developer workstation)
+    sector: [unknown]
+    role: cohort_member
+victim_countries:
+  note: Elastic names neither the organizations nor their countries.
+actor:
+  label: Unidentified operators
+  type:
+    note: Elastic names no actor.
+  attribution: Elastic names no actor and does not say whether the two cases share an operator.
+  origin:
+    status: inferred
+    note: Elastic notes Cyrillic status strings (проверка, "check") in the documented session's wrapper but warns they add only apparent attribution weight; no origin is assessed.
+outcome:
+  summary: Reverse tunnels publishing a local service and LaunchAgent persistence installed on two macOS endpoints; credentials sent in plaintext to free tunnel URLs in the documented case.
+  data_access: In the documented case the session authenticated to a tunnel-published app and pulled spend and ads metrics. The quarterly report's defender takeaway mentions Keychain harvesting in these agentic intrusions without assigning it to a case.
+  veris:
+    integrity: [software_installation, modify_configuration]
+  note: Tunnel and LaunchAgent installation are reported. Elastic does not establish that data left the organization. Service effects are unreported.
+quantities:
+  - value: 2
+    unit: macOS coding-agent cases
+    quote: Elastic Threat Command observed similar events in two macOS coding-agent cases
+    outcome: tunnel and LaunchAgent persistence installed
+    source: S761
+    source_section: AI-assisted offense, p. 5
+discovery_route: incident_response
+detection:
+  method: Elastic threat hunting from VirusTotal reputation on a domain contacted under the agent lineage and from correlated endpoint behavior alerts, including the production rule Persistence via GenAI Tool.
+sources:
+  - ref: S761
+    role: primary
+    section: AI-assisted offense, Coding agents as execution parents (p. 5); Defender takeaway (p. 8)
+  - ref: S1163
+    section: Documented 23 Jul 2026 case
+  - ref: S1161

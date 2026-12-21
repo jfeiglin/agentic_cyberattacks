@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C231
+title: 'Arctic Wolf: AntiFox-linked AWS secret acquisition'
+kind: observation
+summary: Used IAM and assumed-role credentials to make hundreds of AWS API requests in about 30 minutes, enumerate 18 services and inspect permissions.
+dates:
+  activity:
+    note: Activity dates unpublished; report published 10 November 2026. Arctic Wolf's 2 Dec 2026 blog (S1345) gives no date for this intrusion; its telemetry window was 23 Oct to 24 Nov 2026 (register sweep, 21 Dec 2026).
+  disclosed: 2026-11-10
+ai:
+  role: attacker_operated_agent
+  evidence: Malicious requests originated from infrastructure serving an AntiFox console.
+  harnesses:
+    - ref: antifox
+      status: reported
+      source_confidence: assessed
+  harness_note: Reporting also names an ARTEX-derived framework.
+  models:
+    - ref: deepseek-flash
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+  model_note: |-
+    AntiFox is derived from ARTEX. Cypho’s multi-tool study includes AntiFox, DeepSeek, GLM and Claude. DeepSeek Flash led a separate small ARTEX sample. There is no AntiFox-specific count or evidence of use here.
+
+    https://cypho.io/blogs/inside-exposed-artex-cyberstrikeai-operator-workspaces
+    https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
+    https://github.com/rtkwlf/wolf-tools/tree/main/pack_alerts/202611-antifox-alibaba-hosted-platforms-facilitate-web-cloud-intrusions
+
+    Arctic Wolf links the incident to AntiFox infrastructure. The project’s supported model choices do not establish the active configuration.
+
+    The linked page was unavailable when checked; this assessment relies on the evidence summarized above.
+victims:
+  - description: Cloud infrastructure
+    sector: [unknown]
+victim_countries:
+  note: The affected organization is unnamed; victim countries are unpublished.
+actor:
+  label: Unidentified threat actors
+  type:
+    note: 'Actor type follows the attribution: Arctic Wolf links malicious source infrastructure to AntiFox consoles.'
+  attribution: Arctic Wolf links malicious source infrastructure to AntiFox consoles.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: Arctic Wolf reports a successful production-secret read among successful and denied API calls, and its 2 Dec 2026 blog (S1345) adds that a production application secret was then modified 16 times.
+  data_access: A production Secrets Manager secret was retrieved with GetSecretValue; stored secrets, application configuration, policies, storage and operational data were examined (S1345).
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets, credentials]
+    integrity: [modify_data]
+  note: |-
+    Arctic Wolf records a successful GetSecretValue request for a production secret. Its precise secret type and other effects are unspecified.
+
+    Added from Arctic Wolf's 2 Dec 2026 blog (S1345): the AWS keys came from an AntiFox-associated compromised IIS application hosted in EC2 and were used from residential proxy infrastructure via Boto3/Botocore, starting with GetCallerIdentity. Six IAM users were validated within four seconds, then an EC2 instance-role identity was validated and used. Activity spanned Secrets Manager, S3, Lambda, ECR, API Gateway, CloudWatch Logs, SES and Bedrock (Bedrock models, agents, action groups and knowledge bases enumerated). A production application secret was retrieved then modified 16 times; in one sequence, denied IAM calls were followed 7 seconds later by instance-role use and 21 seconds after that by the first of five successful secret modifications (PutSecretValue). The blog names eight services; S135's count of 18 enumerated services is kept. Integrity modify_data added for the secret modifications (register sweep, 21 Dec 2026).
+quantities:
+  - value: 6
+    unit: IAM users
+    description: IAM users validated within four seconds using recovered AWS access keys.
+    quote: Six IAM users were subsequently validated within four seconds, followed several minutes later by the validation and use of an EC2 instance-role identity.
+    scope: Single AntiFox-associated intrusion described in S1345
+    source: S1345
+    source_section: Pivoting From Compromised Applications to AWS Access
+    source_date: 2026-12-02
+    as_of: 2026-12-02
+  - value: 16
+    unit: modifications
+    description: Times a retrieved production application secret was modified.
+    quote: In one sequence, a production application secret was retrieved and then modified 16 times.
+    outcome: Secret modified
+    scope: One sequence in the AntiFox-associated intrusion described in S1345
+    source: S1345
+    source_section: Pivoting From Compromised Applications to AWS Access
+    source_date: 2026-12-02
+    as_of: 2026-12-02
+  - value: 5
+    unit: successful secret modifications
+    description: Successful secret modifications following access-denied IAM activity and a switch to an EC2 instance-role identity.
+    quote: In one sequence, access-denied activity involving several IAM users was followed seven seconds later by use of an EC2 instance-role identity and, 21 seconds after that, by the first of five successful secret modifications.
+    outcome: Secret modified
+    scope: One sequence in the AntiFox-associated intrusion described in S1345; may overlap the 16 modifications
+    source: S1345
+    source_section: Pivoting From Compromised Applications to AWS Access
+    source_date: 2026-12-02
+    as_of: 2026-12-02
+quantities_note: Activity path within a shared response cohort. The three paths may involve overlapping victims.
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S135
+    role: primary
+  - ref: S1345
+    section: Pivoting From Compromised Applications to AWS Access
+    note: Arctic Wolf Labs blog of 2 Dec 2026 describing an AntiFox-associated IIS-to-AWS intrusion (register sweep, 21 Dec 2026).
+  - ref: S1048
+    role: model_evidence
+  - ref: S1062
+    role: model_evidence

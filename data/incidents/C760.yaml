@@ -1,0 +1,117 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C760
+title: 'Microsoft: hijacked DEUTZ SerDia updater pushes credential stealer to over a thousand devices, likely run with an agentic framework, potentially an ARTEX derivative'
+kind: campaign
+summary: Attackers breached deutz-diagnose[.]de, the third-party update host for SerDia, the engine-diagnostic software of German engine maker DEUTZ AG, and used the official updater (DeutzUpdateTool.exe) to push beacons from 19:00 UTC on 2 Dec 2026 and then, from 01:00 UTC on 3 Dec, VBScript and PowerShell credential stealers with DLL helpers. The scripts targeted browser logins and cookies, Windows Credential Manager and DPAPI material, SSH keys, AWS and Git credentials, remote-access and VPN configurations, email clients, Wi-Fi keys and SerDia licence files, staged them under C:\ProgramData\zz9911probe\ and uploaded them to a collector on the same update host. Microsoft counts over a thousand affected devices across hundreds of enterprises. It saw the collection script revised and redelivered seven times (zz9911v8 to v14) in 1 h 43 min, "a pace consistent with agentic tooling", and assesses that the operators used an agentic offensive framework, potentially ARTEX-derived, with lower confidence in the specific framework. Field Effect first reported the malware on 4 Dec without an AI claim; the main deutz.com domain showed no sign of compromise.
+dates:
+  activity:
+    start: 2026-12-02
+    end: 2026-12-03
+    note: First beacons at 19:00 UTC on 2 Dec 2026; wide distribution from 01:00 UTC on 3 Dec; seven script versions delivered 01:34–03:17 UTC on 3 Dec. Microsoft also saw passive DNS for a later collector path (zz9977b), undated.
+  discovered: 2026-12-03
+  disclosed: 2026-12-04
+  note: Field Effect detected the malware on 3 Dec and published on 4 Dec 2026 without naming the delivery route; Microsoft's report with the agentic assessment followed on 14 Dec.
+ai:
+  role: attacker_operated_agent
+  evidence: 'Microsoft Threat Intelligence assesses "that this supply-chain attack was conducted using an AOF, potentially ARTEX-derived, though we have lower confidence in attributing the activity to a specific framework", and that the actor used it "to fully or partially automate the attack". Evidence: the number 9911 in folder, script and collector names, resembling an incrementing ARTEX Intent ID (9977 seen later in passive DNS, not confirmed in Microsoft''s own data); task descriptors such as "probe" and "beacon" in names; seven numbered, revised collection scripts in under two hours, the last three within about nine minutes of each other; and a zz##### naming pattern seen in other ARTEX-confirmed breaches. Microsoft cautions that "iterative scripts and naming patterns alone do not prove that an agentic framework directed the operation". Field Effect makes no AI claim.'
+  harnesses:
+    - ref: artex
+      reported_as: an AOF, potentially an ARTEX derivative
+      status: reported
+      source_confidence: suspected
+      by: Microsoft Threat Intelligence
+      sources: [S1147]
+      note: Microsoft is more confident that an agentic framework was used than that it was ARTEX or a fork of it.
+      checked: 2026-12-21
+  harness_note: The framework may be an unidentified ARTEX fork; Microsoft says ARTEX has persisted through community forks and archived copies since its removal from GitHub in October 2026.
+  model_note: No model is named.
+  tools:
+    - VBScript and PowerShell credential stealer (zz9911*.vbs, zz9911.ps1)
+    - DPAPI key-recovery DLL helpers (zzd64.dll)
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Microsoft says the framework was used to breach the update host but gives no detail of how.
+      sources: [S1147]
+    - phase: resource_development
+      performed_by: ai
+      note: Revised collection scripts generated and redelivered seven times (assessed).
+      sources: [S1147]
+    - phase: credential_access
+      performed_by: unknown
+      sources: [S1147]
+    - phase: exfiltration
+      performed_by: unknown
+      sources: [S1147, S1148]
+  artifacts:
+    - value: C:\ProgramData\zz9911probe\; zz9911v8.vbs to zz9911v14.vbs; zz9911_beacon.vbs
+      type: file_name
+      source: S1147
+    - value: deutz-diagnose[.]de/zz9911b/c.php (later zz9977b)
+      type: domain
+      source: S1147
+      note: Collector on the compromised update host.
+victims:
+  - org: deutz
+    description: Update host deutz-diagnose[.]de for the SerDia diagnostic software
+    sector: [manufacturing]
+    note: Microsoft says the hosting service for the update channel was breached and that deutz.com showed no sign of compromise.
+  - description: Over a thousand devices at hundreds of enterprises running the SerDia updater
+    sector: [unknown]
+    sector_detail: Industrial engines and equipment users
+    role: downstream
+victim_countries:
+  value: [DEU]
+  status: reported
+  source_confidence: confirmed
+  by: Microsoft
+  sources: [S1147]
+  note: DEUTZ AG is German; Microsoft does not say where the affected customer devices are.
+actor:
+  label: Unidentified operators of an agentic offensive framework
+  type:
+    note: Microsoft names no actor and says ARTEX use does not by itself link the operation to any campaign or actor.
+  attribution: Microsoft names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: Credential stealer delivered through a trusted updater to over a thousand devices; collected data uploaded to the attacker's collector.
+  data_access: Browser logins, cookies and keys, Credential Manager and DPAPI files, SSH keys, AWS and Git credentials, vault tokens, remote-access and VPN configurations, email client files, Wi-Fi keys and SerDia licence files, according to the scripts' targets.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets]
+    integrity: [software_installation, modify_configuration]
+  note: Field Effect observed collected data being uploaded to deutz-diagnose[.]de and the updater uploading more data than it downloaded. Microsoft says its list of targets reflects script capabilities, not a confirmed inventory of stolen data. Startup-folder and Group Policy startup scripts provided persistence. Service effects are unreported.
+quantities:
+  - value: 1000
+    comparator: gt
+    qualifier: over a thousand
+    unit: devices
+    description: devices affected
+    quote: In total, the attack impacted over a thousand devices across hundreds of enterprises.
+    outcome: malware delivered
+    source: S1147
+    source_date: 2026-12-14
+  - value: 7
+    unit: script versions
+    description: collection script revisions delivered
+    quote: Microsoft analysis shows the collection script being revised and redelivered seven times in under two hours.
+    outcome: delivered
+    scope: 01:34–03:17 UTC on 3 Dec 2026
+    source: S1147
+    source_date: 2026-12-14
+quantities_note: Microsoft gives the number of enterprises only as "hundreds".
+initial_access: [supply_chain]
+techniques:
+  - id: T1195.002
+  - id: T1555.003
+  - id: T1547.001
+    note: Startup-folder scripts.
+discovery_route: incident_response
+sources:
+  - ref: S1147
+    role: primary
+  - ref: S1148
+    note: First report; observed the malware, its credential targets and upload, without an AI claim or confirmed delivery route.

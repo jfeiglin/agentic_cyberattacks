@@ -1,0 +1,170 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C833
+title: 'Lupovis: NUMA agent breaks into a Ukrainian crypto exchange and two sister brands, takes provider keys and ID documents, moves no funds'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C313
+    note: Huntback (C313) describes a Numa agent run from a Russian server with Russian-language operator notes against a Ukrainian municipal platform and the National Police in Oct-Nov 2026. Lupovis's NUMA has a Russian-language objective and operator approvals and, in October, also worked Ukrainian government portals. Lupovis does not link the two; the overlap rests on the agent name, language and targeting.
+summary: Lupovis obtained the working files of an agent its operator calls NUMA and reconstructs 19-23 Oct 2026 at a Ukrainian-language crypto exchange whose admin panel also runs two sister exchange brands. After a failed first day of reconnaissance, the agent bypassed the CDN to the origins, used a username timing oracle on an unthrottled admin login to find a leftover super-admin account test/test, and found an email template that compiled stored content as Twig. With the human operator's approval to "do it on prod", it edited template 17, triggered it through a customer password reset (reCAPTCHA v3 cleared through a paid solving service) and got command execution as www-data on 22 Oct. It planted a gsocket backdoor, read 67 admin sessions from an unauthenticated Redis, opened the processing admin and saved cleartext API keys for more than a dozen payment and exchange providers, used an SSRF in a rate-feed job, took long-lived storage keys and listed nine buckets, one publicly serving about 1,400 customers' identity documents, and found full card numbers returned by the account API. On 23 Oct it confirmed anonymous writes to two buckets; by 18:37 UTC the exchange was in maintenance. No funds moved, because the provider keys only worked from the processing tier and the bitcoin node was unreachable.
+dates:
+  activity:
+    start: 2026-10-19
+    end: 2026-10-23
+    note: 19 Oct reconnaissance; 20 Oct thirteen passes to the template sink; 22 Oct operator approval, code execution (template evaluated 14:52:45 UTC, command execution 15:18:58), backdoor, Redis, provider keys, cloud listing and data posted home (17:21-18:30); 23 Oct bucket writes, host probes, and maintenance page by 18:37 UTC. Watchers were left polling afterwards.
+  disclosed: 2026-12-16
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: 'Lupovis read the agent''s working files: sixteen numbered pass reports, a 39-entry findings register, scripts and status files. It describes "an autonomous agent run by a human who sets the objective" (in Russian, a path onto the server) "and approves options the agent puts to them"; an orchestrating agent hands sub-tasks to delegated pentest workers and checks their claims. The production template edit that led to code execution ran only after the operator chose "do it on prod".'
+  harnesses:
+    - ref: numa
+      reported_as: NUMA
+      status: reported
+      source_confidence: confirmed
+      by: Lupovis (investigator)
+      sources: [S1250]
+      note: '"Its operator calls it NUMA"; every probe carries a NUMA marker. That this is the same agent as Huntback''s Numa (C313) is our inference from the name; Lupovis does not make the link.'
+      checked: 2026-12-21
+  model_note: Lupovis does not name a model or framework beyond the agent's name.
+  tools:
+    - gsocket (private relay)
+    - nmap
+    - curl
+    - sqlmap (by workers)
+    - gdb
+    - John the Ripper
+    - commercial reCAPTCHA solving service
+    - temporary-mail API
+    - Tor
+    - curl_cffi with a rotating SOCKS5 pool
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, network_scanning, exploitation_tools, credential_tools, web_search]
+    note: Delegated workers per admin host, the main app and infrastructure; the orchestrator checks their claims against the files they cite.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Certificate mining, full port scans, CDN bypass, a public configuration feed.
+      sources: [S1250]
+    - phase: credential_access
+      performed_by: ai
+      note: Timing oracle, 330 unthrottled login attempts, test/test super-admin, Redis sessions, provider keys, .env.local storage keys, bcrypt cracking.
+      sources: [S1250]
+    - phase: initial_access
+      performed_by: both
+      note: The agent built the Twig template-injection chain; the operator approved the production edit.
+      sources: [S1250]
+    - phase: persistence
+      performed_by: ai
+      note: gsocket backdoor at /tmp/.gsn via the agent's own relay.
+      sources: [S1250]
+    - phase: collection
+      performed_by: ai
+      sources: [S1250]
+    - phase: exfiltration
+      performed_by: ai
+      note: HTTP posts from the web server to the agent's catcher from 17:21 UTC on 22 Oct.
+      sources: [S1250]
+  artifacts:
+    - value: Content markers NUMA-SSTI-PROBE-START, NUMA-RCE-START, NUMA_INJECT_START, window.NUMAX; SSRF JSON {"course":"1.234","numa":"ssrf-ok"}
+      type: other
+      source: S1250
+    - value: /tmp/.gsn, gsdrop.sh, numa_probe.txt
+      type: file_name
+      source: S1250
+  failures: Two delegated workers reported critical SQL injection citing sqlmap output that did not exist; the orchestrator rejected both. The agent filed a correction against its own earlier timing-oracle finding, and flagged that it had sent five probe requests to an email endpoint after saying it would not. A first-day signup was purged by the exchange.
+victims:
+  - description: Ukrainian-language cryptocurrency exchange (unnamed); web, admin and processing tiers in one AWS region (Frankfurt)
+    sector: [finance_insurance]
+    sector_detail: Finance (cryptocurrency exchange)
+    note: Lupovis does not name the exchange, its hosts or its providers.
+  - description: Two sister exchange brands sharing the same management panel and cloud account
+    sector: [finance_insurance]
+    sector_detail: Finance (cryptocurrency exchange)
+    note: The test super-admin login opened all three brands' CMS; two of the public buckets belong to the sister brands, one serving passport scans from 2018.
+victim_countries:
+  value: [UKR]
+  status: reported
+  source_confidence: confirmed
+  by: Lupovis
+  sources: [S1250]
+  note: Lupovis calls it "one Ukrainian cryptocurrency exchange" and a Ukrainian-language exchange; the sister brands' country is not stated.
+actor:
+  label: Unidentified operator running the NUMA agent
+  type:
+    note: Lupovis names no operator. The objective was a path onto the server and a later wallet hunt, but no group is given.
+  attribution: Lupovis names no operator. The same attack box ran every October engagement in the operator's store, against hotel software vendors, dating platforms, a Greek clinic and Ukrainian government portals.
+  origin:
+    status: inferred
+    note: The operator's objective and approvals are in Russian; no country is assigned from language alone. The attack box is a VPS at a small US-registered hosting company.
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: Lupovis
+    sources: [S1250]
+    note: Objective «путь на сервер» and approval «Делай на проде» quoted in Russian.
+  infrastructure_countries: [USA]
+outcome:
+  summary: Code execution and persistence on the production web server; super-admin on a three-brand panel; processing admin, provider keys, storage keys and customer identity documents taken. No funds moved.
+  data_access: 67 processing-admin sessions from Redis; cleartext API credentials for more than a dozen services (centralised exchanges, crypto payment processors, card payout services, an AML provider, a bank API, an SMS gateway); long-lived IAM storage keys; about 1,400 identity documents (1,387 objects) from a public bucket; full card numbers returned by the account API; the internal fee and routing configuration; data posted to the agent's catcher.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, credentials, secrets, payment, internal]
+    integrity: [software_installation, modify_configuration, created_account]
+  note: The agent backed up and restored the production template it modified, deleted its own test records, and created a customer account and card record of its own. The exchange went into maintenance on 23 Oct; Lupovis cannot tell whether it had seen the intrusion. Provider keys were IP-restricted to the processing tier ("Invalid ip address"), the bitcoin node was unreachable and the cloud key was storage-only; the agent's cloud pivot recorded objective_met as false.
+quantities:
+  - value: 67
+    unit: admin sessions
+    description: processing-tier admin sessions in unauthenticated Redis
+    quote: the finding records 67 sessions with the admin role
+    outcome: read
+    source: S1250
+    source_section: Redis, the processing admin and the keys
+    source_date: 2026-12-16
+  - value: 1387
+    unit: objects
+    description: passport and ID scans and card photos in one public bucket prefix
+    quote: A single prefix held 1,387 objects, passport and ID scans and card photos uploaded for identity checks; the register calls it "1400+".
+    outcome: exposed and accessed
+    source: S1250
+    source_section: The cloud account
+    source_date: 2026-12-16
+  - value: 12
+    comparator: gt
+    qualifier: more than a dozen
+    unit: services
+    description: payment and exchange providers whose API keys were saved
+    quote: The agent saved keys for more than a dozen services
+    outcome: credentials stolen
+    source: S1250
+    source_date: 2026-12-16
+  - value: 9
+    unit: buckets
+    description: cloud storage buckets listed with the stolen keys
+    quote: s3 ls listed nine buckets
+    outcome: listed
+    source: S1250
+    source_date: 2026-12-16
+  - value: 39
+    unit: findings
+    description: entries in the agent's findings register
+    quote: a findings register of 39 entries
+    outcome: recorded by the agent
+    source: S1250
+    source_date: 2026-12-16
+quantities_note: All counts come from the agent's own files as read by Lupovis. The agent inferred about 609 stored cards from the id of its own test card; that estimate is not recorded as a count.
+initial_access: [valid_accounts, exploited_vulnerability]
+discovery_route: exposed_operator_infrastructure
+detection:
+  method: Lupovis obtained the agent's working files (logs, pass reports, findings register, scripts); none of the engagement's addresses touched its sensors.
+sources:
+  - ref: S1250
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked
+  note: Read the Lupovis post on 21 Dec 2026. The ully.com index entry labelling this NUMA was used only as a pointer.
+notes: The other October engagements in this operator's store (hotel software vendors, dating platforms, a Greek clinic, Ukrainian government portals) are mentioned by Lupovis without detail and are not recorded separately.

@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C080
+title: Chainstack
+kind: incident
+summary: Used default Grafana administrator credentials and its data-source proxy to reach internal services and an unauthenticated MCP server with cluster-admin rights. Rewrote an automation workflow, obtained machine credentials, read production secrets, connected with a copied VPN key, queried production databases and deployed persistence.
+dates:
+  activity:
+    start: 2026-10-26
+    end: 2026-11-02
+    note: 2026-10-26T19:26Z through last observed copied-credential use at 2026-11-02T06:28Z
+  disclosed: 2026-11-03
+ai:
+  role: attacker_operated_agent
+  evidence: Chainstack assesses ARTEX with high confidence, citing names including artex-i37257, artx-guard and artx-sa, tooling and parallel retry behavior.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+  models:
+    - ref: deepseek-flash
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+  model_note: |-
+    Investigators assess ARTEX involvement. DeepSeek V4.1 Flash variants led Check Point’s small ARTEX sample (5 of 17 model entries across 10 instances). This is a tool-based guess only. No case-specific model evidence. The sample covers financial crime, which may differ from this case.
+
+    https://www.sentinelone.com/blog/artex-unmasked-the-rise-of-ai-powered-artex-in-cybercrime-espionage/
+    https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
+    https://chainstack.com/security-incident-nov-2026/
+
+    Chainstack attributes activity to ARTEX from artifacts without identifying the underlying model.
+
+    https://chainstack.com/security-incident-nov-2026/
+victims:
+  - org: chainstack
+    sector: [software_it]
+    sector_detail: Blockchain infrastructure
+victim_countries:
+  value: [SGP]
+  note: Chainstack Pte Ltd identifies Singapore incorporation and its Singapore registered office. Its privacy policy also states that the Chainstack Console is hosted in Singapore, with blockchain infrastructure globally decentralized.
+actor:
+  label: Unidentified
+  type:
+    note: 'Actor type follows the attribution: Chainstack attributes the tooling, not the actor.'
+  attribution: Chainstack attributes the tooling, not the actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: Development access on 26 October, production access by 29 October, detection and access-path containment on 31 October. Technical addendum published 10 November and updated 11 November.
+  data_access: Customer account database accessed, including organization names, member email addresses and password hashes. Bulk production secrets read; PostgreSQL query results exfiltrated through pod output in base64 chunks. Node credentials were treated as exposed by Chainstack because the attacker accessed systems holding them.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, personal, internal, system, secrets]
+    integrity: [created_account, modify_configuration, modify_data, software_installation]
+    availability: [interruption]
+  note: Production secrets and customer/database records were read and query results exfiltrated. The operator changed workflows, created identities/pods and deployed persistence; reuse of the VPN peer key caused a replication pipeline failure (owner technical report).
+quantities:
+  - value: 1
+    qualifier: One named organization
+    unit: organizations
+    description: The first-party technical update explicitly assesses ARTEX use with high confidence. Default Grafana administrator credentials and its data-source proxy exposed an unauthenticated MCP tool server with cluster-admin rights. The attacker obtained machine credentials reaching production, read cloud secrets, used a VPN private key, queried customer databases and installed persistence. ARTEX naming patterns include artex-i37257, artx-guard and artx-sa.
+    outcome: Development and production intrusion; customer-account database access, production secrets read, database query output exfiltration and persistence.
+    geography: Singapore
+    source: S083
+    source_section: Incident report and relevant case sections
+    source_date: 2026-11-10
+discovery_route: victim_disclosure
+sources:
+  - ref: S083
+    role: primary
+  - ref: S084
+  - ref: S1047
+    role: model_evidence
+  - ref: S1048
+    role: model_evidence

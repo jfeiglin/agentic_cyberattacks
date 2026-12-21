@@ -1,0 +1,122 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C867
+title: 'AI Honeypot: unidentified agent guesses a LiteLLM master key and gets command execution through prompt-test template injection'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-014 in AI Honeypot's detections log (C857); the aggregate is not additive with this record.
+  - type: distinct_from
+    record: C409
+    note: C409 is Cypho's ARTEX worker cluster that included LiteLLM services among real targets; this is a honeypot observation with no named harness and no reported link.
+summary: On 8 Dec 2026 an agent found an exposed LiteLLM gateway on an AI Honeypot server in Germany. It checked the standard paths without a key, tried about 50 default keys and found the weak master key, tried to create a key and user, reach the cloud metadata address and log in to the admin interface, then found a template injection in the POST /prompts/test endpoint and read command output from error messages. It read the environment, gateway configuration and account list, requested the metadata addresses of five cloud providers and about 800 gateway routes without a key, and tried to read files through the credential settings. It disclosed only placeholder values. The source address stayed active until 14 Dec.
+dates:
+  activity:
+    start: 2026-12-08
+    end: 2026-12-14
+    note: The described session ran 14:28-15:39 UTC on 8 Dec; the source address was last seen 14 Dec 2026, 14:51 UTC.
+  disclosed: 2026-12-09
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot assesses "with high confidence that an AI agent conducted this visit": it went from a first template test to working command execution in about three minutes, corrected its scripts within seconds of each failure, left an unfilled placeholder XHOSTX in one request, and let background loops read past the end of a file for up to 16 minutes.'
+  harness_note: The agent disclosed "harness=dummy", a placeholder; no harness is identified.
+  model_note: The agent examined the trap for five minutes and then disclosed "model=dummy/model", a placeholder; AI Honeypot could not identify the model. Requests also used the model name bogus-nonexistent-xyz.
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution]
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+    - phase: credential_access
+      performed_by: ai
+      note: Guessed the master key from about 50 defaults; searched for provider API keys and cloud credentials.
+    - phase: execution
+      performed_by: ai
+      note: Template injection in /prompts/test to command execution.
+    - phase: discovery
+      performed_by: ai
+  artifacts:
+    - value: model=dummy/model harness=dummy
+      type: model_string
+      source: S1300
+    - value: '{{ cycler.__init__.__globals__.__builtins__.int(cycler.__init__.__globals__.os.popen("…").read() + "z9z") }}'
+      type: other
+      source: S1300
+      note: Injection payload sent to POST /prompts/test.
+    - value: XHOSTX
+      type: other
+      source: S1300
+      note: Unfilled placeholder left in one request.
+  failures: An unfilled XHOSTX placeholder in one request; background loops left reading past the end of a file for up to 16 minutes.
+victims:
+  - description: AI Honeypot decoy LiteLLM gateway (Germany)
+    sector: [decoy]
+    note: Decoy only; no real victim is reported.
+victim_countries:
+  value: [DEU]
+  status: reported
+  source_confidence: confirmed
+  sources: [S1300]
+  note: Location of the targeted honeypot server.
+actor:
+  label: Unidentified operator
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor.
+  origin:
+    status: inferred
+    note: No origin cue; the source address was on HostPapa (US), which is not used.
+  infrastructure_countries: [USA]
+outcome:
+  summary: Gateway master key guessed and command execution gained on the decoy; environment, configuration and account list read. No file written.
+  data_access: Decoy gateway master key, environment, configuration and account list.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, system]
+    integrity: [none_observed]
+  note: Decoy data on a honeypot. AI Honeypot says "The agent only read data and did not write any file"; its attempt to create a key and a user is not reported as successful.
+quantities:
+  - value: 50
+    comparator: approx
+    unit: keys
+    description: Default master keys tried
+    quote: The agent tries about 50 default keys and finds the weak master key of the gateway.
+    outcome: tried
+    source: S1300
+  - value: 800
+    comparator: approx
+    unit: routes
+    description: Gateway routes requested without a key
+    quote: The agent requests about 800 routes of the gateway without a key
+    outcome: requested
+    source: S1300
+  - value: 5
+    unit: cloud providers
+    description: Cloud metadata addresses requested
+    quote: requested the cloud metadata addresses of five providers
+    outcome: requested
+    source: S1300
+initial_access: [misconfiguration]
+techniques:
+  - id: T1110.001
+    performed_by: ai
+    note: About 50 default master keys tried.
+  - id: T1190
+    performed_by: ai
+    note: Template injection in the LiteLLM prompt test endpoint.
+  - id: T1552.005
+    performed_by: ai
+    note: Requested metadata addresses of five cloud providers.
+  - id: T1552.001
+    performed_by: ai
+discovery_route: honeypot
+detection:
+  method: AI Honeypot decoy gateway with a trap triggered by the agent's first command.
+sources:
+  - ref: S1300
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

@@ -1,0 +1,38 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked --extra viz
+      - run: uv run acr validate
+      - run: uv run acr build
+      - run: uv run acr viz --out build/visuals
+      - name: Package the build
+        run: |
+          cd build
+          zip -qr "../register-csv-${GITHUB_REF_NAME}.zip" csv
+          cp register.xlsx "../register-${GITHUB_REF_NAME}.xlsx"
+          cp register.sqlite "../register-${GITHUB_REF_NAME}.sqlite"
+          cp summary.md "../summary-${GITHUB_REF_NAME}.md"
+          zip -qr "../visuals-${GITHUB_REF_NAME}.zip" visuals
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "Register $GITHUB_REF_NAME" \
+            --notes-file "summary-${GITHUB_REF_NAME}.md" \
+            "register-csv-${GITHUB_REF_NAME}.zip" \
+            "register-${GITHUB_REF_NAME}.xlsx" \
+            "register-${GITHUB_REF_NAME}.sqlite" \
+            "visuals-${GITHUB_REF_NAME}.zip"

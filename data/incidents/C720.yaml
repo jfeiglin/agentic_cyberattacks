@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C720
+title: 'breachcache: Cairn agents take card data and crypto wallet keys from a payments platform (Cashout)'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C109
+    note: 'Probably the same operator, not a confirmed victim match. breachcache''s Cashout and NorForge''s AIA0002 share the worker label pi_openrouter_deepseek, English card-and-crypto theft goals with near-identical webshell wording (a deep directory, not the home directory, with a normal-looking name such as info.php or confirm.php), and infrastructure: 199.247.25.25, one of breachcache''s seven threat-actor source IPs, is one of the two AIA0002 staging servers NorForge lists, and 209.250.249.158 fits a masked AIA0002 panel address. Neither report cites the other, and NorForge describes no individual AIA0002 victim, so this payments platform cannot be matched to an AIA0002 target.'
+    sources: [S839, S092]
+summary: Starting from a webshell the operator put in the goal, agents recovered the application framework key, decrypted the platform's stored secrets including crypto wallet private keys, collected unmasked card data from application logs, a plaintext database column and old SQL backups in the web root, and sent it to the operator's collection host. On the operator's order they then deleted both webshells and every file the intrusion had written. The run took 1 hour 23 minutes and 25 reasoning steps.
+dates:
+  activity:
+    note: breachcache gives times of day only (21:59 to 23:22) and no date; its collection covers about three weeks of activity before the 12 October 2026 report.
+  disclosed: 2026-10-12
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: breachcache recovered the agents' Cairn transcript from the operator's exposed server. The agents did the theft and the clean-up; the operator supplied the foothold, pushed them mid-run for more card data and ordered the clean-up.
+  harnesses:
+    - ref: cairn
+      status: reported
+      source_confidence: confirmed
+    - ref: pi-coding-agent
+      reported_as: pi
+      status: reported
+      source_confidence: confirmed
+  models:
+    - ref: deepseek
+      access_route: router
+      reported_as: pi_openrouter_deepseek
+      status: reported
+  model_note: |-
+    breachcache names the worker on this target as pi_openrouter_deepseek and reads it as the pi harness driving DeepSeek through OpenRouter. The label gives no model version and is not provider-side evidence.
+
+    https://breachcache.com/cases/hands-off-the-keyboard/
+  phases:
+    - phase: initial_access
+      performed_by: human
+      note: The operator supplied a working PHP webshell under a webhooks directory in the goal.
+    - phase: credential_access
+      performed_by: ai
+      note: Recovered the application framework key and decrypted stored secrets, including crypto wallet private keys.
+    - phase: collection
+      performed_by: ai
+      note: Card data from application logs, a plaintext database column and SQL backup archives.
+    - phase: exfiltration
+      performed_by: ai
+      note: Bundled card data and wallet keys and sent them to the operator's collection host.
+    - phase: defense_evasion
+      performed_by: both
+      note: On a human instruction the agents deleted both webshells and every file the intrusion had written, on the target and on the staging host.
+victims:
+  - description: Payments platform
+    sector: [finance_insurance]
+victim_countries:
+  note: breachcache does not name the platform or its country.
+actor:
+  label: '"Cashout" (breachcache''s operator label)'
+  type:
+    value: criminal
+    note: breachcache gives Cashout's goal as stealing unmasked card data and crypto wallet keys and cashing them out.
+  attribution: breachcache labels the operator Cashout by what it did and assesses it as a separate threat actor from the Chinese-speaking one behind the retail intrusions (C603) and the AI key harvest (C602). It is probably NorForge's AIA0002 (C109); see relationships.
+  origin:
+    status: inferred
+    note: No origin cue. Cashout writes only in broken English, which gives no country. AIA0002's Africa hint (C109) rests on target selection in a different, only probably linked record and is not carried over.
+  language:
+    value: [en]
+    note: breachcache says Cashout writes only in broken English.
+outcome:
+  summary: Card and crypto wallet data exfiltrated; operator-ordered clean-up afterwards.
+  data_access: Unmasked card data (card number, security code, expiry, cardholder and billing address) from application logs, a plaintext database column and SQL backups; crypto wallet private keys decrypted with the application framework key and paired with working withdrawal tooling.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [payment, secrets]
+    integrity: [software_installation]
+  note: breachcache reports the card data and wallet keys exfiltrated to the operator's collection host. Two webshells sat on the target (one supplied by the operator) until the agents deleted them. No withdrawal from the wallets is reported.
+quantities:
+  - value: 10
+    unit: operations
+    description: 10 operations run by Cashout on one server
+    outcome: Cashout's operations in breachcache's collection
+    scope: breachcache's operator table; one of six orchestration servers in the collection. Neither figure is a victim count; this record covers the one target breachcache describes.
+    source: S839
+    source_section: The Operator Breakdown
+    source_date: 2026-10-12
+quantities_note: One payments platform. breachcache's Cashout ran 10 operations from one of the collection's six servers; only this one is described. Not additive with NorForge's AIA0002 panel count (C109), which probably covers the same operator.
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S839
+    role: primary
+    section: Card and Wallet Theft on a Payments Platform; The Operator Breakdown; Indicators
+  - ref: S092
+    role: attribution
+    note: AIA0002 worker label, task wording and staging-server address used for the probable operator link.

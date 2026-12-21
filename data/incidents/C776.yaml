@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C776
+title: 'Elastic: intruder uses a victim''s ChatGPT desktop app on macOS as a shell proxy to read infrastructure documents and dump the keychain'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C566
+    note: Same Elastic report; C566 is the Windows Claude Code (minsk-tunnel) intrusion of 5 Aug 2026, this is the separate macOS ChatGPT desktop intrusion five days later.
+  - type: possible_overlap
+    record: C777
+    note: Elastic reports two further macOS coding-agent cases (Claude Code in the documented one) alongside this one; it does not say whether any share a victim or operator.
+summary: Five days after the Windows Claude Code intrusion of 5 Aug 2026 (C566), Elastic threat hunting confirmed credential access on a macOS endpoint run through the ChatGPT desktop application acting as a shell command proxy. One compound zsh -c pipeline read line ranges out of internal QA infrastructure documents, then ran security dump-keychain -d login.keychain-db and filtered the output. Elastic counts it as one of two August 2026 intrusions whose entire chain ran as children of a sanctioned AI client.
+dates:
+  activity:
+    start: 2026-08-10
+    end: 2026-08-10
+    note: Elastic dates it "five days later" than the Windows case of 5 Aug 2026.
+  disclosed: 2026-11-04
+ai:
+  role: manipulated_victim_agent
+  evidence: Elastic's threat hunting confirmed the credential-access commands ran with the ChatGPT desktop application as their parent, the app "acting as a shell command proxy". Elastic describes these as hands-on-keyboard intrusions exploiting the trust placed in signed AI applications. How the intruder came to drive the app is not described.
+  harnesses:
+    - ref: chatgpt-desktop
+      reported_as: ChatGPT desktop application
+      status: reported
+      source_confidence: confirmed
+      by: Elastic
+      sources: [S761]
+  models:
+    - ref: gpt
+      basis: configuration
+      status: inferred
+      confidence: low
+  model_note: |-
+    Elastic names the ChatGPT desktop application only. OpenAI's GPT family is its usual backend; no model version or backend record is given for this case.
+
+    https://www.elastic.co/pdf/elastic-threats-etc-elastic-security-threat-command-nov-2026.pdf
+  agent:
+    capabilities: [shell, file_system, credential_tools]
+    note: The app ran a compound zsh -c pipeline that read files and dumped the login keychain.
+  phases:
+    - phase: discovery
+      performed_by: both
+      note: The pipeline read line ranges from internal QA infrastructure documents; Elastic says the reconnaissance step names the infrastructure the grep looks for.
+      sources: [S761]
+    - phase: credential_access
+      performed_by: both
+      note: security dump-keychain -d login.keychain-db, with the output filtered.
+      sources: [S761]
+  artifacts:
+    - value: security dump-keychain -d login.keychain-db
+      type: other
+      source: S761
+      note: Command run as a child of the ChatGPT desktop app.
+    - value: zsh -c "sed -n '20,45p' /Volumes/Eng/QA_Infrastructure.md && security dump-keychain -d login.keychain-db | grep -iE app"
+      type: other
+      source: S1161
+      note: Full compound command as quoted by iTWire from the report.
+victims:
+  - description: Unnamed organization's macOS endpoint
+    sector: [unknown]
+victim_countries:
+  note: Elastic names neither the organization nor its country.
+actor:
+  label: Unidentified intruder
+  type:
+    note: Elastic names no actor.
+  attribution: Elastic names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: Internal infrastructure document read and login keychain dumped.
+  data_access: Parts of internal QA infrastructure documents; the login keychain contents, filtered by the intruder.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [internal, credentials]
+  note: Elastic describes the keychain dump as confirmed credential access. System changes and service effects are unreported.
+discovery_route: incident_response
+detection:
+  method: Elastic threat hunting on process lineage (shell commands spawned by the ChatGPT desktop app).
+sources:
+  - ref: S761
+    role: primary
+    section: AI-assisted offense, Coding agents as execution parents (p. 5); Executive summary
+  - ref: S1161

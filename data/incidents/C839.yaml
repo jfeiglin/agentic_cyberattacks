@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C839
+title: 'HarfangLab: agent dumps saved card records from a PrestaShop shop and tries to disable the EDR'
+kind: incident
+parent: C835
+summary: On 10 and 11 Nov 2026 a web shell named like an official PrestaShop module (ps_serverclock) was uploaded to an online shop through the back office's "Upload a module" feature, most likely with a valid employee account. The agent looked up sales figures, searched for payment tables and dumped several hundred saved card records (token, last four digits, expiry date) with customers' contact details and payment records of thousands of orders. It went through 14 reverse-shell payloads in 12 minutes, one of which spawned more than 32,000 bash processes, became root after 53 minutes of trial and error with a crafted systemd unit file, sought to install persistence, and tried unsuccessfully to disable HarfangLab's EDR agent through its command-line interface. It sent 630 commands over two sessions.
+dates:
+  activity:
+    start: 2026-11-10
+    end: 2026-11-11
+    note: Over the following three days the deleted web shell was polled 615 times from 18 hosting IP addresses.
+  disclosed: 2026-12-18
+ai:
+  role: attacker_operated_agent
+  evidence: HarfangLab assesses with high confidence that an LLM-based agent drove the intrusion (see C835). In this case the agent read the EDR command-line interface's help "like documentation", grepped its strings for "exec", "shell" or "remote", tried twice to disable self-protection within two minutes and moved on in the same command; its output was cut into labelled parts named after the intent (===TRY_DISABLE===); and its commands carried "# rollback:" comments and it left proof files such as /tmp/root_proof_live.
+  harness_note: HarfangLab could not identify the framework.
+  model_note: No model is named.
+  agent:
+    capabilities: [shell, code_execution]
+  phases:
+    - phase: collection
+      performed_by: ai
+    - phase: privilege_escalation
+      performed_by: ai
+    - phase: defense_evasion
+      performed_by: ai
+      note: Failed attempt to disable the EDR's self-protection.
+    - phase: persistence
+      performed_by: ai
+  artifacts:
+    - value: ===TRY_DISABLE===
+      type: other
+      source: S1252
+      note: Output label used while trying to disable the EDR.
+    - value: /tmp/root_proof_live
+      type: file_name
+      source: S1252
+    - value: ps_serverclock
+      type: file_name
+      source: S1252
+      note: Web shell disguised as a PrestaShop module.
+    - value: novaros[.]xyz
+      type: domain
+      source: S1252
+      note: Download server; served deep_persist_deploy.sh.
+  failures: A reverse-shell loop without back-off spawned more than 32,000 bash processes in two minutes; the attempt to disable the EDR failed and was not retried.
+victims:
+  - description: A PrestaShop online shop
+    sector: [retail]
+    sector_detail: Retail (e-commerce)
+    note: Small or medium-sized organisation.
+  - description: Shop customers whose saved card records, contact details and order payment records were dumped
+    sector: [individuals]
+    role: downstream
+victim_countries:
+  note: Not given by HarfangLab.
+actor:
+  label: Unidentified operator of an LLM-based agent
+  type:
+    note: HarfangLab names no actor. Payment data was stolen, but HarfangLab makes no assessment of motive.
+  attribution: HarfangLab names no actor.
+  origin:
+    status: inferred
+    note: No origin cue. Infrastructure was a VPS (170.205.28[.]113), a download server (novaros[.]xyz) and Cloudflare quick tunnels.
+outcome:
+  summary: Shop server rooted; saved card records and order payment records with customer contact details dumped; EDR tampering failed.
+  data_access: Several hundred saved card records (token, last four digits, expiry date) with customers' contact details; payment records of thousands of orders; sales figures.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [payment, personal, internal]
+    integrity: [software_installation, modify_configuration]
+  note: A web shell was installed through the module-upload feature and a systemd unit file was placed for privilege escalation; HarfangLab says the agent "sought to install persistence mechanisms". The process storm of more than 32,000 bash processes is reported without stated service effects.
+quantities:
+  - value: 630
+    unit: commands
+    description: Commands sent by the agent
+    quote: 630 commands over two sessions
+    outcome: executed
+    scope: 10-11 Nov 2026
+    source: S1252
+    source_date: 2026-12-18
+  - comparator: unspecified
+    qualifier: several hundred
+    unit: card records
+    description: Saved card records (token, last four digits, expiry date) dumped with customers' contact details
+    quote: dumped several hundred saved card records (token, last four digits, expiry date) with the customers' contact details
+    outcome: stolen
+    source: S1252
+    source_date: 2026-12-18
+  - comparator: unspecified
+    qualifier: thousands
+    unit: orders
+    description: Orders whose payment records were dumped
+    quote: as well as payment records of thousands of orders
+    outcome: stolen
+    source: S1252
+    source_date: 2026-12-18
+  - value: 615
+    unit: requests
+    description: Polls of the deleted web shell after the agent stopped
+    quote: Over the following three days, the deleted web shell was polled 615 times.
+    outcome: attempted access
+    source: S1252
+    source_date: 2026-12-18
+initial_access: [valid_accounts]
+discovery_route: incident_response
+detection:
+  method: HarfangLab EDR alerts; the agent probed the EDR agent itself
+sources:
+  - ref: S1252
+    role: primary
+    section: 'Four AI-driven intrusions: Case #4; Meeting our own agent'
+provenance:
+  added: 2026-12-21
+  verification: source_checked

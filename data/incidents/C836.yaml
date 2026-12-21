@@ -1,0 +1,86 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C836
+title: 'HarfangLab: agent enters a PHP site through its production debug mode, pivots to an internal API server and reads an employee''s mailbox'
+kind: incident
+parent: C835
+summary: On 22 Oct 2026 an agent found that an organisation's Symfony PHP website had its debug mode enabled in production, read the application's configuration and secret through the profiler, then its source code, and within five minutes was injecting commands through a form that passed user input to a shell command. It wrote four web shells in 30 seconds and later deleted them, forged signed requests with the shared application secret to run code on an internal API server, took over an employee's account on an internal application through a password reset, and read that employee's mailbox. It sent 409 commands in 80 minutes and never tried to become root.
+dates:
+  activity:
+    start: 2026-10-22
+    end: 2026-10-22
+  disclosed: 2026-12-18
+ai:
+  role: attacker_operated_agent
+  evidence: HarfangLab assesses with high confidence that an LLM-based agent drove the intrusion (see C835). In this case it noticed the debug mode forty seconds after its first request, wrote four web shells in 30 seconds "each one working around the error of the previous one", tested its forged requests against the compromised server with a deliberately broken signature as a negative control, set a new password containing its own task identifier, and commented its credential-reuse script as a "read-only" test limited to three attempts per account.
+  harness_note: HarfangLab could not identify the framework.
+  model_note: No model is named.
+  agent:
+    capabilities: [shell, code_execution]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Debug mode and profiler, then command injection in a form.
+    - phase: credential_access
+      performed_by: ai
+      note: Application secret read; employee password reset.
+    - phase: lateral_movement
+      performed_by: ai
+      note: Forged signed requests to the internal API server.
+    - phase: collection
+      performed_by: ai
+      note: Employee mailbox read without marking messages as read.
+  artifacts:
+    - value: === password reset oracle test === / === wrong password control ===
+      type: other
+      source: S1252
+      note: Listed among HarfangLab's hunting leads without a case number; matched to this case only because it is the one with a password reset.
+victims:
+  - description: An organisation's corporate PHP (Symfony) website connected to an internal API server
+    sector: [unknown]
+    note: Small or medium-sized organisation; sector not given.
+victim_countries:
+  note: Not given by HarfangLab.
+actor:
+  label: Unidentified operator of an LLM-based agent
+  type:
+    note: HarfangLab names no actor.
+  attribution: HarfangLab names no actor.
+  origin:
+    status: inferred
+    note: No origin cue. Egress came from 142 AWS EC2 IP addresses.
+outcome:
+  summary: Website and internal API server compromised; an employee's internal-application account taken over and mailbox read.
+  data_access: The application's configuration and secret, the website's source code, and an employee's mailbox.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets, source_code, internal]
+    integrity: [software_installation, modify_data]
+  note: Web shells were written on both servers (those on the website were deleted three minutes later). The employee's password was reset by the agent. Service effects are unreported.
+quantities:
+  - value: 409
+    unit: commands
+    description: Commands sent by the agent
+    quote: sent 409 commands in 80 minutes
+    outcome: executed
+    scope: 80 minutes on 22 Oct 2026
+    source: S1252
+    source_date: 2026-12-18
+  - value: 142
+    unit: IP addresses
+    description: AWS EC2 IP addresses used for egress
+    quote: 142 AWS EC2 IP addresses, a burst of 136 of them in just over 2 minutes
+    outcome: used as attack infrastructure
+    source: S1252
+    source_date: 2026-12-18
+initial_access: [misconfiguration, exploited_vulnerability]
+discovery_route: incident_response
+detection:
+  method: HarfangLab EDR alerts
+sources:
+  - ref: S1252
+    role: primary
+    section: 'Four AI-driven intrusions: Case #1'
+provenance:
+  added: 2026-12-21
+  verification: source_checked

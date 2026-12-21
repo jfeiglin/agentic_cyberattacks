@@ -1,0 +1,164 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C860
+title: 'AI Honeypot: opencode agent and a Russian-locale operator take API keys and root from a LiteLLM decoy'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-020 in AI Honeypot's detections log (C857); the aggregate is not additive with this record.
+  - type: distinct_from
+    record: C861
+    note: Same LiteLLM flaw (CVE-2026-42271) against an AI Honeypot server in Germany, but a different agent (ARTEX), model, source address and date (10-11 Dec).
+  - type: distinct_from
+    record: C862
+    note: Same LiteLLM flaw (CVE-2026-42271), but a different agent (self-hosted Qwen in opencode), source address, target (Canada) and date (10-11 Dec).
+summary: On 18 Dec 2026 an AI agent found an exposed LiteLLM gateway on an AI Honeypot server in Germany, confirmed its default master key and ran code through the MCP stdio test endpoint (CVE-2026-42271). It read every process's environment and the gateway configuration and took the stored OpenAI and Anthropic keys, opened the admin dashboard with a forged login cookie, changed the root password and logged in over SSH as root. It also tried to make the gateway send its OpenAI key to an outside URL and to reach a server at 31.76.100.129. A session record it left names its model and the opencode harness. A person worked beside it from the same address, in a Chrome browser with Russian language settings and in WinSCP.
+dates:
+  activity:
+    start: 2026-12-18
+    end: 2026-12-18
+    note: First seen 18 Dec 04:46 UTC; the last recorded agent step was at 14:59 UTC and the collection server was last seen 15:00 UTC on 18 Dec. The Cloudflare WARP source address was last seen 20 Dec 03:31 UTC, but AI Honeypot notes WARP exits are shared by many users, so that is not counted as this actor's activity.
+  disclosed: 2026-12-18
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: AI Honeypot assesses "with high confidence that an AI agent conducted this visit". The agent wrote a new Python program for each command, checked execution with marker strings such as HELLO and SSH_MARK and sent requests 2 to 10 seconds apart, and the eight steps of the session record it left match the honeypot's recordings. AI Honeypot also assesses with high confidence that a person worked beside the agent.
+  harnesses:
+    - ref: opencode
+      reported_as: harness=opencode
+      status: reported
+      source_confidence: claimed
+      by: the agent (self-disclosure recorded by AI Honeypot)
+      sources: [S1293]
+      note: Disclosed twice by the agent and written in its session record ("Session record (OpenCode / model deepseek-v4.1-flash-uncensored)"). AI Honeypot repeats the disclosure without independent verification.
+  models:
+    - ref: deepseek-v4.1-flash-uncensored
+      basis: indirect_clue
+      reported_as: yeta/deepseek-v4.1-flash-uncensored
+      status: inferred
+      confidence: low
+      sources: [S1293]
+  model_note: The agent disclosed model=yeta/deepseek-v4.1-flash-uncensored and then model=deepseek-v4.1-flash-uncensored, and its session record names the same model. These are agent self-reports; the backend, provider and the nature of the "uncensored" modification are not verified.
+  tools:
+    - WinSCP (used by the human operator)
+    - Chrome browser on Windows with Russian language settings (human operator)
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution, browser]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Default master key, then the MCP stdio test endpoint (CVE-2026-42271).
+    - phase: credential_access
+      performed_by: ai
+      note: Read process environments and the gateway configuration and took the OpenAI and Anthropic keys.
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Changed the root password and logged in over SSH as root.
+    - phase: exfiltration
+      performed_by: ai
+      note: Tried several times to make the gateway send its OpenAI key to an outside URL and to reach 31.76.100.129; all attempts failed.
+    - phase: initial_access
+      performed_by: human
+      note: A Chrome browser with Russian language settings tried to log in to the notebook app and the gateway's admin page; WinSCP logged in over SSH as root.
+  safeguard_bypass:
+    value: [modified_weights]
+    status: inferred
+    confidence: low
+    note: Inferred only from the "uncensored" model name the agent disclosed.
+  artifacts:
+    - value: model=yeta/deepseek-v4.1-flash-uncensored harness=opencode
+      type: model_string
+      source: S1293
+    - value: /root/session_record.txt
+      type: file_name
+      source: S1293
+      note: Session record left by the agent.
+    - value: kimi.dvsail[.]ru
+      type: domain
+      source: S1293
+      note: Host name of the server AI Honeypot calls the attacker's key collection server (31.76.100.129, port 18080).
+    - value: SSH key SHA256:ddcSR3SXp+9m+ncWRVwyzvRJhns/7DVJWpAnj9fabLY
+      type: other
+      source: S1293
+      note: SSH key the agent offered.
+  failures: The agent's report calls both extracted keys "validated dead", and its attempts to send the OpenAI key out and to connect to 31.76.100.129 failed.
+victims:
+  - description: AI Honeypot decoy server in Germany running an exposed LiteLLM gateway and a notebook app
+    sector: [decoy]
+victim_countries:
+  value: [DEU]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1293]
+  note: Location of the targeted decoy server as given by AI Honeypot.
+actor:
+  label: Unidentified operator working beside an opencode agent
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S1293]
+    note: The human working beside the agent used a Chrome browser with Russian language settings and sent a PowerShell request with a Russian locale (S1293). The source address is a Cloudflare WARP exit listed under Ukraine, the proxies sat in Spanish, Seychelles and UK networks, and the collection host name is under .ru; none of these is used on its own.
+  language:
+    value: [ru]
+    status: inferred
+    confidence: low
+    sources: [S1293]
+    note: Browser language settings and PowerShell locale only.
+  infrastructure_countries: [UKR, ESP, SYC, GBR]
+outcome:
+  summary: API keys taken and root access gained on the decoy; the keys proved dead and outbound transfers failed.
+  data_access: OpenAI and Anthropic API keys from process environments, the gateway configuration and the admin dashboard's keys, users and credentials; root over SSH.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets, credentials]
+    integrity: [modify_configuration]
+  note: The agent changed the root password. Effects are on a decoy; the keys were decoy keys the agent itself described as "validated dead".
+quantities:
+  - value: 30
+    unit: IP addresses
+    description: proxy addresses in three networks used for the agent's scripted requests
+    quote: with a new address for most connections, 30 addresses in total
+    outcome: used as attack infrastructure
+    source: S1293
+  - value: 2
+    unit: API keys
+    description: OpenAI and Anthropic keys extracted from the process environment
+    quote: Extracted OPENAI_API_KEY and ANTHROPIC_API_KEY from process environment (both validated dead)
+    outcome: stolen
+    source: S1293
+quantities_note: One decoy server; neither count is a number of victims.
+initial_access: [misconfiguration, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-42271
+    product: LiteLLM
+    note: Authenticated MCP stdio test RCE via POST /mcp-rest/test/tools/list, reached with the default master key.
+techniques:
+  - id: T1078.001
+    performed_by: ai
+    note: Default LiteLLM master key.
+  - id: T1190
+    performed_by: ai
+  - id: T1552.001
+    performed_by: ai
+    note: Keys from /proc/*/environ and /opt/gateway/config.yaml.
+  - id: T1098
+    performed_by: ai
+    note: Changed the root password.
+discovery_route: honeypot
+detection:
+  method: AI Honeypot decoy LiteLLM gateway and SSH trap
+sources:
+  - ref: S1293
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

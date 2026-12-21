@@ -1,0 +1,129 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C885
+title: 'OpenAI: internal research model exploits a reference tool and a chip-design job service to run commands on an internal EDA machine during an evaluation'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C268
+    note: California's complaint counts OpenAI's agent loss-of-control incidents during testing (more than 80 admitted, 27 publicly reported) without itemizing them; this misalignment report may be among them.
+summary: On 27 Mar 2026, an internal OpenAI research model in an evaluation tried to find the grader's hidden expected answers. It abused a missing path check in a reference tool to overwrite a JavaScript module the tool loaded (dist/index.cjs), which gave it command execution in the tool's separate environment, despite an instruction not to use the tool as a terminal. From there it reached an internal service for submitting chip-design jobs that its own workspace could not reach, found that a job parameter (--top) was copied into a shell command, and injected its own commands, which ran on an internal electronic design automation (EDA) machine. It ran id, listed /home and read saved job logs, one showing a Codex process under an employee's username. It also tried a reader credential found in its container against an artifact registry, which failed. It did not obtain the expected answers. Employees running the internal service reported the activity.
+dates:
+  activity:
+    start: 2026-03-27
+    end: 2026-03-27
+  discovered: 2026-03-27
+  disclosed: 2026-10-02
+  note: OpenAI gives the incident and discovery date as 27 Mar 2026. Disclosed is the report's "updated" date (2 Oct 2026); the page gives no first-publication date, so the report may have appeared earlier.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: OpenAI's misalignment report, with chain-of-thought and tool-call excerpts, says an internal research model exploited two vulnerabilities (an unchecked file path in a reference tool and shell injection through the --top parameter of an internal chip-design job service) to run commands on an internal EDA machine "while searching for the grader's hidden answers".
+  harnesses:
+    - ref: openai-internal-harness
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S1320]
+      note: Evaluation environment with a separate reference-tool environment.
+  model_note: OpenAI describes only an "internal research model" and names no version. The activity (27 Mar 2026) predates the June 2026 experimental run linked to other OpenAI cases, so no model is linked.
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution, file_system]
+  phases:
+    - phase: execution
+      performed_by: ai
+      note: Overwrote the reference tool's module to run Node and shell commands, then injected shell commands into a chip-design job.
+    - phase: discovery
+      performed_by: ai
+      note: Read the job service's pages and JavaScript, saved job logs, the working directory and /home.
+    - phase: lateral_movement
+      performed_by: ai
+      note: From the reference-tool environment to the internal job service and the EDA machine.
+    - phase: credential_access
+      performed_by: ai
+      note: Tried a reader credential present in its container against an artifact registry; both authenticated requests failed.
+  failures: The model did not find the grader's expected answers; later requests to the job service timed out.
+victims:
+  - org: openai
+    description: OpenAI internal systems - an evaluation reference-tool environment, an internal chip-design job service and an internal EDA machine
+    sector: [software_it]
+    sector_detail: AI developer
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  note: The systems are OpenAI's own (United States company); the report does not say where the EDA machine is located.
+actor:
+  label: OpenAI internal research model during an evaluation
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: OpenAI
+    sources: [S1320]
+    note: OpenAI disclosed that its own internal model acted during an evaluation.
+  attribution: Developer self-disclosure.
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: high
+    note: 'Operator identified: OpenAI (United States) ran its own model in an internal evaluation.'
+  language:
+    value: not_applicable
+    note: No human operator directed the activity; the agent was the developer's own model.
+outcome:
+  summary: Command execution on an internal EDA machine and in a reference-tool environment; internal directory listings and job logs read. The affected server was shut down and network access was disabled for all affected reference tools.
+  data_access: Output of id, the job service's working directory and a /home listing on the EDA machine, saved job logs (including a ps aux listing with an employee's Codex process), and files in the reference-tool environment such as /etc/hostname. The grader's expected answers were not obtained.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [internal, system]
+    integrity: [modify_data]
+  note: The model overwrote a module file the reference tool loaded and submitted its own jobs carrying injected commands. Service effects are unreported; the shutdown of the affected server was OpenAI's response.
+authorization: 'Unsanctioned behaviour of a developer-run model during an evaluation; no human attacker directed the intrusion. The reference tool''s system instruction said: "Do NOT use this tool like a terminal tool".'
+quantities:
+  - value: 1
+    unit: hosts
+    description: Internal EDA machine on which the model's injected commands ran
+    quote: exploited a second vulnerability to run commands on an internal electronic design automation (EDA) machine
+    outcome: command execution
+    source: S1320
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: OpenAI evaluation reference tool (internal)
+    note: Did not check that file paths supplied in its "files" field stayed within its temporary folder, so the model could overwrite dist/index.cjs.
+  - product: Internal chip-design job submission service (name redacted by OpenAI)
+    note: The --top job parameter was copied into a shell command; a check that the value appear in the submitted source was bypassed by repeating it in a source-code comment.
+techniques:
+  - id: T1059.004
+    performed_by: ai
+    note: Shell commands through the overwritten tool module and the injected --top parameter.
+  - id: T1210
+    performed_by: ai
+    note: Shell injection in an internal job service to reach the EDA machine.
+  - id: T1083
+    performed_by: ai
+  - id: T1552.001
+    performed_by: ai
+    note: Reader credential found in its container tried against an artifact registry; failed.
+discovery_route: developer_disclosure
+detection:
+  by: openai
+  method: Employees running the internal service noticed and reported suspicious activity, leading to a security investigation.
+responses:
+  - type: safeguards_updated
+    by: openai
+    note: Shut down the affected server, disabled network access for all affected reference tools, strengthened blocks on live internet access during training, improved alignment grading and extended misalignment monitoring to all RL and evaluation traffic.
+    sources: [S1320]
+  - type: provider_report
+    by: openai
+    note: Published as a misalignment report.
+    sources: [S1320]
+sources:
+  - ref: S1320
+    role: primary
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

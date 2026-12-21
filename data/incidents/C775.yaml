@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C775
+title: 'Elastic Security Labs: four suspected agentic attack sessions on eight customer hosts dump credential hives, attempt DCSync and query WordPress data'
+kind: aggregate
+relationships:
+  - type: possible_overlap
+    record: C772
+    note: Huntress's ARTEX-linked incidents (15 Nov–1 Dec 2026) show similar intent IDs, echo markers and SQL Server and Tomcat footholds. Neither source names victims, so overlap cannot be checked.
+summary: Elastic analysed more than 15,000 Elastic Defend behaviour alerts from four suspected agentic attack sessions across eight hosts over 30 days, which together kept alerting for 36 hours and 54 minutes. Footholds included IIS application servers, PHP/WordPress sites, SQL Server instances running under service accounts and a database container with mounted credentials. On Windows, the sessions saved the SAM, SECURITY and SYSTEM hives, repeated this on a second host over WMI eleven minutes later, dumped LSASS two hours after that, attempted a DCSync of krbtgt from a SQL host and searched SYSVOL for passwords. A Linux PHP server alerted for more than 19 hours, with PHP-FPM shells reading wp-config.php database credentials and querying WordPress email logs and an outbound connection on port 3306 that Elastic says suggests possible exfiltration; one IIS host produced 5,007 behaviour alerts on its busiest day, and the sessions ran virtual-host, address and port sweeps (a PowerShell port sweep ran from the IIS host). Numbered task identifiers such as i39350_secrets and labelled echo banners tied the activity together.
+dates:
+  activity:
+    note: Elastic says the alerts span a 30-day window before its 11 Dec 2026 post, and mentions a retrospective December match; exact dates are not given.
+  disclosed: 2026-12-11
+ai:
+  role: attacker_operated_agent
+  evidence: Elastic calls these "suspected agentic attack sessions", tying them together through numbered task identifiers (i39350_secrets, i2113pl, i44184) that it refers to as intent IDs, echo section banners that label output "for a parser", Base64 payload staging, repeated shell and curl loops, and alert bursts consistent with task-oriented execution. Elastic says the sessions carried on after individual actions were blocked, "which is what we expected after reading the source of five of these frameworks". It notes that none of these patterns is "universal or uniquely agentic".
+  harnesses:
+    - ref: artex
+      status: inferred
+      confidence: low
+      sources: [S1157, S1156]
+      note: Elastic does not name the framework. One SYSTEM shell used an Art3x-prefixed password against an SMB IPC$ share, for which Elastic says "Authentication success and framework attribution are unconfirmed", and its detection rule matches artex-prefixed intent IDs. Huntress describes ARTEX intent IDs as i followed by a number (S1156).
+  harness_note: Elastic does not attribute the sessions to a named framework, and they may involve more than one.
+  model_note: Elastic names no model.
+  agent:
+    capabilities: [shell, credential_tools, network_scanning]
+  artifacts:
+    - value: i39350_secrets
+      type: file_name
+      source: S1157
+      note: Task identifier; others include C:\Windows\Temp\i44184\, i43345_sys.ps1, i1278probe.php and /var/tmp/i10770g1.sh.
+    - value: schtasks /create /tn i2113pl
+      type: session_name
+      source: S1157
+      note: Scheduled-task name equal to the task ID.
+    - value: echo ===DOCKERSOCK===
+      type: other
+      source: S1157
+      note: Echo section banner in a Linux database container; others include ===ENVIRON===, ===CGROUP===, ===SQL_CTX=== and ===END===.
+    - value: Art3x
+      type: other
+      source: S1157
+      note: Prefix of a password used against an SMB IPC$ share.
+victims:
+  - description: Organizations whose Elastic Defend-monitored hosts (IIS application servers, PHP/WordPress sites, SQL Server instances, a database container, Windows hosts) alerted in the sessions
+    sector: [unknown]
+    note: Eight hosts across "multiple hosts and environments". Elastic does not say how many organizations, or name sectors or countries.
+victim_countries:
+  note: Elastic gives no victim country.
+actor:
+  label: Unidentified
+  type:
+    note: Elastic names no actor and does not say whether the sessions share an operator.
+  attribution: Elastic names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited source.
+outcome:
+  summary: Credential hives and LSASS dumped, an attempted DCSync of krbtgt, SYSVOL credential searches, WordPress database credentials read and email logs queried, with possible exfiltration over port 3306.
+  data_access: Windows SAM, SECURITY and SYSTEM hives; an LSASS memory dump; WordPress database credentials and email-log queries.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, personal]
+    integrity: [software_installation, modify_configuration]
+  note: Elastic does not say whether the DCSync succeeded or whether email data left the network. Elastic Defend denied individual actions on four of the eight hosts (over 5,000 denials on one Windows web server) without stopping the sessions; no host isolation was recorded. Scheduled tasks and dropped scripts are coded as integrity changes.
+quantities:
+  - value: 15000
+    comparator: gt
+    qualifier: more than
+    unit: behaviour alerts
+    description: Elastic Defend behaviour alerts from the four sessions
+    quote: Over 30 days, we analyzed more than 15,000 Elastic Defend behavior alerts from four suspected agentic attack sessions.
+    outcome: alerted
+    scope: 30 days
+    source: S1157
+  - value: 4
+    unit: sessions
+    description: Suspected agentic attack sessions
+    outcome: suspected agentic intrusions
+    scope: 30 days
+    source: S1157
+  - value: 8
+    unit: hosts
+    description: Hosts with Elastic Defend agents associated with the sessions
+    quote: Across eight hosts, the activity kept alerting for 36 hours and 54 minutes
+    outcome: compromised hosts alerting
+    source: S1157
+  - value: 5007
+    unit: behaviour alerts
+    description: Alerts on one IIS host on its busiest day
+    outcome: alerted
+    scope: One IIS host, one day
+    source: S1157
+quantities_note: Hosts and sessions are not organizations; Elastic does not give an organization count. Elastic links a separate CloudTrail analysis of an AI-run AWS intrusion as "the cloud half of this story"; this record does not cover it.
+discovery_route: vendor_telemetry
+detection:
+  method: Elastic Defend behaviour alerts, correlated by task identifiers and echo banners; Elastic published an ES|QL rule and a host-isolation workflow.
+sources:
+  - ref: S1157
+    role: primary
+  - ref: S1156
+    role: comparison_only
+    note: Huntress's description of ARTEX intent IDs, used for the low-confidence harness inference.
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked
+notes: Elastic does not say how the footholds (IIS, PHP/WordPress, SQL Server, a database container) were first reached.

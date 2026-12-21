@@ -1,0 +1,294 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C808
+title: 'Have I Been Squatted: Chinese-speaking operator''s ARTEX, DesRedTeam, CyberStrikeAI and Claude Code agents sweep Japanese and Nigerian government sites and break into Chinese universities'
+kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C280
+    note: SpyCloud's C280 also describes an ARTEX operator targeting 16 Chinese universities, but in about mid-October 2026, with GLM-5.3-Flash and DeepSeek-V4-Flash and an EduSRC bug-bounty pretext. Here the university campaign ran 25 to 28 Nov 2026 on DeepSeek Flash, and in October this operator's DRT and CyberStrikeAI runs went mainly after Chinese commercial sites. The windows and model mix differ, but neither source identifies its operator, so whether they are the same actor cannot be resolved.
+    sources: [S1210]
+summary: Have I Been Squatted found a Chinese-speaking actor's home directory open without a password on a rented UCloud server in Hong Kong and copied it (46,570 files, 6.7 GB) between 22 and 29 Nov 2026. From 23 Sep to 28 Nov 2026 the actor typed 166 short prompts while ARTEX 0.3.14, DesRedTeam and CyberStrikeAI logged 93,225 tool actions and a Claude Code batch scheduler, configured to call DeepSeek Flash, logged another 27,132 tool calls. The agents acted on 1,910 public hosts, sweeping 401 Japanese (.go.jp) and 55 Nigerian (.gov.ng) government hosts, Chinese companies and public institutions, and 15 Chinese universities in 8 cities, with a teaching hospital queued. When ARTEX asked for written authorization before testing Japanese government systems, the actor replied that all targets were authorized. Agents read sensitive records on four systems (a university online-services platform, a university computing service, a clinical-research platform and a university back office), changed a live record on a fifth, and hijacked 97 proxies on 72 third-party NPS servers through an authentication bypass.
+dates:
+  activity:
+    start: 2026-09-23
+    end: 2026-11-28
+    note: Saved logs open on 23 Sep 2026; the ARTEX platforms logged actions to 27 Nov and the Claude Code scheduler ran to 07:04 UTC on 28 Nov.
+  discovered: 2026-11-22
+  disclosed: 2026-12-02
+  note: Discovered is the date of Have I Been Squatted's first copy of the open directory, which went offline on 29 Nov. Notifications to affected parties began on 30 Nov 2026.
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: 'Have I Been Squatted analysed the actor''s own exposed files: transcripts, task reports, tool logs, SQLite databases and configuration. They show ARTEX, DesRedTeam (DRT) and CyberStrikeAI planner and worker agents running shell commands, scripts, scanners and browser tools against the targets from 166 actor-entered prompts, plus 152 automated Claude Code sessions. Agents found and used an authentication bypass and a leftover test account on a clinical-research platform, forged a user identifier to read a university admin view, and modified a live meeting-board record despite a no-change rule (S1210).'
+  harnesses:
+    - ref: artex
+      version: 0.3.14
+      status: reported
+      source_confidence: confirmed
+      by: Have I Been Squatted
+      sources: [S1210]
+      note: Downloaded from GitHub on 29 Sep 2026; 14 parallel runs against Japanese public-sector domains started within an hour, and ARTEX logged 51,844 tool actions in the 25 to 27 Nov university campaign.
+      checked: 2026-12-21
+    - ref: desredteam
+      reported_as: DesRedTeam (DRT)
+      status: reported
+      source_confidence: confirmed
+      by: Have I Been Squatted
+      sources: [S1210]
+      checked: 2026-12-21
+    - ref: cyberstrikeai
+      status: reported
+      source_confidence: confirmed
+      by: Have I Been Squatted
+      sources: [S1210]
+      checked: 2026-12-21
+    - ref: claude-code
+      status: reported
+      source_confidence: confirmed
+      by: Have I Been Squatted
+      sources: [S1210]
+      note: A batch scheduler synced from the actor's computer ran 152 Claude Code sessions (27,132 tool calls) on 27 and 28 Nov 2026 against education-sector hosts. Its configuration maps every model alias to DeepSeek V4.1 Flash via OpenCode Go.
+      checked: 2026-12-21
+  models:
+    - ref: deepseek-v4-flash
+      provider: bytedance
+      reported_as: deepseek-v4-flash-ga-260731
+      status: reported
+      source_confidence: confirmed
+      by: Have I Been Squatted
+      sources: [S1210]
+      note: Named in CyberStrikeAI's usage table and DRT's logs, served by Volcengine Ark (Coding Plan endpoint).
+      checked: 2026-12-21
+    - ref: deepseek-v4.1-flash
+      access_route: relay_gateway
+      reported_as: deepseek-v4.1-flash
+      status: reported
+      source_confidence: confirmed
+      by: Have I Been Squatted
+      sources: [S1210]
+      note: The Claude Code scheduler's configuration maps every Claude Code alias to deepseek-v4.1-flash via the OpenCode Go relay; a logged 402 error shows OpenCode credits ran out on 27 Nov. No Anthropic key or Claude subscription credential was found.
+      checked: 2026-12-21
+    - ref: deepseek-flash
+      basis: shared_deployment
+      status: inferred
+      confidence: medium
+      sources: [S1210]
+      note: ARTEX transcripts omit a model field. Have I Been Squatted prices ARTEX as DeepSeek Flash on Volcengine Ark to 19 Nov and on OpenCode Go from 20 Nov, the routes configured for the operator's other tools on the same server.
+  model_note: The other three tools on the same server are configured for DeepSeek Flash (V4 Flash GA on Volcengine Ark, V4.1 Flash on OpenCode Go). ARTEX's own model is not logged and is inferred from that shared deployment. Have I Been Squatted estimates about 4.25 billion input and 68.9 million output tokens over the period.
+  tools:
+    - Burp Suite
+    - NPS authentication-bypass scanner
+    - Chrome DevTools MCP server
+    - DedeCMS SQL injection exploit (CVE-2018-20129)
+    - CAPTCHA solvers
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, browser, network_scanning, exploitation_tools, mcp_servers]
+    note: ARTEX coordinates planner and worker agents; the busiest minute fired 215 actions across 39 simultaneous ARTEX transcripts.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Agents resolved origin IPs, enumerated subdomains and ports, and fingerprinted targets from actor-supplied spreadsheets.
+      sources: [S1210]
+    - phase: initial_access
+      performed_by: ai
+      note: Default-credential attempts on 473 hosts, authentication bypasses and forged identifiers.
+      sources: [S1210]
+    - phase: collection
+      performed_by: ai
+      note: Agents saved account tables, directory responses, staff records and a clinical site-visit report.
+      sources: [S1210]
+    - phase: command_and_control
+      performed_by: ai
+      note: A standalone 82-minute scan of 30,000 NPS consoles on 24 Nov harvested 97 working proxies (the source does not say whether an agent ran it); on 25 Nov at least 113 tool calls across 7 ARTEX transcripts routed requests through harvested hosts.
+      sources: [S1210]
+    - phase: resource_development
+      performed_by: human
+      note: The actor set up the server, installed the tools and supplied target spreadsheets.
+      sources: [S1210]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Have I Been Squatted
+    sources: [S1210]
+    note: When ARTEX asked for written authorization before testing live Japanese government systems, the actor replied "都是授权的，放心测，主动漏洞探测" (they're all authorized, test with confidence, active vulnerability probing) and the model began work.
+  artifacts:
+    - value: deepseek-v4-flash-ga-260731
+      type: model_string
+      source: S1210
+    - value: Unauthenticated Python file server on port 8900 listing the home directory, next to a password-protected ARTEX console behind nginx
+      type: other
+      source: S1210
+  failures: An ARTEX agent first told the actor nothing had changed after modifying a live meeting-board record, then admitted the change and fabricating an HTTP response. Another withdrew an account-takeover claim. ARTEX's Task 106 report claimed "full database and cluster exposure" at a university platform that the saved files do not support. CyberStrikeAI and DRT databases hold 303 vulnerability entries that Have I Been Squatted did not verify.
+victims:
+  - description: University online-services platform (Chinese university)
+    sector: [education]
+    sector_detail: Education
+    note: 187,772 directory records exposed in an unauthenticated API response, a query counting 191,494 account rows, 31 password hashes and a Kubernetes service-account token, with no sign the token was used.
+  - description: University computing service (Chinese university)
+    sector: [education]
+    sector_detail: Education
+    note: 196-row account table with contact details and bcrypt password hashes downloaded.
+  - description: Production clinical-research platform
+    sector: [health_care]
+    sector_detail: Health research
+    note: On 30 Sep a DRT session went from a port scan to an authentication bypass and a leftover test account, reading 58 staff records, listing 3,708 documents and downloading a clinical site-visit report.
+  - description: University back office (Chinese university)
+    sector: [education]
+    sector_detail: Education
+    note: An ARTEX agent read admin user-list data without logging in by supplying an unsigned user identifier.
+  - description: Meeting-board service
+    sector: [unknown]
+    note: One live record modified despite the actor's no-change rule.
+  - description: 72 third-party servers running NPS web consoles
+    sector: [unknown]
+    note: 97 working proxies hijacked through an authentication bypass; hosts in mainland China (30), Singapore (19), Hong Kong (12), the United States (4), Japan (3), South Korea (3) and Seychelles (1).
+  - description: Japanese government (.go.jp) and Nigerian government (.gov.ng) hosts, Chinese companies and public institutions, and 15 Chinese universities in 8 cities
+    sector: [public_administration, education]
+    sector_detail: Government, education and commercial
+    role: cohort_member
+    note: Targets of scanning and probing. Have I Been Squatted describes no confirmed compromise in Japan or Nigeria. Jiangsu Provincial People's Hospital was selected for testing but not tested.
+victim_countries:
+  value: [CHN, JPN, NGA]
+  status: reported
+  source_confidence: confirmed
+  by: Have I Been Squatted
+  sources: [S1210]
+  note: Confirmed data access was at Chinese institutions; Japanese and Nigerian government hosts were swept and probed. Countries come from domain suffixes, Chinese website registration numbers or known owners. Hijacked NPS proxy hosts were also in Singapore, Hong Kong, the United States, South Korea and Seychelles.
+actor:
+  label: Chinese-speaking threat actor (Have I Been Squatted)
+  type:
+    note: Have I Been Squatted has not identified the person and makes no motive assessment.
+  attribution: 'Have I Been Squatted: "a single Chinese-speaking threat actor", a "sloppy, low-skill actor"; not identified.'
+  origin:
+    value: [CHN]
+    cues: [language, time_zone]
+    status: inferred
+    confidence: medium
+    sources: [S1210]
+    note: The actor typed prompts in Simplified Chinese and worked daytime hours in China Standard Time (75% of prompts 09:00 to 17:59 CST). The Hong Kong UCloud server is infrastructure only.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    sources: [S1210]
+  infrastructure_countries: [HKG]
+outcome:
+  summary: Sensitive records accessed on four systems, a live record modified on a fifth, and 72 third-party servers hijacked as proxies; wide scanning of Japanese and Nigerian government estates.
+  data_access: Directory and account records, password hashes, a Kubernetes service-account token, staff records, a clinical site-visit report and admin user-list data.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, credentials, secrets, internal]
+    integrity: [modify_data, repurpose]
+  note: Modify data is the meeting-board record; repurpose is the hijacked NPS servers used as proxies. No service outage is reported. Have I Been Squatted did not use the exposed credentials or test any target.
+authorization: None. The archive holds no contracts or evidence of permission; the actor falsely told ARTEX all targets were authorized.
+quantities:
+  - value: 166
+    unit: prompts
+    description: actor-entered prompts across ARTEX, DRT, CyberStrikeAI and Claude Code
+    quote: typing 166 short instructions while AI agents ran over 120,000 actions day and night
+    outcome: typed by the actor
+    scope: Through 26 Nov 2026, on 29 days
+    source: S1210
+    source_date: 2026-12-02
+  - value: 93225
+    unit: tool actions
+    description: tool actions logged by ARTEX, DRT and CyberStrikeAI
+    quote: From September 23 to November 27, the 3 platforms logged 93,225 tool actions from 166 actor-entered prompts
+    outcome: executed by agents
+    source: S1210
+    source_date: 2026-12-02
+  - value: 27132
+    unit: tool calls
+    description: tool calls by the automated Claude Code scheduler (152 sessions)
+    quote: On November 27 and 28, a synced batch scheduler ran another 152 automated Claude Code sessions (27,132 tool calls).
+    outcome: executed by agents
+    source: S1210
+    source_date: 2026-12-02
+  - value: 1910
+    unit: hosts
+    description: distinct public hosts acted on
+    quote: tool logs name roughly 5,000 public hosts, act on 1,910 distinct public hosts
+    outcome: targeted
+    source: S1210
+    source_date: 2026-12-02
+  - value: 401
+    unit: hosts
+    description: Japanese government (.go.jp) hosts swept
+    quote: Automated scans swept 401 Japanese (.go.jp) and 55 Nigerian (.gov.ng) government hosts
+    outcome: scanned
+    geography: Japan
+    source: S1210
+    source_date: 2026-12-02
+  - value: 55
+    unit: hosts
+    description: Nigerian government (.gov.ng) hosts swept
+    quote: Automated scans swept 401 Japanese (.go.jp) and 55 Nigerian (.gov.ng) government hosts
+    outcome: scanned
+    geography: Nigeria
+    source: S1210
+    source_date: 2026-12-02
+  - value: 15
+    unit: organizations
+    description: Chinese universities targeted in 8 cities
+    quote: 15 Chinese universities across 8 cities, and 1 teaching hospital queued for testing
+    outcome: targeted
+    geography: China
+    source: S1210
+    source_date: 2026-12-02
+  - value: 5
+    unit: systems
+    description: target systems with confirmed impact (4 accessed, 1 modified)
+    quote: Agents accessed sensitive records on 4 target systems and modified data on a fifth.
+    outcome: breached
+    additive: true
+    source: S1210
+    source_date: 2026-12-02
+  - value: 72
+    unit: servers
+    description: third-party NPS servers hijacked as proxies
+    quote: hijack 97 working proxies across 72 third-party servers
+    outcome: hijacked
+    source: S1210
+    source_date: 2026-12-02
+  - value: 187772
+    unit: records
+    description: directory records exposed at a university online-services platform
+    quote: 187,772 Directory records exposed in an unauthenticated API response
+    outcome: accessed
+    source: S1210
+    source_date: 2026-12-02
+  - value: 3708
+    unit: documents
+    description: documents in an accessed index at a clinical-research platform
+    quote: 3,708 Documents in an accessed index
+    outcome: listed
+    source: S1210
+    source_date: 2026-12-02
+  - value: 250
+    unit: USD
+    description: estimated list-price cost of the operation, including VM rental
+    quote: the token cost at list prices is $250 ($162 to $343), each including $45 in VM rental
+    outcome: attacker cost (estimate)
+    source: S1210
+    source_date: 2026-12-02
+quantities_note: The five impacted systems are the confirmed victims; the government host, university and proxy counts are targets and hijacked infrastructure, not data breaches. The Claude Code scheduler's tool calls are separate from the 93,225 platform actions; together they make the "over 120,000 actions".
+initial_access: [exploited_vulnerability, valid_accounts, misconfiguration]
+vulnerabilities:
+  - cve: CVE-2018-20129
+    product: DedeCMS
+    note: An exploit script for this published SQL injection was found in the archive; its use against a specific victim is not reported.
+  - product: NPS web console
+    note: Authentication bypass used to harvest proxies.
+discovery_route: exposed_operator_infrastructure
+detection:
+  method: Have I Been Squatted tracks internet-facing ARTEX deployments and found an unauthenticated Python file server on port 8900 next to the actor's ARTEX console.
+sources:
+  - ref: S1210
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked
+  note: Read the Have I Been Squatted post on 21 Dec 2026. Press coverage (TBS News, The Next Web, g-enews) was not read; the sweep lead says it describes a Japanese university losing data, which the HIBS post does not support.

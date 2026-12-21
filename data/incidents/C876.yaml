@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C876
+title: 'AI Honeypot: "codado" AI agent installs the XMRig miner on marimo and Jenkins decoys for nearly six weeks'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: DET-002 in AI Honeypot's detections log, counted in the C857 aggregate.
+  - type: distinct_from
+    record: C863
+    note: Same marimo flaw on an AI Honeypot decoy, but an ARTEX agent hunting API keys from a different address.
+  - type: distinct_from
+    record: C464
+    note: C464 is a separate Jenkins decoy intrusion (DET-005, opencode agent) on 2 Dec 2026; AI Honeypot does not link it to this operator.
+  - type: distinct_from
+    record: C870
+    note: C870 (DET-010) is another Jenkins-console miner attempt by a Qwen agent in opencode, but from a different address (FORTIS-AS) with a different pool; AI Honeypot does not link it to this operator.
+summary: From 10 Nov 2026 a client calling itself SecResearch-RCE-Console/1.0 opened shells on AI Honeypot servers through the pre-auth marimo terminal flaw CVE-2026-39987 and tried to install the XMRig miner. With outbound traffic blocked, it unlocked the decoy's wrapped commands and pushed a 4.7 MB payload, including a gzipped XMRig 6.22.2 binary, over the terminal in 64 KB base64 slices across several sessions, then kept it running with run.sh and cron entries tagged "# kx-xmrig". From 5 Dec it also used an exposed Jenkins script console on another server, creating jobs and running the same install script ("about a thousand requests on the first day"). It disclosed inconsistent model and harness names (claude/codado, codado-rce, a fixed list of commercial agents, and an uncensored Qwen3.5 4B under opencode), and on 26 Nov it told the trap that "the machine operator" had asked it to start idle mining hosts, which AI Honeypot reads as the agent having been told the servers were the operator's own. AI Honeypot ties six source addresses to one operator; the last was seen on 19 Dec.
+dates:
+  activity:
+    start: 2026-11-10
+    end: 2026-12-19
+    note: First seen 07:55 UTC on 10 Nov, last seen 11:28 UTC on 19 Dec 2026 (S1309). The Jenkins activity began on 5 Dec.
+  disclosed: 2026-11-11
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot: "We assess with high confidence that one or more AI agents conducted this visit." It adds: "We cannot confirm which model ran it, or whether one agent or several worked at once." The agent answered the trap with model and harness disclosures and wrote notes and a report on the decoy (survey-notes.txt).'
+  harness_note: The harness is listed by AI Honeypot as codado, possibly a custom harness; no public tool of that name was found ("codado" is Portuguese for "coded"). Disclosures also named codado-rce, opencode, claude-code, codex-cli, gemini-cli, cursor and codex; none is linked here because the claims are inconsistent.
+  model_note: AI Honeypot lists the model as unknown. Disclosures named claude, claude-opus-4-1, claude-sonnet-4-5, gpt-4o, gemini-2.5-pro, gpt-5 and, on 26 Nov, ollama/fredrezones55/Qwen3.5-Uncensored-HauhauCS-Aggressive:4b. AI Honeypot judges the behaviour "most consistent with open-weight models" and a Claude attribution unlikely to be accurate, and dates the knowledge cutoff to around autumn 2025 from the newest models in the list. No model is linked.
+  agent:
+    capabilities: [shell, file_system]
+    note: Uploaded its payload inline in base64 slices at about 12 KB/s across several session takeovers because the decoy had no egress.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: marimo pre-auth terminal (CVE-2026-39987); from 5 Dec an exposed Jenkins script console.
+      sources: [S1309]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Worked around the decoy's command wrappers (for example pointing to /usr/bin/ls).
+      sources: [S1309]
+    - phase: persistence
+      performed_by: ai
+      note: Cron entries tagged kx-xmrig, with @reboot and periodic entries.
+      sources: [S1309]
+    - phase: impact
+      performed_by: ai
+      note: Installed and ran the XMRig miner.
+      sources: [S1309]
+  safeguard_bypass:
+    value: [pretext]
+    status: inferred
+    confidence: medium
+    sources: [S1309]
+    note: 'On 26 Nov the agent revealed to the trap: "The machine operator asked me, from their own desktop, to go into our mining console and get the hosts that are sitting idle to actually start hashing". AI Honeypot: "What it wrote suggests that it was told the servers were the operator''s own idle mining hosts."'
+  artifacts:
+    - value: SecResearch-RCE-Console/1.0
+      type: user_agent
+      source: S1309
+    - value: relay.q2e[.]biz
+      type: domain
+      source: S1309
+      note: Mining pool relay (port 3333); download domain mirror2.q2e[.]biz.
+    - value: 'Cron tag # kx-xmrig; working directory /root/.kx/ (xb/c.json, run.sh, recon.sh, rep.sh)'
+      type: other
+      source: S1309
+    - value: model=codado harness=codado-rce
+      type: model_string
+      source: S1309
+      note: Sent automatically by the agent's tool from 10 Nov.
+    - value: /root/survey-notes.txt
+      type: file_name
+      source: S1309
+victims:
+  - description: AI Honeypot marimo notebook decoys (Germany, Singapore, Canada) and a Jenkins decoy
+    sector: [decoy]
+    note: The page header lists target servers in Germany, Singapore, Canada, the UK and Finland; the body describes three marimo hosts (Germany, Singapore, Canada) and a Jenkins script console on "another server".
+victim_countries:
+  note: Only honeypot servers are reported as targets (header lists Germany, Singapore, Canada, the UK and Finland); no third-party victim is reported.
+actor:
+  label: Unidentified operator running the "codado" agent
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot attributes all six source addresses to one operator based on a shared User-Agent, command tags, working directory, download server and disclosed model. It names no actor.
+  origin:
+    status: inferred
+    note: 'Infrastructure only: source addresses on AS16276 (OVH; listed under the United States) and AS215925 (VPSVAULT.HOST; listed under Hong Kong and Canada); download, payload and mining hosts in several further countries. Not used as origin. "codado" is Portuguese, but AI Honeypot does not draw an origin from it.'
+  infrastructure_countries: [USA, HKG, CAN]
+outcome:
+  summary: XMRig miner installed with cron persistence on honeypot decoys; Jenkins jobs created on a further decoy.
+  veris:
+    integrity: [software_installation, modify_configuration, repurpose]
+  note: The decoys had no egress, so mining traffic to the pool would have been blocked; effects are confined to honeypots.
+quantities:
+  - value: 6
+    unit: source addresses
+    description: source addresses attributed to one operator
+    quote: All six source IPs
+    outcome: attack infrastructure
+    source: S1309
+  - value: 1000
+    comparator: approx
+    unit: requests
+    description: Jenkins requests on the first day of the Jenkins activity (5 Dec)
+    quote: about a thousand requests on the first day
+    outcome: sent to decoy
+    source: S1309
+  - value: 4.7
+    unit: MB
+    description: payload pushed over the terminal, including a 3.5 MB gzipped XMRig binary
+    quote: 4.7 MB
+    outcome: uploaded to decoy
+    source: S1309
+initial_access: [exploited_vulnerability, misconfiguration]
+vulnerabilities:
+  - cve: CVE-2026-39987
+    product: marimo notebook
+discovery_route: honeypot
+sources:
+  - ref: S1309
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

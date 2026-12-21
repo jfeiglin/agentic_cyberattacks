@@ -1,0 +1,148 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C897
+title: 'F6: RatHat Android trojan, which asks Gemini where to tap to switch on wireless ADB, infects about 10 phones in Russia and Belarus'
+kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C898
+    note: Same malware family (RatHat, sold as malware-as-a-service) in a later campaign aimed at India. The sources do not say whether the operators are the same.
+    sources: [S1340, S1343]
+  - type: distinct_from
+    record: C748
+    note: PromptSpy is a different Android family with a similar Gemini UI-navigation design (gemini-2.5-flash-lite reading the screen's UI tree); Heibird compares the two.
+    sources: [S1343]
+summary: F6's Fraud Protection department saw RatHat, a new Android remote-access trojan first reported by Zimperium, spread through phishing websites in September 2026; the sample F6 studied posed as a new social-network app. In October 2026 F6 recorded about 10 compromised devices with RatHat installed in Russia and Belarus. Once given Accessibility access, the trojan grants itself further permissions, enables developer options and wireless debugging, pairs with the phone's own ADB daemon and launches an ELF core with shell-user rights that keeps running even if the app is removed. To find on-screen elements on unfamiliar firmware and languages, notably the wireless-debugging switch, the malware sends the screen's Accessibility tree (and, per the prompt, a screenshot) to the Gemini API (gemini-2.5-flash-lite) and taps the coordinates or text the model returns. RatHat then steals SMS, OTP notifications, keystrokes, contacts, call history, location and clipboard data, and can disable biometrics to capture the PIN. F6 reports no theft of funds yet.
+dates:
+  activity:
+    start: 2026-09
+    end: 2026-10
+    note: F6 saw distribution through phishing sites in September 2026 and recorded the compromised devices in October 2026.
+  disclosed: 2026-11-24
+ai:
+  role: runtime_model_malware
+  autonomy: autonomous
+  evidence: 'F6 (investigator) analysed the sample: RatHat talks to the LLM "through an HTTPS connection to the Gemini 2.5 Flash Lite API" (generativelanguage.googleapis.com ... gemini-2.5-flash-lite:generateContent), first to find "the coordinates of the centre of a visual element by its description", which "in RatHat''s code ... is used to find the wireless debugging button element", and second to find an element''s displayed text so the malware works whatever the system language. F6 says the click on the wireless-debugging setting is made robust by several attempts and methods, "including by finding the needed element with AI". F6 describes the code path and the infections separately; it does not say the AI path fired on a particular infected device.'
+  harnesses:
+    - ref: rathat
+      status: reported
+      source_confidence: confirmed
+      by: F6
+      sources: [S1340]
+  models:
+    - ref: gemini-2.5-flash-lite
+      access_route: official_api
+      reported_as: gemini-2.5-flash-lite
+      status: reported
+      source_confidence: confirmed
+      by: F6
+      sources: [S1340]
+      note: Model string in the API URL. F6 gives temperature 0.1 and 256 max output tokens for the coordinate task, and temperature 0.0 and 64 tokens for the text task.
+  model_note: F6 also notes a method named InstallationCompleteManager.autoUploadSmsForAI(), which it says "hints" at server-side AI analysis of stolen SMS; no model is identified for that.
+  tools:
+    - local-service ELF core launched through ADB with shell-user rights
+    - frp client (reverse tunnel)
+  agent:
+    architecture: single_agent
+    note: One model call per UI lookup; the malware performs the click or scroll the model's JSON returns.
+  phases:
+    - phase: initial_access
+      performed_by: human
+      note: Distributed through phishing websites as a fake social-network app.
+      sources: [S1340]
+    - phase: privilege_escalation
+      performed_by: both
+      note: Accessibility automation enables developer options and wireless debugging and pairs with the local ADB daemon; Gemini locates the wireless-debugging switch where scripted lookups do not.
+      sources: [S1340]
+    - phase: credential_access
+      performed_by: unknown
+      note: Keylogging of passwords and the unlock PIN or pattern; fake OTP prompts for Alipay and WeChat.
+      sources: [S1340]
+    - phase: collection
+      performed_by: unknown
+      note: SMS, notifications, contacts, call history, location and clipboard.
+      sources: [S1340]
+  artifacts:
+    - value: gemini-2.5-flash-lite
+      type: model_string
+      source: S1340
+    - value: 你是 Android UI 自动化助手。请分析当前屏幕截图和UI结构，找到目标元素并返回其中心坐标。
+      type: prompt_text
+      source: S1340
+      note: Opening of the coordinate-finding prompt; F6 gives the full text and a Russian translation.
+    - value: 你是 Android UI 分析助手。请在以下 XML 中找到目标元素的实际显示文字。
+      type: prompt_text
+      source: S1340
+      note: Opening of the text-finding prompt.
+    - value: /data/local/tmp/local-service
+      type: file_name
+      source: S1340
+      note: ELF core launched through ADB.
+victims:
+  - description: About 10 Android phone users in Russia and Belarus with RatHat installed, seen by F6 Fraud Protection
+    sector: [individuals]
+    note: F6 does not name the users' banks. It says RatHat's injections target Alipay and WeChat, but its capabilities are not tied to specific banks or countries.
+victim_countries:
+  value: [RUS, BLR]
+  status: reported
+  source_confidence: confirmed
+  by: F6
+  sources: [S1340]
+  note: F6 recorded the compromised devices "in Russia and Belarus".
+actor:
+  label: Unidentified RatHat operators (Chinese-speaking developers, per F6)
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: F6
+    sources: [S1340]
+    note: F6 treats RatHat as a banking trojan aimed at users of financial services and warns that operators may be waiting to attack Russian banks.
+  attribution: F6 names no actor. It says RatHat "was created by Chinese-speaking developers" and targets, among others, financial organisations in China. Xakep adds that Zimperium earlier suggested Chinese attackers could be behind it because the AI prompts in the code are in Chinese.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    note: 'Language: F6 says the developers are Chinese-speaking; the prompts and the local-service help text are in simplified Chinese. This speaks to the developers of a malware-as-a-service product (S1343), not necessarily to the operators who infected devices in Russia and Belarus.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: low
+    sources: [S1340]
+    note: Developer language from prompts and strings.
+outcome:
+  summary: About 10 devices compromised; data theft capabilities in place. F6 reports no fraudulent transactions yet.
+  data_access: Capabilities for SMS and OTP interception, keylogging (including unlock PIN), contacts, call history, location, clipboard, screen, camera and microphone; F6 does not say what was taken from the infected devices.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [personal, credentials]
+    integrity: [software_installation, modify_configuration, modify_privileges]
+  note: The trojan was installed on the devices (software_installation) and, by design, turns on developer options and wireless debugging and trusts its own ADB keys (configuration and privilege changes). F6 describes these from the sample, not from each infected device. Data theft from the infected devices is not confirmed, so confidentiality is coded potentially.
+quantities:
+  - value: 10
+    comparator: approx
+    qualifier: about
+    unit: devices
+    description: Compromised mobile devices with RatHat installed
+    quote: В октябре 2026 года F6 Fraud Protection зафиксировал около 10 скомпрометированных мобильных устройств в России и Беларуси, на которых был установлен RatHat.
+    outcome: compromised
+    scope: Seen by F6 Fraud Protection in October 2026
+    geography: Russia and Belarus
+    additive: true
+    source: S1340
+    source_date: 2026-11-24
+initial_access: [phishing]
+discovery_route: vendor_telemetry
+detection:
+  method: F6 Fraud Protection recorded distribution through phishing sites and compromised devices.
+sources:
+  - ref: S1340
+    role: primary
+  - ref: S1341
+  - ref: S1342
+    note: Media summary; source of the Zimperium attribution remark.
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

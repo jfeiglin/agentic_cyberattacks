@@ -1,0 +1,155 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C751
+title: 'NemesIIS (CVE-2026-142748): Microsoft, Sophos, Bitdefender and eSentire see ARTEX agents exploit IIS servers in the mass-exploitation wave'
+kind: aggregate
+relationships:
+  - type: possible_overlap
+    record: C754
+    note: The Chinese-speaking operator whose register Infrawatch and SOCRadar analysed is one of many actors exploiting NemesIIS in the same days. Whether any of the vendors' telemetry victims are among its government servers is not stated.
+  - type: possible_overlap
+    record: C755
+    note: Reuters' roughly 80 government victims of two AI-assisted hackers fall inside the same exploitation wave; the vendors name no victims.
+  - type: possible_overlap
+    record: C764
+    note: Gambit Security's DOJ alert-system case was exploited through NemesIIS from a server running ARTEX during the same wave.
+summary: Microsoft patched NemesIIS (CVE-2026-142748), a pre-authentication remote code execution flaw in classic ASP.NET on IIS, on 8 Dec 2026, and mass exploitation began on 9 Dec. Several defenders reported from their own telemetry that the ARTEX agentic offensive framework took part. Microsoft Threat Intelligence "directly observed" ARTEX in many of the attacks, alongside other unidentified frameworks (four cases in C752). Sophos confirmed ARTEX was being used to exploit NemesIIS and was orchestrating attack chains beyond initial access in customer environments. Bitdefender rated 100 of 655 organizations as suspected agentic, with a first ARTEX-style deployment 4 h 25 min after the first exploitation. eSentire confirmed ARTEX in several of about 190 investigations, including an ARTEX panel that compromised two customers (C753). Most exploitation in the wave was conventional automation by many actors; no source ties the Weaxor ransomware chains that Sophos reported to ARTEX.
+dates:
+  activity:
+    start: 2026-12-09
+    end: 2026-12-10
+    note: Sophos telemetry shows post-exploitation commands from 08:51 UTC on 9 Dec 2026; Bitdefender dates the first exploitation to 08:44 UTC on 9 Dec and its data runs to 07:38 UTC on 10 Dec; eSentire's ARTEX panel and suspected agentic session were on 10 Dec. Exploitation continued after these windows.
+  disclosed: 2026-12-10
+  note: Sophos's statement confirming ARTEX use was added to its blog at 15:36 UTC on 10 Dec 2026; Bitdefender and eSentire published the same day and Microsoft on 11 Dec.
+ai:
+  role: attacker_operated_agent
+  evidence: 'Defenders state from their own telemetry that ARTEX ran exploitation and post-exploitation on real servers. Microsoft: "Microsoft Threat Intelligence analysts directly observed the use of ARTEX, an agentic offensive framework (AOF), in many of the attacks exploiting CVE-2026-142748, alongside other unidentified frameworks"; ARTEX "frequently writes its framework name and an intent number into the commands it runs" (S1136). Sophos: "Customer telemetry shows ARTEX orchestrating multiple attack chains, including activity extending beyond initial exploitation", while "the full extent of their involvement remains under investigation" (S1137). Bitdefender rates agentic activity by behaviour and artefacts (ARTEX status labels, machine-pace commands) and notes that none of the publicly reported ARTEX indicators appeared on the servers it analysed (S1138). eSentire "confirmed use of LLM-driven attack tools such as ARTEX in several cases" (S1139).'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Microsoft, Sophos, eSentire (investigators)
+      sources: [S1136, S1137, S1139]
+      note: Bitdefender's 100 organizations are "suspected agentic"; its ARTEX-style deployment is classified by behaviour rather than known ARTEX indicators (S1138).
+      checked: 2026-12-21
+  unnamed_harnesses: true
+  harness_note: Microsoft says other, unidentified frameworks were also used.
+  model_note: No vendor names a model.
+  tools:
+    - NemesIIS exploits adapted from public proofs of concept
+    - v8agent remote access tool
+    - AV killer
+    - FleetAgent V8 RAT
+    - ShadowPad
+    - PrintSpoofer
+    - GodPotato
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Sophos and Microsoft say ARTEX was used to exploit the flaw; eSentire's ARTEX panel ran the exploit (C753).
+      sources: [S1136, S1137, S1139]
+    - phase: discovery
+      performed_by: ai
+      sources: [S1136, S1138]
+    - phase: credential_access
+      performed_by: ai
+      note: machineKey, Vault token and connection-string searches (Microsoft).
+      sources: [S1136]
+    - phase: persistence
+      performed_by: ai
+      note: Bitdefender says only the agentic group created scheduled tasks and startup entries.
+      sources: [S1138]
+  failures: Bitdefender saw the same ARTEX script run 10 times on 6 servers, re-running the whole chain on four already compromised machines, and one agent relaunching ShadowPad on and off for about eight hours after each run ended within seconds (S1138).
+victims:
+  - description: Organizations with IIS servers running classic ASP.NET in vendor telemetry, including higher education, local government, manufacturing and engineering (Sophos) and manufacturing, government and healthcare (eSentire); no victims named
+    sector: [education, public_administration, manufacturing, professional_services, health_care]
+victim_countries:
+  status: reported
+  source_confidence: confirmed
+  by: Sophos, Bitdefender
+  sources: [S1137, S1138]
+  note: Sophos's affected organizations are in North America, Europe, Asia-Pacific and Latin America. Bitdefender's 655 organizations are in 62 countries; about half its agentic victims were in Europe, with the highest agentic shares in the Netherlands, Italy, France and the United Kingdom. No vendor gives a country list for the ARTEX cases.
+  regions: [europe, americas, asia_pacific, latin_america]
+actor:
+  label: Multiple unidentified actors using ARTEX and other agentic frameworks
+  type:
+    note: Aggregate across many actors; Sophos's Counter Threat Unit does not attribute the activity to a specific group.
+  attribution: No vendor attributes the ARTEX activity to a named actor. Bitdefender does not attribute its ShadowPad case to any China-nexus group.
+  origin:
+    status: inferred
+    note: Aggregate of many actors; no origin is assigned.
+outcome:
+  summary: Remote code execution on IIS servers; ARTEX-attributed activity included secret searches, web shells, backdoors and persistence.
+  data_access: Searches for ASP.NET machine keys, password hashes, Vault tokens and connection strings (Microsoft); decrypted connection strings and database queries in one suspected agentic session (eSentire, C753).
+  veris:
+    confidentiality:
+      value: potentially
+      data: [secrets, credentials]
+    integrity: [software_installation, modify_configuration]
+  note: Microsoft does not say whether the secret searches succeeded. Code execution, backdoor installation and persistence entries are reported across the wave; outcomes for individual organizations stay in the child records.
+quantities:
+  - value: 181
+    comparator: gt
+    unit: hosts
+    description: hosts with NemesIIS post-exploitation commands
+    quote: Sophos analysts observed the commands on more than 181 hosts across 149 organizations
+    outcome: post-exploitation commands observed (all actors, not only ARTEX)
+    scope: Sophos customer telemetry from 08:51 UTC on 9 Dec 2026
+    source: S1137
+    source_date: 2026-12-09
+  - value: 149
+    unit: organizations
+    description: organizations with NemesIIS post-exploitation commands
+    quote: Sophos analysts observed the commands on more than 181 hosts across 149 organizations
+    outcome: post-exploitation commands observed (all actors)
+    scope: Sophos customer telemetry, 9 Dec 2026
+    source: S1137
+    source_date: 2026-12-09
+  - value: 655
+    unit: organizations
+    description: organizations analysed in 62 countries
+    quote: We analysed 655 organizations in 62 countries through 07:38 UTC on 10 December
+    outcome: exploited (all actors)
+    scope: Bitdefender telemetry to 07:38 UTC on 10 Dec 2026
+    source: S1138
+    source_date: 2026-12-10
+  - value: 100
+    unit: organizations
+    description: organizations with suspected agentic activity (96 high confidence, 4 medium)
+    quote: High for 96 organizations, Medium for 4 and Low for 555
+    outcome: suspected agentic activity
+    scope: Bitdefender's 655 organizations
+    source: S1138
+    source_date: 2026-12-10
+  - value: 66
+    unit: organizations
+    description: organizations reached by the ARTEX-style AV-killer and v8agent kit
+    quote: The ARTEX-style kit alone reached 66 organizations in about 18 hours
+    outcome: backdoor and AV killer deployed
+    scope: Bitdefender data, 9–10 Dec 2026
+    source: S1138
+    source_date: 2026-12-10
+  - value: 190
+    comparator: approx
+    unit: investigations
+    description: eSentire investigations from NemesIIS exploitation
+    quote: resulting in approximately 190 investigations as of writing
+    outcome: investigated (all actors)
+    scope: eSentire customers from 9 Dec 2026
+    source: S1139
+    source_date: 2026-12-10
+quantities_note: Vendor populations overlap and mix all actors; only Bitdefender's 100 and 66 organizations and eSentire's two ARTEX customers (C753) are agentic counts. Microsoft gives no count. Not additive with each other or with C754 and C755.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: ASP.NET on .NET Framework (IIS), "NemesIIS"
+    note: Patched on 8 Dec 2026; exploitation began on 9 Dec, the day a public proof of concept appeared.
+discovery_route: vendor_telemetry
+sources:
+  - ref: S1136
+    role: primary
+    section: ARTEX post-breach activity is fast, diverse, and adaptive
+  - ref: S1137
+    section: December 10 15:36 UTC update; Attack details
+  - ref: S1138
+  - ref: S1139
+    section: Agentic Offensive Frameworks Exploiting NemesIIS

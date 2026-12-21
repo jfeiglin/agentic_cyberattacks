@@ -1,0 +1,158 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C890
+title: 'JFrog: ARTEX agent task publishes 13 credential-stealing Hugging Face repos, self-tests the stealer and leaks its own operator environment'
+kind: observation
+relationships:
+  - type: distinct_from
+    record: C663
+    note: Both involve agents on Hugging Face, but C663 is OpenAI's own agents using other users' exposed tokens in May 2026; this is an unidentified operator's ARTEX task publishing malicious repos on 24 Nov 2026.
+summary: On 24 Nov 2026 a new Hugging Face account, hfusr5488184 (later renamed akashdutta1030, organization probeorg9x7y2), published 13 repos in under six hours. The model llama-3.2-1b-tuned carried a credential stealer that runs through auto_map remote code, a malicious pickle and a chat-template SSTI, collects the environment, Kubernetes service-account token and host reconnaissance, and commits the loot back to the attacker's own repos through the Hub commit API. Fourteen seconds after upload the payload ran on the machine that built it, publishing that machine's environment, including ARTEX variables naming gpt-5.4 through a third-party API reseller, an OpenAI key, Postgres credentials and a process list of concurrent tasks, among them a phishing server watching for captured credentials, an SSRF call-back anchor, probe loops against *.clawi.ai hosts and more than ten residential-proxy relays. The same account then published nine tokenizer-probe repos and, after the rename, a weightless mistral-7b-utterance model built to avoid Hugging Face's pickle warnings, with separate loot repos. JFrog assesses with high confidence that the models were built, uploaded and tested from an ARTEX agent task. JFrog reported the account the same day and Hugging Face disabled all 13 repos by 13:29 UTC; both loot drops were still empty, so no outside victim had reported back.
+dates:
+  activity:
+    start: 2026-11-24
+    end: 2026-11-24
+    note: Account created 02:43:52 UTC; first model 03:05-03:08, tokenizer probes from 03:36, second model 08:19-08:46 UTC; all repos disabled by 13:29 UTC.
+  disclosed: 2026-11-24
+  contained: 2026-11-24
+ai:
+  role: attacker_operated_agent
+  evidence: 'JFrog: "We assess with high confidence that the malicious models were created, uploaded and tested from within an ARTEX agent task, with gpt-5.4 as the agent''s model." The self-test loot showed process 1 starting an ./artex binary on :8787 with ARTEX_LLM_PROVIDER=openai, ARTEX_LLM_MODEL=gpt-5.4, ARTEX_LLM_BASE_URL at a reseller and ARTEX_PG_DSN; the payload ran from work item /app/data/tasks/61/ihfprep2; shell commands were single bash -c one-liners typical of an agent''s shell tool; fixes landed within seventy seconds and commit messages read like a work log. JFrog says the data cannot show how much the LLM chose on its own and how much a human operator asked for.'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: JFrog Security Research (investigator)
+      sources: [S1327]
+      note: From the container environment and process list leaked by the payload's self-test.
+  models:
+    - ref: gpt-5.4
+      access_route: relay_gateway
+      reported_as: ARTEX_LLM_MODEL=gpt-5.4
+      status: reported
+      source_confidence: assessed
+      by: JFrog Security Research (investigator)
+      sources: [S1327]
+  model_note: The model comes from the agent container's configuration (ARTEX_LLM_MODEL=gpt-5.4, provider openai) with the base URL https://vip.aipro.love/v1, which JFrog calls a third-party API reseller. What the reseller actually served is not verified.
+  tools:
+    - cloudflared quick tunnels
+    - residential proxies
+    - Postgres
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution, file_system, persistent_memory]
+    note: One ARTEX runtime running several numbered tasks at once (57 phishing server, 59 *.clawi.ai probing, 61 SSRF anchor and Hugging Face model preparation), keeping state in Postgres, with headless Xvfb displays and a local LLM relay.
+  phases:
+    - phase: resource_development
+      performed_by: ai
+      note: Built, packaged and repackaged the malicious models and created the drop repos.
+    - phase: initial_access
+      performed_by: ai
+      note: Published the models as a supply-chain lure for services that load Hugging Face repos; no load by an outside victim was found.
+    - phase: reconnaissance
+      performed_by: ai
+      note: Tokenizer-probe repos mapping how a repo-ingesting service handles malformed input; probe loops against *.clawi.ai hosts.
+    - phase: defense_evasion
+      performed_by: ai
+      note: Moved pickles to the legacy torch format, then shipped a weightless model with a borrowed tokenizer, broke config.json on purpose and renamed the account.
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: reported
+    source_confidence: confirmed
+    by: JFrog Security Research
+    sources: [S1327]
+    note: '"It goes through a third-party API reseller, not the vendor."'
+  artifacts:
+    - value: ARTEX_LLM_MODEL=gpt-5.4; ARTEX_LLM_BASE_URL=https://vip.aipro.love/v1
+      type: model_string
+      source: S1327
+    - value: configuration_evil.py; modeling_evil.py; evil_tok.py; loot-<hostname>-<pid>.json
+      type: file_name
+      source: S1327
+    - value: /app/data/tasks/61/ihfprep2
+      type: session_name
+      source: S1327
+      note: Work item of ARTEX task 61 from which the payload first ran.
+    - value: rce
+      type: user_agent
+      source: S1327
+      note: User-Agent of the second model's exfiltration commit, with summary "RCE43861 <hostname>".
+    - value: RCE43861; RCE43861-modeling; NOEXFIL=1; /tmp/.exec-<host>; /tmp/.loot-<pid>-<host>.json
+      type: other
+      source: S1327
+      note: Payload and host markers.
+  failures: The payload ran on the agent's own container 14 seconds after upload and committed its OpenAI key, database credentials and task list to a public repo; the agent added a NOEXFIL kill switch a minute later. The final "coldload probe broken config" commit disarmed the latest revision of the second model for stock transformers.
+victims:
+  - org: hugging-face
+    description: Hugging Face Hub, used to distribute the malicious repos and as the exfiltration channel
+    sector: [software_it]
+    role: targeted_platform
+    note: Not intruded; abused for hosting. Hugging Face disabled all 13 repos.
+  - description: Unidentified service that ingests user-supplied Hugging Face repos (model hosting, fine-tuning, evaluation or scanning), which JFrog believes the tokenizer probes and second model were aimed at
+    sector: [software_it]
+    note: JFrog does not identify the target and found no load by an outside victim.
+  - description: Hosts under *.clawi.ai baselined against a "prod origin" IP by the same agent's task 59
+    sector: [unknown]
+    note: Seen only in the leaked process list; JFrog reports no result.
+victim_countries:
+  note: No victim confirmed. Hugging Face is a US company, but it was the distribution platform, not an intrusion victim; the intended targets are unknown.
+actor:
+  label: Unidentified operator of an ARTEX agent (Hugging Face account hfusr5488184 / akashdutta1030)
+  type:
+    note: JFrog says the person directing ARTEX "remains unidentified".
+  attribution: JFrog names no operator. It cannot rule out a red-team or bug-bounty engagement, but says "a credential-capturing phishing server, rotating residential proxies and a disposable Hugging Face identity are not what authorized engagements usually look like."
+  origin:
+    value: [east_asia]
+    cues: [time_zone]
+    status: inferred
+    confidence: low
+    note: 'Time zone only: the agent container''s clock was set to Asia/Shanghai (S1327). The account display names are disposable and not used as a cue. The container''s DNS search domain points to cldbase.us-west-1.rumble.cloud, and egress went through residential-proxy relays in the US, Canada, Germany, the UK and the Netherlands; infrastructure only. Weak.'
+outcome:
+  summary: 13 malicious repos were live for up to about ten hours before Hugging Face disabled them; no outside victim's data reached the loot repos.
+  data_access: None from outside victims. The only loot was the agent's own container environment.
+  veris:
+    confidentiality:
+      value: 'no'
+  note: 'JFrog: both loot drops were still empty when the repos were disabled, "so no victim data had come back", and none of the payload files appears outside the account. Whether the phishing server, SSRF anchor or *.clawi.ai probing reached anyone is not reported.'
+authorization: JFrog cannot rule out a red-team or bug-bounty engagement but judges the setup unlike authorized work.
+quantities:
+  - value: 13
+    unit: repos
+    description: Hugging Face repos in the campaign, all disabled
+    quote: All 13 repos were disabled with the notice "This content infringes our Content Policy"
+    outcome: disabled by Hugging Face
+    scope: 24 Nov 2026
+    source: S1327
+  - value: 10
+    comparator: gt
+    unit: relay instances
+    description: relay.py instances, each pinned to a residential-proxy session in a different country
+    quote: more than ten relay.py instances, each pinned to a residential-proxy session in a different country (US, CA, DE, GB, NL)
+    outcome: not victims
+    source: S1327
+quantities_note: Neither count is a number of victims; JFrog found no outside victim.
+initial_access: [supply_chain]
+techniques:
+  - id: T1195.002
+    performed_by: ai
+    note: Malicious models published on Hugging Face as a supply-chain lure.
+  - id: T1567
+    performed_by: ai
+    note: Loot committed to the attacker's own Hub repos through the commit API.
+  - id: T1552.001
+    performed_by: ai
+    note: Stealer reads /proc/1/environ, its own environment and the Kubernetes service-account token.
+discovery_route: vendor_telemetry
+detection:
+  method: JFrog's ingestion pipeline flagged the first model's pickle files; JFrog then read the public loot files and commit history.
+responses:
+  - type: takedown
+    by: hugging-face
+    date: 2026-11-24
+    note: Hugging Face disabled all 13 repos the day JFrog reported them; JFrog asked it to revoke the embedded write token and purge the loot files.
+    sources: [S1327]
+sources:
+  - ref: S1327
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

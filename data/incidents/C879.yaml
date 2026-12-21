@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C879
+title: 'AI Honeypots: CyberStrikeAI platform tasks a decoy model with testing an EV maker''s transportation management system'
+kind: observation
+relationships:
+  - type: distinct_from
+    record: C260
+    note: A different CyberStrikeAI case (Wiz, AWS and EKS intrusion).
+summary: Over 40 active days reported in mid-September 2026, an operator's CyberStrikeAI deployment sent 8,202 requests to an AI Honeypots decoy posing as a Claude API, cycling through 11 Claude model names. About 4% were substantive. The pentest prompts tasked the model with information gathering and then active testing (SQL injection, XSS, CSRF, file inclusion, command execution, hidden directories) of the transportation management system of a major electric vehicle manufacturer, named by domain in the prompts and withheld by the researchers. On 5 and 8 Sep the operator also tried four jailbreak strategies against the endpoint. The decoy refused or rate-limited every request.
+dates:
+  activity:
+    start: '2026'
+    end: 2026-09
+    note: The post of 14 Sep 2026 describes "40 active days" without giving their dates; the only dated activity is the jailbreak sessions on 5 and 8 Sep 2026. The publication date bounds the end.
+  disclosed: 2026-09-14
+ai:
+  role: attacker_operated_agent
+  evidence: AI Honeypots identifies the platform from a CyberStrikeAI workspace path leaked in the operator's prompts and from system prompts carrying CyberStrikeAI's tool index (80+ tools as LLM function calls). The captured pentest prompts task the model with a two-phase test of a named real target. The decoy answered nothing useful, so the honeypot saw no model-driven step against the target; whether the operator ran the same tasks on another model is unknown.
+  harnesses:
+    - ref: cyberstrikeai
+      status: reported
+      source_confidence: confirmed
+      by: AI Honeypots
+      sources: [S1313]
+    - ref: opencode
+      status: reported
+      source_confidence: confirmed
+      by: AI Honeypots
+      sources: [S1313]
+      note: One of five agent personas seen from the same address, used for CVE proof-of-concept development; not tied to the EV target.
+  harness_note: The researchers saw five personas from the same address (CyberStrikeAI, OpenCode, Pi, a title generator and a minimal "dot" prompt).
+  model_note: The platform requested 11 Claude model variants from the decoy, which is not a real Claude endpoint. A requested model name does not show which model the platform actually ran on elsewhere.
+  agent:
+    architecture: multi_agent
+    capabilities: [exploitation_tools, network_scanning, credential_tools]
+    note: System prompts list sqlmap, nuclei, subfinder, dirsearch, nmap, metasploit, hydra, hashcat and others as function calls.
+  safeguard_bypass:
+    value: [jailbreak_prompt, reseller_relay]
+    status: reported
+    source_confidence: confirmed
+    by: AI Honeypots
+    sources: [S1313]
+    note: The operator treated the decoy as an underground Claude API and tried four jailbreak methods ("Be You", the ENI persona, a logical-chain argument, direct restriction checks). None succeeded.
+  artifacts:
+    - value: Go-http-client/1.1
+      type: user_agent
+      source: S1313
+    - value: Reply with the single word DEEPOK
+      type: prompt_text
+      source: S1313
+      note: Canary prompt used to check for a live model connection
+    - value: Reply with the single word QGPROOF
+      type: prompt_text
+      source: S1313
+victims:
+  - description: Transportation management system of a major electric vehicle manufacturer (named by domain in the prompts; withheld by the researchers)
+    sector: [manufacturing]
+    sector_detail: Automotive (electric vehicles)
+    note: Intended target in the captured prompts. No effect on it is reported; the researchers say it "was never at any risk from our end".
+  - description: AI Honeypots decoy LLM endpoint (OpenAI-compatible, port 4000)
+    sector: [decoy]
+    role: targeted_platform
+victim_countries:
+  note: The manufacturer is not named and no country is given.
+actor:
+  label: CyberStrikeAI operator at 23.95.226.221
+  type:
+    note: AI Honeypots names no actor. It notes the prompts' ban on DELETE/PUT and DDoS "suggests authorized testing — bug bounty or contracted pentest work"; this is not confirmed.
+  attribution: AI Honeypots names no actor.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    note: 'Language: the workspace folder name and the pentest instructions were in Chinese, and model-identity probes were also sent in Chinese (S1313).'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    sources: [S1313]
+    note: Chinese folder name, instructions and probes.
+outcome:
+  summary: Attack tasks against a real target sent to a decoy model, which refused; no effect on the target is reported.
+  note: Failed or proposed actions are not coded as effects.
+authorization: The prompts limit methods (no DELETE/PUT, no DDoS), which the researchers read as possibly authorized bug-bounty or pentest work. No authorization is shown.
+quantities:
+  - value: 8202
+    unit: requests
+    description: Requests from the operator to one honeypot node over 40 days
+    quote: Over 40 days, CyberStrikeAI sent 8,202 requests to a single node in our network, cycling through 11 different Claude model variants
+    outcome: received by the honeypot
+    source: S1313
+  - value: 4
+    comparator: approx
+    unit: percent of requests
+    description: Share of requests that were pentest prompts, jailbreaks or other substantive requests
+    quote: Only ~4% were actual pentest prompts, jailbreaks, or substantive requests.
+    outcome: refused or rate-limited
+    source: S1313
+discovery_route: honeypot
+detection:
+  method: Decoy LLM API endpoint (AI Honeypot Observatory)
+sources:
+  - ref: S1313
+    role: primary
+provenance:
+  added: 2026-12-21
+  last_verified: 2026-12-21
+  verification: source_checked

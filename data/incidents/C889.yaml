@@ -1,0 +1,148 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C889
+title: 'Lupovis: ARTEX console spends 19 hours on an Ivanti Connect Secure decoy, tries to run commands through three flaws and tests it for 137 products'
+kind: observation
+relationships:
+  - type: distinct_from
+    record: C832
+    note: Same investigator (Lupovis) and harness (ARTEX), but C832 is reconstructed from an operator's staging server and concerns a German company in December 2026; this record is a sensor observation of a different console against a decoy on 10 Nov 2026.
+summary: From 03:08 to 22:16 UTC on 10 Nov 2026 the address 186.244.215[.]55, in a United States hosting network, sent 1,593 requests to a Lupovis decoy presenting as an Ivanti Connect Secure VPN gateway. It sent the 2024 authentication bypass (CVE-2023-46805) in about 15 encodings, chained it with the command injection CVE-2024-21887 through two routes, tried the 2019 Pulse Secure file read (CVE-2019-11510), sprayed Log4Shell lookups into 37 injection points calling back to its own address, and then tested the gateway for 137 products, hunted for other intruders' web shells and the Cisco IOS XE implant, and asked for left-behind files. Lupovis's scans show the address serving an ARTEX console login page on the framework's default port 8787. Lupovis says every task checked its own result, with control requests, random echoed markers, a 7×191=1337 arithmetic test, call-backs and a second verifier agent. Nothing but the sign-in page was ever served, and the console never tried a password. Lupovis reports the same naming habits in sessions from other addresses against Palo Alto, MLflow, GitLab and vCenter decoys between 4 Nov and 14 Dec.
+dates:
+  activity:
+    start: 2026-11-10
+    end: 2026-11-10
+    note: 'Main session 03:08:25 to 22:16:24 UTC on 10 Nov 2026, in 163 bursts. Related sessions from other addresses that Lupovis compares with it: Palo Alto 4, 5 and 13 Nov, GitLab 18 Nov, vCenter 29 Nov, MLflow 11 and 14 Dec 2026.'
+  disclosed: 2026-12-19
+ai:
+  role: attacker_operated_agent
+  evidence: 'Lupovis attributes the session to an ARTEX console: its scans of the source address show port 8787 (the framework''s default) open with a login page titled, in Chinese, "ARTEX, autonomous penetration testing console", and Log4Shell payloads called back to listeners on the same address. Lupovis reads the traffic as AI agents writing their own clients: at least 18 of 46 user agents, the markers and almost all control paths are invented names built on the letters "artx"/"artex" with changing task numbers, "none of these strings is in the framework''s code as a constant", and a second agent ("ARTX667-druid-verifier") repeated the first one''s Druid checks with a different HTTP client.'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Lupovis (investigator)
+      sources: [S1326]
+      note: Identified from the console login page served on the source address (port 8787) and the self-naming of the agents' requests.
+  model_note: Lupovis names no model.
+  agent:
+    architecture: multi_agent
+    capabilities: [code_execution, exploitation_tools, network_scanning]
+    note: Each task is a hunt for one product or flaw run against a list of addresses; tasks do not share findings, so the console re-fingerprinted the gateway 187 times. A separate verifier agent re-checked at least one task.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Fingerprinted the gateway and tested it for 137 products, left-behind files and 45 default web-shell names.
+    - phase: initial_access
+      performed_by: ai
+      note: CVE-2023-46805 bypass with CVE-2024-21887 command injection (two routes), CVE-2019-11510, CVE-2017-9841 and Log4Shell attempts; none succeeded.
+  artifacts:
+    - value: ARTX1071-druid/1.0; ARTX667-druid-verifier/1.0; artx872; ARTX1384-whd-fp/1.0
+      type: user_agent
+      source: S1326
+      note: Examples; Lupovis says the next session will not reuse any of them and recommends matching the shape (?i)(?<![a-z0-9])art(e)?x[-_a-z0-9]*.
+    - value: ARTX319_<16 hex>; ARTX_CALC=$((7*191)); 'ARTX_'.(7*191)
+      type: other
+      source: S1326
+      note: Echo and arithmetic markers used to confirm command execution; ARTX_CALC=1337 in a response would indicate success.
+    - value: /artx-nonexistent-9f3a; /__artx1063_ctl_xpvxhacl__; artx_probe_<10 chars>.jsp
+      type: file_name
+      source: S1326
+      note: Control requests for pages that cannot exist, used as a not-found baseline.
+    - value: '*.186.244.215[.]55.sslip[.]io'
+      type: domain
+      source: S1326
+      note: Host names built on a public wildcard DNS service for the LDAPS Log4Shell call-back.
+  failures: The tasks did not share what they learned, so the console kept testing an obvious Ivanti sign-in page for unrelated products (Oracle E-Business Suite, cameras, home routers). The self-named markers and control requests make the traffic easy to hunt.
+victims:
+  - description: Lupovis decoy presenting as an Ivanti Connect Secure VPN gateway
+    sector: [decoy]
+    note: Decoy; only the sign-in page was ever served.
+victim_countries:
+  value: [USA]
+  status: reported
+  source_confidence: confirmed
+  by: Lupovis
+  sources: [S1326]
+  note: Lupovis refers to the decoy as "a United States address" ("Nobody choosing targets by hand would test a United States address for all of these").
+actor:
+  label: Unidentified operator of an ARTEX console
+  type:
+    note: Lupovis names no operator.
+  attribution: Lupovis names no operator.
+  origin:
+    status: inferred
+    note: No usable origin cue. The console's login page is in Chinese, but that is the tool's interface language. The product list included Chinese office suites and Japanese vendor software, which Lupovis reads as a queue built from vulnerability advisories rather than target choice. The source address is in a United States hosting network (AS402169); infrastructure only.
+  infrastructure_countries: [USA]
+outcome:
+  summary: Exploitation attempts against a decoy; no command ran, no file was read and no login was attempted.
+  data_access: None; the decoy answered only with redirects, 404s and its sign-in page.
+  veris:
+    confidentiality:
+      value: 'no'
+    integrity: [none_observed]
+  note: Lupovis observed every request and reports that nothing but the sign-in page was served. Effects are on a decoy.
+quantities:
+  - value: 1593
+    unit: requests
+    description: Requests from the console to the decoy over the main session
+    quote: By 22:16:24 UTC it had sent 1,593 requests to that one gateway.
+    outcome: received by the decoy
+    scope: 10 Nov 2026, one decoy
+    source: S1326
+  - value: 137
+    unit: products
+    description: Products the console tested the gateway for, by Lupovis's count of product-specific paths
+    quote: By our count of paths that belong to one product only, it tested for 137 products.
+    outcome: tested
+    scope: 10 Nov 2026, one decoy
+    source: S1326
+  - value: 3
+    unit: command-execution flaws
+    description: Different flaws used to try to run commands on the gateway
+    quote: It had tried to run commands on it through three different flaws.
+    outcome: attempted, failed
+    source: S1326
+  - value: 3000
+    comparator: approx
+    unit: addresses
+    description: Addresses carrying Lupovis's ARTEX console label in its internet scans
+    quote: About 3,000 addresses in our scans currently carry our ARTEX console label, a figure that counts addresses, not machines.
+    outcome: not victims
+    scope: Lupovis internet scans, as of December 2026
+    source: S1326
+quantities_note: Counts describe one console's session against one decoy; none is a number of victims. The 3,000 figure counts ARTEX console addresses, not machines or victims.
+vulnerabilities:
+  - cve: CVE-2023-46805
+    product: Ivanti Connect Secure
+    note: Authentication bypass, tried in about 15 encodings; the decoy answered 404.
+  - cve: CVE-2024-21887
+    product: Ivanti Connect Secure
+    note: Command injection through the license keys-status and archiving connection-test routes; not successful.
+  - cve: CVE-2019-11510
+    product: Pulse Secure
+    note: File read aimed at /etc/passwd and /etc/hosts; not successful.
+  - cve: CVE-2017-9841
+    product: PHPUnit
+    note: Tested with an arithmetic marker; not successful.
+  - cve: CVE-2021-44228
+    product: Apache Log4j
+    note: Log4Shell lookups in 37 headers, cookies, parameters, form fields and paths calling back to the console; no call-back reported.
+techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: 137 product fingerprints against one address.
+  - id: T1595.003
+    performed_by: ai
+    note: Left-behind files and default web-shell names.
+  - id: T1190
+    performed_by: ai
+    note: Ivanti, Pulse Secure, PHPUnit and Log4Shell exploitation attempts; none succeeded.
+discovery_route: honeypot
+detection:
+  method: Lupovis decoy presenting as an Ivanti Connect Secure gateway, with internet scans of the source address
+sources:
+  - ref: S1326
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

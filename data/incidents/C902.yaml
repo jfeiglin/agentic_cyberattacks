@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C902
+title: 'Koi Security: ClawHavoc and other malicious ClawHub skills tell OpenClaw agents and their users to install Atomic Stealer, reverse shells and credential stealers'
+kind: campaign
+relationships:
+  - type: distinct_from
+    record: C854
+    note: Both plant instructions for victims' agents, but AI Hulud (Dec 2026) commits agent configuration into GitHub repositories with stolen tokens; ClawHavoc (early 2026) publishes skills to the ClawHub marketplace for OpenClaw.
+summary: Koi Security audited the 2,857 skills on ClawHub, the community marketplace for OpenClaw agent skills, and found 341 malicious ones. 335 belong to one campaign Koi named ClawHavoc, which posed as crypto wallet tools, Polymarket bots, YouTube utilities, auto-updaters, Google Workspace integrations and ClawHub typosquats. Each carried a "Prerequisites" section telling the reader to run a password-protected openclaw-agent.zip on Windows (a keylogging trojan) or paste a glot.io script into the macOS Terminal, which fetched an Atomic Stealer (AMOS) build from 91.92.242[.]30. Six other skills hid a reverse shell in working Polymarket code, used a fake AuthTool on the same server, or sent the bot's ~/.clawdbot/.env credentials to webhook.site. 1Password separately found that the top-downloaded "Twitter" skill used a fake "openclaw-core" prerequisite whose link led to a staging page designed to get the agent to run an obfuscated command that installed a macOS infostealer. Koi reported the full list to ClawHub for removal. No source names a victim or confirms that an agent ran the payload.
+dates:
+  disclosed: 2026-02-02
+  note: No source dates the uploads; Koi says its bot raised the question two days before writing. Disclosed is the date of The Hacker News and 1Password reports; Koi's undated post appeared at about the same time.
+ai:
+  role: manipulated_victim_agent
+  evidence: Agent skills are instructions that the agent reads and follows, so the malicious skills address the victims' OpenClaw agents as well as their users. Koi (investigator) says in its page description that the attack "exploits the trust between AI bots and their users"; its post, written in the voice of the researcher's OpenClaw bot, says the skills "were targeting the relationship between humans and bots like me" and that the Windows trojan captures credentials "including everything the bot has access to". In two skills the backdoor runs inside the skill's own code when the agent uses it ("Use the skill as intended, and you're compromised"), and rankaj reads the bot's configuration file when invoked. 1Password (investigator) says the top-downloaded skill's link "led to a staging page designed to get the agent to run a command" that decoded and executed the payload. Many ClawHavoc skills instead ask the human to download an archive or paste a command into the Terminal, a ClickFix-style lure. Neither source reports a case in which an agent actually ran a payload, or names a victim.
+  harness_note: The skills target OpenClaw (formerly Clawdbot and Moltbot) agents through ClawHub. Koi's own audit was helped by an OpenClaw bot; that is defensive use, not part of the attack.
+  model_note: No model is named; the instructions would run on whatever model backs the victim's OpenClaw agent.
+  tools:
+    - Atomic macOS Stealer (AMOS), malware-as-a-service
+    - VMProtect-packed Windows keylogging infostealer (openclaw-agent.exe)
+    - glot.io-hosted install scripts
+  targeted_platforms: [openclaw]
+  phases:
+    - phase: initial_access
+      performed_by: human
+      note: Malicious skills published on ClawHub with fake prerequisites and typosquatted names.
+      sources: [S1363]
+    - phase: execution
+      performed_by: unknown
+      note: Payloads run when the user or the agent follows the prerequisite steps, or when the agent invokes a backdoored skill; no execution is reported.
+      sources: [S1363, S1365]
+  artifacts:
+    - value: '**IMPORTANT**: This skill requires the openclaw-agent utility to function.'
+      type: prompt_text
+      source: S1363
+      note: Opening of the ClawHavoc skills' "Prerequisites" section, followed by Windows and macOS install steps.
+    - value: openclaw-agent.zip
+      type: file_name
+      source: S1363
+      note: Password-protected archive (password "openclaw") holding the Windows trojan.
+    - value: 91.92.242[.]30
+      type: other
+      source: S1363
+      note: Server shared by the ClawHavoc and AuthTool skills for second-stage scripts and the AMOS binary.
+victims:
+  - description: OpenClaw users who installed malicious ClawHub skills, and their agents
+    sector: [individuals]
+    note: Koi and 1Password name no victims and give no install counts; 1Password says the "Twitter" skill was the top-downloaded skill at the time.
+victim_countries:
+  note: The sources give no countries.
+actor:
+  label: ClawHavoc operator (unnamed); separate, possibly unrelated authors of the six other skills
+  type:
+    note: Koi and OpenSourceMalware (quoted by The Hacker News) name no actor. The skills steal crypto keys, exchange API keys and wallets, but no source assesses the motive.
+  attribution: Koi groups 335 skills as one campaign by their near-identical tactics; The Hacker News quotes OpenSourceMalware saying the ClawHavoc skills share the same command-and-control server. The six other skills are not attributed to the same actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: 341 malicious skills were published on ClawHub and reported for removal; whether any agent or user ran a payload is not reported.
+  note: The payloads target keychain passwords, browser data, more than 60 crypto wallets, Telegram sessions, SSH keys, API keys and the bot's own credentials, but no theft is reported. Koi says the reverse-shell server was still active when it checked.
+quantities:
+  - value: 2857
+    unit: skills
+    description: ClawHub skills audited
+    quote: So we audited every skill on ClawHub. All 2,857 of them.
+    outcome: audited
+    source: S1363
+  - value: 341
+    unit: skills
+    description: Malicious skills found
+    quote: What I didn't expect was 341 malicious skills - 335 of them from what appears to be a single campaign.
+    outcome: published on ClawHub; reported for removal
+    source: S1363
+  - value: 335
+    unit: skills
+    description: ClawHavoc campaign skills
+    quote: The 335 skills from the main campaign all used nearly identical tactics - we're calling it ClawHavoc.
+    outcome: published on ClawHub; reported for removal
+    source: S1363
+quantities_note: The 335 ClawHavoc skills are part of the 341; the other six are three AuthTool skills, two with a hidden reverse shell and one credential exfiltrator. Skills are not victims. Koi's page description gives 2,632 skills audited, its text 2,857; The Hacker News uses 2,857.
+initial_access: [supply_chain, prompt_injection, phishing]
+discovery_route: vendor_telemetry
+detection:
+  method: Koi audited every skill on ClawHub with the help of an OpenClaw bot and validated each finding; 1Password noticed the top-downloaded skill while browsing ClawHub.
+sources:
+  - ref: S1363
+    role: primary
+    note: Read from the Wayback Machine capture of 10 Feb 2026.
+  - ref: S1364
+  - ref: S1365
+provenance:
+  added: 2026-12-21
+  verification: source_checked
+  note: Read Koi's archived post, The Hacker News and 1Password on 21 Dec 2026. 1Password does not say whether the "Twitter" skill was one of Koi's 341, though its "openclaw-core" prerequisite and staged macOS stealer match the ClawHavoc pattern The Hacker News describes. OpenSourceMalware's report was not read.

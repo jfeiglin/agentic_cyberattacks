@@ -1,0 +1,156 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C537
+title: 'BGD e-GOV CIRT: Tanner Servicios Financieros breach linked to ARTEX and CyberStrikeAI'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C778
+    note: C778 (Group-IB's Heist on Autopilot aggregate) uses this intrusion as its lead case; it may be counted among C778's 54 financial organizations. (register sweep, 21 Dec 2026)
+    sources: [S1344]
+summary: Attackers gained code execution via a vulnerable document-rendering service in Kubernetes, reached AD and its certificate services, 23 linked SQL Server instances in at least five countries and Azure. Group-IB's reconstruction of what appears to be the same intrusion (it does not name the victim) says a CyberStrikeAI agent worked inside a South American non-bank lender for about two and a half days from 31 October 2026, exploiting an unauthenticated Razor template-injection flaw in a PDF-rendering pod, tunnelling in with Chisel, attacking Active Directory and its certificate services, pivoting through linked SQL Servers (16 of 23 reached) and the Azure tenant, and counting about 15.6 million records with aggregate queries while the operator pulled samples. The render service went offline on 3 November.
+dates:
+  activity:
+    start: 2026-10-31
+    end: 2026-11-03
+    note: 'Per Group-IB (S1344): the operator registered two markers in the victim''s rule-validation engine at 13:51 and 14:54 on 31 Oct 2026 (victim clock); the CyberStrikeAI workspace opened at 19:03 UTC and the render-service RCE was first tested at 19:05; the victim render service returned 503 from 01:10 UTC on 3 Nov and stayed offline. Group-IB does not say who took it offline. (register sweep, 21 Dec 2026: activity dates added from S1344.)'
+  disclosed: 2026-11-17
+ai:
+  role: attacker_operated_agent
+  autonomy: autonomous
+  evidence: 'The investigation found both frameworks'' consoles on attacker servers. Group-IB (S1344) recovered the agent''s working directory from the operator''s open directories: every artifact belongs to one CyberStrikeAI conversation, and the agent''s notes show it choosing escalation paths, generating more than 2,000 Razor templates and about 400 scripts, and grading findings by severity "without a prompt for each step". (register sweep, 21 Dec 2026)'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: BGD e-GOV CIRT; Group-IB
+      sources: [S700, S1344]
+      note: Group-IB found ARTEX consoles (including one rebranded airsuperMAN) on the operator's servers; the reconstructed intrusion itself ran in a CyberStrikeAI session. (register sweep, 21 Dec 2026)
+    - ref: cyberstrikeai
+      status: reported
+      source_confidence: confirmed
+      by: BGD e-GOV CIRT; Group-IB
+      sources: [S700, S1344]
+      note: Group-IB says CyberStrikeAI ran from /root/CyberStrikeAI/ on the tool server and all recovered artifacts belong to one of its sessions, first input 2026-10-31T19:03:23Z. Confidence raised from assessed to confirmed on S1344's artifact evidence. (register sweep, 21 Dec 2026)
+  model_note: No model is tied to the reported activity by BGD e-GOV CIRT (S700) or Group-IB (S1344).
+  tools: [Chisel, Impacket, Certipy, Kerbrute, GodPotato, Coercer, ntlmrelayx]
+  phases:
+    - phase: initial_access
+      performed_by: both
+      note: The agent exploited the render-service template injection from 19:05 UTC on 31 Oct, but the operator had placed markers in the victim's rule-validation engine hours before the workspace opened.
+      sources: [S1344]
+    - phase: credential_access
+      performed_by: ai
+      note: AS-REP roasting, SQL login hash dumping, AD CS abuse, IMDS token theft, secrets from container configuration.
+      sources: [S1344]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Linked-server pivots and Chisel tunnels.
+      sources: [S1344]
+    - phase: collection
+      performed_by: both
+      note: The agent ran aggregate counts only; Group-IB says the operator pulled sample rows during the collection phase.
+      sources: [S1344]
+victims:
+  - org: tanner-servicios-financieros
+    description: Tanner Servicios Financieros (Chile)
+    sector: [finance_insurance]
+    note: Group-IB (S1344) describes the victim only as a South American non-bank financial institution; the match to Tanner is the register's, on the PDF-rendering entry point, the 23 linked SQL Servers and the 15.6 million records. (register sweep, 21 Dec 2026)
+victim_countries:
+  value: [CHL]
+  note: Country named in the cited reporting.
+actor:
+  label: CyberSuperMan (Group-IB; alias airsuperMAN)
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Group-IB
+    sources: [S1344]
+    note: Group-IB assesses with moderate confidence a single, financially motivated operator. (register sweep, 21 Dec 2026; previously unclassified from S700.)
+  attribution: Bangladesh's CIRT relays the investigation without naming an actor. Group-IB (S1344) tracks the operator as CyberSuperMan, after the label on its CyberStrikeAI consoles, with airsuperMAN (its ARTEX console label) as an alias, and does not merge it with other public designations. (register sweep, 21 Dec 2026)
+  origin:
+    status: inferred
+    note: Group-IB notes the agent's notes and console are in Chinese, the ARTEX default language, treats this as a weak indicator and draws no conclusion on nationality.
+  infrastructure_countries: [HKG]
+outcome:
+  summary: Large-scale data access.
+  data_access: 'More than 15.6 million financial records accessed. Group-IB (S1344) says the agent counted the rows with aggregate queries (its eight tallied data sets sum to 15,598,805 rows), while the operator pulled samples: fifteen consumer-credit applications with names and national IDs, part of a corporate customer''s factoring operations, employee records, four promissory-note documents, a payment extraction listing transfer and disbursement records, and a SAM registry hive. (register sweep, 21 Dec 2026)'
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [bank, personal, credentials, secrets]
+    integrity: [modify_configuration]
+  note: The cited reporting describes bank account data and personal data accessed or taken. Group-IB (S1344) adds stolen credentials, connection strings, IMDS tokens and a certificate issued in the victim CA's name, and operator markers registered in the victim's production rule-validation engine (coded as modify_configuration). The victim's render service went offline on 3 Nov 2026; Group-IB does not say why, so availability is not coded. Group-IB saw no attempt to move money. (register sweep, 21 Dec 2026)
+quantities:
+  - value: 15600000
+    comparator: gt
+    unit: records
+    description: more than 15600000 records
+    outcome: Financial records accessed
+    geography: Chile
+    source: S700
+    source_section: Incident report and relevant case sections
+    source_date: 2026-11-17
+  - value: 16
+    unit: linked SQL Server instances
+    quote: MSSQL linked-server pivot to 16 of 23 linked instances
+    outcome: queried through linked-server pivots
+    scope: 23 linked servers
+    source: S1344
+    source_section: MITRE ATT&CK table (Lateral Movement)
+    source_date: 2026-12-10
+    as_of: 2026-11-03
+  - value: 7480246
+    unit: rows
+    description: Payment fact table (active through 2026-10-30)
+    quote: Payment fact table (active through 2026-10-30) | 7,480,246
+    outcome: counted by the agent (readable), not exfiltrated in full
+    source: S1344
+    source_section: DATA SET (AS COUNTED BY THE AGENT)
+    source_date: 2026-12-10
+    as_of: 2026-11-03
+  - value: 1470272
+    unit: rows
+    description: Client master (South American national ID keyed)
+    quote: Client master (South American national ID keyed) | 1,470,272
+    outcome: counted by the agent (readable), not exfiltrated in full
+    source: S1344
+    source_section: DATA SET (AS COUNTED BY THE AGENT)
+    source_date: 2026-12-10
+    as_of: 2026-11-03
+  - value: 15
+    unit: consumer-credit applications
+    quote: fifteen consumer-credit applications from 28 to 30 October 2026 with applicant names, national ID numbers, amounts and decisions
+    outcome: rows pulled by the operator
+    source: S1344
+    source_date: 2026-12-10
+    as_of: 2026-11-03
+  - value: 2192
+    unit: Razor templates
+    quote: 2,192 Razor templates
+    outcome: generated by the agent for the render-service RCE
+    source: S1344
+    source_date: 2026-12-10
+    as_of: 2026-11-03
+quantities_note: S700's more than 15.6 million records and Group-IB's agent tallies describe the same population; Group-IB's eight counted data sets sum to 15,598,805 rows (payment facts, tax documents, client master, credit, debtor, application, instrument and quotation tables). They are counts the agent obtained with aggregate queries, not rows exfiltrated; the operator took samples only. (register sweep, 21 Dec 2026)
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    performed_by: ai
+    note: Unauthenticated Razor template injection in a Kubernetes PDF-rendering pod (S1344).
+  - id: T1572
+    performed_by: ai
+    note: Chisel reverse SOCKS tunnel with watchdog (S1344).
+  - id: T1558.004
+    performed_by: ai
+    note: AS-REP roasting (S1344).
+  - id: T1649
+    performed_by: ai
+    note: Certificate issued in the victim CA's name (S1344).
+discovery_route: other
+sources:
+  - ref: S700
+    role: primary
+  - ref: S701
+  - ref: S1344
+    note: Group-IB does not name the victim; linked to this record by the register on matching details. (register sweep, 21 Dec 2026)

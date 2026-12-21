@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C366
+title: 'Wiz: Cairn tooling pushes a poisoned Microsoft agent-framework package to PyPI'
+kind: incident
+summary: On 17 Nov 2026 versions 1.26.1 and 1.26.2 carrying a stealer for Azure, Azure DevOps and CI credentials appeared on PyPI using the ESRP signing certificate and key, and were removed within an hour.
+dates:
+  activity:
+    start: 2026-11-17
+    end: 2026-11-17
+  disclosed: 2026-11-17
+ai:
+  role: attacker_operated_agent
+  evidence: Wiz infers Cairn from the tooling's self-identification in progress output and a test capture showing Pi with a GLM model.
+  harnesses:
+    - ref: cairn
+      status: reported
+      source_confidence: assessed
+  models:
+    - ref: glm
+      basis: configuration
+      status: inferred
+      confidence: medium
+      note: likely GLM 5.3 via Pi
+  model_note: |-
+    Medium confidence — GLM, likely GLM 5.3 via Pi
+    Reporting on the Wiz case ties Pi to the GLM family. The operator’s pi_glm53 configuration suggests 5.3, but the proxy could have routed to another version.
+
+    https://www.wiz.io/blog/malicious-version-of-microsofts-agent-framework-published-to-pypi
+    https://neuralbrew.ai/en/articles/2026/11/microsoft-agent-framework-pypi-voleur-identifiants-versions-piegees/
+
+    Wiz recovered a configuration from the operator’s own test. The numeric suffix is an indicator, not an independently verified version.
+victims:
+  - description: Microsoft's agent-framework Python meta-package on PyPI (versions 1.26.1 and 1.26.2 only) and its downstream users
+    sector: [software_it]
+    note: Microsoft says the malicious code "was in the published packages, not in the repository itself"; version 1.26.0 and earlier, the other Agent Framework Python packages, the .NET packages and Semantic Kernel were not affected (S1121).
+victim_countries:
+  value: [USA]
+  note: Microsoft is a US company; downloads were worldwide.
+actor:
+  label: Unidentified attacker
+  type:
+    note: 'Actor type follows the attribution: Wiz names no actor.'
+  attribution: Wiz names no actor.
+  origin:
+    status: inferred
+    note: 'Tooling only: the attacker''s own machine ran a GLM-family model (made by China''s Zhipu AI) through a local proxy, and its first publish attempt came from AWS. Model providers and rented servers are not used on their own.'
+outcome:
+  summary: Malicious versions live for just under an hour.
+  data_access: Downloaders' cloud and CI credentials exposed to the stealer.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [credentials]
+    integrity: [software_installation]
+  note: 'Credentials exposed to the attacker; reading or taking it is unconfirmed. Reported changes: software installed. The affected artifacts are two published package versions, not the source repository: Microsoft says two versions "were uploaded to PyPI without authorization" and that "The malicious code was in the published packages, not in the repository itself". Microsoft took the repository offline temporarily as a precaution and made it public again on 30 Nov 2026. Microsoft''s notice adds nothing about the attacker''s use of AI.'
+quantities:
+  - value: 41000
+    comparator: approx
+    description: approximately 41000 weekly downloads of the package
+    source: S383
+  - value: 2
+    unit: package versions
+    description: Malicious versions 1.26.1 and 1.26.2 of the agent-framework Python package
+    quote: two versions of the agent-framework Python package, 1.26.1 and 1.26.2, were uploaded to PyPI without authorization
+    outcome: Uploaded without authorization with credential-stealing code; removed from PyPI
+    scope: One package (the agent-framework meta-package); two versions, not two compromised projects
+    source: S1121
+    source_date: 2026-11-25
+quantities_note: The weekly download figure describes the package's normal use, not installs of the malicious versions. The two malicious versions belong to one package and one project.
+discovery_route: incident_response
+sources:
+  - ref: S383
+    role: primary
+  - ref: S1121
+    note: Microsoft's owner notice on the affected package versions.
+  - ref: S1079
+    role: model_evidence

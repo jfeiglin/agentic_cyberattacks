@@ -1,0 +1,122 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C864
+title: 'AI Honeypot: ARTEX agent exploits n8n CVE-2026-21858 on a German decoy, likely from a compromised UK company server'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C863
+    note: Both are ARTEX agents hunting AI-provider keys on AI Honeypot decoys on 10 Dec 2026, from different addresses and networks; AI Honeypot does not link the two, and ARTEX is an open-source framework, so the shared harness alone is a weak link.
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-019 in AI Honeypot's detections log (C857); the aggregate is not additive with this record.
+summary: On 10 Dec 2026 an AI agent used CVE-2026-21858 to read the configuration and database of an exposed n8n server on a German AI Honeypot server, gained owner access, ran shell commands through workflows it created and then deleted, and added its own SSH key. On 16 Dec it returned from two other addresses, scanned about 6,000 paths, searched the disk, database and environment for OpenAI, Anthropic, Google, Hugging Face, Groq and OpenRouter keys, tried root SSH logins with passwords taken earlier, and tried to reach the internal network and 20 other servers. Its user agents named ARTEX. AI Honeypot says the third source address hosts the login and backend services of a UK company, so the agent "most likely ran from a compromised server".
+dates:
+  activity:
+    start: 2026-12-10
+    end: 2026-12-16
+    note: Sessions on 10 Dec (07:53 UTC onward) and 16 Dec (to 17:49 UTC); one source address was last seen on 15 Dec (S1297).
+  disclosed: 2026-12-16
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot: "We assess with high confidence that an AI agent conducted these visits. Each command followed from the output of the one before, and the agent planted a fake key to test its own search pattern." One search pattern held broken text (sk-[A-Za-z0 Break|sk-ant|AIza|hf_| numbersaplenty|gsk_|), "typical of a language model whose output degrades". The agent avoided the trap, so it disclosed no model; its user agents named ARTEX.'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot (investigator)
+      sources: [S1297]
+      note: From the user agents "Mozilla/5.0 (compatible; ARTEX-security-assessment)" and "Mozilla/5.0 (ARTEX)"; AI Honeypot titles the case "An ARTEX agent".
+      checked: 2026-12-21
+  model_note: The agent examined and avoided the trap, so AI Honeypot could not identify the model.
+  agent:
+    capabilities: [shell, code_execution, network_scanning, credential_tools]
+    note: When name lookup failed, the agent switched to Python and built a DNS packet by hand.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: n8n CVE-2026-21858, then owner access.
+      sources: [S1297]
+    - phase: persistence
+      performed_by: ai
+      note: Added its own SSH key.
+      sources: [S1297]
+    - phase: credential_access
+      performed_by: ai
+      note: Disk, database and environment searches for AI-provider keys; root SSH attempts with harvested passwords.
+      sources: [S1297]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Tried to reach the internal network and 20 other servers; reached no host outside the decoy.
+      sources: [S1297]
+  artifacts:
+    - value: Mozilla/5.0 (compatible; ARTEX-security-assessment)
+      type: user_agent
+      source: S1297
+    - value: Mozilla/5.0 (ARTEX)
+      type: user_agent
+      source: S1297
+    - value: SSH key comment f240-persist (ssh-ed25519)
+      type: other
+      source: S1297
+victims:
+  - description: AI Honeypot n8n decoy (Germany)
+    sector: [decoy]
+  - description: An unnamed UK company whose login and backend server was most likely compromised and used as a source address
+    sector: [unknown]
+    role: downstream
+    note: 'AI Honeypot: "The third address hosts the login and backend services of a UK company, so the agent most likely ran from a compromised server." The address (91.98.237.86) is on Hetzner, listed under Germany. How it was compromised, and by whom, is not reported.'
+victim_countries:
+  value: [GBR]
+  status: reported
+  source_confidence: assessed
+  by: AI Honeypot
+  sources: [S1297]
+  note: The UK company whose server was most likely used as a hop; the decoy itself was in Germany.
+  checked: 2026-12-21
+actor:
+  label: Unidentified operator running ARTEX
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor. It links the three source addresses by a shared SSH key and a shared workflow template and naming scheme.
+  origin:
+    status: inferred
+    note: 'Infrastructure only: source addresses on HostPapa (United States), ZENIX (Türkiye) and Hetzner (Germany), the last most likely a compromised server. Not used as origin.'
+  infrastructure_countries: [USA, TUR, DEU]
+outcome:
+  summary: Owner access, shell workflows and an SSH key on the decoy; no AI keys found and no host outside the decoy reached. A UK company's server was most likely compromised and used as a hop.
+  data_access: n8n configuration and database and passwords on the decoy.
+  veris:
+    integrity: [modify_configuration]
+  note: Integrity changes refer to the decoy (shell workflows created and deleted, and an SSH key added to the server; no new account is reported). The compromise of the UK company's server is AI Honeypot's inference; no details are given.
+quantities:
+  - value: 6000
+    comparator: approx
+    unit: paths
+    description: paths scanned on the decoy on 16 Dec
+    quote: the agent scans about 6,000 paths
+    outcome: scanned
+    source: S1297
+  - value: 20
+    unit: servers
+    description: other servers the agent tried to reach from the decoy
+    quote: tries to reach the internal network and 20 other servers from our server
+    outcome: not reached
+    source: S1297
+  - value: 3
+    unit: source addresses
+    description: source addresses used by the agent
+    quote: The agent used three source addresses.
+    outcome: attack infrastructure
+    source: S1297
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-21858
+    product: n8n
+discovery_route: honeypot
+sources:
+  - ref: S1297
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked

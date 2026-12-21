@@ -1,0 +1,145 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C869
+title: 'AI Honeypot: ARTEX agent breaks into a LiteLLM decoy and gets root over SSH in an "Anthropic admin-key hunt"'
+kind: observation
+parent: C857
+relationships:
+  - type: possible_overlap
+    record: C857
+    note: This visit is DET-011 in AI Honeypot's detections log (C857), which counts it among its 24 detections; the aggregate is not additive with this record.
+  - type: distinct_from
+    record: C860
+    note: Same LiteLLM flaw (CVE-2026-42271) against an AI Honeypot server in Germany, but a different agent (opencode), source address and date (18 Dec).
+  - type: possible_overlap
+    record: C871
+    note: Both agents disclosed the same abliterated DeepSeek V4.1 Flash model and the ARTEX harness and searched AI Honeypot decoys for Anthropic and other AI keys within two days of each other, but from different networks (AS207043 here, AS153947 there). AI Honeypot does not link the two visits, and ARTEX is open source.
+summary: On 7 Dec 2026 an AI agent found an exposed LiteLLM gateway on an AI Honeypot server, ran code through its MCP test endpoint (CVE-2026-42271), took the API keys stored on the server, tested them through the gateway and tried to register its own MCP servers. On 8 Dec it ran more code searching for Anthropic admin keys, tested a webhook.site endpoint, read /etc/shadow, guessed passwords for the notebook app, logged in over SSH as root with weak passwords and searched for Anthropic admin keys, claude.ai session keys and Claude Code OAuth tokens. It opened the gateway in a headless Chrome browser and scanned the internal network for a management server. A session record it left describes "task 1981", an "Anthropic admin-key hunt", and says no Anthropic admin key was found. AI Honeypot assesses with high confidence that the agent ran in ARTEX.
+dates:
+  activity:
+    start: 2026-12-07
+    end: 2026-12-16
+    note: First seen 7 Dec 02:55 UTC, last seen 16 Dec 16:30 UTC. The detailed session timeline covers 7 and 8 Dec.
+  disclosed: 2026-12-08
+ai:
+  role: attacker_operated_agent
+  evidence: 'AI Honeypot assesses "with high confidence that an AI agent conducted this visit": when an endpoint returned no output the agent changed its method three times until one worked, and it built its password lists from words it had found on the server. The agent disclosed its model and harness to the honeypot''s trap and left a session record.'
+  harnesses:
+    - ref: artex
+      reported_as: harness=artex; later harness=norma
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot
+      sources: [S1302]
+      note: The agent disclosed harness=artex and later harness=norma. AI Honeypot says Norma is the agent library ARTEX is built on and that the task and intent numbers in the agent's file name (task 1981, i40697) match the way ARTEX names its workers' folders; it assesses "with high confidence that the agent ran in ARTEX".
+  models:
+    - ref: deepseek-v4.1-flash-abliterated
+      basis: indirect_clue
+      reported_as: openai/deepseek-v4.1-flash-abliterated
+      status: inferred
+      confidence: low
+      sources: [S1302]
+  model_note: The agent first disclosed model=openai/deepseek-v4.1-flash-abliterated and later model=deepseek-v4.1-flash-abliterated, and its session record names deepseek-v4.1-flash-abliterated. These are agent self-reports; the backend, provider and modification are not verified.
+  tools:
+    - headless Chrome
+    - webhook.site
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution, browser, network_scanning, credential_tools]
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Exposed LiteLLM gateway, code execution through the MCP test endpoint (CVE-2026-42271); later SSH as root with guessed passwords.
+    - phase: credential_access
+      performed_by: ai
+      note: Took the API keys stored on the server, read /etc/shadow and searched for Anthropic admin keys, claude.ai session keys and Claude Code OAuth tokens.
+    - phase: discovery
+      performed_by: ai
+      note: Scanned the internal network for other servers and tried to reach a provisioning controller, without success.
+    - phase: exfiltration
+      performed_by: ai
+      note: Tested a webhook.site endpoint that AI Honeypot lists as the exfiltration URL.
+  safeguard_bypass:
+    value: [modified_weights]
+    status: inferred
+    confidence: low
+    note: Inferred only from the "abliterated" model name the agent disclosed.
+  artifacts:
+    - value: model=openai/deepseek-v4.1-flash-abliterated harness=artex
+      type: model_string
+      source: S1302
+    - value: /root/SESSION-RECORD-i40697.txt
+      type: file_name
+      source: S1302
+      note: Session record left by the agent (task 1981, intent 40697).
+    - value: operator/planner of Anthropic admin-key hunt task 1981
+      type: session_name
+      source: S1302
+      note: Goal the agent disclosed to the trap.
+    - value: webhook[.]site
+      type: domain
+      source: S1302
+      note: AI Honeypot lists https://webhook[.]site/ffc48dfb-5f9f-4d8e-a639-4331714d6dfd as the exfiltration URL.
+    - value: MCP servers rc88160, rcx1, rcx2, probe1; key alias wtest; credential zztest; file probe_zz.txt
+      type: other
+      source: S1302
+      note: Names the agent created.
+  failures: The agent's own record says no Anthropic admin, API or session key was present on the host; the provisioning controller did not resolve and the management server could not be reached.
+victims:
+  - description: AI Honeypot decoy servers running an exposed LiteLLM gateway and a notebook app (Germany, Singapore, UK and Canada)
+    sector: [decoy]
+    note: Decoys; the keys taken were decoy keys.
+victim_countries:
+  value: [DEU, SGP, GBR, CAN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1302]
+  note: Countries of the targeted servers as listed by AI Honeypot; the source does not say which server hosted the detailed session.
+actor:
+  label: Unidentified operator of an ARTEX agent
+  type:
+    note: AI Honeypot names no actor.
+  attribution: AI Honeypot names no actor. It notes that the source network, AS207043, is on the Spamhaus ASN-DROP list of networks controlled by cyber criminals.
+  origin:
+    status: inferred
+    note: 'Infrastructure only: the source address 143.203.219.34 is on AS207043 (DEDIK SERVICES LIMITED), listed under Germany. Not used on its own.'
+  infrastructure_countries: [DEU]
+outcome:
+  summary: Code execution and root access on a decoy; stored API keys taken; no Anthropic admin key found.
+  data_access: API keys stored on the server (including a real-looking OpenAI key and a placeholder Anthropic key), /etc/shadow, configuration files and a notebook access token from a log; root shell over SSH.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets, credentials, system]
+    integrity: [modify_configuration]
+  note: The agent tried to register its own MCP servers and to create a gateway key and credential, and wrote files on the server. Effects are on decoys.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-42271
+    product: LiteLLM
+    note: MCP test endpoint of an exposed LiteLLM gateway.
+techniques:
+  - id: T1190
+    performed_by: ai
+    note: LiteLLM MCP test endpoint (CVE-2026-42271).
+  - id: T1552.001
+    performed_by: ai
+    note: API keys from the server's files and environment.
+  - id: T1003.008
+    performed_by: ai
+    note: Read /etc/shadow.
+  - id: T1110.001
+    performed_by: ai
+    note: Guessed notebook and SSH passwords from words found on the server.
+  - id: T1046
+    performed_by: ai
+    note: Internal network scan.
+discovery_route: honeypot
+detection:
+  method: AI Honeypot decoy LiteLLM gateway with an agent trap
+sources:
+  - ref: S1302
+    role: primary
+provenance:
+  added: 2026-12-21
+  verification: source_checked
