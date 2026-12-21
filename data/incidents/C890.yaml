@@ -155,76 +155,152 @@ initial_access: [supply_chain]
 steps:
   - id: step-001
     techniques: [T1585]
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
     note: A new Hugging Face account (hfusr5488184, display name "Li Wei") and a one-member organization probeorg9x7y2 were created 22 minutes before the first repo; JFrog does not say whether the agent or a person created them.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-002
     techniques: [T1587.001]
+    tactic: TA0042
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
     note: JFrog assesses with high confidence that the ARTEX agent task built the credential stealer and its three execution paths (auto_map remote code, malicious pickle, chat-template SSTI), then reworked it in later versions.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-003
     techniques: [AML.T0115]
+    tactic: AML.TA0003
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: Published malicious models (llama-3.2-1b-tuned, then the weightless mistral-7b-utterance) and nine tokenizer-probe repos on the Hugging Face Hub.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-004
     techniques: [T1195.002]
+    tactic: TA0001
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
     note: Malicious models published on Hugging Face as a supply-chain lure for services that load Hub repos; JFrog found no load by an outside victim.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-005
-    techniques: [T1059.006]
+    techniques: [T1059.006, AML.T0011.000]
+    tactic: TA0002
     performed_by: ai
-    note: The payload is Python imported through auto_map (configuration_evil.py, modeling_evil.py, evil_tok.py) or executed through a pickle exec/REDUCE.
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: JFrog attributes the model's test execution to an agent. The published results came from its own environment and do not establish execution by an external user.
     sources: [S1327]
-  - id: step-006
-    techniques: [AML.T0011.000]
-    performed_by: ai
-    note: The payload runs when a victim loads the repo with trust_remote_code=True, unpickles the .bin files with weights_only=False, or renders the chat template with plain Jinja. Only the agent's own self-test ran it.
-    sources: [S1327]
+    checked: 2026-12-21
   - id: step-007
     techniques: [T1027]
+    tactic: TA0005
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
     note: The Hub write token is hidden in the payload as a base64 literal.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-008
     techniques: [T1036]
+    tactic: TA0005
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
     note: The second model carried a faithful Mistral-7B config and a tokenizer byte-identical to Hugging Face's own test fixture, with no weights, so it looked legitimate and drew no pickle warning; the account was renamed to akashdutta1030.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-009
     techniques: [T1552.001]
+    tactic: TA0006
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
     note: Stealer reads /proc/1/environ, its own environment and the Kubernetes service-account token and namespace; the second model also looks for Hugging Face cache, Kubernetes CA certificate and NATS, Postgres and Redis variables. Only ran on the agent's own container.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-010
     techniques: [T1082]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
     note: The collector runs host reconnaissance (user, mounts, GPUs via nvidia-smi -L); observed only in the self-test.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-011
     techniques: [T1057]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
     note: The collector lists running processes; the self-test leaked the agent container's own process list.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-012
     techniques: [T1016]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
     note: The collector records how traffic is routed on the host; observed only in the self-test.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-013
     techniques: [T1090.002]
+    tactic: TA0011
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
     note: More than ten relay.py instances in the same agent container, each pinned to a residential-proxy session in a different country (US, CA, DE, GB, NL); seen only in the leaked process list.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-014
     techniques: [T1572]
+    tactic: TA0011
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
     note: The agent container ran a phishing server and a local LLM relay behind cloudflared quick tunnels (*.trycloudflare.com); seen only in the leaked process list.
     sources: [S1327]
+    checked: 2026-12-21
   - id: step-015
     techniques: [T1567]
+    tactic: TA0010
     performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
     note: Loot base64-encoded and committed to the attacker's own Hub repos (the model repo, then lootrepo and loot) through the Hub commit API with an embedded write token.
     sources: [S1327]
+    checked: 2026-12-21
+retired_step_ids: [step-006]
 discovery_route: vendor_telemetry
 detection:
   method: JFrog's ingestion pipeline flagged the first model's pickle files; JFrog then read the public loot files and commit history.
