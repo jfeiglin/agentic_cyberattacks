@@ -4,6 +4,9 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- Expanded the evidence for existing cases, retaining their IDs, operation groupings and original measurements. The additions include victim and actor assessments, model and harness citations, attack phases, ATT&CK and ATLAS mappings, detection and response, and publication metadata.
+- Added version and source columns to the harness and model exports. The coverage chart counts phases with an identified performer. The technique chart also includes actions whose performer is unknown.
+
 First public version of the register (21 Dec 2026).
 
 - **Records:** 894 records in 610 operations, with 1,362 sources and 1,047 screened leads. Organizations, actors, harnesses and models are entities linked by id.

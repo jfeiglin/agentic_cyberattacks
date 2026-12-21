@@ -339,6 +339,9 @@ def draw_techniques(ch: Chart, t: T.Table, footer: str) -> Page:
     def short(r):
         name = r["name"] or ""
         s = f"{r['technique']}  {name}".strip()
+        if len(s) > 52 and ": " in name:
+            # Keep the distinguishing sub-technique visible. CSV retains the parent.
+            s = f"{r['technique']}  {name.split(': ', 1)[1]}"
         return s if len(s) <= 52 else s[:51] + "\u2026"
     rows = [{**r, "display": short(r)} for r in t.rows]
     parts = PERFORMER_PARTS + [("unknown", "Not stated", MUTED)]
