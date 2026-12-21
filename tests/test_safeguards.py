@@ -71,6 +71,8 @@ def test_categories_are_distinct_and_attempts_cannot_repeat_findings(field, find
     {"attempted_only": ["pretext"], "sources": []}, {"attempted_only": ["pretext"], "note": "  "},
     {"none_needed": True, "methods": ["pretext"]}, {"none_needed": True, "sources": []},
     {"none_needed": "false"}, {"methods": ["none_needed"]},
+    {"methods": ["pretext"], "sources": []}, {"client_controls": ["modified_client"], "sources": []},
+    {"access_routes": ["reseller_relay"], "sources": []},
 ])
 def test_invalid_findings(changes):
     evidence = {"sources": ["S001"], "note": "The report describes this finding."}

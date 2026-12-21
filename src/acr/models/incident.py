@@ -113,8 +113,8 @@ class Safeguards(Assessed):
                 raise ValueError(f"duplicate {field} in safeguards")
         if self.none_needed and self.methods:
             raise ValueError("none_needed is incompatible with model safeguard methods")
-        if self.none_needed and not self.sources:
-            raise ValueError("none_needed requires source evidence")
+        if self.established and not self.sources:
+            raise ValueError("established safeguard findings require source evidence")
         if set(self.established).intersection(self.attempted_only):
             raise ValueError("attempted_only cannot repeat an established finding")
         if self.attempted_only and not (self.sources and self.note and self.note.strip()):
