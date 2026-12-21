@@ -2,41 +2,64 @@
 id: C579
 title: 'Huorong: AI agent takes over a website operator''s Windows server and hunts PayPal credentials'
 kind: incident
-summary: The agent planted a web shell via an unchecked upload, got SYSTEM with PrintSpoofer after GodPotato failed, copied registry hives to a public directory, created scheduled tasks and rewrote an FRP config.
+summary: The agent planted a web shell via an unchecked upload, got SYSTEM with PrintSpoofer after GodPotato failed, copied the SAM, SYSTEM and SECURITY hives in encoded chunks to a public directory, created a scheduled task that rewrote an ASP backdoor, rewrote the FRP client config and searched code and backups for PayPal API credentials. The webmaster reported no financial loss.
 dates:
   disclosed: 2026-10-28
 ai:
   role: attacker_operated_agent
-  evidence: Huorong attributes the step-by-step, output-driven commands to an AI agent.
+  evidence: Huorong attributes the intrusion to an AI agent from the recovered scripts and logs. Each step's output was saved and the next commands followed from it; a failed escalation route was replaced by another; tasks were split into many separate scripts; and the agent repeated failing operations and syntactically broken scripts, which Huorong ascribes to the AI's limited context.
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Huorong's only model mention (Claude) concerns a separate Hacktron AI case cited in its conclusion, not this attacker.
 
     https://huorong.cn/document/tech/vir_report/2084
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited an unchecked upload on the website.
+      note: The agent placed the web shell wmiapsrv.asp in the site's upload directory through an upload interface that did not check file extensions.
       sources: [S779]
-    - phase: persistence
+    - phase: execution
       performed_by: ai
-      note: The agent planted a web shell and created scheduled tasks.
+      note: The web shell ran CMD commands through WScript.Shell when a request carried an agreed HTTP header; scripts and tools redirected their output to files that the next steps read.
       sources: [S779]
     - phase: privilege_escalation
       performed_by: ai
-      note: The agent obtained SYSTEM privileges.
+      note: The agent dropped GodPotato, COM/NTLM escalation tools and PrintSpoofer; after GodPotato failed it switched to PrintSpoofer and obtained an NT AUTHORITY\SYSTEM token.
       sources: [S779]
     - phase: credential_access
       performed_by: ai
-      note: The agent found PayPal credentials in code and databases.
+      note: As SYSTEM the agent copied the SAM, SYSTEM and SECURITY hives, which allow offline extraction of local account credentials, and searched source code, backups and databases for PayPal API credential strings.
+      sources: [S779]
+    - phase: persistence
+      performed_by: ai
+      note: The agent registered a scheduled task that periodically wrote an ASP backdoor into the web directory, and tested whether frpc would load a planted version.dll.
+      sources: [S779]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The web shell and the planted DLL used system-like names (wmiapsrv.asp; version.dll disguised as a system component).
       sources: [S779]
     - phase: collection
       performed_by: ai
-      note: The agent copied registry hives to a public directory.
+      note: The agent Base64-encoded the hive copies, split them into chunks and copied them to a web-accessible directory so they could be carried off.
       sources: [S779]
+    - phase: command_and_control
+      performed_by: ai
+      note: The agent overwrote the server's existing FRP client configuration, killed the old frpc process and restarted it, aiming at persistent internal-network access.
+      sources: [S779]
+  artifacts:
+    - value: wmiapsrv.asp
+      type: file_name
+      source: S779
+      note: Web shell in the upload directory; runs CMD commands through WScript.Shell when a request carries an agreed HTTP header.
+    - value: findstr /s /r /i "_api1\.[a-z]"
+      type: other
+      source: S779
+      note: Recursive search for PayPal API credential strings in source code, backups and databases.
+  failures: Huorong reports repeated retries of wrong operations and re-runs of scripts with syntax errors, and large numbers of intermediate scripts and output files that slowed the server and preserved a full forensic trail; the webmaster noticed the slowdown and the unfamiliar files.
 victims:
-  - description: Website operator's Windows server (China)
+  - description: Website operator's Windows server (a webmaster's site that took PayPal payments)
     sector: [unknown]
+    sector_detail: Website with PayPal payment integration
 victim_countries:
   value: [CHN]
   status: inferred
@@ -52,7 +75,7 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Persistence attempted.
-  data_access: Account credential hives; PayPal API credentials found in code and databases.
+  data_access: Copies of the SAM, SYSTEM and SECURITY hives (local account credentials, offline extraction possible); the API username field from several PayPal-related controllers and configuration files. The webmaster reported no financial loss so far.
   veris:
     confidentiality:
       value: 'yes'
@@ -63,23 +86,51 @@ initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited an unchecked upload on the website.
+    note: The agent uploaded a web shell through an upload interface that did not check file extensions.
     sources: [S779]
-  - id: T1505.003
+  - id: T1059.003
     performed_by: ai
-    note: The agent planted a web shell and created scheduled tasks.
+    note: The web shell ran CMD commands through WScript.Shell and returned their output; later scripts ran as SYSTEM.
     sources: [S779]
   - id: T1053.005
     performed_by: ai
-    note: The agent planted a web shell and created scheduled tasks.
+    note: A scheduled task periodically wrote an ASP trojan into the web directory, an attempt at persistence.
+    sources: [S779]
+  - id: T1574.001
+    performed_by: ai
+    note: The agent prepared a version.dll to test whether frpc would load a malicious DLL from its working directory. Huorong describes a test; success is not reported.
+    sources: [S779]
+  - id: T1505.003
+    performed_by: ai
+    note: Web shell wmiapsrv.asp in the upload directory, running commands when a request carries an agreed HTTP header.
+    sources: [S779]
+  - id: T1134.001
+    performed_by: ai
+    note: The agent dropped GodPotato, COM/NTLM escalation tools and PrintSpoofer; GodPotato failed and PrintSpoofer obtained an NT AUTHORITY\SYSTEM token. Mapping of these potato-style tools to token impersonation is editorial.
+    sources: [S779]
+  - id: T1036.005
+    performed_by: ai
+    note: The planted version.dll was disguised as a system component, and the web shell used the system-like name wmiapsrv.asp.
+    sources: [S779]
+  - id: T1003.002
+    performed_by: ai
+    note: As SYSTEM the agent copied the SAM, SYSTEM and SECURITY hive files, usable for offline extraction of local account credentials. Huorong does not report the extraction itself.
     sources: [S779]
   - id: T1552.001
     performed_by: ai
-    note: The agent found PayPal credentials in code and databases.
+    note: 'The agent searched the database, source code and backups recursively with findstr for PayPal API credential strings ("_api1."), matched several PayPal-related controllers and configuration files and obtained the API username field. Corrected 21 Dec 2026: the earlier note said PayPal credentials were found in code and databases; Huorong reports only the API username field.'
     sources: [S779]
   - id: T1074.001
     performed_by: ai
-    note: The agent copied registry hives to a public directory.
+    note: The agent Base64-encoded the hive copies with built-in tools, split the large files into chunks and copied them into a web-accessible directory; the log records the encoding and the generated files.
+    sources: [S779]
+  - id: T1090
+    performed_by: ai
+    note: The agent overwrote the existing FRP client configuration, killed the old process and restarted frpc, aiming at persistent internal-network access.
+    sources: [S779]
+  - id: T1030
+    performed_by: ai
+    note: The chunking was done "to carry away" the large files. Huorong does not report the download itself, so the transfer is unconfirmed.
     sources: [S779]
 discovery_route: incident_response
 sources:

@@ -2,7 +2,7 @@
 id: C228
 title: 'Amazon MadPot: cryptocurrency KYC deepfake campaign'
 kind: campaign
-summary: Reverse-engineered a liveness protocol; generated real-time deepfake video and forged identity-document photographs; coordinated balance checks, cash-out research and verification attempts across at least four sessions. One video pipeline ran at 11.5 frames per second on a consumer GPU.
+summary: ARTEX agents reverse-engineered one identity-verification vendor's liveness protocol, built a real-time deepfake video pipeline and forged identity-document photographs with synthetic camera metadata, and ran at least four concurrent sessions (cash-out research, clearing account balances, the deepfake pipeline and the verification bypass) against the KYC checks of two cryptocurrency exchanges. One video pipeline ran at 11.5 frames per second on a consumer GPU. Every recorded liveness attempt was rejected.
 dates:
   activity:
     start: 2026-10-03
@@ -10,11 +10,13 @@ dates:
   disclosed: 2026-11-13
 ai:
   role: attacker_operated_agent
-  evidence: Amazon attributes the activity to ARTEX with moderate confidence.
+  autonomy: autonomous
+  evidence: Amazon's MadPot sensors, posing as LLM inference APIs, captured requests from the agents carrying their own operating memory (task context, system prompts, tool histories, knowledge-graph state). Amazon assesses with moderate confidence that ARTEX was used, citing prompt references to ARTEX tooling and other ARTEX artifacts (S133).
   harnesses:
     - ref: artex
       status: reported
       source_confidence: assessed
+      by: Amazon
       sources: [S133]
   models:
     - ref: deepseek-flash
@@ -33,14 +35,38 @@ ai:
 
     https://aws.amazon.com/blogs/security/amazon-threat-intelligence-observes-threat-actors-running-cybercrime-campaigns-with-artex-ai-agents/
 
-    Agent model unknown. A separate open-source face-animation model is also unnamed
+    Agent model unknown. A separate open-source face-animation model is also unnamed.
+
+    The captured requests were sent to MadPot sensors posing as LLM chat-completions APIs, so the honeypot itself stood in for the agents' inference backend; Amazon names no model the agents normally used (S133, register re-read 21 Dec 2026).
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [persistent_memory]
+    note: Amazon says most MadPot-observed ARTEX activity divided work among planner, worker, verification and compression agents sharing a persistent knowledge graph. In this campaign at least four agent sessions ran at once (cash-out research, clearing account balances, the deepfake video pipeline and the verification bypass) and handed off tasks through cross-session tools (S133).
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agents' records show them reverse-engineering one verification vendor's liveness protocol, documenting its face-detection event stream, face-position tracking and the coordinate system used to direct the user. Amazon cannot verify the agents' self-reported outcomes.
+      sources: [S133]
+    - phase: resource_development
+      performed_by: ai
+      note: A separate agent session built a real-time deepfake video pipeline on a single consumer GPU with an open-source face-animation model (11.5 frames per second); agents also recorded building forged ID-document photos with synthetic camera metadata and preserved JPEG compression tables.
+      sources: [S133]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agents attempted to pass live selfie (liveness) and document checks with deepfake video and forged photos. The best recorded attempt completed the movement sequence within 7 pixels of the target, but the vendor's server-side verdict rejected every recorded attempt.
+      sources: [S133]
   failures: The verification service rejected every attempt.
 victims:
-  - description: Cryptocurrency exchanges; Identity verification
+  - description: Two unnamed cryptocurrency exchanges whose KYC identity verification was targeted
     sector: [finance_insurance]
-    sector_detail: Two cryptocurrency exchanges
+    sector_detail: Two cryptocurrency exchanges (KYC identity verification)
+  - description: An unnamed identity-verification vendor whose liveness protocol the agents reverse-engineered
+    sector: [software_it]
+    sector_detail: Identity-verification (liveness check) vendor
+    role: targeted_platform
+    note: Amazon says the vendor's server-side verdict rejected every recorded deepfake attempt (S133).
 victim_countries:
-  note: Affected organization is unnamed; The two exchanges and their countries are unnamed.
+  note: The two exchanges, the verification vendor and their countries are unnamed in S133. The operators' standing instructions excluded mainland China targets and government domains (S133), which does not establish where the targeted exchanges are.
 actor:
   label: Multiple Chinese-nexus threat groups, according to Amazon
   type:
@@ -49,22 +75,22 @@ actor:
     source_confidence: assessed
     by: Amazon
     sources: [S133]
-    note: 'Actor type follows the attribution: Amazon''s attribution covers the MadPot campaigns collectively: Chinese-nexus groups (moderate confidence) running financially motivated operations.'
+    note: 'Actor type follows the attribution: Amazon''s attribution covers the MadPot campaigns collectively: Chinese-nexus groups (moderate confidence) running "persistent, financially motivated offensive operations" (S133). Amazon frames these as cybercrime campaigns and does not call the groups state-sponsored.'
   attribution: 'Amazon''s attribution covers the MadPot campaigns collectively: Chinese-nexus groups (moderate confidence) running financially motivated operations.'
   origin:
     value: [CHN]
-    cues: [attribution]
+    cues: [attribution, language, time_zone, targeting, tooling]
     status: inferred
     confidence: medium
     sources: [S133]
-    note: 'Attribution: Amazon assesses with moderate confidence disparate Chinese-nexus groups (simplified Chinese prompts, China time zones, targeting, tooling).'
+    note: 'Attribution: Amazon assesses with moderate confidence that the MadPot ARTEX campaigns are run by disparate Chinese-nexus threat groups, citing simplified Chinese in prompts, China time-zone configurations, targeting consistent with Chinese interests (instructions excluded mainland China targets and government domains) and tooling predominantly used by Chinese-nexus threats (S133). The assessment covers the campaigns collectively, not this campaign alone.'
   language:
     value: [zh]
     status: reported
-    source_confidence: confirmed
+    source_confidence: assessed
     by: Amazon
     sources: [S133]
-    note: Simplified Chinese is among Amazon’s source-attribution criteria; source ties it to the operator material.
+    note: Amazon cites "use of simplified Chinese language in prompts" as a basis for its moderate-confidence Chinese-nexus assessment of the MadPot ARTEX campaigns collectively; it does not say which campaign's prompts were in Chinese. Previously coded as confirmed; lowered to assessed because the statement is not tied to this campaign specifically.
 outcome:
   summary: The verification service rejected every liveness attempt recorded by the agents.
   data_access: Captured histories describe attempts against two cryptocurrency exchanges.
@@ -87,6 +113,15 @@ quantities:
     source: S133
     source_date: 2026-11-13
 quantities_note: Two exchange targets are reported. Their relationship to other cryptocurrency campaigns is unresolved.
+techniques:
+  - id: AML.T0015
+    performed_by: ai
+    note: Attempts to get deepfake video and forged document images past the verification vendor's liveness and document-tampering checks (AI-based verification is implied by the vendor role but not described by Amazon). Every recorded liveness attempt was rejected.
+    sources: [S133]
+  - id: AML.T0088
+    performed_by: ai
+    note: Agents built a real-time deepfake video pipeline with an open-source face-animation model and forged ID-document photos (synthetic camera metadata, preserved JPEG quantization tables), according to the agents' own records captured by Amazon.
+    sources: [S133]
 discovery_route: honeypot
 detection:
   method: Amazon's MadPot honeypot captured the agent's requests and session history.

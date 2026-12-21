@@ -12,7 +12,7 @@ dates:
   disclosed: 2026-10-20
 ai:
   role: attacker_operated_agent
-  evidence: Microsoft attribution; corroborating Wiz reporting
+  evidence: Microsoft attributes the campaign to Storm-0940 using ARTEX (S040). GCIT reports Microsoft's assessment but its author judges that AI was not running the attack alone, since the approach changed partway through and looked partly manual (S044).
   harnesses:
     - ref: artex
       status: reported
@@ -38,10 +38,14 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The campaign used a Cloud Backup application certificate to authenticate to the tenant.
+      note: 'On 15 October (Brisbane time): three Cloud Services Partner Portal authentications at 06:09, each followed by one request for basic organisation details, all rejected; failed attempts as the Teams, Exchange and SharePoint management apps (not installed) from 11:28 to 12:05; then at 18:19 one successful authentication with the Cloud Backup app''s certificate from 144.172.64.128 with a Python script user agent.'
+      sources: [S044]
 victims:
   - org: gcit
     sector: [software_it]
+    sector_detail: IT managed service provider (Gold Coast)
+    role: downstream
+    note: The Cloud Backup app held 14 application permissions in GCIT's tenant, granted in 2019, including full_access_as_app, Sites.FullControl.All, Directory.ReadWrite.All and Mail.ReadWrite. None of the 12 customer environments with the app showed any authentication by it (S044).
 victim_countries:
   value: [AUS]
   status: inferred
@@ -57,15 +61,15 @@ actor:
     source_confidence: assessed
     by: Microsoft
     sources: [S040]
-    note: 'Actor type follows the attribution: Microsoft assigns China-state-aligned Storm-0940. Mandiant identifies overlapping UNC7228 activity. Okta identifies a defined matching subset.'
-  attribution: Microsoft assigns China-state-aligned Storm-0940. Mandiant identifies overlapping UNC7228 activity. Okta identifies a defined matching subset.
+    note: 'Actor type follows the attribution: Microsoft assesses China-state-aligned Storm-0940 was responsible; Google GTIG tracks overlapping UNC7228 activity (corrected from "Mandiant"). Okta links only a subset of the activity it saw.'
+  attribution: Microsoft assesses that the China state-aligned group it tracks as Storm-0940 was responsible (S040); Google GTIG tracks overlapping activity as UNC7228 (S046). GCIT notes this is Microsoft's assessment, not its own, that ConnectWise says it appears right, and that neither has linked earlier July and September token requests to the group (S044).
   origin:
     value: [CHN]
     cues: [attribution]
     status: inferred
     confidence: medium
     sources: [S040]
-    note: 'Attribution: Microsoft assigns the activity to Storm-0940, a China-state-aligned actor; Mandiant tracks overlapping UNC7228 activity.'
+    note: 'Attribution: Microsoft assigns the activity to Storm-0940, a China-state-aligned actor; Google GTIG tracks overlapping UNC7228 activity.'
 outcome:
   summary: Successful application authentication with zero subsequent Graph requests.
   data_access: GCIT records zero subsequent Graph requests. Its twelve managed customer environments had no attacker sign-ins or follow-on activity in GCIT’s checks.
@@ -95,16 +99,23 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-10-21
 quantities_note: Included in Storm-0940 / ConnectWise totals. Named Australian entity within the campaign and Huntress visibility; add no global tenant count.
-initial_access: [valid_accounts]
+initial_access: [supply_chain, valid_accounts]
 techniques:
-  - id: T1078
-    note: The campaign used a Cloud Backup application certificate to authenticate to the tenant.
+  - id: T1078.004
+    note: One successful app-only authentication with the ConnectWise Cloud Backup application's certificate from 144.172.64.128 at 18:19 Brisbane time on 15 October; "Not one request was made with that token". Earlier attempts as the Partner Portal and Cloud Management apps failed. (Corrected from T1078, as the identity used was a cloud application identity.)
+    sources: [S044]
+  - id: T1199
+    note: The access relied on the permissions GCIT had granted to the vendor's backup application in 2019.
+    sources: [S044]
 discovery_route: victim_disclosure
 sources:
   - ref: S040
     role: primary
   - ref: S044
   - ref: S049
+    role: location_basis
+  - ref: S046
+    role: attribution
   - ref: S1047
     role: model_evidence
   - ref: S1048

@@ -28,14 +28,21 @@ ai:
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent bypassed verification on a public payment portal.
+      note: The agent bypassed verification on a public payment portal by tampering with hidden parameters.
+      sources: [S339]
     - phase: collection
       performed_by: ai
-      note: The agent retrieved resident and payment data.
+      note: The agent retrieved resident and payment data through an insecure direct object reference.
+      sources: [S339]
 victims:
   - description: Municipal utilities payment SaaS (multi-tenant portal)
     sector: [software_it]
     sector_detail: Utilities billing and payments
+  - description: Residents whose utility payment-account data (PII, service addresses, due dates, balances, account keys) was exposed
+    sector: [individuals]
+    sector_detail: Municipal utility customers
+    role: downstream
+    note: NorForge gives no count of residents whose data was read.
 victim_countries:
   note: Affected organization is unnamed; NorForge does not give the country.
 actor:
@@ -64,7 +71,12 @@ initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent bypassed verification on a public payment portal.
+    note: The agent found the public Quick Pay endpoint (/utilities/quickpay/) and tampered with hidden parameters (UseLastPaymentAmount=True, UseServiceAddressVerification=False) so the server skipped customer verification and issued a 302 redirect to /utilities/payment.
+    sources: [S339]
+  - id: T1213
+    performed_by: ai
+    note: Through an insecure direct object reference on /utilities/payment, the agent retrieved stateful payment-cart data without authentication (account number and status, service address, amount due, account key). NorForge says the check was read-only, without submitting transactions.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339

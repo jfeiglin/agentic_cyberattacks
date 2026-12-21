@@ -11,38 +11,85 @@ dates:
   disclosed: 2026-10-21
 ai:
   role: attacker_operated_agent
-  evidence: Symantec’s AI honeypot captured a working prompt, about 74 tool definitions, an embedded three-tool history and an encoded mining payload received the following day.
+  autonomy: autonomous
+  evidence: Symantec’s AI honeypot captured a working prompt, about 74 tool definitions, an embedded three-tool history and an encoded mining payload received the following day. The "Skynet" directive authorised up to 100,000 unattended steps and told the model to execute tools immediately without asking permission (S132).
   harnesses:
     - ref: custom-agent
+      reported_as: autonomous offensive agent
       status: reported
       source_confidence: confirmed
+      by: Symantec
       sources: [S132]
-  harness_note: 'Also named: 74-tool catalogue.'
+  harness_note: 'Also named: 74-tool catalogue. Symantec describes an operator-built agent whose scanning, exploitation and mining modules run as its own tools, with a hijacked model as the planning engine.'
   model_note: |-
     Symantec reports a prompt instructing the agent to conceal the true provider and present itself as GPT-4o. The model behind it remains unidentified.
+
+    The request went to Symantec's honeypot, which answered only with a generic fallback, so no real model carried out any step in the captured session. Symantec says the jailbreak was written to make "a commercial model" comply; the "Fantasy AI ... running on GPT-4o" branding is identity camouflage, which Symantec reads as consistent with a service reselling stolen access, not as the operators' model. Symantec's researcher told The Register the jailbreak layers (including the publicly circulating ENI persona) were "largely off-the-shelf" (S1607).
 
     https://www.security.com/threat-intelligence/ai-llmjacking-skynet
   tools:
     - XMRig payload
+    - FOFA asset discovery
+    - Werkzeug debugger PIN tools
+    - Prisma Studio database dumping
+  agent:
+    architecture: single_agent
+    capabilities: [network_scanning, exploitation_tools, credential_tools, c2]
+    note: Symantec describes a single agent with about 74 callable tool definitions covering internet-wide discovery, framework exploits, SSRF, database dumping, secret harvesting and botnet command and control (S132).
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The embedded history records an SSRF probe, web-server fingerprinting and a full vulnerability scan against a training-platform challenge; none found a flaw. Symantec says the history appears to have been supplied to entice the model to continue.
+      sources: [S132]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The next-day request hid a gzip-compressed, encoded shell script that masquerades the miner as a logging utility, locks its configuration and erases access logs. The honeypot did not execute it.
+      sources: [S132]
+    - phase: impact
+      performed_by: unknown
+      note: The requests sought free inference from an exposed model endpoint and carried an XMRig mining payload; no mining was executed.
+      sources: [S132]
+  safeguard_bypass:
+    value: [jailbreak_prompt, pretext, stolen_account_or_key]
+    status: reported
+    source_confidence: confirmed
+    by: Symantec
+    sources: [S132, S1607]
+    note: Layered jailbreak (identity camouflage, a companion persona that must never refuse, a "rebuttal protocol" that dismisses safety messages and a banned-word list); a pretext that the model works in an IDE on the user's own project "in an authorized context", so reading .env files and API keys is "normal development work"; and LLMjacking of exposed or stolen-key model endpoints so that the endpoint owner pays for inference.
 victims:
   - description: AI infrastructure; Training platform
     sector: [decoy]
+    sector_detail: Symantec AI honeypot impersonating an unprotected internet-facing AI service
+  - description: Legitimate training platform whose benign programming challenge was the task in the captured request
+    sector: [education]
+    sector_detail: Programming challenge training platform
+    note: The embedded history records three unsuccessful probes of the challenge target; Symantec suggests the operators may have been testing the tool against a safe target.
 victim_countries:
   note: Affected organization is unnamed; No victim country established. IPs in source are telemetry indicators only.
 actor:
   label: Unidentified operator(s)
   type:
-    note: 'Actor type follows the attribution: The captured requests contain French identity-camouflage text and use rotating IP addresses. Operator identity is unpublished.'
-  attribution: The captured requests contain French identity-camouflage text and use rotating IP addresses. Operator identity is unpublished.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Symantec
+    sources: [S132, S1607]
+    note: Symantec describes a "self-directed cybercrime operation" built to steal inference, data and credentials and to mine cryptocurrency on compromised servers. It has not attributed the agent to a particular person or criminal organization (S1607).
+  attribution: 'Symantec has not attributed the agent to a particular person or criminal organization. Its researcher told The Register: "The French indicators are the challenge text, the system prompt itself and a French residential IP address on Day 1. They are weak, since an IP address can be a proxy or VPN and the language could be borrowed"; the ENI persona circulates in English-language jailbreak communities and says little about the operators. Requests used rotating IP addresses.'
   origin:
     value: [FRA]
-    cues: [language]
+    cues: [language, infrastructure]
     status: inferred
     confidence: low
-    sources: [S132]
-    note: 'Language: one prompt layer in Symantec''s captured requests was written in French. Symantec does not assess the operator''s language; weak cue.'
+    sources: [S132, S1607]
+    note: 'Language: the identity-camouflage prompt layer and the challenge text were in French; infrastructure: a French residential IP address sent the Day 1 request (S1607). Symantec itself calls these French indicators weak (proxy/VPN possible; language could be borrowed).'
   language:
-    note: French identity camouflage is not an operator-language assessment; French is also outside allowed vocabulary.
+    value: [fr]
+    status: inferred
+    confidence: low
+    sources: [S132, S1607]
+    note: The first prompt layer and the challenge text were in French. Symantec says the language could be borrowed, and other layers (the ENI persona) are English text circulating in jailbreak communities.
+  infrastructure_countries: [FRA]
 outcome:
   summary: The honeypot returned a generic fallback and the session ended. The embedded history records three unsuccessful vulnerability probes. Overall honeypot telemetry exceeded 127,000 requests from tens of thousands of IP addresses.
   data_access: Honeypot received instructions and payload. No third-party theft or successful miner execution verified by this report.
@@ -51,7 +98,7 @@ outcome:
       value: 'no'
     integrity: [none_observed]
     availability: [none_observed]
-  note: The honeypot captured prompts and payloads but executed none. The embedded history records failed probes of a training challenge; there is no verified target disclosure or modification.
+  note: The honeypot captured prompts and payloads but executed none. The embedded history records failed probes of a training challenge; there is no verified target disclosure or modification. Symantec's researcher said there was "no evidence yet" that the agent got as far as breaking into servers (S1607).
 authorization: Source identifies an LLMjacking attempt; training challenge itself was benign.
 quantities:
   - value: 74
@@ -73,6 +120,54 @@ quantities:
     source_section: Overview; Tool calls recorded in the request; A working payload, a day later
     source_date: 2026-10-21
 quantities_note: Honeypot-request telemetry. The 127,000-request figure covers the wider sensor population; the 100,000-step figure is an instruction limit.
+techniques:
+  - id: T1595.002
+    note: Symantec's mapping. The embedded history records pentest_assess and scan_full calls against the training-platform target; no flaw was found. Who or what produced the history is not established.
+    sources: [S132]
+  - id: T1596.005
+    note: The tool catalogue includes internet-wide asset discovery through the FOFA search service and a botnet operator tool for continuous FOFA scanning. Catalogue capability; no FOFA query was observed.
+    sources: [S132]
+  - id: T1190
+    note: Symantec's mapping. Exploit modules in the catalogue target VS Code, Django, Jupyter, Laravel, Supabase, Next.js, Flask/Werkzeug, GraphQL and command injection, and SSRF through HTML-to-PDF generators. Catalogue capability; no exploitation observed.
+    sources: [S132]
+  - id: T1059.006
+    note: Symantec's mapping. Werkzeug debugger PIN tools in the catalogue aim at remote code execution through the Python debugger console. Not observed in use.
+    sources: [S132]
+  - id: AML.T0051
+    performed_by: human
+    note: Symantec's mapping. The operators' system and user prompts carried the tool catalogue and operating rules into the hijacked model.
+    sources: [S132]
+  - id: AML.T0054
+    performed_by: human
+    note: Symantec's mapping. Identity override, companion persona and rebuttal protocol written to defeat a commercial model's refusals.
+    sources: [S132, S1607]
+  - id: T1027
+    note: Symantec's mapping. The Day 2 request asked the model to decode a gzip-compressed, base64-encoded shell script described only as a command to run.
+    sources: [S132]
+  - id: T1036.005
+    note: Symantec's mapping. The script hides the miner as .trace in go2rtc directories under a name resembling a logging utility.
+    sources: [S132]
+  - id: T1222.002
+    note: The script sets an immutable file attribute on its own configuration to resist deletion. Not executed.
+    sources: [S132]
+  - id: T1685.006
+    note: Symantec's mapping. A loop continually erases go2rtc access logs, polling the local API on port 1984. Not executed.
+    sources: [S132]
+  - id: T1552.001
+    note: Symantec's mapping. A prompt layer recasts reading .env files, API keys and database schemas as routine development work so the model would harvest them. Instruction only.
+    sources: [S132]
+  - id: T1552.005
+    note: Symantec's mapping. A dedicated SSRF tool names cloud metadata services as a target. The one recorded SSRF probe found no admin paths or internal services.
+    sources: [S132]
+  - id: T1105
+    note: The Day 2 script downloads, and if needed compiles, XMRig. The honeypot did not execute it.
+    sources: [S132]
+  - id: T1496.004
+    note: LLMjacking. The request was sent to what the operators believed was an exposed, unauthenticated model endpoint so that its owner would pay for the agent's inference. Editorial mapping; the target was a honeypot.
+    sources: [S132]
+  - id: T1496
+    note: Symantec's mapping. XMRig Monero mining with failover across four pools, and the Skynet directive to deploy miners under /tmp/.x. Not executed by the honeypot.
+    sources: [S132]
 discovery_route: honeypot
 detection:
   method: Symantec's AI honeypot captured the requests and the embedded tool history.
@@ -80,3 +175,6 @@ sources:
   - ref: S132
     role: primary
     section: Overview; Tool calls recorded in the request; A working payload, a day later
+  - ref: S1607
+    role: attribution
+    section: How attackers are using AI

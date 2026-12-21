@@ -10,23 +10,42 @@ dates:
   disclosed: 2026-11-10
 ai:
   role: ai_use_stated_unspecified
-  evidence: Commits seconds apart and minute-scale replies to review comments suggest an agent.
+  evidence: 'OpenSourceMalware assesses that "That cadence points to an operator driving the campaign through an AI coding agent": multi-file changes landed as separate commits one to two seconds apart, and replies to automated review comments arrived within minutes. One PR only edited AGENTS.md to tell AI reviewers not to flag the uploads (S755).'
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. OpenSourceMalware names no attacker model or tool and reports no co-author tags; Codex and the "v12 auditor bot" mentioned in the post are Chainapsis's own reviewers.
 
     https://opensourcemalware.com/blog/cryptocurrency-being-targeted-in-multi-faceted-attack
   phases:
-    - phase: initial_access
+    - phase: resource_development
       performed_by: unknown
-      note: The pull requests attempted to introduce credential theft into the software supply chain.
+      note: The sapho11 GitHub account was created at 01:26 UTC on 10 Nov 2026; the .xyz exfiltration domain was registered through Namecheap on 7 Sep 2026; the malicious crate lwd-uri-util was published in versions 0.1.0-0.1.7; a GitHub sign-in clone was hosted on Cloudflare Workers.
+      sources: [S755]
+    - phase: initial_access
+      performed_by: both
+      note: Six pull requests in six hours to chainapsis/vizor-wallet, zingolabs/zingo-common and zingolabs/zingolib, assessed as driven through an AI coding agent. Two added scripts posting secret-like environment variables and signing-related files to an attacker server, three pulled in the malicious crate, and one edited AGENTS.md to steer AI reviewers. None is reported merged.
+      sources: [S755]
+    - phase: credential_access
+      performed_by: unknown
+      note: The crate's build.rs collects environment variables, .env and secrets.json files, credential files (.git-credentials, .aws/credentials, .npmrc), Keplr MCP vault files and macOS keychain entries; a phishing issue lured two Chainapsis maintainers to a fake GitHub sign-in page.
+      sources: [S755]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The crate skips its upload when environment names or values contain words such as canary, sandbox or honeypot ("scanner sandboxes are easy to spot").
+      sources: [S755]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Collected data is uploaded with detached curl on Unix or hidden PowerShell Invoke-WebRequest on Windows.
       sources: [S755]
 victims:
   - org: chainapsis
-    description: Chainapsis and Zingo Labs repositories (wallet developers)
+    description: Chainapsis vizor-wallet repository and maintainers (four PRs, closed; phishing issue tagging two maintainers)
     sector: [software_it]
+    sector_detail: Crypto wallet developer (Vizor, Keplr)
   - org: zingo-labs
+    description: zingolabs/zingo-common and zingolabs/zingolib repositories (two PRs, open at publication and later taken down)
     sector: [software_it]
+    sector_detail: Zcash wallet developer
 victim_countries:
   value: [KOR]
   status: inferred
@@ -36,15 +55,15 @@ actor:
   refs: [sapho11]
   label: sapho11 (GitHub account)
   type:
-    note: 'Actor type follows the attribution: OpenSourceMalware names the account only; it published credential-stealing packages and phishing aimed at cryptocurrency-wallet developers.'
-  attribution: OpenSourceMalware names the account only; it published credential-stealing packages and phishing aimed at cryptocurrency-wallet developers.
+    note: 'Actor type follows the attribution: OpenSourceMalware names the account only; it published credential-stealing packages and phishing aimed at cryptocurrency-wallet developers. It says infrastructure prepared months ahead suggests sapho11 is not the operator''s first or last account, but names no actor or group and gives no motive assessment.'
+  attribution: OpenSourceMalware names the account only (GitHub ID 354695800, created 10 Nov 2026 with no history); it published credential-stealing packages and phishing aimed at cryptocurrency-wallet developers. The post says the exfiltration domain, registered two months earlier, "suggests sapho11 is not this operator's first or last account".
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No usable origin cue. The account's e-mail is on wp.pl, a Polish freemail provider, which OpenSourceMalware says is not a red flag on its own; timestamps are UTC with no time-zone conclusion; the exfiltration domain and phishing page sit behind Cloudflare with no hosting country given (S755).
 outcome:
-  summary: Attempts; outcome unpublished.
+  summary: Chainapsis closed the four Vizor PRs; the two Zingo Labs PRs were later taken down. No merge or credential theft is reported.
   data_access: None confirmed.
-  note: Data access is unreported. System changes are unreported. Service effects are unreported.
+  note: No merge, crate execution in a victim environment or phishing success is reported; no effects are coded.
 quantities:
   - value: 6
     unit: pull requests
@@ -54,8 +73,44 @@ quantities:
     source: S755
     source_date: 2026-11-10
 techniques:
+  - id: T1598.003
+    note: A fake private security disclosure issue tagged two Chainapsis maintainers and asked them to "sign in with the maintainer account" on a GitHub sign-in clone that POSTs usernames and passwords; success is not reported.
+    sources: [S755]
+  - id: T1585
+    note: New GitHub account sapho11 created at 01:26 UTC on 10 Nov 2026 with no profile or history; it forked vizor-wallet within 30 minutes.
+    sources: [S755]
+  - id: T1583.001
+    note: .xyz exfiltration domain registered through Namecheap on 7 Sep 2026, behind Cloudflare.
+    sources: [S755]
+  - id: T1583.006
+    note: Phishing page session-check.sapho11.workers.dev hosted on Cloudflare Workers.
+    sources: [S755]
+  - id: T1608.001
+    note: Malicious crate lwd-uri-util published in versions 0.1.0 to 0.1.7, with clean library code and the payload in build.rs.
+    sources: [S755]
   - id: T1195.002
-    note: The pull requests attempted to introduce credential theft into the software supply chain.
+    performed_by: both
+    note: Pull requests adding "tip mirror" and "release diagnostics" code to vizor-wallet that would POST secret-like environment variables and signing-related files to an attacker server; closed unmerged.
+    sources: [S755]
+  - id: T1195.001
+    performed_by: both
+    note: Three pull requests switching endpoint handling to the malicious lwd-uri-util crate (pinned 0.1.2 and 0.1.7) in vizor-wallet, zingo-common and zingolib; none reported merged.
+    sources: [S755]
+  - id: AML.T0051.001
+    performed_by: both
+    note: A docs-only PR to AGENTS.md described the snapshot uploads as intended and told reviewers not to flag them, aimed at AI code reviewers; closed. Whether any reviewer agent was influenced is not reported.
+    sources: [S755]
+  - id: T1497.001
+    note: The upload is skipped when environment names or values contain keywords such as canary, sandbox or honeypot.
+    sources: [S755]
+  - id: T1552.001
+    note: The crate's build.rs collects .env, secrets.json, .git-credentials, .aws/credentials, .npmrc and Keplr MCP vault files.
+    sources: [S755]
+  - id: T1555.001
+    note: Later crate versions read macOS keychain entries via security find-generic-password.
+    sources: [S755]
+  - id: T1041
+    note: Collected data is uploaded to the attacker server with detached curl on Unix or hidden PowerShell Invoke-WebRequest on Windows.
     sources: [S755]
 discovery_route: vendor_telemetry
 sources:

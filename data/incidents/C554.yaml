@@ -7,50 +7,97 @@ dates:
   activity:
     start: 2026-10-17
     end: 2026-11-08
+    note: Task Bar Hero player data was downloaded between 17 Oct and 8 Nov (S737). BACKND dates the sub-administrator account exfiltration to 25 Oct–3 Nov and the community member exfiltration to 5 or 6 Nov (S739). A separate BACKND intrusion of 26–28 Nov, described on the same notice page, is not part of this record.
+  discovered: 2026-11-08
   disclosed: 2026-11-12
 ai:
   role: ai_use_stated_unspecified
-  evidence: BACKND says numerous AI-based attacks exploited the flaws.
+  evidence: BACKND's urgent notice (attached to the Task Bar Hero Steam post) says security vulnerabilities were found in some functions of the BACKND service and "이 취약점을 악용한 AI 기반 공격이 다수 발생하였습니다" (numerous AI-based attacks exploiting these vulnerabilities occurred). It withheld the detailed intrusion path because it "could be used in further attacks using AI" (S737, S738).
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
 
     https://store.steampowered.com/news/app/3678970/view/1849192144181274
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attackers exploited vulnerabilities in several BACKND functions (the management console, the CSV download function, the console sub-administrator account settings, the community login integration and BACKND Function), and an operations console page exposed to the internet was accessed. BACKND calls the attacks AI-based.
+      sources: [S737, S738, S739]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Through a flaw in the community login integration the attacker obtained community administrator rights, then viewed member information from the administrator screen.
+      sources: [S739]
+    - phase: persistence
+      performed_by: unknown
+      note: Changes were attempted on two console sub-administrator (GM) accounts, and one account's information was actually changed. Editorial phase; the purpose of the change is not stated.
+      sources: [S738]
     - phase: collection
       performed_by: unknown
-      note: The intruders downloaded data on all Task Bar Hero accounts.
+      note: The intruders downloaded data on all Task Bar Hero accounts through the CSV download function of the management tool; they also viewed 69 sub-administrator accounts, community member data and BACKND internal server configuration.
+      sources: [S737, S738, S739]
 victims:
   - org: backnd
     description: BACKND (game-server cloud); Task Bar Hero
     sector: [software_it]
+    sector_detail: Game-server backend SaaS for solo and indie developers (AFI Inc.)
+  - org: nugem-studio
+    description: Developer of TBH Task Bar Hero (Steam idle RPG), a BACKND customer
+    sector: [software_it]
+    sector_detail: Game developer
+    role: downstream
+    note: Player data for every account that played before 15:59 KST on 9 Nov 2026 was downloaded (S737).
+  - description: Task Bar Hero players (SteamID64, game account ID and sign-up time, last login time and IP, motherboard or computer name, OS, account status)
+    sector: [individuals]
+    sector_detail: Steam game players
+    role: downstream
+    note: No account count is published (S738).
+  - description: BACKND console customers (sub-administrator accounts) and BACKND community members whose account data was viewed
+    sector: [software_it, individuals]
+    sector_detail: Game developers using BACKND
+    role: downstream
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: gamey.kr; BACKND
+  sources: [S738, S739]
+  note: BACKND (AFI Inc., Seoul) and Task Bar Hero developer Nugem Studio are South Korean (S738, S739); BACKND reported the incident to Korea's PIPC and KISA (S737, S739). Players are worldwide and stay unallocated.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: BACKND names no actor.'
-  attribution: BACKND names no actor.
+  attribution: BACKND names no actor; it refers only to an "external attacker" (외부 공격자) and blocked the accounts and IP addresses used in the attack (S739).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
   summary: Flaws fixed.
-  data_access: Steam profile IDs and last login IPs; data of 69 sub-administrator accounts viewed.
+  data_access: Task Bar Hero player data (Steam profile IDs, game account IDs, last login times and IPs, device and OS details); data of 69 console sub-administrator accounts viewed (one account changed); BACKND community member data (e-mail, inquiries, last login IP); BACKND internal server configuration (S737, S738, S739).
   veris:
     confidentiality:
       value: 'yes'
       data: [personal]
-  note: The cited reporting describes personal data accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes personal data accessed or taken. One sub-administrator account's information was changed (S738). Service effects are unreported.
 authorization: Owner reports unauthorized access.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: BACKND
-    note: The account describes exploitation of flaws affecting the game console.
+    note: BACKND lists flaws in its community (login integration), CSV download function, console sub-administrator (GM) account settings and BACKND Function, plus an operations console page exposed to the internet. No CVEs; BACKND withheld details.
+techniques:
+  - id: T1190
+    note: The attackers exploited vulnerabilities in internet-facing BACKND functions (management-tool CSV download, console GM account settings, community login integration, BACKND Function) and accessed an operations console page exposed to the internet. BACKND says numerous AI-based attacks exploited these flaws.
+    sources: [S737, S738, S739]
+  - id: T1098
+    note: Changes were attempted on two console sub-administrator accounts and one account's information was actually changed.
+    sources: [S738]
+  - id: T1213
+    note: The attackers viewed member information from the community administrator screen and sub-administrator account details in the console, and downloaded Task Bar Hero player data through the CSV download function (S737, S738); BACKND says access logs confirm that the community member and sub-administrator account data was taken out (반출) (S739). An attack through a BACKND Function flaw also leaked internal server configuration values.
+    sources: [S737, S738, S739]
 discovery_route: victim_disclosure
+responses:
+  - type: regulatory_notice
+    note: BACKND reported the incident to KISA on 9 Nov 2026 and to the Personal Information Protection Commission.
+    sources: [S737, S738, S739]
 sources:
   - ref: S737
     role: primary

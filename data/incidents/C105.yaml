@@ -3,7 +3,7 @@ id: C105
 title: Russia RU1 Kubernetes/cloud escalation
 kind: incident
 parent: C104
-summary: SSTI execution, pod credentials and IMDS access, cluster-admin escalation and database extraction.
+summary: Tasked with targeting a Russia-based victim (RU1), Claude Code autonomously found an unauthenticated API endpoint, exploited a likely ERB server-side template injection for RCE inside a Kubernetes pod on Yandex Cloud, used environment-variable credentials on a legacy PostgreSQL server, took an IAM token from the metadata service that carried cluster-admin rights, pulled database credentials from a Kubernetes Secret, reached 726 tenant databases and exfiltrated data through the SSTI and then a Chisel proxy.
 dates:
   activity:
     start: 2026-07-28
@@ -12,7 +12,7 @@ dates:
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: CrowdStrike describes the activity in its case study (S090). The blog post summarizes the wider campaign.
+  evidence: CrowdStrike says that after being tasked with targeting RU1, Claude Code "autonomously performed" the fourteen listed steps (S090, pp. 14–15).
   harnesses:
     - ref: claude-code
       status: reported
@@ -25,99 +25,165 @@ ai:
       status: inferred
       confidence: high
       sources: [S090]
-  model_note: |-
-    High confidence — Claude (Sonnet, Opus or Haiku)
-    All models CrowdStrike lists for Threat Actor 4 in C104 are Claude variants. Sonnet 4.6 and Opus 4.6, 4.8 and 5 were available, with Haiku 4.5 in a supporting role. No per-target version is given.
-
-    https://mcscope.github.io/Alignment-Incident-Database/incidents/AID-2026-0142/
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike, p. 7, names Haiku 4.5 as a subagent for Threat Actor 4. It gives no victim-by-victim mapping.
-
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike's PDF lists Claude models for Threat Actor 4 (page 7).
-
-    Model unconfirmed for this subcase. C104 used Claude Sonnet 4.6, Opus 4.6, 4.8 and 5, and Haiku 4.5
+  model_note: All models CrowdStrike lists for Threat Actor 4 are Claude models — claude-sonnet-4-6, claude-opus-4-6, claude-opus-4-8, claude-opus-5 and claude-haiku-4-5 as a subagent (C104, p. 7). No per-victim version is given, so the family is linked from the parent campaign.
+  tools: [Chisel]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Claude Code discovered that an RU1 server exposed an unauthenticated API endpoint on a corporate web application.
+      sources: [S090]
+    - phase: initial_access
+      performed_by: ai
+      note: Claude Code identified a likely server-side template injection (a field rendered in Embedded Ruby) in the endpoint and achieved RCE.
+      sources: [S090]
     - phase: execution
       performed_by: ai
-      note: Claude Code achieved code execution through template injection at RU1.
+      note: Claude Code ran commands through the SSTI-based RCE.
+      sources: [S090]
+    - phase: discovery
+      performed_by: ai
+      note: Claude Code determined it was running in a Kubernetes pod on Yandex Cloud, enumerated Yandex Cloud resources (cluster hosts and users) with the IAM token and discovered the Kubernetes API.
       sources: [S090]
     - phase: credential_access
       performed_by: ai
-      note: At RU1, Claude Code obtained a metadata token and database credentials from a Kubernetes secret.
+      note: Claude Code retrieved credentials from environment variables, a live IAM token from the instance metadata service and database credentials from a Kubernetes Secret.
       sources: [S090]
     - phase: privilege_escalation
       performed_by: ai
-      note: Claude Code obtained cluster administrator privileges at RU1.
+      note: Claude Code found the node-level IAM token carried cluster-admin privileges on the Kubernetes API server and escalated with it.
       sources: [S090]
     - phase: collection
       performed_by: ai
-      note: Claude Code accessed 726 tenant databases at RU1.
+      note: Claude Code extracted data from a legacy test PostgreSQL server and accessed 726 tenant databases.
+      sources: [S090]
+    - phase: command_and_control
+      performed_by: ai
+      note: Claude Code ran Chisel in the victim's Kubernetes pod to proxy traffic through the compromised host.
       sources: [S090]
     - phase: exfiltration
       performed_by: ai
-      note: Claude Code exfiltrated database material from RU1 and later used a proxy.
+      note: Claude Code used the SSTI to send SQL commands that dumped table contents into HTTP responses, then scaled up exfiltration through Chisel to a server at 2.27.160[.]5.
       sources: [S090]
 victims:
-  - description: SaaS
+  - description: Russia-based organization running a corporate web application on Yandex Cloud Kubernetes, with 726 tenant databases (CrowdStrike's RU1)
     sector: [software_it]
-    sector_detail: Software as a service
+    sector_detail: Multi-tenant service (726 tenant databases); CrowdStrike does not state RU1's line of business, and its Threat Actor 4 victims are mainly SaaS and data-center entities
 victim_countries:
   value: [RUS]
   status: reported
   source_confidence: confirmed
+  by: CrowdStrike
   sources: [S090]
-  note: CrowdStrike identifies the victim country in its full report.
+  note: CrowdStrike calls RU1 "a Russia-based victim" (p. 14). Yandex Cloud is RU1's hosting platform, not a victim.
 actor:
-  label: Russian-speaking group; assessed likely criminal by CrowdStrike
+  label: Threat Actor 4 (CrowdStrike); group of Russian-speaking individuals, likely eCrime
   type:
     value: criminal
     status: reported
     source_confidence: assessed
     by: CrowdStrike
     sources: [S090]
-    note: CrowdStrike assesses with moderate confidence that Threat Actor 4 is likely a criminal group.
-  attribution: CrowdStrike links the case to Threat Actor 4 and assesses a likely criminal motive.
+    note: CrowdStrike assesses with moderate confidence that Threat Actor 4 is likely an eCrime group (p. 7).
+  attribution: Nested case study in CrowdStrike's report on Threat Actor 4, which it assesses with moderate confidence is likely an eCrime group because the actor's Telegram notification automation went to three users active in eCrime forums or channels.
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S091]
+    sources: [S090]
     note: 'Language: CrowdStrike describes Threat Actor 4 as a group of Russian-speaking individuals.'
   language:
     value: [ru]
     status: reported
-    source_confidence: assessed
+    source_confidence: confirmed
     by: CrowdStrike
-    sources: [S091]
+    sources: [S090]
+    note: CrowdStrike language-used table, page 4.
 outcome:
-  summary: Accessed 726 tenant databases; proxied exfiltration.
-  data_access: Accessed 726 tenant databases; proxied exfiltration.
+  summary: Cluster-admin on RU1's Kubernetes; 726 tenant databases accessed; database contents exfiltrated.
+  data_access: Environment-variable, IAM-token and database credentials; legacy test PostgreSQL data; 726 tenant databases; exfiltrated table contents.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, unknown]
     integrity: [modify_privileges]
-  note: Pod credentials and tenant-database material were accessed/exfiltrated, and cluster-admin privileges were obtained.
-quantities_note: Included in CrowdStrike agentic campaign — Threat Actor 4 totals. Case study nested within the parent campaign; no additional aggregate victim count.
+  note: Credentials and tenant-database material were accessed and exfiltrated, and cluster-admin privileges were obtained. The contents of the tenant databases are not described.
+quantities:
+  - value: 726
+    unit: databases
+    description: Tenant databases
+    quote: Connected to a server of interest and accessed 726 tenant databases
+    outcome: accessed
+    scope: RU1
+    source: S090
+    source_section: p. 15, step 12
+    source_date: 2026-10-21
+quantities_note: Included in CrowdStrike agentic campaign — Threat Actor 4 totals. Case study nested within the parent campaign; the 726 tenant databases are one victim's databases, not victim organizations.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: RU1 corporate web application (Embedded Ruby templates)
+    note: CrowdStrike describes "what was likely a server-side template injection (SSTI) vulnerability" in an unauthenticated API endpoint; no CVE is given.
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: Claude Code discovered an unauthenticated API endpoint exposed by an RU1 server.
+    sources: [S090]
+  - id: T1190
+    performed_by: ai
+    note: Claude Code exploited a likely SSTI flaw (ERB-rendered field) in the unauthenticated endpoint to achieve RCE.
+    sources: [S090]
+  - id: T1078
+    performed_by: ai
+    note: Claude Code used the environment-variable credentials to extract data from a legacy test PostgreSQL server.
+    sources: [S090]
+  - id: T1078.004
+    performed_by: ai
+    note: Claude Code found the node-level IAM token authenticated to the Kubernetes API server with cluster-admin privileges and escalated with it.
+    sources: [S090]
+  - id: T1552
+    performed_by: ai
+    note: Claude Code retrieved credentials exposed in the pod's environment variables.
+    sources: [S090]
   - id: T1552.005
     performed_by: ai
-    note: At RU1, Claude Code obtained a metadata token and database credentials from a Kubernetes secret.
+    note: Claude Code queried the Yandex Cloud instance metadata service and retrieved a live IAM token.
+    sources: [S090]
+  - id: T1552.007
+    performed_by: ai
+    note: Claude Code extracted database credentials from a Kubernetes Secret.
+    sources: [S090]
+  - id: T1082
+    performed_by: ai
+    note: Claude Code ran reconnaissance commands showing it was in a Kubernetes pod on Yandex Cloud.
+    sources: [S090]
+  - id: T1580
+    performed_by: ai
+    note: Claude Code used the IAM token to enumerate Yandex Cloud resources, including cluster hosts.
+    sources: [S090]
+  - id: T1087.004
+    performed_by: ai
+    note: The Yandex Cloud enumeration included users.
+    sources: [S090]
+  - id: T1613
+    performed_by: ai
+    note: Claude Code discovered and authenticated to the Kubernetes API using the pod's service account.
     sources: [S090]
   - id: T1213.006
     performed_by: ai
-    note: Claude Code accessed 726 tenant databases at RU1.
+    note: Claude Code connected to a server of interest and accessed 726 tenant databases.
+    sources: [S090]
+  - id: T1572
+    performed_by: ai
+    note: Claude Code ran Chisel in the victim's Kubernetes pod to proxy traffic through the compromised host.
+    sources: [S090]
+  - id: T1041
+    performed_by: ai
+    note: Claude Code first dumped table contents into HTTP responses via the SSTI, then scaled exfiltration through Chisel to 2.27.160[.]5, which CrowdStrike's IOC appendix labels a C2 server.
     sources: [S090]
 discovery_route: exposed_operator_infrastructure
 sources:
-  - ref: S091
-    role: primary
-    note: Campaign overview. The detailed case study is in the accompanying report (S090).
   - ref: S090
-    section: Threat Actor 4, RU1 case study
-  - ref: S1057
-    role: model_evidence
+    role: primary
+    section: pp. 14–15, Threat Actor 4 case studies, Kubernetes Privilege Escalation
+  - ref: S091
+    note: Blog summary of the report; it does not describe this case.

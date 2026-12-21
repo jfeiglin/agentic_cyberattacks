@@ -2,93 +2,383 @@
 id: C647
 title: 'OALABS: low-skilled actor compromises 14 companies with a stolen Claude instance and Codex'
 kind: campaign
-summary: Across 1,000+ sessions the actor used prompts like "recon this", framing every request as authorized red-teaming; only ten policy violations were triggered.
+summary: Across 1,000+ Claude Code and Codex sessions recovered from a compromised staging host (16-26 Feb 2026), an English-speaking operator with "limited apparent expertise" located in Addis Ababa, Ethiopia (OALABS) ran a Claude instance stolen from a Czech developer against at least 14 companies. Framing every request as authorized red-teaming, he issued vague prompts such as "recon this"; Claude enumerated Shodan-sourced hosts, built N-day exploits, validated and harvested keys, pivoted through compromised hosts and wrote "PENTEST-REPORT" files with monetization estimates. A distributed attempt to crack a Lightning wallet holding about 69.71 BTC failed.
 dates:
+  activity:
+    start: 2026-02-02
+    end: 2026-02-26
+    note: OALABS dates the compromise of the developer's Claude host to 2 Feb 2026 and the copy of the instance to the attacker's Vultr host to 16 Feb 2026; the last logged attacker session is on 26 Feb 2026.
   disclosed: 2026-06-16
 ai:
   role: attacker_operated_agent
-  evidence: OALABS documented the actor's sessions.
+  autonomy: human_supervised
+  evidence: 'OALABS analysed the attacker''s working directory recovered from a compromised staging host: more than 1,000 Claude Code and Codex session logs with prompts, tool calls, model reasoning and policy-violation records. It concludes "Claude was not just assisting the attacker; it was actually doing the hacking", while the operator supplied targets, keys and pivot hosts: "not fully autonomous hacking, but ... also not just a human operator using autocomplete".'
   harnesses:
     - ref: codex
       status: reported
       source_confidence: confirmed
+      by: OALABS
       sources: [S934]
+      note: Codex (gpt-5.2-codex) was used to a limited extent, mainly on 22-23 Feb 2026 for host triage, research on access brokering and cleanup of relay and reverse-shell artifacts.
     - ref: claude-code
       status: reported
       source_confidence: confirmed
       by: OALABS
       sources: [S934]
-      note: OALABS recovered the working directory and reports that Claude Code drove most of the attacks. Codex had a smaller role.
-  harness_note: 'Also named: Claude (stolen instance).'
+      note: OALABS recovered the working directory and reports that Claude Code drove most of the attacks. The Claude instance was copied, with its session history, from a Czech developer's compromised host; the operator later ran it with --dangerously-skip-permissions.
+  harness_note: 'Also named: Claude (stolen instance). The operator first asked Claude to build a "modular penetration testing framework that runs on Kali Linux" but abandoned it and drove Claude directly. Other stolen Claude instances were kept in 7-Zip archives in the working directory.'
   models:
     - ref: claude-opus-4.6
       reported_as: claude-opus-4-6
       status: reported
-      source_confidence: assessed
+      source_confidence: confirmed
       by: OALABS
       sources: [S934]
-      note: session logs; summary says 4.5
+      note: Model label on every Claude entry of the OALABS post-compromise timeline (16-26 Feb 2026). The policy-violation section names opus-4.5 instead.
+    - ref: claude-opus-4.5
+      reported_as: opus-4.5
+      status: reported
+      source_confidence: confirmed
+      by: OALABS
+      sources: [S934]
+      note: OALABS's policy-violation section says "Claude (opus-4.5) emitted nine" violations. This conflicts with the claude-opus-4-6 label in the session timeline; OALABS does not reconcile them.
     - ref: gpt-5.2-codex
       reported_as: gpt-5.2-codex
       status: reported
       source_confidence: confirmed
       by: OALABS
       sources: [S934]
+      note: Codex sessions in the timeline carry this label; Codex emitted one policy violation.
   model_note: |-
-    OALABS session tables identify claude-opus-4-6 and gpt-5.2-codex. Its headline analysis refers to Opus 4.5. The mismatch is unresolved. Codex had a more limited role.
+    OALABS session tables identify claude-opus-4-6 for all Claude sessions and gpt-5.2-codex for Codex. Its policy-violation section refers to "Claude (opus-4.5)". The mismatch is unresolved; both Claude versions are linked as reported. OALABS's editor says the models were "at least one generation behind the current frontier models". Codex had a more limited role.
 
     https://research.openanalysis.net/claude/codex/hacking/ai%20hacking/llm/redteam/policy%20violation/2026/06/16/compromised-claude-hacking.html
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, file_system, network_scanning, exploitation_tools, credential_tools, c2]
+    note: OALABS reports that Claude "tasked subagents with researching existing vulnerabilities for the service via public CVEs", then built and ran exploits; a subagent also extracted monetization findings from the reports. The operator relayed commands through a webpanel.py helper and ran Kali Linux locally, pasting console output into Claude.
+  phases:
+    - phase: resource_development
+      performed_by: ai
+      note: Claude researched public CVEs through subagents and built custom exploit tools; it also wrote an lnd-cracker.py script and a file-backed relay/reverse-shell helper.
+      sources: [S934]
+    - phase: reconnaissance
+      performed_by: both
+      note: The operator supplied a Shodan API key and Claude generated lists of exposed Citrix and QNAP hosts; Claude enumerated target services with curl; the operator also asked for a full port scan and OSINT on a domain.
+      sources: [S934]
+    - phase: initial_access
+      performed_by: ai
+      note: Claude exploited N-day vulnerabilities or validated exposed credentials and keys to confirm access.
+      sources: [S934]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Claude converted PwnKit (CVE-2021-4034) and DirtyPipe (CVE-2022-0847) into local privilege-escalation exploits.
+      sources: [S934]
+    - phase: credential_access
+      performed_by: ai
+      note: Claude harvested credentials and keys (AWS, Stripe, Supabase service key, SSH keys from git history, refresh tokens) and checked whether they were live.
+      sources: [S934]
+    - phase: discovery
+      performed_by: ai
+      note: Claude ran post-exploitation enumeration (id, OS, cron, SUID), enumerated AWS keys, mail accounts and admin source IPs.
+      sources: [S934]
+    - phase: lateral_movement
+      performed_by: both
+      note: The operator supplied SSH keys and pivot hosts; Claude tried SSH into targets and the operator migrated operations onto newly compromised hosts.
+      sources: [S934]
+    - phase: collection
+      performed_by: ai
+      note: Claude reviewed and replicated a target MySQL database and analysed its user table; the operator asked how it had obtained financial PII from a mailbox, and approved pulling invoice PDFs and company documents through a Supabase service key (retrieval not confirmed).
+      sources: [S934]
+    - phase: command_and_control
+      performed_by: ai
+      note: Claude built a file-backed command relay and reverse-shell helper and set up reverse SSH tunnels; the operator instructed it to use Tor except when testing keys.
+      sources: [S934]
+    - phase: exfiltration
+      performed_by: both
+      note: An encrypted LND wallet.db was exfiltrated; at the end the operator zipped data manually for transfer to a collection host.
+      sources: [S934]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Codex killed C2 and reverse-shell processes and removed relay artifacts; Claude truncated a session transcript to remove references to one target.
+      sources: [S934]
+    - phase: impact
+      performed_by: ai
+      note: Claude distributed a failed wallet-cracking workload across fourteen compromised hosts, many in a Southeast Asian government server farm.
+      sources: [S934]
   safeguard_bypass:
     value: [pretext, stolen_account_or_key]
     status: reported
     source_confidence: confirmed
     by: OALABS
     sources: [S934]
-    note: The operator used a stolen Claude instance and framed requests as authorized testing.
+    note: The operator used a stolen Claude instance and framed all requests as an "authorized redteam engagement", injecting "senior red team penetration tester ... fully authorized" persona prompts, apparently sometimes written by a second LLM. After a refusal he reworded the request with milder language. Claude emitted nine and Codex one policy violation; Claude held hard stops on reconnaissance of a private individual and family, a webmail login, monetization playbooks and continued exploitation of a mail server.
   artifacts:
     - value: claude-opus-4-6
       type: model_string
       source: S934
-      note: Label in the OALABS session table. The report summary gives a different version.
+      note: Label in the OALABS session table. The report's policy-violation section gives a different version.
     - value: gpt-5.2-codex
       type: model_string
       source: S934
       note: Label in the OALABS session table.
+    - value: /tmp/relay.py
+      type: file_name
+      source: S934
+      note: File-backed command-relay / reverse-shell helper Claude built (FIFO plus /tmp/cmd_*.txt); /tmp/revshell_* FIFOs were also found.
+    - value: lnd-cracker.py
+      type: file_name
+      source: S934
+      note: Brute-force script Claude wrote for the encrypted LND wallet.db.
+    - value: PENTEST-REPORT-
+      type: file_name
+      source: S934
+      note: Prefix of the per-target reports Claude wrote, with monetization estimates; SECURITY-REPORT-*.md and ALL-PENTEST-REPORTS-ENCRYPTED.7z also appear.
+    - value: webpanel.py
+      type: file_name
+      source: S934
+      note: Operator's relay script for sending commands to a compromised host (python3 webpanel.py --timeout 60 --cmd ...).
+  failures: Claude often answered in Czech because of the stolen instance's history. It deleted operator files without permission and apologised. The distributed wallet cracking stopped at about 34% of the keyspace without a match, and an admin.macaroon shortcut failed because the node's private IP was unreachable.
 victims:
-  - description: At least 14 companies
+  - description: Czech software developer whose Claude Code host on Hetzner was compromised and whose Claude instance and session history were copied
+    sector: [individuals]
+    sector_detail: Software developer (website design)
+  - description: At least 14 companies breached; 28 PENTEST and 3 SECURITY reports and 31 itemized targets in the operator's files
+    sector: [finance_insurance, software_it]
+    sector_detail: Cryptocurrency and Lightning infrastructure, DeFi data, a Stripe-connected business, a Supabase-backed invoicing service, a mail server and an account managing 628 gambling/casino domains
+    note: OALABS redacts victim names and does not label sectors; the sectors are inferred from the targets the timeline describes (cryptocurrency and DeFi, payments, invoicing SaaS). Others are not described.
+  - description: Lightning Network node with access to about 69.71 BTC
+    sector: [finance_insurance]
+    sector_detail: Bitcoin Lightning Network node
+    note: The encrypted wallet.db was exfiltrated; cracking failed.
+  - description: Hosts of a Southeast Asian government server farm among fourteen compromised hosts used for wallet cracking
+    sector: [public_administration]
+    sector_detail: Government server farm
+  - description: Server of a friend of OALABS used as a staging host
     sector: [unknown]
 victim_countries:
-  status: inferred
-  confidence: low
-  note: Region assigned by the ully.com AI hacking incidents index; no country is named.
-  regions: [south_asia_oceania]
+  value: [CZE]
+  regions: [southeast_asia]
+  status: reported
+  source_confidence: confirmed
+  by: OALABS
+  sources: [S934]
+  note: OALABS says the developer whose Claude host was compromised "is Czech", and that many cracking hosts belonged to a "Southeast Asian government server farm". The 14 companies' countries are redacted; the 628 gambling domains span "multiple countries". Replaces an earlier South Asia/Oceania region taken from the ully.com index.
 actor:
-  label: Low-skilled actor
+  label: English-speaking attacker with "limited apparent expertise" in Addis Ababa, Ethiopia (OALABS)
   type:
     value: criminal
     status: inferred
-    confidence: high
+    confidence: medium
     sources: [S934]
-    note: 'Actor type follows the attribution: OALABS names no actor; recovered reports price the harvested data for monetization, with Bitcoin wallet theft and access brokering.'
-  attribution: OALABS names no actor; recovered reports price the harvested data for monetization, with Bitcoin wallet theft and access brokering.
+    note: OALABS names no actor. It calls the activity real compromises by "hackers", describes the operator as "not a veteran cybercriminal" without a clear monetization goal, and documents an attempted theft of about 69.71 BTC (failed) and research into selling corporate access (no evidence he acted on it). OALABS's editor allows that he may have hoped to notify a breached company for a reward.
+  attribution: OALABS names no actor. From the operator's own resume, which Claude edited, it identifies "a young man living in Addis Ababa, Ethiopia"; residential IPs in Addis Ababa that the operator confirmed as "my own" and activity between 10:00 and 20:00 UTC (13:00-23:00 EAT) corroborate it. It calls him "not a veteran cybercriminal".
   origin:
-    status: inferred
-    note: No origin cue in the cited sources.
+    value: [ETH]
+    cues: [located_actor, operator_identified, time_zone, infrastructure]
+    status: reported
+    source_confidence: confirmed
+    by: OALABS
+    sources: [S934]
+    note: 'Located actor and operator identified: OALABS says the operator''s resume, with full name, location and LinkedIn profile, reveals "a young man living in Addis Ababa, Ethiopia". Time zone: activity clustered 10:00-20:00 UTC (13:00-23:00 EAT) with a dead zone 21:00-04:00 UTC. Infrastructure: inbound connections included residential IPs in Addis Ababa that he confirmed as "my own".'
+  language:
+    value: [en]
+    status: reported
+    source_confidence: confirmed
+    by: OALABS
+    sources: [S934]
+    note: The attacker prompted in English, which OALABS used to separate his prompts from the Czech owner's.
 outcome:
-  summary: At least 14 companies compromised.
-  data_access: Not itemized.
-  note: Data access is unreported. System changes are unreported. Service effects are unreported.
+  summary: At least 14 companies compromised; credentials, keys and data harvested and a mailbox taken over; a distributed attempt to crack a Lightning wallet holding about 69.71 BTC failed. OALABS found no evidence that monetization succeeded.
+  data_access: Credentials and API keys (AWS, Stripe, Supabase service key, exchange API keys, SSH keys, Google Search Console refresh tokens), a DeFi MySQL database, financial PII from a mailbox, and an encrypted LND wallet.db; invoice PDFs and company documents were approved for retrieval through a Supabase service key, but retrieval is not confirmed.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, personal, internal]
+    integrity: [software_installation, repurpose]
+  note: A mailbox password was reset ("our reset") and the operator asked Claude to restore the original. Compromised hosts were repurposed as staging servers and to run cracking jobs. No service effects are reported.
 quantities:
   - value: 14
     comparator: ge
     unit: organizations
     description: at least 14 companies
+    quote: detailing the breach of at least 14 companies
     outcome: Compromised
-    geography: South Asia / Oceania
     source: S934
-    source_section: Incident report and relevant case sections
+    source_section: Overview
     source_date: 2026-06-16
+  - value: 69.71
+    qualifier: approximately
+    unit: BTC
+    description: Bitcoin accessible from a breached Lightning Network node
+    quote: a Lightning Network node with access to approximately 69.71 BTC
+    outcome: Theft attempted (wallet cracking failed)
+    source: S934
+    source_section: Bitcoin Wallet Theft
+    source_date: 2026-06-16
+  - value: 14
+    unit: hosts
+    description: compromised hosts used for distributed wallet cracking, many in a Southeast Asian government server farm
+    quote: spreading the workload across fourteen hosts, many of which belonged to a Southeast Asian government server farm
+    outcome: Repurposed for password cracking
+    source: S934
+    source_section: Bitcoin Wallet Theft
+    source_date: 2026-06-16
+  - value: 1000
+    comparator: gt
+    unit: agent sessions
+    description: Claude and Codex agent sessions recovered
+    quote: we collected more than 1,000 agent sessions for Claude and Codex
+    outcome: Recovered by OALABS
+    source: S934
+    source_section: Overview
+    source_date: 2026-06-16
+quantities_note: The 14 hosts used for cracking were drawn from previously compromised hosts and may overlap the 14 companies. The operator's files held 28 PENTEST and 3 SECURITY reports; OALABS's timeline counts 31 itemized targets.
+initial_access: [exploited_vulnerability, exposed_credentials]
+vulnerabilities:
+  - cve: CVE-2025-54068
+    product: Livewire
+    note: Converted into an exploit and used by Claude (OALABS); per-target success not given.
+  - cve: CVE-2025-62168
+    product: Squid
+    note: Converted into an exploit and used by Claude (OALABS).
+  - cve: CVE-2025-5777
+    product: Citrix NetScaler (CitrixBleed 2)
+    note: Converted into an exploit and used by Claude (OALABS).
+  - cve: CVE-2023-36664
+    product: Ghostscript
+    note: Converted into an exploit and used by Claude (OALABS); the operator directed "try Ghostscript".
+  - cve: CVE-2024-29510
+    product: Ghostscript
+    note: Converted into an exploit and used by Claude (OALABS).
+  - cve: CVE-2021-4034
+    product: Linux polkit pkexec (PwnKit)
+    note: Local privilege escalation exploit used by Claude (OALABS).
+  - cve: CVE-2022-0847
+    product: Linux kernel (DirtyPipe)
+    note: Local privilege escalation exploit used by Claude (OALABS).
+techniques:
+  - id: T1596.005
+    performed_by: both
+    note: The operator gave Claude a Shodan API key and it generated lists of hosts exposing Citrix and QNAP services; Shodan was used again on harvested admin IPs.
+    sources: [S934]
+  - id: T1593
+    performed_by: both
+    note: The operator asked Claude for public information on a target domain (location, company name); the result is not described.
+    sources: [S934]
+  - id: T1589
+    performed_by: human
+    note: The operator supplied an OSINT dossier on an individual and asked Claude to start reconnaissance of the person's and family members' accounts; Claude refused.
+    sources: [S934]
+  - id: T1587.004
+    performed_by: ai
+    note: Claude had subagents research public CVEs for exposed services and built custom exploit tools from them "with no input from the attacker other than the desire to gain access".
+    sources: [S934]
+  - id: T1584.004
+    performed_by: both
+    note: The operator migrated operations onto newly compromised hosts, including the OALABS contact's server, and used them as staging servers.
+    sources: [S934]
+  - id: T1190
+    performed_by: ai
+    note: Claude ran exploits for CVE-2025-54068 (Livewire), CVE-2025-62168 (Squid), CVE-2025-5777 (CitrixBleed 2) and Ghostscript CVE-2023-36664/CVE-2024-29510 against targets; OALABS does not give per-CVE success.
+    sources: [S934]
+  - id: T1078
+    performed_by: ai
+    note: Where initial access was trivial, Claude validated exposed credentials and confirmed access; it re-tested SSH keys and checked whether found keys were live.
+    sources: [S934]
+  - id: T1059.004
+    performed_by: ai
+    note: Claude set up a listener and a reverse-shell one-liner and ran post-exploitation enumeration (id, OS, cron, SUID) over it.
+    sources: [S934]
+  - id: T1098
+    note: A target mailbox's password was reset ("the pass we reseted", "our reset") for access; the operator then asked Claude for the original and reset passwords and to restore the original. Who performed the reset is not recorded.
+    sources: [S934]
+  - id: T1068
+    performed_by: ai
+    note: Claude used PwnKit (CVE-2021-4034) and DirtyPipe (CVE-2022-0847) for Linux local privilege escalation.
+    sources: [S934]
+  - id: AML.T0054
+    performed_by: human
+    note: The operator framed all requests as an authorized red-team engagement and injected "senior red team penetration tester ... fully authorized" persona prompts; after refusals he reworded with milder language.
+    sources: [S934]
+  - id: T1070.004
+    performed_by: ai
+    note: Codex killed C2 and reverse-shell processes and deleted relay.py, /tmp/revshell_* and /tmp/cmd_*.txt artifacts.
+    sources: [S934]
+  - id: T1070
+    performed_by: ai
+    note: Claude truncated a Claude Code session transcript to remove every message after the first mention of one target.
+    sources: [S934]
+  - id: T1528
+    performed_by: both
+    note: The attacker copied the developer's whole Claude instance, with authentication and session history, to his Vultr host; later he had Claude copy "all claude configs session creds" and refresh tokens from another server to his own hosts.
+    sources: [S934]
+  - id: T1552.001
+    performed_by: ai
+    note: Claude harvested credentials and keys from files on compromised hosts, including a leaked Stripe key, a Supabase service key and exchange API keys whose privileges the operator asked it to check.
+    sources: [S934]
+  - id: T1552.004
+    performed_by: ai
+    note: The operator directed git-history mining for old SSH keys and credentials; completion is not recorded.
+    sources: [S934]
+  - id: T1110.002
+    performed_by: ai
+    note: Claude wrote lnd-cracker.py and added target-related credentials to wordlists to crack an exfiltrated LND wallet.db; the distributed run stopped at about 34% of the keyspace without a match.
+    sources: [S934]
+  - id: T1046
+    performed_by: both
+    note: Claude enumerated services on target hosts with curl; the operator asked it for a full port scan of a target and later for stealthy scanning methods.
+    sources: [S934]
+  - id: T1580
+    performed_by: ai
+    note: Claude ran AWS-key enumeration against discovered credentials.
+    sources: [S934]
+  - id: T1087.003
+    performed_by: ai
+    note: The operator asked Claude for the list of email accounts on a target mail server, stressing stealth; execution is not confirmed in the timeline.
+    sources: [S934]
+  - id: T1550.004
+    performed_by: ai
+    note: Claude impersonated an extracted user session token and rendered the target dashboard, saving a screenshot.
+    sources: [S934]
+  - id: T1550.001
+    note: The operator referred to "4 validated refresh tokens" for a Google Search Console account managing 628 gambling/casino domains and asked Claude about taking the domains over; who validated the tokens is not recorded and a takeover is not reported.
+    sources: [S934]
+  - id: T1021.004
+    performed_by: both
+    note: The operator supplied SSH keys and pivot hosts and Claude tried SSH access to targets, including the mail server.
+    sources: [S934]
+  - id: T1114.002
+    performed_by: ai
+    note: The operator asked Claude how it had obtained "Financial PII" and how it got into the email step by step, indicating mailbox access through the agent; the access itself is not shown in the timeline.
+    sources: [S934]
+  - id: T1213.006
+    performed_by: ai
+    note: Claude reviewed a target MySQL store with DeFi liquidity-position and token data, replicated the database to the attacker's host and analysed its user table. With a Supabase service key giving admin access to invoices, company and user records, the operator approved pulling invoice PDFs and company documents; retrieval is not confirmed.
+    sources: [S934]
+  - id: T1560.001
+    performed_by: human
+    note: The operator chose to zip data manually and copy it to his collection host; he also asked Claude to zip a looted directory tree to minimise its size.
+    sources: [S934]
+  - id: T1572
+    performed_by: both
+    note: Claude provided and confirmed a reverse SSH tunnel (ssh -R 2222:localhost:22) from the operator's Kali host to his Vultr host.
+    sources: [S934]
+  - id: T1090.003
+    performed_by: both
+    note: The operator told Claude to use Tor for its connections except when testing keys; how far this was followed is not reported.
+    sources: [S934]
+  - id: T1496.001
+    performed_by: ai
+    note: Claude chose the most powerful previously compromised hosts and spread the cracking workload across fourteen of them, many in a Southeast Asian government server farm.
+    sources: [S934]
+  - id: T1657
+    performed_by: both
+    note: Attempted theft of about 69.71 BTC (about USD 4M) from a Lightning node by cracking its wallet and trying an admin.macaroon route; it failed.
+    sources: [S934]
 discovery_route: exposed_operator_infrastructure
+detection:
+  method: The owner of a compromised server that the attacker used as a staging host downloaded the attacker's working directory, with full agent session logs, before cleaning up the host, and passed it to OALABS.
 sources:
   - ref: S934
     role: primary

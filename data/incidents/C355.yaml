@@ -2,47 +2,82 @@
 id: C355
 title: 'SOCRadar: "ARTEX Operator" probes a furniture retailer''s gift cards and Japanese targets'
 kind: cohort
+relationships:
+  - type: possible_overlap
+    record: C340
+    note: 'C340 is Okta''s account (with Permiso Security''s P0 Labs) of ARTEX agents forging a self-signed JWT against an unnamed retailer''s gift-card APIs on 31 October 2026, after manual reconnaissance from about 30 October. The details match SOCRadar''s retailer case closely: tokens signed with the attacker''s own keys and published through *.trycloudflare.com tunnel hosts, an issuer allow-list fooled by a matching suffix, prepaid gift-card balance lookups, and payment-context identifiers taken from the Internet Archive. Neither vendor names the retailer or cites the other, so the link is our inference.'
+    sources: [S363, S340, S1632]
 summary: From 29 to 31 Oct 2026 forged tokens signed with the attacker's own keys exposed gift-card balances; unauthenticated payment endpoints and archived links yielded orders.
 dates:
   activity:
     start: 2026-10-29
-    end: 2026-10-29
+    end: 2026-10-31
+    note: SOCRadar says ARTEX produced its findings "in under three days". Okta's account of what appears to be the same retailer case (C340) dates manual reconnaissance from about 30 October and the ARTEX run to 31 October 2026.
   disclosed: 2026-11-06
 ai:
   role: attacker_operated_agent
-  evidence: SOCRadar found the framework's database on an exposed server.
+  evidence: SOCRadar found the framework's database on an exposed open-directory server and says "a custom multi-agent AI pentest framework produced 45 findings across four targets"; its ATT&CK notes say "scanning was driven by artex agents over many rounds".
   harnesses:
     - ref: artex
       status: reported
       source_confidence: assessed
       sources: [S363]
+      note: SOCRadar tags the campaign "ARTEX AI" and describes "a custom multi-agent AI pentest framework". Okta, describing what appears to be the same retailer case, says the attacker used "a Korean-locale build of Artex" (S1632).
+  models:
+    - ref: deepseek-flash
+      basis: related_activity
+      reported_as: DeepSeek Flash
+      status: inferred
+      confidence: medium
+      sources: [S340, S1632]
+      note: Okta gives "Artex with DeepSeek Flash" for its retail gift-card case (S340) and says "attackers used the DeepSeek-based model" (S1632). That case appears to be SOCRadar's retailer case (see relationships); SOCRadar itself names no model.
   model_note: |-
-    Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
+    SOCRadar identifies ARTEX but names no model. Okta's reporting on what appears to be the same retailer attack (C340) gives "Artex with DeepSeek Flash" and says the attackers "used the DeepSeek-based model"; the link rests on our matching of the two cases, so it is inferred. Nothing ties a model to the three Japanese targets beyond that shared ARTEX deployment.
 
     https://socradar.io/free-tools/campaigns/1942
+    https://www.okta.com/blog/threat-intelligence/how-attackers-use-agentic-offensive-frameworks/
+    https://www.okta.com/blog/threat-intelligence/ai-agent-led-attack-probed-api-misconfigurations/
+  agent:
+    architecture: multi_agent
+    note: SOCRadar describes "a custom multi-agent AI pentest framework" with "a human-interface agent steering autonomous planner and worker agents".
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: 'SOCRadar: "Scanning was driven by artex agents over many rounds" with systematic parameter permutations against payment and gift-card APIs. The operator also read five API client IDs from public JavaScript bundles, took payment URLs from public web archives and probed a GraphQL wishlist query with sequential userId values (performer not stated for these).'
+      sources: [S363]
     - phase: credential_access
       performed_by: unknown
-      note: The attacker forged authentication tokens.
+      note: The attacker forged authentication tokens, publishing its own signing keys through disposable tunnels; credentials were also reachable through a .git directory exposed over HTTP on a WordPress site. Okta, on what appears to be the same retailer case, says the agents forged and signed the JWT (S1632).
       sources: [S363]
     - phase: initial_access
       performed_by: unknown
-      note: Forged tokens provided access to gift-card balances.
+      note: Forged tokens were accepted by the retailer's APIs and exposed gift-card balances; unauthenticated payment-context endpoints returned order data.
       sources: [S363]
     - phase: collection
       performed_by: unknown
-      note: The campaign obtained orders and personal information.
+      note: Python scripts (order_extract.py) drove bulk balance and order lookups through the APIs, yielding orders and personal data.
       sources: [S363]
 victims:
-  - description: Global home-furnishing retailer; three targets in Japan
-    sector: [retail, media_internet]
-    sector_detail: Home-furnishing retailer; the Japanese targets included a streaming platform, an e-gift platform and a WordPress site
+  - description: One of the largest global home-furnishing retailers (unnamed)
+    sector: [retail]
+    sector_detail: Home-furnishing retailer; prepaid gift cards, payment-context, cart and checkout APIs
+    note: SOCRadar says the retailer's APIs accepted the forged tokens and its unauthenticated payment endpoints leaked order data across 17 countries.
+  - description: Japanese streaming platform (unnamed)
+    sector: [media_internet]
+    sector_detail: Streaming platform on a legacy EC-Cube 2.x / PHP 5.6.40 stack
+    note: SOCRadar lists 47 exposed serial codes at a Japanese streaming platform.
+  - description: Japan's largest e-gift platform (unnamed)
+    sector: [retail]
+    sector_detail: E-gift platform with a GraphQL wishlist authorization flaw
+  - description: Japanese WordPress site (unnamed)
+    sector: [unknown]
+    sector_detail: WordPress site with an exposed .git directory
 victim_countries:
   value: [JPN]
   status: reported
   source_confidence: confirmed
   sources: [S363]
-  note: Country named in the cited reporting.
+  note: SOCRadar describes an operation "against Japanese digital commerce" and its notes name "Japan's largest e-gift platform, a Japanese streaming platform and a Japanese WordPress site". The home-furnishing retailer's own country is not given; its leaked order data spanned 17 countries, which are customer locations, not victim countries.
 actor:
   label: '"ARTEX Operator" (SOCRadar tracking name)'
   type:
@@ -50,11 +85,23 @@ actor:
     status: inferred
     confidence: high
     sources: [S363]
-    note: 'Actor type follows the attribution: SOCRadar tracks the actor as the ARTEX Operator in a campaign it titles AI-driven gift card and payment API fraud.'
-  attribution: SOCRadar tracks the actor as the ARTEX Operator in a campaign it titles AI-driven gift card and payment API fraud.
+    note: SOCRadar titles the campaign "AI-Driven Gift Card and Payment API Fraud"; gift-card and payment fraud is a criminal motive. Okta, on what appears to be the same retailer case, describes "financially motivated threat actors" (S1632).
+  attribution: SOCRadar tracks the actor as the "artex Operator" in a campaign it titles "AI-Driven Gift Card and Payment API Fraud", and states "Origin is assessed as China."
   origin:
-    status: inferred
-    note: No origin cue in the cited sources.
+    value: [CHN]
+    cues: [attribution, language]
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
+    sources: [S363]
+    note: 'SOCRadar: "Origin is assessed as China." Its campaign notes say the exposed server held "Chinese-language attack reports" (language cue, same source). Okta says the ARTEX build had a Korean locale (S1632); a tool''s interface language is not an origin cue on its own. SOCRadar also mentions scanning from Japanese residential proxy addresses, which is rented infrastructure.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: SOCRadar
+    sources: [S363]
+    note: SOCRadar's campaign notes say the open directory exposed "Chinese-language attack reports" alongside the operator's tools and loot. Okta's "Korean-locale build of Artex" (S1632) is a tool setting, not the operator's working language.
 outcome:
   summary: ARTEX produced 45 findings in under three days.
   data_access: 112 order records and full personal data on nine people; 47 redeemable serial codes at a Japanese streaming platform.
@@ -85,13 +132,59 @@ quantities:
     scope: 29–31 Oct 2026
     source: S363
     source_date: 2026-11-06
+  - value: 9
+    unit: identities
+    description: full PII for 9 identities
+    quote: Unauthenticated payment endpoints also leaked order data across 17 countries, yielding full PII for 9 identities.
+    outcome: exposed
+    scope: Retailer payment-context data
+    source: S363
+    source_date: 2026-11-06
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: 'SOCRadar: scanning "was driven by artex agents over many rounds", with bursts of systematic parameter permutations against payment and gift-card APIs.'
+    sources: [S363]
+  - id: T1594
+    note: The operator read five API client IDs of the retailer out of public JavaScript bundles.
+    sources: [S363]
+  - id: T1593
+    note: Payment-order context identifiers were taken from payment URLs captured in public web archives and replayed against the retailer's payment-context endpoints.
+    sources: [S363]
+  - id: T1589.002
+    note: 'SOCRadar folds the enumeration of web-application users into this technique: ARTEX "exploration #2 enumerated WordPress users" on the Japanese WordPress site, and the operator probed a GraphQL wishlist query on the e-gift platform with sequential userId values from three disposable-inbox accounts. SOCRadar does not say email addresses were obtained.'
+    sources: [S363]
+  - id: T1190
+    note: Authorization and logic flaws (IDOR/BOLA, unauthenticated payment-context, cart, checkout, internal test and email services) were exploited; SOCRadar documents no code execution on production systems.
+    sources: [S363]
   - id: T1606
-    note: The attacker forged authentication tokens.
+    note: The attacker forged JWTs signed with its own keys and published the JWKS through disposable tunnels; the retailer's APIs accepted the forged tokens and exposed prepaid gift-card balances. Okta, on what appears to be the same case, says the agents forged the token and that the API's issuer allow-list checked only the URL suffix (S1632).
+    sources: [S363]
+  - id: T1552.001
+    note: Credentials were reached through a .git directory exposed over HTTP on the WordPress site.
+    sources: [S363]
+  - id: T1119
+    note: Python scripts drove bulk gift-card balance and order lookups through the APIs.
+    sources: [S363]
+  - id: T1213
+    note: A custom Python script (order_extract.py) scraped customer payment-context data from the retailer's REST APIs.
+    sources: [S363]
+  - id: T1572
+    note: Cloudflare quick tunnels on operator infrastructure (*.trycloudflare.com hosts) published the attacker's JWKS endpoint to the victim's token validators. This is SOCRadar's mapping; its notes add that the HTTPS traffic had "no command and control role".
+    sources: [S363]
+  - id: T1090
+    note: SOCRadar's detection guidance says the agents' scanning arrived from Japanese residential proxy addresses.
     sources: [S363]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: SOCRadar found the framework database on an exposed server.
+  by: socradar
+  method: SOCRadar found the framework database on an exposed open-directory server.
 sources:
   - ref: S363
     role: primary
+  - ref: S340
+    role: model_evidence
+    note: Okta's table of ARTEX cases, including a retail gift-card case run with DeepSeek Flash.
+  - ref: S1632
+    note: Okta advisory on the retailer gift-card attack that appears to be the same case.

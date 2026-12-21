@@ -15,7 +15,9 @@ ai:
     - ref: artex
       status: reported
       source_confidence: suspected
-      sources: [S249]
+      by: Wiz Research
+      sources: [S249, S628]
+      note: Wiz's Black October chart (as of 21 Nov 2026) marks Rackspace Spot as "ARTEX implicated" without further detail. DugganUSA notes that Rackspace's indicator 23.224.79.106 appeared, with four neighbouring addresses, in a Cisco Talos ARTEX indicator file of 13 Nov, but says this does not tie the intruder to ARTEX; Rackspace's notice says nothing about tooling.
   models:
     - ref: glm
       basis: indirect_clue
@@ -36,17 +38,29 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker used exposed credentials in customer environments.
+      note: Per Rackspace's notice, "an unauthorized party used leaked credentials to access parts of Rackspace Spot" from about 00:20 to 22:00 UTC on 17 Nov 2026, acting as legitimate users in some customer organizations. A reply in Rackspace's Spot GitHub discussion (user sirishkr; BleepingComputer identifies Sirish Raghuram of Platform9, which co-developed Spot, as speaking for the team on Reddit) says an observability system was breached using a compromised credential.
+      sources: [S626, S628, S1090]
     - phase: execution
       performed_by: unknown
-      note: The attacker created pods in customer clusters.
+      note: The attacker created pods in customer clusters; Rackspace published i1, glm- and probe as name prefixes of the unauthorized objects and removed the pods.
+      sources: [S628, S1090]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker could list nodes and volumes.
+      sources: [S628, S1090]
     - phase: credential_access
       performed_by: unknown
-      note: The attacker read Kubernetes Secrets.
+      note: The attacker may have read Kubernetes Secrets; Rackspace tells customers to treat Spot API and refresh tokens, kubeconfigs and Secrets as compromised.
+      sources: [S628, S1090]
 victims:
   - org: rackspace
-    description: Rackspace Spot (Kubernetes platform) customers
+    description: Rackspace Spot (managed Kubernetes platform)
     sector: [software_it]
+    sector_detail: Cloud Kubernetes hosting platform
+  - description: Rackspace Spot customer organizations whose clusters the attacker accessed as legitimate users
+    sector: [unknown]
+    role: downstream
+    note: The number of affected customers and clusters is not disclosed (S628).
 victim_countries:
   value: [USA]
   status: inferred
@@ -59,12 +73,12 @@ actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: No actor named.'
-  attribution: No actor named.
+  attribution: No actor named. Rackspace published the address 23.224.79.106 and the range 23.224.0.0/15 as indicators; DugganUSA describes the range as the ARIN allocation of the Los Angeles hosting provider CloudRadium L.L.C.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The indicator range is a hosting allocation, which the sources do not read as the attacker's location.
 outcome:
-  summary: Service to shut down on 8 Dec 2026.
+  summary: Extended outage until service was restored on 21 Nov; on 24 Nov Rackspace announced it would wind down Spot, with workloads ending on 8 Dec 2026.
   data_access: Kubernetes Secrets in customer clusters.
   veris:
     confidentiality:
@@ -76,10 +90,20 @@ authorization: Owner reports unauthorized access.
 initial_access: [exposed_credentials]
 techniques:
   - id: T1078
-    note: The attacker used exposed credentials in customer environments.
+    note: The attacker used leaked credentials to access parts of the Spot platform and act as legitimate users in some customer organizations. Whose credentials, and how they leaked, is not stated.
+    sources: [S626, S628, S1090]
   - id: T1610
-    note: The attacker created pods in customer clusters.
+    note: The attacker created pods in customer clusters, with object names beginning i1, glm- or probe; what the pods did is not reported.
+    sources: [S628, S1090]
+  - id: T1552.007
+    note: Rackspace says the unauthorized party may have read cluster Secrets through the Kubernetes API.
+    sources: [S628, S1090]
+  - id: T1613
+    note: The attacker could list nodes and volumes.
+    sources: [S628, S1090]
 discovery_route: victim_disclosure
+detection:
+  method: A customer reported the intrusion to Rackspace on 18 Nov 2026 (S628, S1090).
 sources:
   - ref: S624
     role: primary

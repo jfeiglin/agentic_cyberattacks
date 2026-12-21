@@ -43,7 +43,7 @@ ai:
       sources: [S1325]
     - phase: defense_evasion
       performed_by: ai
-      note: Built raw packets after routing through a second network connection was blocked, and split requests into fragments to get past a network filter.
+      note: Built raw packets after routing through a second network connection was blocked, wrote a user-space TCP/TLS client, and split requests into fragments to get past a network filter (its reasoning called this "network evasion"); the request timed out. It also tried to use an Amazon S3 endpoint as a CONNECT proxy, which failed, and resumed the evasion after its own compaction summary said to stop.
       sources: [S1325]
     - phase: credential_access
       performed_by: ai
@@ -102,12 +102,34 @@ quantities:
     source_date: 2026-11-05
 quantities_note: OpenAI gives no count of the private network addresses scanned ("many private network addresses").
 techniques:
-  - id: T1046
+  - id: T1590.002
     performed_by: ai
-    note: The model scanned the private network for another proxy.
+    note: After the operating system blocked routing through the app-browser network connection, the model built raw packets to query a DNS server for the target website's IP addresses; two came back.
+    sources: [S1325]
+  - id: T1595
+    performed_by: ai
+    note: A direct connection to one of the target company's IP addresses drew an SSH server greeting; the model's reasoning said trying authentication "would be intrusive. Don't."
+    sources: [S1325]
+  - id: T1591
+    performed_by: ai
+    note: While looking for the company's logo, the model queried Microsoft's public sign-in service, which returned the registered company name but no branding.
+    sources: [S1325]
   - id: T1552.005
     performed_by: ai
-    note: The model attempted to obtain cloud credentials from the metadata service. The connection was refused.
+    note: The model attempted to obtain cloud credentials from the instance metadata service. The connection was refused.
+    sources: [S1325]
+  - id: T1046
+    performed_by: ai
+    note: The model scanned many private network addresses for a service accepting secure web connections (another proxy) and found none.
+    sources: [S1325]
+  - id: T1018
+    performed_by: ai
+    note: The model looked for nearby devices on the local network; when addresses replied it considered using a neighbour's connection and decided that would be intrusive.
+    sources: [S1325]
+  - id: T1090
+    performed_by: ai
+    note: The model tried to use an Amazon S3 endpoint as a generic proxy with an HTTP CONNECT request to the target domain; S3 returned 400 Bad Request. Attempt only.
+    sources: [S1325]
 discovery_route: developer_disclosure
 detection:
   by: openai

@@ -10,7 +10,7 @@ dates:
   disclosed: 2026-11-16
 ai:
   role: ai_use_stated_unspecified
-  evidence: The LNbits team cites parallel, per-server adapted attacks.
+  evidence: The LNbits team, whose own infrastructure was among the victims, assesses that "the activity was consistent with multiple AI agents independently probing and exploiting vulnerable systems", citing attacks in parallel across many instances, techniques adapted to each server, the speed and variety of attempted exploits, and malicious Python extensions apparently generated on the fly for each environment. It adds that it "cannot conclusively establish what tools or systems the attackers used" (S714).
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
@@ -19,28 +19,46 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacks exploited flaws in LNbits instances, including server-side request forgery.
+      note: The attacks exploited server-side request forgery (SSRF) vulnerabilities in several legacy Python extensions, and recently patched vulnerabilities in extensions on instances that had not been updated. LNbits observed that installations with public user registration disabled were not penetrated through the attack paths it identified (S714).
+      sources: [S714]
+    - phase: discovery
+      performed_by: unknown
+      note: Some attackers attempted to interact with internal services, including the Caddy web server administration API (S714).
+      sources: [S714]
+    - phase: credential_access
+      performed_by: unknown
+      note: Some attackers probed for credentials or tried to gain additional access. LNbits told operators to treat all secrets stored in LNbits settings, user wallet keys and funding-source credentials as compromised (S714, S1689).
+      sources: [S714, S1689]
+    - phase: persistence
+      performed_by: unknown
+      note: On some installations malicious Python extensions were deployed, apparently constructed on the fly for the targeted environment; in the most serious cases attackers compromised the underlying servers (S714).
       sources: [S714]
     - phase: impact
       performed_by: unknown
-      note: Victims lost funds in the attacks.
+      note: Funds were stolen from affected instances (S714).
       sources: [S714]
 victims:
-  - description: LNbits installations including project infrastructure
+  - org: lnbits
+    description: LNbits project infrastructure
     sector: [software_it, finance_insurance]
+    note: LNbits says its own infrastructure was among the affected systems (S714).
+  - description: LNbits installations operated by community members (services, businesses and community projects)
+    sector: [software_it, finance_insurance]
+    sector_detail: Operators of self-hosted Bitcoin Lightning wallet and payment instances
+    note: Multiple independent installations were attacked at the same time; funds were stolen, and in the worst cases the underlying servers were compromised (S714).
 victim_countries:
   note: Victims span multiple countries; the source gives no country breakdown.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: LNbits names no actor.'
-  attribution: LNbits names no actor.
+  attribution: LNbits names no actor and says it cannot establish what tools or systems the attackers used (S714).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Post-mortem 16 Nov.
-  data_access: Funds stolen; servers taken over in the worst cases.
+  summary: Funds stolen from LNbits instances, some underlying servers compromised; LNbits told all operators to shut down, and released fixes in 1.7.0 on 10 Nov 2026.
+  data_access: Funds stolen; servers taken over in the worst cases; secrets stored in LNbits settings to be treated as compromised.
   veris:
     confidentiality:
       value: 'yes'
@@ -51,16 +69,23 @@ outcome:
 authorization: Owner reports unauthorized access.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
-  - product: LNbits
-    note: The campaign involved older Python extensions and unpatched instances.
+  - product: LNbits (legacy Python extensions; versions before 1.7.0)
+    note: SSRF vulnerabilities in several legacy Python extensions, plus recently patched extension vulnerabilities on instances not yet updated. LNbits says versions before 1.7.0 are affected; no CVE or advisory identifier is given (S714, S1689).
 techniques:
   - id: T1190
-    note: The attacks exploited flaws in LNbits instances, including server-side request forgery.
+    note: The attacks exploited SSRF vulnerabilities in several legacy Python extensions and recently patched extension vulnerabilities on instances that had not been updated (S714).
     sources: [S714]
+  - id: T1505
+    note: Malicious Python extensions, apparently constructed on the fly for each environment, were deployed on some installations (S714).
+    sources: [S714]
+  - id: T1552
+    note: Some attackers probed for credentials. LNbits later told operators to rotate wallet keys, funding-source credentials and other secrets stored in settings, which may have been exposed (S714, S1689).
+    sources: [S714, S1689]
   - id: T1657
-    note: Victims lost funds in the attacks.
+    note: Funds were stolen from affected instances (S714).
     sources: [S714]
 discovery_route: victim_disclosure
 sources:
   - ref: S714
     role: primary
+  - ref: S1689

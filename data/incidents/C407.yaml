@@ -2,9 +2,19 @@
 id: C407
 title: 'Cypho: ARTEX agents break into a Pakistani vehicle-tracking group via SQL Server'
 kind: incident
+relationships:
+  - type: possible_overlap
+    record: C297
+    note: Both describe ARTEX intrusions at South Asian vehicle-tracking-related organizations through internet-facing SQL Server sa logins. Neither source names the victim, so the records are kept separate.
+    sources: [S448]
+  - type: possible_overlap
+    record: C293
+    note: Both describe ARTEX operators reaching SYSTEM at a South Asian vehicle-tracking provider with a Potato-family exploit. Neither source names the victim, so the records are kept separate.
+    sources: [S448]
 summary: Agents used a weak sa password on an internet-facing SQL Server, xp_cmdshell and EfsPotato/GodPotato for SYSTEM, set up persistence and moved through linked servers.
 dates:
   disclosed: 2026-12-03
+  note: Cypho says the stolen dumps were downloaded from the attackers' server from 16 Oct to 2 Dec 2026, so the theft happened by mid-October 2026; it gives no intrusion date.
 ai:
   role: attacker_operated_agent
   evidence: Cypho analysed the attackers' files.
@@ -36,8 +46,14 @@ ai:
     The report groups multiple operators together. A provider or model available to the group cannot be assigned to this operation.
 
     Case model unconfirmed. Cypho lists DeepSeek and GLM across the ARTEX consoles.
+  tools:
+    - xp_cmdshell
+    - SQL Server Agent jobs
+    - EfsPotato
+    - GodPotato
   agent:
     capabilities: [shell, exploitation_tools]
+    note: Cypho attributes the intrusion to ARTEX Task
   phases:
     - phase: initial_access
       performed_by: ai
@@ -59,10 +75,19 @@ ai:
       performed_by: ai
       note: Agents moved through linked servers.
       sources: [S448]
+    - phase: discovery
+      performed_by: ai
+      note: SQL Agent jobs enumerated internal SMB shares, payroll and email service folders and internal IMAP servers.
+      sources: [S448]
+    - phase: collection
+      performed_by: ai
+      note: Fleet-tracking tables, logins, customer PII and ASP.NET membership rows were dumped from the databases.
+      sources: [S448]
 victims:
   - description: Pakistani vehicle-tracking and software companies
     sector: [software_it]
     sector_detail: Vehicle-tracking (telematics) and software companies
+    note: Cypho calls the victim a "Pakistan - Vehicle-tracking & software group". The operator kept a database-authentication helper pre-loaded with credentials for "multiple regional fleet-tracking providers", which Cypho reads as a repeatable vertical playbook; those other providers are not named or counted.
 victim_countries:
   value: [PAK]
   status: reported
@@ -72,8 +97,8 @@ victim_countries:
 actor:
   label: Unidentified attackers
   type:
-    note: 'Actor type follows the attribution: Cypho names no actor.'
-  attribution: Cypho names no actor.
+    note: 'Actor type follows the attribution: Cypho names no actor and gives no motivation assessment for this ARTEX operator.'
+  attribution: Cypho names no actor. It says co-located ARTEX activity comes from multiple independent operators and attributes the five tracks it studied to no named group.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -98,13 +123,57 @@ quantities:
 quantities_note: 'May overlap C297 and C293 (GIL: ARTEX intrusions at South Asian vehicle-tracking firms through SQL Server sa logins and EfsPotato); the sources do not name the victims, so the records are kept separate.'
 initial_access: [valid_accounts]
 techniques:
-  - id: T1078
+  - id: T1078.001
     performed_by: ai
-    note: Agents accessed a public SQL Server with a weak account password.
+    note: Agents logged in to an internet-facing SQL Server (port 1433) with a weak password on the built-in sa account.
     sources: [S448]
   - id: T1059
     performed_by: ai
-    note: Agents executed operating system commands via SQL Server.
+    note: Agents executed operating system commands through xp_cmdshell and SQL Agent jobs (UTSUpd, UTSRecon).
+    sources: [S448]
+  - id: T1053.005
+    performed_by: ai
+    note: A boot-time SYSTEM scheduled task, UTSMonitor, was set for persistence.
+    sources: [S448]
+  - id: T1136.001
+    performed_by: ai
+    note: A rogue local administrator account, mssqltel, was created.
+    sources: [S448]
+  - id: T1098.007
+    performed_by: ai
+    note: mssqltel was given administrator and Remote Desktop rights (Cypho calls this SYSTEM/RDP persistence).
+    sources: [S448]
+  - id: T1134.001
+    performed_by: ai
+    note: EfsPotato and GodPotato token impersonation raised the SQL service context to SYSTEM.
+    sources: [S448]
+  - id: T1036
+    performed_by: ai
+    note: The privilege-escalation source was recompiled under benign-sounding namespaces (AuroraSvc.NativeAPI, SysUp.NativeAPI).
+    sources: [S448]
+  - id: T1135
+    performed_by: ai
+    note: SQL Agent jobs (Cypho lists UTSRecon, UTSFile1, UTSFile2 and UTSMail) enumerated internal SMB shares.
+    sources: [S448]
+  - id: T1083
+    performed_by: ai
+    note: SQL Agent jobs enumerated payroll and email service folders.
+    sources: [S448]
+  - id: T1046
+    performed_by: ai
+    note: SQL Agent jobs enumerated internal IMAP mail servers; Cypho does not say which job did this.
+    sources: [S448]
+  - id: T1021
+    performed_by: ai
+    note: Agents pivoted through SQL Server linked-server OPENQUERY to two internal SQL servers (Cypho maps this to T1021).
+    sources: [S448]
+  - id: T1213.006
+    performed_by: ai
+    note: 75,510 fleet rows (38,223 devices and 37,287 vehicles), 11 plaintext-recoverable logins, customer PII and 181 ASP.NET membership rows were dumped from the databases into five SQL/CSV files.
+    sources: [S448]
+  - id: T1105
+    performed_by: ai
+    note: GodPotato builds (gp.exe, gpn35.exe) were staged on the SQL Server.
     sources: [S448]
 discovery_route: exposed_operator_infrastructure
 detection:

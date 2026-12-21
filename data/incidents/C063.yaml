@@ -12,11 +12,13 @@ dates:
   disclosed: 2026-10-30
 ai:
   role: attacker_operated_agent
-  evidence: Unit 42 assesses ARTEX or a derivative from source infrastructure, OAuth/user-agent markers and adaptive behavior.
+  evidence: Unit 42 lists the source of the probing and unauthenticated writes, 152.233.51[.]12, among addresses "assessed as ARTEX activity". It cites spec-driven targeting two seconds after download, error-driven self-correction from HTTP 422 responses, adaptation to HTTP 403 blocking and read-back after every write as indicators of LLM-agent operation (S063).
   harnesses:
     - ref: artex
+      reported_as: ARTEX, or an ARTEX-derived framework
       status: reported
       source_confidence: assessed
+      by: Unit 42
       sources: [S063]
   models:
     - ref: deepseek-flash
@@ -31,27 +33,36 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/bf13a8376ed62f70e54f3804d1fd2d5dfd1a0aa0/2026-10-30-activity-using-ARTEX-agentic-AI.txt
 
-    Unit 42 identifies ARTEX or a derivative. DeepSeek is mentioned as a general example in its related overview, without an assignment to this case.
-
-    The linked page could not be opened when checked; this assessment rests on the evidence recorded here and in related records.
+    Unit 42 identifies ARTEX or a derivative. DeepSeek is mentioned as a general example in its related overview, without an assignment to this case. Unit 42 states: "We did not observe direct evidence of the specific LLM in use; the assessment is behavioral" (S063).
 
     https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/bf13a8376ed62f70e54f3804d1fd2d5dfd1a0aa0/2026-10-30-activity-using-ARTEX-agentic-AI.txt
   phases:
-    - phase: impact
+    - phase: reconnaissance
       performed_by: unknown
-      note: The intruder created collections and verified writes to the document store.
+      note: The public OpenAPI specification of the development API was downloaded; every spec-defined write endpoint was called within three seconds.
       sources: [S063]
-  failures: The initial database inserts failed. After rereading the specification, the tool corrected them and verified the writes.
+    - phase: initial_access
+      performed_by: unknown
+      note: The development API's document store accepted write operations without authentication.
+      sources: [S063]
+    - phase: impact
+      performed_by: ai
+      note: 'Unit 42 says "The agent re-downloaded the spec twice" after failed inserts and corrected its payloads until writes succeeded: collections were created (HTTP 201), then 8 update-documents and 3 batch-update-documents PUTs, each followed by a GET read-back within one to two seconds. Two short windows of HTTP 403 did not stop the activity.'
+      sources: [S063]
+  failures: The initial database inserts failed (HTTP 422/500). After re-downloading and rereading the specification, the agent corrected its payloads and the writes succeeded 38 seconds later. Three additional sources later replayed the same request sequence without success.
 victims:
-  - description: Development API
+  - description: Organization operating a development API with an unauthenticated document store
     sector: [unknown]
 victim_countries:
   note: Affected organization is unnamed; Country for this anonymous context is unpublished; parent report-level geography is kept separately.
 actor:
   label: Unidentified
   type:
-    note: 'Actor type follows the attribution: Unit 42 names no actor.'
-  attribution: Unit 42 names no actor.
+    status: inferred
+    confidence: high
+    sources: [S063]
+    note: Unit 42 names no actor and says ARTEX use alone does not identify a specific actor.
+  attribution: Unit 42 names no actor. It says ARTEX use alone does not identify a specific actor (S063).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -65,9 +76,17 @@ outcome:
     availability: [none_observed]
   note: The observed activity created collections and changed document-store data, then read back its own test writes. That verifies integrity impact, not disclosure of pre-existing protected data.
 quantities_note: Included in Unit 42 API abuse and cloud intrusions totals. Nested context. Source describes this example separately; count of distinct legal organizations across examples is unallocated.
+initial_access: [misconfiguration]
 techniques:
+  - id: T1594
+    note: Downloaded the development API's public OpenAPI specification and called only the routes it defined, starting two seconds after download.
+    sources: [S063]
+  - id: T1190
+    note: Wrote to the development API's document store without authentication; Unit 42 reports no software vulnerability.
+    sources: [S063]
   - id: T1565.001
-    note: The intruder created collections and verified writes to the document store.
+    performed_by: ai
+    note: Created collections and submitted 8 update-documents and 3 batch-update-documents PUTs, each verified with a GET read-back; Unit 42 attributes the payload correction to "the agent" on behavioural evidence.
     sources: [S063]
 discovery_route: vendor_telemetry
 sources:

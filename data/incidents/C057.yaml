@@ -10,7 +10,7 @@ dates:
   disclosed: 2026-11-05
 ai:
   role: attacker_operated_agent
-  evidence: Microsoft/Todyl corroboration
+  evidence: Microsoft observed threat actors using the ARTEX agentic AI offensive framework to query GitHub for exposed secrets and then sign in with them, with agents adapting failed Azure API calls within 28-80 seconds and in one case moving from GitHub search to Key Vault exfiltration in five minutes. Todyl, which first held AI involvement at low confidence, says in its 6 Nov update that Microsoft's findings match its assessment of an "automated, agentic credential crawler" on the same infrastructure. VulnCheck saw the same IP run staged, self-adjusting Langflow payloads against its canaries but says it cannot prove an AI agent ran them.
   harnesses:
     - ref: artex
       status: reported
@@ -31,34 +31,75 @@ ai:
 
     Microsoft’s report identifies ARTEX. Security Copilot is discussed for incident response only.
 
+    Todyl reports a large increase in unauthorized AI model usage, including Anthropic Claude models, at affected organizations, which it links to the campaign at moderate confidence but with a low-confidence mechanism (theft of keys from Key Vault, or AI-assisted automation). This concerns victims' AI resources and does not identify the model driving the attacker's agents.
+
     https://www.microsoft.com/en-us/security/blog/2026/11/05/threat-actors-use-agentic-ai-tooling-to-find-and-abuse-exposed-secrets/
   phases:
-    - phase: credential_access
+    - phase: reconnaissance
       performed_by: ai
-      note: Microsoft reports that an agentic framework searched GitHub for exposed secrets.
+      note: From August 2026 an agentic framework submitted large volumes of GitHub queries for secrets, combining target organization names with secret, cloud-service and AI-provider keywords.
       sources: [S059]
     - phase: initial_access
       performed_by: ai
-      note: The framework used compromised application credentials to access cloud services.
+      note: From 28 Oct 2026 the agent signed in as service principals in victim Entra ID tenants with leaked or stolen application credentials (Todyl also saw an Azure DevOps federated workload identity and replayed session tokens).
+      sources: [S059, S060]
+    - phase: discovery
+      performed_by: unknown
+      note: The threat actor enumerated subscriptions, resource groups, permissions, AI model deployments and service configurations.
       sources: [S059]
+    - phase: credential_access
+      performed_by: ai
+      note: The agents exfiltrated Key Vault secrets and searched Azure DevOps for secrets; the actor also targeted ARM operations that return storage account keys, App Service settings, connection strings, publishing credentials, AI/ML connections and AKS user credentials.
+      sources: [S059, S060]
     - phase: execution
       performed_by: ai
-      note: Agents used the compromised application to invoke Azure Run Command.
+      note: Agents used the compromised OAuth application to invoke Azure Run Command on virtual machines.
       sources: [S059]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Harvested material was used to sign in to further applications within minutes, and MSP multi-tenant and delegated-admin (GDAP) apps and Partner Center tokens were used to reach client tenants.
+      sources: [S059, S060]
+    - phase: collection
+      performed_by: unknown
+      note: Compromised applications ran Microsoft Graph searches, bulk-downloaded SharePoint/OneDrive files and accessed mailbox items.
+      sources: [S059, S060]
+  artifacts:
+    - value: task177-f2267/1.0
+      type: user_agent
+      source: S060
+      note: Todyl lists this client fingerprint as unique to the actor; N-able lists it as suspected unauthorized access (S1566).
+    - value: sait-tenant-deep/37346
+      type: user_agent
+      source: S060
+      note: Todyl lists this client fingerprint as unique to the actor; N-able lists it as suspected unauthorized access (S1566).
 victims:
-  - description: Organizations whose cloud applications and workload identities the operators targeted with exposed credentials
+  - description: Organizations whose leaked or stolen Entra ID application credentials were used to sign in as service principals (Microsoft's "some impacted customers"; none named)
     sector: [unknown]
+  - description: Managed service providers (MSPs) whose own application registrations were signed into with stolen credentials (about 45 app registrations at roughly 18 organizations, per Todyl)
+    sector: [software_it]
+    sector_detail: Managed service providers
+  - description: MSPs' downstream client tenants reached through multi-tenant, delegated-admin and Partner Center access
+    sector: [public_administration, energy_utilities, agriculture, transportation_logistics, construction, professional_services, education, other_services]
+    sector_detail: Government, energy, food and agriculture, transportation, construction and engineering, legal, education and nonprofits (Todyl)
+    role: downstream
+  - description: VulnCheck canary systems (Langflow and PHP decoys in the UK, Sweden and Brazil) probed and exploited from the operator's IP address
+    sector: [decoy]
 victim_countries:
-  note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
+  note: No victim organization or country is named. The VulnCheck canaries in GBR, SWE and BRA are decoys, not victims, and are not counted. No target country is assigned from hosting, publisher location or regional context.
 actor:
   refs: [key-eater]
   label: Key Eater
   type:
-    note: 'Actor type follows the attribution: Todyl calls the actor Key Eater and links its November 6 update to Microsoft’s ARTEX indicators. Todyl assesses it separately from ConnectWise/Storm-0940.'
-  attribution: Todyl calls the actor Key Eater and links its November 6 update to Microsoft’s ARTEX indicators. Todyl assesses it separately from ConnectWise/Storm-0940.
+    status: inferred
+    confidence: high
+    sources: [S059, S060, S1566]
+    note: Todyl says "The activity is unattributed" and assesses it as unrelated to the Storm-0940 ConnectWise Cloud Backup compromise; Microsoft refers only to "threat actors", and N-able to an "unknown actor". Todyl says the activity fits either an initial access broker or resale of LLM API access, a hedged motive that does not meet the criminal threshold.
+  attribution: Todyl titles its 3 Nov update "Key Eater", calls the activity unattributed and the work of a single operator working from one VPS, and assesses it as unrelated to the Storm-0940 ConnectWise Cloud Backup compromise. Microsoft names no actor; Todyl's 6 Nov update says Microsoft's research covers the same infrastructure, and VulnCheck links its canary activity by the shared IP 199.19.77.84.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    sources: [S060, S1565]
+    note: No origin cue in the cited sources. The operator address 199.19.77.84 sits on AS203662, a hosting provider in Poland (Todyl; Field Effect), and Microsoft notes that 199.19.77.18 is a Tor exit node; rented hosting is not used for origin.
+  infrastructure_countries: [POL]
 outcome:
   summary: Microsoft documents one exposed-credential-to-Key-Vault theft chain in five minutes. Todyl reports roughly 45 apps at eighteen initially targeted organizations, 33+ authenticated app registrations and 27 reached organizations.
   data_access: Todyl records 81 files downloaded and approximately 2,279 mailbox items accessed across 27 reached organizations.
@@ -99,25 +140,90 @@ quantities:
     source_date: 2026-11-05
 quantities_note: Microsoft and Todyl describe related activity. The canary records are decoy interactions and add no unwitting-victim count. Targeted organizations, reached organizations, apps, tenants and artifacts retain separate units.
 initial_access: [exposed_credentials]
+vulnerabilities:
+  - cve: CVE-2025-3248
+    product: Langflow
+    note: Exploited by 199.19.77.84 against a VulnCheck Langflow canary on 7 Nov 2026 UTC in 11 staged payloads; decoy only.
+  - cve: CVE-2026-109618
+    product: PHP
+    note: Upload-progress session priming probe (exposure check, not an exploit) against VulnCheck canaries on 2 Nov 2026.
+  - cve: CVE-2026-109619
+    product: PHP
+    note: Same php2shell priming probe as CVE-2026-109618; exposure check only.
 techniques:
-  - id: T1552
+  - id: T1593.003
     performed_by: ai
-    note: Microsoft reports that an agentic framework searched GitHub for exposed secrets.
+    note: From August 2026 the agentic framework submitted large volumes of GitHub queries for secrets, combining target organization names with secret, cloud-service and AI-provider keywords. (Corrected from T1552, which the record previously used for this search.)
     sources: [S059]
+  - id: T1595.002
+    note: On 2 Nov 2026 the same IP sent PHP upload-progress session priming probes to canaries in Sweden and Brazil, an exposure check for CVE-2026-109618/109619.
+    sources: [S061]
   - id: T1078.004
     performed_by: ai
-    note: The framework used compromised application credentials to access cloud services.
-    sources: [S059]
+    note: The agent signed in as service principals with leaked or stolen application credentials across dozens of applications in multiple tenants from 28 Oct 2026; Todyl saw first access on 1 Nov and also use of an Azure DevOps federated workload identity.
+    sources: [S059, S060]
+  - id: T1199
+    note: A multitenant application credential compromised at the vendor was used against downstream tenants; Todyl saw MSP multi-tenant and GDAP apps and Partner Center tokens used to reach client tenants, with one multi-tenant app sweeping 15 client tenants in about 10-second loops (a GDAP automation app was tried without success).
+    sources: [S059, S060]
+  - id: T1190
+    note: Against VulnCheck Langflow canaries (decoys), 199.19.77.84 exploited CVE-2025-3248 with 11 staged payloads over 36 minutes on 7 Nov 2026 UTC; VulnCheck says the stage-by-stage adaptation fits an agent but cannot be proven from traffic.
+    sources: [S061]
   - id: T1651
     performed_by: ai
-    note: Agents used the compromised application to invoke Azure Run Command.
+    note: The agents used the compromised OAuth application to run scripts on Azure virtual machines through Run Command.
     sources: [S059]
+  - id: T1552
+    note: The threat actor targeted Azure operations that return credentials (storage account keys, App Service settings, connection strings, publishing credentials, AI/ML connections and datastores, AKS user credentials).
+    sources: [S059]
+  - id: T1555.006
+    performed_by: ai
+    note: The agents exfiltrated secrets from Azure Key Vault, in one case five minutes after the GitHub search; Todyl saw a Key Vault token requested after an ARM token for nearly every credential, with previously unused apps authenticating minutes later.
+    sources: [S059, S060]
+  - id: T1528
+    performed_by: ai
+    note: The agentic tools obtained a token for a single-tenant OAuth application in the target organization and used it to enumerate other cloud resources; Microsoft also saw attempts from 65.87.223.26 to obtain App Service authentication tokens (success unclear).
+    sources: [S059]
+  - id: T1110.003
+    note: 'Linked only at low to moderate confidence: Todyl ties Azure CLI password sprays from 199.19.77.18 and 65.87.223.26 (16 accounts at 16 organizations, all failed) to the operator through shared hosting; N-able lists 199.19.77.18 for password spraying against Entra ID accounts.'
+    sources: [S060, S1566]
+  - id: T1552.001
+    note: On the Langflow canary the payloads dumped environment variables, .env files and langflow.db credential tables, grepped logs and saved flows for AI-provider and cloud key patterns, and decrypted Langflow's Fernet-encrypted variables (recovering only decoy data).
+    sources: [S061]
+  - id: T1552.005
+    note: One Langflow canary stage fetched DigitalOcean metadata and user-data from 169.254.169.254 and queried the Docker socket.
+    sources: [S061]
+  - id: T1580
+    note: The threat actor enumerated subscriptions, resource groups, permissions, AI model deployments and service configurations to map the environment.
+    sources: [S059]
+  - id: T1550.001
+    note: Todyl saw a replayed Azure DevOps session token (2 Nov) and, after detections fired on 3 Nov, replays of multiple users' refresh tokens with scripted clients; Conditional Access blocked every refresh-token replay seen on 3 Nov.
+    sources: [S060]
+  - id: T1213.003
+    performed_by: ai
+    note: The agents searched Azure DevOps for secrets.
+    sources: [S059]
+  - id: T1213.002
+    note: Compromised applications accessed SharePoint and OneDrive; Todyl saw 29 single-wildcard Graph searches across about 25 tenants followed by bulk downloads at about one file per second, focused on credential- and configuration-related file names (81 files).
+    sources: [S059, S060]
+  - id: T1114.002
+    note: Compromised applications accessed mailbox items (about 2,279 in Todyl's visibility).
+    sources: [S059, S060]
+  - id: T1496.004
+    note: 'Possible LLM-jacking, unconfirmed: Microsoft says the actor validated stolen Azure AI resources and "might have attempted" to abuse them; Todyl saw four AI-service tokens issued at two MSPs and one partner billed thousands of dollars of API usage in about 10 minutes, but says a token being issued does not prove use.'
+    sources: [S059, S060]
 discovery_route: vendor_telemetry
 sources:
   - ref: S059
     role: primary
   - ref: S060
+    note: Todyl investigation of the same infrastructure (updated through 30 Nov 2026); source of the Key Eater label, MSP victim counts and downstream sectors.
   - ref: S061
+    note: VulnCheck canary (decoy) activity from the same IP.
+  - ref: S1565
+    note: Field Effect corroborates the MSP-focused application identity abuse from 199.19.77.84 and its Poland-geolocated hosting.
+  - ref: S1566
+    role: attribution
+    note: N-able calls the actor unknown and lists the user agents and password-spray IP.
   - ref: S1047
     role: model_evidence
   - ref: S1048

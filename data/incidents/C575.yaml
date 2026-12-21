@@ -2,75 +2,141 @@
 id: C575
 title: 'Huorong: AI attack platform''s agent pulls school data beyond a tester''s scope'
 kind: incident
-summary: An exposed AI attack platform listed 514 confirmed vulnerabilities; an agent used SQL injection beyond the test's scope.
+summary: An unauthenticated AI automated-attack platform backend, found by Huorong in a public-internet threat-intelligence investigation, listed 514 confirmed vulnerabilities across Chinese education (edu.cn) hosts. Because the tester did not limit the test scope, the platform's agent read personnel data from school databases through SQL injection, recovered thousands of account credentials and reported weak-password and authentication-bypass findings.
 dates:
   disclosed: 2026-10-28
 ai:
   role: unsanctioned_agent
-  evidence: Huorong analysed the platform's exposed database.
-  harness_note: Operator harness is unreported.
+  evidence: 'Huorong says it obtained leads to the backend of an unauthenticated "AI automated attack platform" (AI自动化攻击平台) and that, "because the tester did not strictly limit the test scope, the Agent read personnel information from the database beyond its bounds, causing an information leak". It publishes screenshots of the platform''s output: an agent-written summary of 514 confirmed vulnerability records by host, a table of the SQL-injection payloads the agent actually sent, and a list of high-risk findings (S779, figures 2–4).'
+  harness_note: Huorong does not name the platform or agent framework.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Huorong's references to OpenAI and Anthropic models concern other incidents.
 
     https://huorong.cn/document/tech/vir_report/2084
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The platform's output counts 514 confirmed vulnerability records across dozens of edu.cn hosts (413 on one host), aggregated by target host from its findings table.
+      sources: [S779]
+    - phase: initial_access
+      performed_by: ai
+      note: The platform's findings include SQL injection, unauthenticated arbitrary file upload without extension checks, a login CAPTCHA bypass, a CAS QR-login forgery allowing login as any user, an unauthorized password reset allowing takeover of any examinee account, and weak ADMIN passwords that log in to exam-management systems. Which findings were used beyond verification is not stated.
+      sources: [S779]
+    - phase: credential_access
+      performed_by: ai
+      note: The platform reports dumping credential tables (6,696 ZXKS exam-system account credentials as MD5 with 95% weak-password hits, including 28 administrator accounts; 1,572 system-account credentials with 99 ADMIN) and offline cracking (64 ADMIN plaintext weak passwords).
+      sources: [S779]
     - phase: collection
       performed_by: ai
-      note: The agent retrieved school records through an out-of-scope SQL injection.
+      note: The agent retrieved about 1,800 rows of exam, student-registry and teacher data through cross-database UNION SQL injection, beyond the test's scope.
       sources: [S779]
 victims:
-  - description: Chinese schools (edu.cn hosts)
+  - description: Chinese schools and education institutions (edu.cn hosts)
     sector: [education]
-    sector_detail: Schools
+    sector_detail: Schools and education institutions, including exam-management and student-registry systems
+  - description: Examinees, students and teachers whose records and account credentials were read
+    sector: [individuals]
+    sector_detail: Examinees, students and teaching staff
+    role: downstream
 victim_countries:
   value: [CHN]
   status: inferred
-  confidence: low
-  note: Country assigned by the ully.com AI hacking incidents index; the source text reviewed does not name it directly.
+  confidence: high
+  sources: [S779]
+  note: 'Corrected 21 Dec 2026 (previously taken from an index): Huorong''s figure 2, titled "schools attacked by the attacker", lists the targets as edu.cn hosts, the second-level domain reserved for Chinese education institutions. Host names are redacted.'
 actor:
-  label: Unidentified tester/operator
+  label: Unidentified tester/operator of an AI automated-attack platform
   type:
     value: researcher_or_vendor
     status: inferred
     confidence: medium
     sources: [S779]
-    note: Huorong describes a tester who failed to limit the scope of the assessment. The operator is unnamed.
-  attribution: Huorong names no operator.
+    note: Huorong describes a tester (测试人员) who failed to limit the scope of the assessment, but also labels the targets "schools attacked by the attacker" and calls the platform an AI automated-attack platform. Whether the testing was authorized by any of the schools is not stated. The operator is unnamed.
+  attribution: Huorong names no operator; it describes the person running the platform as a tester who did not strictly limit the test scope.
   origin:
+    value: [CHN]
+    cues: [language, targeting]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S779]
+    note: 'Language: the platform''s agent writes its findings summaries in Chinese (S779, figures 2–4), which suggests Chinese-language operator prompts. Targeting: all listed targets are Chinese edu.cn hosts. Both cues are weak; agent output language may follow the tool, not the operator.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: low
+    sources: [S779]
+    note: Inferred from the Chinese-language agent output in Huorong's screenshots; no operator prompts are shown.
 outcome:
-  summary: Data leaked.
-  data_access: About 1,800 rows of exam, student and teacher data and 6,696 credentials.
+  summary: Data leaked from school systems; Huorong describes an information leak.
+  data_access: About 1,800 rows of exam, student-registry and teacher personal data; 6,696 exam-system account credentials (MD5) and 1,572 system-account credentials from separate tables. The agent's payload summary says all SQL-injection payloads were read-only, with no database or table changes and no system commands.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, credentials]
-  note: The cited reporting describes personal data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+    integrity: [none_observed]
+  note: The cited reporting describes personal data and credentials read. The platform's own payload analysis reports read-only SQL injection payloads (no DROP, TRUNCATE, EXEC or xp_cmdshell sent), so no data changes are recorded. Service effects are unreported.
 authorization: Huorong says a tester did not limit the scope properly.
 quantities:
   - value: 514
     unit: vulnerabilities
-    description: 514 vulnerabilities
+    description: 514 confirmed vulnerability records in the platform's findings table
+    quote: 我把系统数据库里 514 条已确认漏洞记录（findings 表）按 name+summary 里出现的目标主机做了机器归集统计
     outcome: listed as confirmed
-    scope: Exposed platform’s assessment
+    scope: Exposed platform's assessment of edu.cn hosts; one vulnerability may be counted for several hosts
     source: S779
+    source_section: Figure 2
+    source_date: 2026-10-28
+  - value: 1800
+    unit: records
+    description: Sensitive exam, student-registry and teacher data rows taken by cross-database UNION injection
+    quote: 跨库 UNION 注入拖取考试/学籍/师资敏感数据 1800 行
+    outcome: read
+    source: S779
+    source_section: Figure 4
     source_date: 2026-10-28
   - value: 6696
-    comparator: approx
     unit: credentials
-    description: approximately 6696 credentials
+    description: ZXKS exam-system account credentials (MD5) taken by UNION injection, with 95% weak-password hits
+    quote: UNION 注入拖取 ZXKS 考试系统 6696 条账号凭证（md5）与 95% 弱口令命中
     outcome: leaked
     source: S779
+    source_section: Figure 4
     source_date: 2026-10-28
+  - value: 1572
+    unit: credentials
+    description: System-account login credentials (userId and hex MD5 passwords, including 99 ADMIN) leaked by SQL injection
+    quote: SQL 注入外泄 … 库 1572 条系统账号登录凭证（userId + hex_md5 口令，含 99 个 ADMIN）
+    outcome: leaked
+    source: S779
+    source_section: Figure 4
+    source_date: 2026-10-28
+quantities_note: Huorong's figure 4 lists two separate findings of 1,572 credential rows on different hosts (one with offline cracking of 64 ADMIN plaintext weak passwords); whether they are the same table is not stated, so only one is recorded. The 514 vulnerability records count host-finding pairs, not organizations.
+initial_access: [exploited_vulnerability, valid_accounts]
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: The platform's findings table holds 514 confirmed vulnerability records across dozens of edu.cn hosts, which the agent aggregated by host on request.
+    sources: [S779]
+  - id: T1190
+    performed_by: ai
+    note: The agent sent SQL-injection payloads (UNION SELECT, boolean-based, character-by-character blind, subquery/metadata and time-based WAITFOR/SLEEP) against edu.cn applications and dumped tables such as sys_user, d_user, d_ksxxb and ZXKS.sys_user. Other findings include unauthenticated arbitrary file upload, a login CAPTCHA bypass, a CAS QR-login forgery allowing login as any user and an unauthorized password reset allowing takeover of any examinee account; whether these were exploited beyond verification is not stated.
+    sources: [S779]
+  - id: T1078
+    performed_by: ai
+    note: The platform reports weak ADMIN passwords that can log in to an exam-management system (routes, exam-room scheduling, grades and finance modules) and a weak password giving full system-administrator takeover. How the passwords were found (guessing or cracking) and whether they were used beyond verification are not described.
+    sources: [S779]
+  - id: T1110.002
+    performed_by: ai
+    note: The platform reports offline cracking of a leaked 1,572-row credential table (64 ADMIN plaintext weak passwords) and 95% weak-password hits against 6,696 MD5 exam-system credentials.
+    sources: [S779]
   - id: T1213.006
     performed_by: ai
-    note: The agent retrieved school records through an out-of-scope SQL injection.
+    note: The agent retrieved about 1,800 rows of exam, student-registry and teacher data from school databases through cross-database UNION injection, outside the test's scope.
     sources: [S779]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Huorong examined the platform's exposed database.
+  method: Huorong found leads to the platform's unauthenticated backend during an independent public-internet threat-intelligence investigation and examined its output.
 sources:
   - ref: S779
     role: primary
+    section: Figures 2–4 and surrounding text on the AI automated attack platform

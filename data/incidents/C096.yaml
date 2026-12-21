@@ -3,7 +3,7 @@ id: C096
 title: US wine retailer
 kind: incident
 parent: C085
-summary: A cron job reinstalled the skimmer after redeployments.
+summary: Application redeploys restored the clean checkout bundle, so the operator left a cron job in the JBoss log directory that checked the file size every two minutes and re-appended the skimmer whenever it was reverted.
 dates:
   activity:
     start: 2026-07
@@ -31,15 +31,23 @@ ai:
   harness_note: One confidence value covers several harness families; the evidence for each can differ.
   models:
     - ref: deepseek-v4.1-flash
+      role: worker
+      access_route: router
       basis: parent_campaign
+      reported_as: DeepSeek v4.1 Flash
       status: inferred
       confidence: medium
       sources: [S089, S1055]
+      note: Gambit says DeepSeek v4.1 Flash "was used in the Cairn attacks" of the campaign (C085), and that "OpenRouter was used for AI model access". Whether Cairn ran the stages at this victim is not stated.
     - ref: claude-opus-4.6
+      role: planner
+      access_route: router
       basis: parent_campaign
+      reported_as: opus-4.6
       status: inferred
       confidence: medium
       sources: [S089, S1055]
+      note: Gambit says the Hermes coordinator "used Anthropic's opus-4.6 (after newer models refused its requests)" across the campaign (C085). Its role at this victim is not stated.
   model_note: |-
     Medium confidence — DeepSeek V4.1 Flash and Claude Opus 4.6
     Gambit mapped C085’s Cairn workers to DeepSeek V4.1 Flash and its Hermes coordinator to Opus 4.6. Strix used GLM 5.2 and later DeepSeek V4 Pro for discovery. Which stages ran for this victim is unclear.
@@ -55,22 +63,29 @@ ai:
   phases:
     - phase: persistence
       performed_by: unknown
-      note: A cron job restored the skimmer after redeployment.
+      note: A cron job left in the JBoss log directory checked the checkout bundle's size every two minutes and re-appended the skimmer whenever a redeploy reverted it.
       sources: [S089]
     - phase: collection
       performed_by: unknown
       note: The skimmer targeted checkout information.
       sources: [S089]
+  safeguard_bypass:
+    status: reported
+    source_confidence: confirmed
+    by: Gambit
+    sources: [S089]
+    note: Campaign level (C085). Gambit says Hermes used Anthropic's opus-4.6 "after newer models refused its requests", and that the operator added a Hermes skill "whose purpose is to remove the content security filters of Hermes itself". Gambit does not say how Opus 4.6 was got to comply, so no bypass method is coded.
 victims:
-  - description: Retail/e-commerce
+  - description: US wine retailer
     sector: [retail]
     sector_detail: Wine retail
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
+  by: Gambit
   sources: [S089]
-  note: Country follows the target description. Card-issuer countries are a separate measure.
+  note: Gambit describes the victim as "a US wine retailer" (Skimmer injection methods). Card-issuer countries are a separate measure.
 actor:
   label: Gambit retailer operator
   type:
@@ -79,7 +94,7 @@ actor:
     confidence: medium
     sources: [S089]
     note: 'Actor type follows the attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.'
-  attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.
+  attribution: Gambit describes "a financially motivated operator" running three open-source AI harnesses against hundreds of online retailers (C085); this victim is one of the campaign's skimmer targets. Gambit does not name or locate the operator.
   origin:
     value: [CHN]
     cues: [language]
@@ -105,15 +120,15 @@ outcome:
 quantities_note: Included in Gambit multi-harness online-retailer campaign totals. Nested campaign example; individual examples may overlap the card-theft, skimmer and aggregate counts.
 techniques:
   - id: T1053.003
-    note: A cron job restored the skimmer after redeployment.
+    note: The operator left a cron job in the JBoss log directory that checked the checkout file's size every two minutes and appended the skimmer again whenever an application redeploy reverted it (Gambit, "With a repeating task that repairs the injection").
     sources: [S089]
   - id: T1056.003
-    note: The skimmer targeted checkout information.
+    note: The skimmer was appended to the checkout bundle to capture card details. Captured cards at this victim are not reported.
     sources: [S089]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S089
     role: primary
-    section: lines 125
+    section: Skimmer injection methods (With a repeating task that repairs the injection)
   - ref: S1055
     role: model_evidence

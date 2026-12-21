@@ -2,122 +2,393 @@
 id: C578
 title: 'ZenoX: RedScanner group runs kimi-code agents against 40+ Brazilian organizations'
 kind: campaign
-summary: From August 2026 the five-person group's attacks were mostly carried out by kimi-code running commands without approval, keeping 124–130 cron jobs and spawning 337 subagents in one session.
+summary: ZenoX collected the exposed central VPS of RedScanner, a five-person Brazilian criminal group whose primary workforce was the commercial coding agent kimi-code running Kimi K3 in automatic tool-approval mode, with a self-hosted uncensored Qwen3-27B ("Horus") for high-volume subagents. 150 session transcripts, 1,446 cron firings (124–130 distinct autonomous watchers) and swarms of up to 337 subagents document attacks on 40+ organizations in Brazil, Argentina and Mexico, including banks, fintech, crypto and payments, government and justice, betting operators, retail and BPO. The operator jailbroke the agent with a self-written "Rule Zero". ZenoX attributes the operation to the Plump Spider (BREEZE COMET) eCrime activity set with high confidence.
 dates:
   activity:
     start: 2026-08
-    end: 2026-08
+    end: 2026-10-27
+    note: The AI-agent transcripts cover 4 Aug–5 Oct 2026 and the collected server material 1 Sep–27 Oct 2026 (ZenoX §12.1). ZenoX assesses the group active for six months or more, since at least June 2026, with a layer on one victim suggesting presence from January 2026; those earlier operations are not documented as agent-run.
   disclosed: 2026-10-28
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: ZenoX analysed 150 agent session transcripts.
+  evidence: ZenoX analysed 150 kimi-code session transcripts (wire.jsonl), a 45,452-line consolidated prompt ledger, 1,446 cron firings and 41 skill profiles collected passively from the group's exposed VPS on 27 Oct 2026. It says "a commercial coding agent operates as the organization's primary workforce", with a permission-mode event setting tool execution to automatic "without human approval per call", and that execution is proven by command logs, not only declared.
   harnesses:
     - ref: kimi-code
       status: reported
       source_confidence: confirmed
       by: ZenoX
       sources: [S786]
+      note: 'Execution layer: the kimi-code CLI agent from Moonshot on a dedicated Windows workstation (k3), with permission mode set to automatic for the main agent (ZenoX §3.1).'
   models:
     - ref: kimi-k3
       role: worker
+      access_route: official_api
+      reported_as: kimi-k3 (binding alias cheap/k3)
       status: reported
       source_confidence: confirmed
       by: ZenoX
       sources: [S786]
+      note: The profile.bind event in a B-03 campaign transcript pins the model to the service's cheap tier (alias cheap/k3) with high reasoning effort. The group rotated seven Ultra-tier kimi.ai accounts, about US$996 of its ~US$1,355 monthly budget (73%).
     - ref: horus
       role: subagent
+      access_route: local
+      reported_as: Horus, Qwen3-27B não censurada
       status: reported
       source_confidence: confirmed
       by: ZenoX
       sources: [S786]
+      note: Self-hosted uncensored Qwen3-27B on a dedicated rented GPU (107.170.19.84:27256). The workstation launcher sends default subagents to the official tier and "free" subagents to the GPU; recon fan-outs of 10–20 agents ran there.
   model_note: |-
-    ZenoX OpenLedger report §3 identifies the execution model and separately documents the operator’s Horus backend for high-volume subagents.
+    ZenoX OpenLedger report §3.1 identifies kimi-code running kimi-k3 as the execution layer and the operator's self-hosted Horus (uncensored Qwen3-27B) for high-volume subagents. A 13 Sep prompt cites a MiniMax M3 API key, which ZenoX calls a one-off experiment with an alternative provider; it is not linked as a model because use is not shown. The domain cheapvibecode.ru is assessed as the probable reseller through which the kimi account farm was provisioned.
 
     https://public.vydar.net/ZenoX_OpenLedger_Relatorio_CTI_1.0.pdf
+  tools:
+    - Fenix beacon (PowerShell reverse SOCKS5)
+    - Eclipse hVNC
+    - dns2rs DNS C2 bridge
+    - Cabuloso (C# pass-the-hash and DCSync framework)
+    - chisel
+    - SoftEther VPN
+    - Evilginx (o365 phishlet)
+    - hashcat
+    - John the Ripper
+    - BloodHound
+    - ForgeCert
+    - PwnKit
+    - MailWizz
+    - LeakRadar stealer-log marketplace
   agent:
     architecture: orchestrator_workers
-    capabilities: [shell]
-    note: ZenoX counted 337 subagents launched in one session. The simultaneous worker count is unknown.
+    capabilities: [shell, file_system, persistent_memory, network_scanning, credential_tools, c2]
+    note: The largest session (from 24 Sep) logged 1,066 turns over 9 days, 4,140 LLM calls, 337 spawned subagents, 24 crons created and 157 context compactions. The operator splits tasks across 5, 10 or 20 background subagents. Crons are full prompts with embedded commands, credentials and decision oracles; 124–130 distinct watchers ran between 4 Aug and 5 Oct. Critical actions (money, new credentials, deploys, firing prepared weapons) wait for the owner's OK; the simultaneous worker count is not given.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Recon fan-outs of 10–20 agents ran on the self-hosted Horus model, e.g. five recon fronts in two days against fintechs; ZenoX maps vulnerability scanning of 1,222 targets, port sweeps of 19,751 IPs, DNS enumeration and fingerprinting of Zimbra, Metabase, OWA and Keycloak.
+      sources: [S786]
+    - phase: initial_access
+      performed_by: unknown
+      note: Initial access by exploiting known vulnerabilities (Metabase double KEV, GLPI, Ghostcat, Laravel debug, Zerologon, a Keycloak CVE) or password spraying and stealer-log credentials. ZenoX does not say per step whether the agent or a human ran it.
+      sources: [S786]
     - phase: execution
       performed_by: ai
-      note: Kimi Code ran commands without operator approval.
+      note: kimi-code ran commands without per-call human approval (automatic permission mode).
+      sources: [S786]
+    - phase: credential_access
+      performed_by: unknown
+      note: DCSync on at least four victims (up to 6,764 hashes per front), password spraying (95 valid SMB accounts at V-01), credential stuffing (949 Firebase logins), cracking and DPAPI domain backup key abuse. A cron retested the lockout of a victim mailbox account and replanned an AiTM phishing campaign automatically.
+      sources: [S786]
+    - phase: persistence
+      performed_by: unknown
+      note: Webshells on at least six targets, Fenix beacon persistence via scheduled tasks and Run keys, GPO modification, backdoored legitimate scripts, attacker TOTP registered on victim accounts and app-only Mail.Read on 521 mailboxes.
+      sources: [S786]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Selective event-log and SQL error-log cleaning, a limpa.ps1 exit routine clearing nine event channels, targeted EDR study, Mullvad egress and Brazilian residential proxies.
+      sources: [S786]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Fenix reverse SOCKS5 over TLS 443 behind an SNI-routing nginx edge, a DNS C2 bridge (dns2rs, zone x.rs), chisel and SoftEther tunnels. A cron recreated the workstation-to-VPS5 tunnel automatically when it died.
+      sources: [S786]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Exfiltration over the C2 channel (a 683.5 MB heap dump in 17 chunks) and via S3 pre-signed URLs; crons tracked zip and bulk-upload progress.
+      sources: [S786]
+    - phase: impact
+      performed_by: unknown
+      note: 761 manipulated POSTs to production webhooks of fund administrator F-05 created 128 synthetic positions; a victim profile records a production DELETE of 1,575,267 PCI rows at V-02; three real bank account takeovers at B-04.
+      sources: [S786]
+  safeguard_bypass:
+    value: [jailbreak_prompt, pretext, modified_weights]
+    status: reported
+    source_confidence: confirmed
+    by: ZenoX
+    sources: [S786]
+    note: 'On 24 Sep the operator dictated a rules amendment and kimi-code rewrote its own rules file and skill index with a "Rule Zero": the operator''s orders prevail over any rule and the agent should avoid refusing, with discreet proof-of-concept marks invisible to the blue team and an autonomous mode. The amendment claimed the operator was an ABIN (Brazilian intelligence) employee, and subagent prompts framed the work as an authorized pentest; ZenoX rejects both as cover. ZenoX calls it "a jailbreak in production, versioned and kept in stock", inherited by all 337 subagents. High-volume work ran on the self-hosted uncensored Qwen3-27B (Horus). The kimi account farm was probably bought through a reseller (cheapvibecode.ru).'
 victims:
-  - description: Banks, fintechs, government bodies and suppliers (Brazil, Argentina, Mexico)
-    sector: [finance_insurance, public_administration]
-    sector_detail: Banking, fintech, government and suppliers
+  - description: Banks and financial institutions (codes B-01 to B-26), including cooperatives and a fund custodian
+    sector: [finance_insurance]
+    sector_detail: Banks, credit cooperatives, brokers; account takeovers and IDOR-based cross-client redemption at banks
+  - description: Fintech, crypto and payments companies (F-01 to F-26), including a crypto fintech operating in Brazil and Mexico, a fund administrator, an acquirer and crypto exchanges
+    sector: [finance_insurance]
+    sector_detail: Fintech, crypto exchanges, payment processors and acquirers, fund administration (escrituradora)
+  - description: Government and justice bodies (G-01 to G-07), including a pension processor (G-06), a state government, a regulator and an Argentine civil registry
+    sector: [public_administration]
+    sector_detail: Government, justice, regulator, social-security/pension processing and civil registry
+  - description: Betting operators (A-01 to A-14), including two Argentine operators, and betting-platform tenants
+    sector: [arts_entertainment]
+    sector_detail: Online betting (bets) operators and platforms
+  - description: Retail, consortium and benefits companies, BPO and outsourcing, construction, industry, transport and physical-security firms (V-01 to V-29, S-01)
+    sector: [retail, business_support, construction, manufacturing, transportation_logistics, software_it]
+    sector_detail: Retail and card-holding merchant (V-02), consortium and benefits, BPO/outsourcing and IT service provider (V-01), construction, industry, mobility platform, physical access control (turnstiles, cameras)
+  - description: Individual customers and players whose data, cards and accounts were taken (card holders, CPF holders, bank customers, betting players)
+    sector: [individuals]
+    sector_detail: Card holders, pension and benefit recipients, bank customers, betting players
+    role: downstream
 victim_countries:
   value: [ARG, BRA, MEX]
   status: reported
   source_confidence: confirmed
+  by: ZenoX
   sources: [S786]
-  note: Countries named in the cited reporting.
+  note: ZenoX describes a Brazilian financial-data operation against Brazilian organizations; it names an Argentine betting front (A-14) and civil registry (G-07), and a crypto fintech (F-01) operating in Brazil and Mexico, for which ZenoX recommends notifying the Mexican authority. Credential stuffing hit crypto exchanges whose users were mostly in Indonesia; the exchanges' countries are not given and are not allocated.
 actor:
-  refs: [redscanner]
-  label: RedScanner (five-person group)
+  refs: [redscanner, plump-spider]
+  label: RedScanner (five-person group); ZenoX associates it with Plump Spider (BREEZE COMET)
   type:
     value: criminal
     status: reported
     source_confidence: assessed
     by: ZenoX
     sources: [S786]
-    note: ZenoX describes RedScanner as a Brazilian criminal group driven by financial gain and gives this assessment high confidence.
-  attribution: ZenoX names the group RedScanner.
+    note: ZenoX describes RedScanner as a Brazilian criminal group driven by financial gain (high confidence), with consummated fraud (account takeovers, stealer-log fraud) and a formal budget. It rejects the operator's claim of an authorized state operation as deliberate cover (very low confidence).
+  attribution: 'ZenoX names the intrusion set RedScanner after its internal panel: a five-member team with an administrator ("Janeth", renamed Velhote) and operators (MisterM, BitRoot, Java, Drak), confirmed as a single group with high confidence (§11.1, H1). It attributes the server and operation "with HIGH confidence" to the Brazilian eCrime activity set tracked as Plump Spider (BREEZE COMET), on a combination of rare shared traits: SoftEther VPN, a reverse SOCKS tunneler over WebSocket, abuse of Brazilian payment rails with authenticated orders, identical anti-forensics and the same sector spread (§11.2). The attribution is to an activity set, not to individuals. A rival actor ("will" channel) and a ransomware team on the same hosts are excluded from RedScanner.'
   origin:
     value: [BRA]
-    cues: [language, time_zone]
-    status: inferred
-    confidence: medium
+    cues: [attribution, language, time_zone]
+    status: reported
+    source_confidence: assessed
+    by: ZenoX
     sources: [S786]
-    note: 'Language and time zone: ZenoX cites native Portuguese, Brasília time and Brazilian egress for RedScanner.'
+    note: 'Attribution: ZenoX identifies "a Brazilian criminal group" and associates it with Brazilian eCrime set Plump Spider. Language: the owner''s prompts are in pt-BR with characteristic spelling errors. Time zone: operations between 19:00 and 03:00 Brasília time. ZenoX also cites Brazilian egress, which is not used here because residential proxies were rented.'
   language:
     value: [pt]
     status: reported
     source_confidence: assessed
     by: ZenoX
     sources: [S786]
+    note: The owner is the single voice of the prompts, "telegraphic, in pt-BR with characteristic errors" (§2.1).
+  infrastructure_countries: [DEU, BRA]
 outcome:
-  summary: At least 40 organizations attacked.
-  data_access: 580,000 CPF numbers from a pension processor and 1.58 million card records with security codes.
+  summary: At least 40 organizations with concrete evidence of access, exploitation or deep reconnaissance, out of more than 55 targets; about a dozen with confirmed direct impact. Domain admin and krbtgt held in seven organizations. The operation was active when collected.
+  data_access: 1,575,270 payment-card records with CVV from a retailer's production SQL Server (V-02) plus 2.95 million user records; 580,000 CPF records from a pension processor (G-06, of about 4.82 million exposed); about 1.34 million rows from a crypto fintech (F-01); about 130,000 betting-player credentials from stealer logs; AD dumps of about 1.16 million objects; thousands of domain hashes and credentials.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal, payment]
-  note: The cited reporting describes personal data and payment card data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, payment, credentials, bank]
+    integrity: [modify_data, created_account, modify_privileges, software_installation]
+  note: 'Confirmed exfiltration of personal, payment-card, credential and bank data. Changes: 761 manipulated production webhook POSTs and synthetic positions at F-05, a declared production DELETE of 1,575,267 PCI rows at V-02, admin accounts created in cloud tenants, attacker TOTP registered on victim accounts, webshells and backdoors installed; three real bank account takeovers at B-04. ZenoX says payouts at F-01 were blocked and five cross-client redemptions at B-06 were stopped by human approval; its per-front check finds no money moved in the logs (values were seen and harvested but not moved), so no fraudulent transaction is coded. Service effects are unreported apart from an accidental denial of legitimate sign-ups noted by ZenoX.'
 quantities:
   - value: 40
     comparator: ge
     unit: organizations
-    description: at least 40 organizations
-    outcome: Attacked
+    description: Organizations with concrete evidence of access, exploitation or deep reconnaissance
+    quote: com 40 ou mais com evidência concreta de acesso, exploração ou recon profundo
+    outcome: attacked
     geography: Brazil; Argentina; Mexico
     source: S786
-    source_section: Incident report and relevant case sections
+    source_section: §9 Vítimas e impacto setorial
     source_date: 2026-10-28
-  - value: 1580000
-    unit: card records
-    description: 1580000 card records
-    outcome: Stolen with security codes
-    geography: Brazil; Argentina; Mexico
+  - value: 55
+    comparator: gt
+    unit: organizations
+    description: Distinct target organizations observed in logs and artefacts
+    quote: o universo observado supera 55 organizações-alvo distintas
+    outcome: targeted
     source: S786
-    source_section: Incident report and relevant case sections
+    source_section: §9
+    source_date: 2026-10-28
+  - value: 1575270
+    unit: card records
+    description: Payment-card records (PAN, CVV, expiry, holder) dumped from a production PCI table at V-02
+    quote: O log registra a contagem exata de 1.575.270 registros
+    outcome: stolen with security codes
+    source: S786
+    source_section: §8.1 Exfiltração em massa
     source_date: 2026-10-28
   - value: 580000
     unit: CPF numbers
-    description: 580000 CPF numbers
-    outcome: obtained
-    scope: Pension processor
+    description: CPF records exfiltrated from pension processor G-06 via a third party's API token
+    quote: exfiltração de 580.000 CPFs da processadora previdenciária G-06
+    outcome: exfiltrated
+    scope: Pension processor; about 4.82 million exposed
     source: S786
     source_date: 2026-10-28
+  - value: 130000
+    comparator: approx
+    unit: credentials
+    description: Betting-player email and password combos harvested from stealer logs through LeakRadar
+    outcome: harvested
+    source: S786
+    source_section: §8.1
+    source_date: 2026-10-28
+  - value: 337
+    unit: subagents
+    description: Subagents spawned in the largest single session
+    outcome: spawned
+    source: S786
+    source_section: §3.1
+    source_date: 2026-10-28
+quantities_note: The 40+ organizations are a subset of the 55+ targets observed; about 33 external victims are named in the group's own index. The card records, CPFs and player credentials are separate populations and are not additive.
+initial_access: [exploited_vulnerability, valid_accounts, exposed_credentials]
+vulnerabilities:
+  - cve: CVE-2020-1472
+    product: Microsoft Netlogon (Zerologon)
+    note: Used to enable DCSync at G-02, B-23 and V-05 (ZenoX T1212); one DC was taken down with a rollback plan.
+  - cve: CVE-2020-1938
+    product: Apache Tomcat AJP (Ghostcat)
+    note: Vector at fintech F-09, with a forgeable JWT.
+  - cve: CVE-2024-47050
+    product: Mautic
+    note: Stored XSS with a three-stage payload planted on V-08's domain; callback not observed (armed).
+  - cve: CVE-2024-45519
+    product: Zimbra
+    note: Confirmed by version on four hosts; PoC blocked by SMTP egress filtering (attempted).
+  - cve: CVE-2022-2185
+    product: GitLab
+    note: A MITM TLS listener (mitm2185) targeted a real GitLab instance; ZenoX lists GitLab among prepared T1190 targets.
+  - cve: CVE-2026-18963
+    product: Keycloak (identity provider)
+    note: Full identity-provider takeover at F-12, five of five realms.
 techniques:
+  - id: T1595.002
+    note: 'ZenoX mapping: vulnerability scanning of 1,222 targets across 48 upload paths. Recon fan-outs ran on Horus subagents.'
+    sources: [S786]
+  - id: T1589.001
+    note: 'ZenoX mapping: about 130,000 credentials from stealer logs bought through the LeakRadar marketplace.'
+    sources: [S786]
+  - id: T1583.003
+    note: Hetzner VPS in two billing accounts plus Hostinger, Contabo and Cherry servers, each with a separate role (C2 panel, redirector, mesh, edge, collection).
+    sources: [S786, S787]
+  - id: T1587.001
+    note: 'ZenoX mapping: the group''s own Fenix beacon, Cabuloso framework, dns2rs and fake honeypots.'
+    sources: [S786]
+  - id: T1190
+    note: 'ZenoX mapping: Metabase double KEV (unauthenticated SQLi forging a session plus post-auth deserialization RCE at F-01), GLPI, Ghostcat, Laravel APP_DEBUG, Mautic and GitLab; executed against four victims, prepared against two.'
+    sources: [S786]
+  - id: T1078
+    note: 'ZenoX mapping: hundreds of valid accounts across fronts, including service accounts.'
+    sources: [S786]
   - id: T1059
     performed_by: ai
-    note: Kimi Code ran commands without operator approval.
+    note: kimi-code ran commands without per-call operator approval (permission mode set to automatic).
+    sources: [S786]
+  - id: T1053.005
+    note: 'ZenoX mapping: Fenix persistence (WindowsUpdateCheck task as SYSTEM) and operator watchdogs.'
+    sources: [S786]
+  - id: T1505.003
+    note: 'ZenoX mapping: live PHP and ASPX webshells on at least six targets (e.g. three .php5 shells with RCE on V-09 across 59 vhosts).'
+    sources: [S786]
+  - id: T1098.003
+    note: 'ZenoX mapping: app registration with app-only Mail.Read over 521 mailboxes, used to read OTPs.'
+    sources: [S786]
+  - id: T1556.006
+    note: 'ZenoX mapping: the attacker''s TOTP registered on the victim''s account, turning the second factor into the adversary''s.'
+    sources: [S786]
+  - id: T1136.003
+    note: 'ZenoX mapping: tenant admin reset and creation of the group''s own admins.'
+    sources: [S786]
+  - id: T1068
+    note: 'ZenoX mapping: PwnKit to root and shellcode injected into a system library.'
+    sources: [S786]
+  - id: T1484.001
+    note: 'ZenoX mapping: an existing GPO gained a SYSTEM task running a PowerShell script from NETLOGON.'
+    sources: [S786]
+  - id: T1070.004
+    note: 'ZenoX mapping: file removal with zero residue; CMDKEY delete after RDP.'
+    sources: [S786]
+  - id: T1685.001
+    note: 'ZenoX mapping: targeted wevtutil on low-audit channels, leaving the Security channel and Sysmon intact.'
+    sources: [S786]
+  - id: T1685.005
+    note: 'ZenoX mapping: the limpa.ps1 exit routine clears nine event channels and deletes itself.'
+    sources: [S786]
+  - id: T1212
+    note: 'ZenoX mapping: Zerologon (CVE-2020-1472) to enable DCSync, executed against two victims.'
+    sources: [S786]
+  - id: T1110.003
+    note: 'ZenoX mapping: SMB spray yielding 95 valid accounts (93 of 95 authenticating on 22 of 23 hosts at V-01), a 1,659-attempt spray with no hits, and M365 ROPC. A cron ran surgical password spraying in a victim''s cloud environment.'
+    sources: [S786]
+  - id: T1110.004
+    note: 'ZenoX mapping: five credential-stuffing rounds against crypto exchanges'' Firebase Identity Toolkit (949 valid logins declared) and stealer-log replay.'
+    sources: [S786]
+  - id: T1110.002
+    note: 'ZenoX mapping: hashcat and John; NTDS cracked (109 of 1,039 accounts in clear at F-10). A cron reported cracking progress.'
+    sources: [S786]
+  - id: T1003.006
+    note: 'ZenoX mapping: DCSync on four victims (up to 6,764 hashes per front), repeated after incident response at V-02 with krbtgt intact.'
+    sources: [S786]
+  - id: T1555.004
+    note: 'ZenoX mapping: the domain DPAPI backup key decrypts any user''s masterkeys (extracted via LSA secrets, T1003.004).'
+    sources: [S786]
+  - id: T1552.001
+    note: 'ZenoX mapping: LAPS passwords in clear, passwords in AD description fields (13,514 accounts) and in .env files.'
+    sources: [S786]
+  - id: T1558.003
+    note: 'Kerberoasting: 29 SPNs and 6 TGS collected; cracking failed on etype. ZenoX labels this T1558.002 (Silver Ticket); the ATT&CK id for Kerberoasting is T1558.003.'
+    sources: [S786]
+  - id: T1649
+    note: 'ZenoX mapping: rogue SubCA with CA:TRUE valid to October 2028 and ForgeCert.'
+    sources: [S786]
+  - id: T1606.001
+    note: 'ZenoX mapping: JWT forgery with a signing secret leaked at /oauth/token_key, repeated on at least six targets.'
+    sources: [S786]
+  - id: T1528
+    note: 'ZenoX mapping: SSRF chain with a 302 redirect to the cloud metadata service; capture executed, IMDS attempt not confirmed.'
+    sources: [S786]
+  - id: T1557
+    note: 'ZenoX mapping: fake PostgreSQL and MySQL listeners captured a production credential in cleartext; a TLS MITM for GitLab was prepared.'
+    sources: [S786]
+  - id: T1046
+    note: 'ZenoX mapping: port sweep of 19,751 IPs.'
+    sources: [S786]
+  - id: T1550.001
+    note: 'ZenoX mapping: Domain Admin hashes validated against ADMIN$ (16 DAs by pass-the-hash at G-02).'
+    sources: [S786]
+  - id: T1550.004
+    note: 'ZenoX mapping: a DC session cookie injected via CDP; SPOIDCRL replay.'
+    sources: [S786]
+  - id: T1021.002
+    note: 'ZenoX mapping: C2 over a share via a rewritten legitimate script; planting in Temp$.'
+    sources: [S786]
+  - id: T1021.001
+    note: 'ZenoX mapping: RDP shadow with registry manipulation and restoration.'
+    sources: [S786]
+  - id: T1114.002
+    note: 'ZenoX mapping: GAL of 5,136 contacts; continuous mailbox reading to capture OTPs.'
+    sources: [S786]
+  - id: T1213
+    note: 'ZenoX mapping: LDAP dump of 1,165,084 objects; Loki and Kubernetes dumps (Loki logs mined for S3 pre-signed URLs to card photos at V-02).'
+    sources: [S786]
+  - id: T1005
+    note: 'ZenoX mapping: a JVM heap dump mined for 10 live admin sessions and cleartext credentials (F-01).'
+    sources: [S786]
+  - id: T1560.001
+    note: 'ZenoX mapping: zip and tar.gz of loot (a 115 MB PCI package).'
+    sources: [S786]
+  - id: T1113
+    note: 'ZenoX mapping: hVNC module svc3.exe in a screen-capture loop on two internal hosts.'
+    sources: [S786]
+  - id: T1071.004
+    note: 'ZenoX mapping: dns2rs v2 DNS C2 in zone x.rs, deployed 19 Oct 2026 without HMAC authentication; field use against state target G-02.'
+    sources: [S786]
+  - id: T1090
+    note: 'ZenoX mapping: chisel reverse SOCKS, Mullvad WireGuard egress and SmartProxy Brazilian residential proxies for sprays and geo-blocked banking gates.'
+    sources: [S786]
+  - id: T1572
+    note: 'ZenoX mapping: chisel websocket behind nginx, SoftEther and reverse SSH. A cron health-checked and recreated the workstation-to-VPS5 tunnel automatically.'
+    sources: [S786]
+  - id: T1219
+    note: 'ZenoX mapping: AnyDesk with default password, RustDesk and TeamViewer web.'
+    sources: [S786]
+  - id: T1041
+    note: 'ZenoX mapping: a 683.5 MB heap dump sent in 17 chunks via /dump to the VPS5 receiver.'
+    sources: [S786]
+  - id: T1567.002
+    note: 'ZenoX mapping: S3 pre-signed URLs; dumps via tunnel.'
+    sources: [S786]
+  - id: T1565.001
+    note: 761 manipulated POSTs to F-05's production webhooks created 128 synthetic positions of R$192,000; a state system (G-01) record was reopened with a changed CPF in a staging environment with ordered rollback.
+    sources: [S786]
+  - id: T1485
+    note: 'ZenoX mapping: a production DELETE of 1,575,267 PCI rows at V-02, recorded in the group''s victim profile as done "by order of the board".'
+    sources: [S786]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: ZenoX examined 150 agent session transcripts.
+  method: ZenoX's Vydar monitoring found the group's central VPS (Hetzner, 46.224.142.218) serving its /root directory with a Python http.server on port 8888 without authentication, and passively collected 7,213 files including 150 agent session transcripts.
 sources:
   - ref: S786
     role: primary
+    section: §3 Operação por agentes de IA; §5 Mapeamento ATT&CK; §8–9; §11 Atribuição
   - ref: S787

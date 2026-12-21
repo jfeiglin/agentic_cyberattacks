@@ -2,32 +2,35 @@
 id: C174
 title: SecFlow Asia campaign
 kind: campaign
-summary: Fengtai government OA and health systems yielded command execution, LSASS and registry hives, 822 OA account records, a new privileged account, documents and implants. Separate cases involved an education AI platform and university campus-card databases.
+summary: A Chinese-speaking operator ran the SecFlow AI orchestration framework, with Claude, Qwen and DeepSeek worker profiles, across five exposed workspaces that touched six countries. Fengtai government OA and health systems yielded command execution, LSASS and registry hives, 822 OA account records, a new privileged account, documents and SecBox implants. Separate cases involved a Chinese education AI platform and a university campus-card database, plus Shellshock, webshell and scanning activity against the KMT Party History Archives, Indonesia's foreign ministry, Da Nang industrial hosts and an Afghan telecommunications operator.
 dates:
   activity:
-    start: 2026-05-15
     end: 2026-08-04
-    note: Supporting records dated 15 May–4 August 2026; reported 3 September
+    note: Hunt.io's AttackCapture dates for the five workspaces run from 15 May to 4 August 2026, and the Afghan scan ran on 3 August 2026. Captures bound the activity from above; Hunt.io gives no start date. Reported 3 September 2026.
   disclosed: 2026-09-03
 ai:
   role: attacker_operated_agent
-  evidence: Hunt.io recovered SecFlow orchestration configurations, specialist-worker records and GLUTTON post-exploitation workflows across five linked workspaces.
+  evidence: Hunt.io recovered SecFlow orchestration configurations, a versioned External Pentest Skill, Claude, Qwen and SecFlow state, session history and GLUTTON MCP binaries across five linked workspaces. It says SecFlow "coordinated reconnaissance, exploitation, and reporting across Claude, Qwen, and DeepSeek workers", while "the exploitation itself still depended on conventional scripts, public proof-of-concept code, leaked credentials, webshells, and custom implants".
   harnesses:
     - ref: secflow
       status: reported
       source_confidence: confirmed
       by: Hunt.io
       sources: [S099]
+      note: Hunt.io calls SecFlow "the operator's AI orchestration framework"; it turned objectives into tasks for specialist workers with tools, target data, shared storage and proxy routes.
     - ref: claude-code
+      reported_as: '@agentclientprotocol/claude-agent-acp@0.27.0'
       status: reported
       source_confidence: confirmed
       by: Hunt.io
       sources: [S099]
+      note: Hunt.io's runtime table names the Claude Agent ACP wrapper 0.27.0 ("Claude ACP") for the claude-acp and deepseek-v4-pro-anthropic profiles, run with bypassPermissions. The ACP adapter drives Claude Code through Anthropic's agent SDK; Hunt.io does not name Claude Code itself for this campaign.
     - ref: glutton
       status: reported
       source_confidence: confirmed
       by: Hunt.io
       sources: [S099]
+      note: GLUTTON webshell generator and MCP service exposing session, file, command, database, port-forward and payload-generation methods to Claude.
     - ref: qwen-code
       version: 0.14.4
       reported_as: '@qwen-code/qwen-code@0.14.4'
@@ -35,92 +38,171 @@ ai:
       source_confidence: confirmed
       by: Hunt.io
       sources: [S099]
-      note: The SecFlow runtime configuration names Qwen Code 0.14.4 for three worker profiles. Hunt.io does not map the client to each target.
+      note: The SecFlow runtime configuration names Qwen Code 0.14.4 for three worker profiles, run in yolo approval mode. Hunt.io does not map the client to each target.
   models:
     - ref: deepseek-v4-pro
-      basis: configuration
-      status: inferred
-      confidence: medium
+      role: worker
+      access_route: relay_gateway
+      reported_as: deepseek-v4-pro; deepseek-v4-pro-anthropic; deepseek-v4-pro-official
+      status: reported
+      source_confidence: assessed
+      by: Hunt.io
       sources: [S099]
+      note: Three of five runtime profiles. deepseek-v4-pro (Qwen Code) and deepseek-v4-pro-anthropic (Claude ACP) used the private relay deepseek.niestools.com; deepseek-v4-pro-official used api.deepseek.com directly.
     - ref: claude
-      basis: configuration
-      status: inferred
-      confidence: medium
+      role: worker
+      access_route: relay_gateway
+      reported_as: claude-acp
+      status: reported
+      source_confidence: assessed
+      by: Hunt.io
       sources: [S099]
+      note: The claude-acp profile routed to the private endpoint claude.niestools.com. No Claude version is given, and the model behind the relay is not verified.
     - ref: qwen
-      basis: configuration
-      status: inferred
-      confidence: medium
+      role: worker
+      access_route: official_api
+      reported_as: qwen-code
+      status: reported
+      source_confidence: assessed
+      by: Hunt.io
       sources: [S099]
+      note: The qwen-code profile used an "Alibaba DashScope compatible API" in yolo mode. No Qwen version is given.
   model_note: |-
-    Medium confidence — DeepSeek V4 Pro, Claude and Qwen
-    Hunt.io describes work split across these workers. Three profiles referenced DeepSeek V4 Pro. The Claude and Qwen names may reflect clients and the routes could change.
+    Hunt.io says SecFlow "coordinated reconnaissance, exploitation, and reporting across Claude, Qwen, and DeepSeek workers" and that the runtime "could switch between Claude, Qwen, and DeepSeek profiles without changing the task interface" (S099). Its runtime table lists five profiles: claude-acp (Claude ACP wrapper, claude.niestools.com), deepseek-v4-pro (Qwen Code, deepseek.niestools.com/v1), deepseek-v4-pro-anthropic (Claude ACP, a DeepSeek-labelled model through the Anthropic-compatible relay deepseek.niestools.com/anthropic), deepseek-v4-pro-official (Qwen Code, api.deepseek.com) and qwen-code (Qwen Code, Alibaba DashScope-compatible API). Hunt.io gives no Claude or Qwen version and does not say which profile worked on which target; selection varied by task. The workspace on 81.70.240.170 preserved Claude, Qwen and SecFlow state.
 
-    https://rogueaitracker.com/incidents/secflow-fengtai-government-campaign
-    https://hunt.io/blog/chinese-operator-secflow-claude-qwen-deepseek-asia
-
-    Hunt.io’s five-profile table lists deepseek-v4-pro, deepseek-v4-pro-anthropic and deepseek-v4-pro-official. No specific Claude or Qwen version is given. A profile is not proof of individual runtime use.
-
-    SecFlow offered Claude ACP and Qwen Code workers with three DeepSeek V4 Pro profiles. Selection varied by task
+    The three links are reported at campaign level only. Child records link all three families as alternatives. The number of DeepSeek profiles does not measure use.
+  tools:
+    - SecBox Go implant
+    - GLUTTON webshells
+    - nmap
+    - Nuclei
+    - Potato-style privilege-escalation ASPX pages
+    - fake MySQL deserialization server (fakeserver_new.py)
+    - Java deserialization gadget payloads (CommonsBeanutils1, CommonsCollections6, Spring1)
+    - xor_bd.py webshell client
+    - deploy_all.sh PHP webshell deployer
+    - JNDI, RMI and LDAP callback service
   agent:
     architecture: orchestrator_workers
-    capabilities: [file_system]
-    note: Hunt.io recovered orchestration configurations and records of specialist SecFlow workers.
+    capabilities: [file_system, shell, network_scanning, exploitation_tools, mcp_servers, c2, persistent_memory]
+    note: SecFlow connected short objectives to tool-using workers, a shared filesystem, target configuration, proxy routing and a report pipeline. Shared state gave later workers access to earlier discoveries. The External Pentest Skill (SKILL.md) moved each target through initialization, reconnaissance, exploitation, post-exploitation and reporting, with vulnerability-class playbooks; the GLUTTON MCP gave workers command execution, file, database and port-forward operations on webshell sessions.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Workers ran port, subdomain, service, API, Nuclei and framework discovery; nmap scanned an Afghan telecommunications operator's ranges.
+      sources: [S099]
+    - phase: resource_development
+      performed_by: unknown
+      note: The operator ran the niestools.com domain family, SOCKS relays, a fake MySQL server, payload hosts and privately built SecBox and GLUTTON tooling.
+      sources: [S099]
+    - phase: initial_access
+      performed_by: unknown
+      note: Webshell upload through the Fengtai OA file handler, an unauthenticated education AI-platform backend, Shellshock against the KMT archives and other CVE workflows.
+      sources: [S099]
     - phase: execution
       performed_by: unknown
-      note: The campaign included command execution on government systems.
+      note: The campaign included command execution on government systems through webshells and an Oracle Java class.
+      sources: [S099]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Potato-style ASPX pages attempted to turn an IIS or service token into SYSTEM; success is not reported.
       sources: [S099]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders obtained LSASS data and registry hives.
+      note: The intruders obtained LSASS data and registry hives at Fengtai and secrets from the education AI platform's configurations.
       sources: [S099]
     - phase: persistence
       performed_by: unknown
-      note: The intruders created a privileged account.
+      note: The intruders created a privileged OA account and placed webshells.
+      sources: [S099]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Hunt.io says the Fengtai IIS server "acted as a foothold for the agent to move laterally" to the database tier; SMB and WinRM activity is described as attempted.
       sources: [S099]
     - phase: collection
       performed_by: unknown
-      note: The intruders obtained documents and 822 account records.
+      note: The intruders obtained documents, 822 account records, AI conversations and student profiles.
       sources: [S099]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Web-accessible handlers exported database rows and files in chunks over HTTP through SOCKS relays.
+      sources: [S099]
+    - phase: command_and_control
+      performed_by: unknown
+      note: SecBox implants beaconed to 129.211.184.149 and dead-drop-supplied redirectors; webshells served as the main control channel.
+      sources: [S099]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: reported
+    source_confidence: confirmed
+    by: Hunt.io
+    sources: [S099]
+    note: '"Private niestools.com endpoints proxied model traffic": SecFlow routed Claude and DeepSeek profiles through claude.niestools.com and deepseek.niestools.com, and chatgpt.niestools.com ran a Sub2API gateway that pools upstream subscriptions or API keys. Official DeepSeek and DashScope routes were configured alongside. The master workflow was an "External Pentest Skill"; Hunt.io does not say whether this framing was used to win model compliance.'
+  artifacts:
+    - value: niestools.com
+      type: domain
+      source: S099
+      note: Operator domain family (claude, deepseek, chatgpt, proxy, wiki and glutton hosts) for model relays, a Sub2API gateway, a proxy pool, an Outline knowledge base and GLUTTON authorization.
+    - value: references/tools/glutton-mcp.md
+      type: file_name
+      source: S099
+      note: External Pentest Skill reference that exposed GLUTTON payload generation and session operations to Claude; other references include references/vuln-types/12-postexploit.md and references/tools/proxy-and-jumphost.md.
+    - value: C:\Users\nie\.cargo\... ; /Users/nie/Project/glutton/...
+      type: other
+      source: S099
+      note: Build paths hardcoded in the GLUTTON MCP binaries.
+  failures: 'Hunt.io reports that "AI amplified a false positive": an unsupported Shiro success claim carried into later tasks through SecFlow''s shared context. More than 27 follow-up tests failed, yet workers continued receiving GLUTTON assignments based on the earlier claim.'
 victims:
-  - description: Government; Education; Healthcare; Political; Industrial; Consular; Telecommunications
-    sector: [public_administration, education, health_care, other_services, telecommunications]
+  - description: Government; Education; Healthcare; Political; Industrial; Consular; Telecommunications; Commercial; Technology; Consumer
+    sector: [public_administration, education, health_care, other_services, telecommunications, manufacturing, media_internet]
+    sector_detail: Hunt.io's campaign sector list (Fig. 5) - government, political, education, consular, healthcare, industrial, commercial, technology and consumer systems
+  - description: Liuzhou public-service applications
+    sector: [public_administration]
+    sector_detail: Municipal public-service web applications
+    note: Ghostcat (CVE-2020-1938) and Spring4Shell (CVE-2022-22965) probes and payloads; no result is reported. No child record.
+  - description: Taiwanese government systems
+    sector: [public_administration]
+    note: The 152.42.200.25 workspace held artefacts relating to targeting of the Taiwanese government; no specific action is reported. No child record.
+  - description: Domains of an English-language dating platform operator
+    sector: [media_internet]
+    sector_detail: Online dating platform
+    note: Received DNS, ColdFusion, OAuth, CORS, host-header, cache and path testing; client configuration was exposed, but Hunt.io found no member-account access or private member data. No child record.
 victim_countries:
   value: [AFG, CHN, IDN, TWN, VNM]
   status: reported
   source_confidence: confirmed
   sources: [S099]
-  note: The report names activity in China, Taiwan, Indonesia, Vietnam and Afghanistan and gives a six-country total.
+  note: Hunt.io names activity in China, Taiwan, Indonesia, Vietnam and Afghanistan and says the campaign "touched six countries"; the sixth is not named (the dating-platform operator's country is not given).
 actor:
   refs: [nie]
   label: Chinese-speaking operator using the handle Nie
   type:
-    note: 'Actor type follows the attribution: Hunt.io links the workspaces through a shared SOCKS endpoint, account reuse, SecFlow artifacts and a payload-delivery connection. The model proxy used niestools.com.'
-  attribution: Hunt.io links the workspaces through a shared SOCKS endpoint, account reuse, SecFlow artifacts and a payload-delivery connection. The model proxy used niestools.com.
+    sources: [S099]
+    note: No actor class is coded. Hunt.io calls the operator "Chinese-speaking" and gives no state-nexus, criminal or motive assessment. It ties the five workspaces to one operator through infrastructure, tooling, accounts and the Nie handle, not to a named group or state.
+  attribution: 'Hunt.io describes a "Chinese-Speaking Operator" and connects five exposed open directories through "recurring infrastructure, shared tooling, reused accounts, and the Nie handle across proxy credentials, build paths, and the niestools.com domain family": the shared SOCKS5 endpoint 103.45.65[.]93:35888 (often with the username Nie), GLUTTON MCP build paths under C:\Users\nie and /Users/nie, GLUTTON authorization at glutton.niestools.com, SecFlow model routes through claude.niestools.com and deepseek.niestools.com, and a direct second-stage payload link between the fake MySQL server and the payload host. Hunt.io calls this "a second, separate campaign" from its July 2026 report on a Chinese-speaking operator using Claude Code and DeepSeek.'
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S099]
-    note: 'Language: Hunt.io describes a Chinese-speaking operator using the handle Nie.'
+    note: 'Language only: Hunt.io describes a "Chinese-speaking operator" (S099) without saying which material shows the language or where the operator is. Chinese maps to China under the register''s rule; the guess is weak. The Chinese-language proxy-pool console at proxy.niestools.com is tool interface language and is not used. Hunt.io gives ASNs for the workspaces (AS45090, AS45102, AS14061) but not hosting countries, and rented servers are not an origin cue.'
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: Hunt.io
     sources: [S099]
-    note: Cited source identifies Chinese-language operator material; parent actor applies to linked workspaces.
+    note: Hunt.io's title and text describe a "Chinese-Speaking Operator"; the report does not detail the language evidence. The campaign-level assessment applies to all linked workspaces.
 outcome:
   summary: Hunt.io reports compromises of Fengtai government systems, an education AI platform and a university campus-card environment.
   data_access: Government and health documents, credentials, 822 OA account records, AI conversations and student-profile data.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, medical, personal, internal, system]
+      data: [credentials, medical, personal, internal, system, secrets]
     integrity: [created_account, modify_privileges, software_installation, modify_configuration]
-  note: Hunt.io reports credentials, health/government documents, account records and student conversations, plus a new privileged account, Windows implants and an accepted unauthenticated AI configuration write.
+  note: Hunt.io reports credentials, health and government documents, account records and student conversations, plus a new privileged account, Windows implants and an accepted unauthenticated AI configuration write.
 quantities:
   - value: 5
     unit: recovered workspaces
@@ -129,7 +211,7 @@ quantities:
     scope: Five linked workspaces formed one investigated campaign. Hunt.io identifies this campaign separately from its July Claude Code and DeepSeek report.
     geography: China; Taiwan; Indonesia; Vietnam; Afghanistan
     source: S099
-    source_section: Keyfindings; Fengtai; Otherworkspaces
+    source_section: Key findings; Fengtai; Other workspaces
     source_date: 2026-09-03
   - value: 6
     unit: countries touched
@@ -138,7 +220,7 @@ quantities:
     scope: Five linked workspaces formed one investigated campaign. Hunt.io identifies this campaign separately from its July Claude Code and DeepSeek report.
     geography: China; Taiwan; Indonesia; Vietnam; Afghanistan
     source: S099
-    source_section: Keyfindings; Fengtai; Otherworkspaces
+    source_section: Key findings; Fengtai; Other workspaces
     source_date: 2026-09-03
   - value: 822
     unit: Fengtai OA account records
@@ -147,22 +229,131 @@ quantities:
     scope: Five linked workspaces formed one investigated campaign. Hunt.io identifies this campaign separately from its July Claude Code and DeepSeek report.
     geography: China; Taiwan; Indonesia; Vietnam; Afghanistan
     source: S099
-    source_section: Keyfindings; Fengtai; Otherworkspaces
+    source_section: Key findings; Fengtai; Other workspaces
+    source_date: 2026-09-03
+  - value: 8
+    unit: CVEs
+    description: Named CVEs in active workflows
+    quote: 8 named CVEs were used in active workflows.
+    outcome: Exploited, probed or staged; Hunt.io's table separates successful access paths from probes or prepared payloads.
+    scope: All five workspaces
+    source: S099
+    source_section: Vulnerabilities exploited or staged
     source_date: 2026-09-03
 quantities_note: Five linked workspaces formed one investigated campaign. Hunt.io identifies this campaign separately from its July Claude Code and DeepSeek report.
+initial_access: [exploited_vulnerability, misconfiguration, exposed_credentials]
+vulnerabilities:
+  - cve: CVE-2014-6271
+    product: GNU Bash (Shellshock)
+    zero_day: false
+    note: Shellshock function prefix and Bash command chains against the KMT Party History Archives (C178); result not reported.
+  - cve: CVE-2020-1938
+    product: Apache Tomcat AJP (Ghostcat)
+    zero_day: false
+    note: AJP file-read and JSP-processing probes against Liuzhou public-service applications.
+  - cve: CVE-2022-22965
+    product: Spring Framework (Spring4Shell)
+    zero_day: false
+    note: AccessLogValve data-binding payloads with encoded JSP/JSPX variants against Liuzhou public-service applications.
+  - cve: CVE-2016-4437
+    product: Apache Shiro
+    zero_day: false
+    note: rememberMe default-key, serialized-gadget and out-of-band callback tests against an "AI-task Shiro target". An unsupported success claim for Shiro persisted while more than 27 follow-up tests failed.
+  - cve: CVE-2021-43798
+    product: Grafana
+    zero_day: false
+    note: Plugin-path directory-traversal variants in a Grafana task workflow; target not named.
+  - cve: CVE-2024-4956
+    product: Sonatype Nexus Repository
+    zero_day: false
+    note: Path-traversal requests in a Nexus task workflow; target not named.
+  - cve: CVE-2021-29441
+    product: Alibaba Nacos
+    zero_day: false
+    note: 'AuthFilter "User-Agent: Nacos-Server" bypass probe in a Nacos task workflow; target not named.'
+  - cve: CVE-2021-44228
+    product: Apache Log4j (Log4Shell)
+    zero_day: false
+    note: Local HTTP, RMI and LDAP JNDI service with a callback command for a Log4j target set.
 techniques:
-  - id: T1003.001
-    note: The intruders obtained LSASS data and registry hives.
+  - id: T1595
+    note: 'Hunt.io''s ATT&CK table: "Multi-worker port, subdomain, service, API, Nuclei, and framework discovery".'
+    sources: [S099]
+  - id: T1595.001
+    note: nmap scans of whole /24 ranges of an Afghan telecommunications operator on 3 August 2026 (C181).
+    sources: [S099]
+  - id: T1583.001
+    note: The niestools.com domain family hosted the operator's model relays, a Sub2API gateway, a proxy-pool console, a wiki and GLUTTON authorization.
+    sources: [S099]
+  - id: T1587.001
+    note: SecBox is "a privately built or customized Go remote-access and network-pivot framework"; GLUTTON MCP binaries carry build paths under the Nie handle.
+    sources: [S099]
+  - id: T1608.001
+    note: 129.211.184.149 served as a payload-distribution store, and a platform-aware downloader fetched Linux SecBox agents from it by OS and architecture.
+    sources: [S099]
+  - id: T1190
+    note: Eight CVE workflows (Shellshock, Spring4Shell, Ghostcat, Shiro, Log4Shell, Grafana, Nexus, Nacos) plus application-specific attempts; the Fengtai OA file-upload handler accepted ASPX webshells. Most CVE workflows are probes or prepared payloads with no reported success.
+    sources: [S099]
+  - id: T1078
+    note: 'Hunt.io''s ATT&CK table: "Root jump access, proxy credentials, application accounts, Dify keys, database and Grafana access".'
+    sources: [S099]
+  - id: T1203
+    note: A fake MySQL server (fakeserver_new.py) returned crafted serialized Java objects to connecting vulnerable Java clients, making them run a downloader for a Linux SecBox agent. Victims are not named.
+    sources: [S099]
+  - id: T1059.003
+    note: Fengtai webshells passed HTTP parameters to cmd.exe /c (C175).
+    sources: [S099]
+  - id: T1505.003
+    note: GLUTTON, PHP, ASPX, JSP, CGI and PNG-carried loaders prepared or delivered; at Fengtai webshells were the operational backbone.
     sources: [S099]
   - id: T1136
-    note: The intruders created a privileged account.
+    note: The intruders created a privileged account in the Fengtai OA application.
+    sources: [S099]
+  - id: T1134.001
+    note: Potato-style ASPX pages attempted token impersonation to reach SYSTEM at Fengtai; success is not reported.
+    sources: [S099]
+  - id: T1036.005
+    note: deploy_all.sh wrote 20 identical PHP webshells under WordPress-like names (wp-content/plugins/class-wp-settings.php and others) on a compromised web-hosting server that Hunt.io does not name.
+    sources: [S099]
+  - id: T1027.003
+    note: GLUTTON loaders read XOR-encrypted bytecode from PNG RGB channels (key d0c41072a0dc784c, terminator FF 88 00). Ten templates were in the skill backup; deployment against a named target is not described.
+    sources: [S099]
+  - id: T1620
+    note: GLUTTON loaders define the decoded class through a new class loader (Java) or Assembly.Load (.NET) and keep it in memory.
+    sources: [S099]
+  - id: T1003.001
+    note: The intruders obtained an LSASS dump at Fengtai.
+    sources: [S099]
+  - id: T1003.002
+    note: The intruders collected the SAM and SYSTEM registry hives at Fengtai.
+    sources: [S099]
+  - id: T1552.001
+    note: 'Hunt.io''s ATT&CK table: "Secrets collected from configuration, frontend bundles, reports, container material, and application files", including Dify and Coze keys from the education AI platform.'
+    sources: [S099]
+  - id: T1213
+    note: OA records, AI conversations, sessions, files, agent definitions and database content.
+    sources: [S099]
+  - id: T1573.001
+    note: The WordPress-masquerading PHP webshells decrypted commands with AES-256-CBC and returned encrypted output.
+    sources: [S099]
+  - id: T1105
+    performed_by: ai
+    note: Hunt.io says Fengtai command execution "was used to download, stage and execute" the SecBox implant after "the initial beachhead allowed the agent to gain command execution". Its ATT&CK table also lists staged scanners, JARs and GLUTTON components, which it does not attribute to the agent.
+    sources: [S099]
+  - id: T1102.001
+    note: SecBox can fetch AES-256-GCM-encrypted C2 routes from Pastebin or GitHub Gist dead drops; recovered DDR responses supplied TryCloudflare and 158.247.234.124 routes, but the campaign's public dead-drop URLs were not recovered.
+    sources: [S099]
+  - id: T1090.003
+    note: Target-facing traffic went through authenticated SOCKS5 relays (43.162.217.10:35888 primary, 103.45.65.93:35888 secondary) and SSH dynamic forwarding as a second layer.
     sources: [S099]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Hunt.io reviewed records from linked SecFlow workspaces.
+  by: hunt-io
+  method: Hunt.io found an open directory on 152.42.200.25 (cloned 24 July 2026) holding a Shellshock payload with the SOCKS endpoint 103.45.65.93:35888, then pivoted with Code Search to 120 file-content matches across five open directories.
+  note: Hunt.io disclosed the findings under TLP:AMBER to the relevant national CERTs for the affected jurisdictions and held publication until 3 September 2026.
 sources:
   - ref: S099
     role: primary
-    section: Keyfindings; Fengtai; Otherworkspaces
+    section: Key findings; AI-powered intrusions; Fengtai Government compromise; Vulnerabilities exploited or staged; Nie's infrastructure; MITRE ATT&CK mapping
   - ref: S1064
     role: model_evidence

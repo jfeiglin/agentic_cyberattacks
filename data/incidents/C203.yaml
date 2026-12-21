@@ -10,29 +10,43 @@ dates:
   disclosed: 2026-09-25
 ai:
   role: ai_use_stated_unspecified
-  evidence: Microsoft links the activity to Storm-3168 / JadePuffer and records parallel Azure operations. The specific agent harness is unpublished.
+  evidence: 'Microsoft titles the activity "agentic-driven" and links it to Storm-3168 / JadePuffer, which Sysdig reported in July 2026 as "the first documented agentic ransomware operation" (C454). The case evidence Microsoft gives is automation: timing and division of work that "strongly indicates automated or scripted execution", five tokens issued to the destruction identity with two deletion tokens active in the same 70-second window, and a shared python-requests/2.34.2 user agent and network fingerprint across both service principals. No LLM or agent framework is named.'
   harness_note: |-
     Operator harness is unreported.
 
     Framework is unreported; confidence in a named family cannot be assigned.
   model_note: |-
-    Microsoft links the activity to Storm-3168. The Security Copilot references concern defensive use.
+    Microsoft names no model. Sysdig's JadePuffer report (C454) refers only to "a large language model (LLM)". The Security Copilot references in Microsoft's post concern defensive use.
 
     https://www.microsoft.com/en-us/security/blog/2026/09/25/storm-3168-agentic-driven-cloud-attacks-using-compromised-service-principals/
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The actor used two compromised service principals in one Azure tenant. Microsoft says it is "unclear how the service principal was initially compromised"; one principal's client ID, secret and tenant ID had earlier been exposed in a public GitHub issue by an employee, but use of that secret is not confirmed.
+      sources: [S110]
+    - phase: discovery
+      performed_by: unknown
+      note: One principal spent about 15.5 hours enumerating subscriptions, VMs, resource groups and resources (300+ reads); the second enumerated VMs and resource groups across two subscriptions in five seconds and later App Service configuration stores, and failed to find Azure OpenSearch resources.
+      sources: [S110]
     - phase: impact
       performed_by: unknown
-      note: Microsoft documented widespread storage-account deletion.
+      note: Over 35 minutes the actor ran 150+ destructive or credential-related operations, including 100+ storage-account deletion attempts in about seven minutes and deletion of a Key Vault, Function App and App Service plan; Azure SQL and recovery-lock deletions failed.
       sources: [S110]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder retrieved storage credentials.
+      note: About 30 minutes after the last destructive action, 30+ successful ListKeys calls returned storage access keys, including for Site Recovery storage accounts; the earlier App Service configuration enumeration was "possibly looking for exposed credentials".
       sources: [S110]
+  artifacts:
+    - value: python-requests/2.34.2
+      type: user_agent
+      source: S110
+      note: Shared by both compromised service principals, with the same network fingerprint (Microsoft).
 victims:
-  - description: Organization whose Azure storage accounts and other services were deleted
+  - description: Organization whose Azure tenant (two subscriptions) lost storage accounts, a Key Vault, a Function App and an App Service plan
     sector: [unknown]
+    note: Microsoft gives no name, sector or country.
 victim_countries:
-  note: Affected organization is unnamed; The victim’s country is unpublished.
+  note: Microsoft does not name the organization or its country.
 actor:
   refs: [storm-3168]
   label: Storm-3168 / JadePuffer
@@ -40,12 +54,12 @@ actor:
     value: criminal
     status: inferred
     confidence: high
-    sources: [S110]
-    note: Microsoft links the activity to Storm-3168. Sysdig describes the same actor as a ransomware operator under the name JadePuffer (C454).
-  attribution: Microsoft assigns the Azure activity to Storm-3168, also tracked as JadePuffer, which Sysdig reported as an agentic ransomware operation.
+    sources: [S110, S519]
+    note: Microsoft links the activity to Storm-3168 and calls the destruction "indicative of a ransomware-aligned objective", but observed no ransom note or confirmed exfiltration. Sysdig documents the same actor, JadePuffer, as an agentic ransomware and database-extortion operation with a Bitcoin ransom note (C454).
+  attribution: 'Microsoft: "malicious cloud activity associated with JADEPUFFER, a threat actor discovered by Sysdig in July 2026 and reported to be the first documented agentic ransomware operation", "tracked by Microsoft as Storm-3168". Both service principals used "Storm-3168 linked infrastructure". Two of Microsoft''s three IPs (45.131.66[.]106, 64.20.53[.]230) are the C2 and staging servers in Sysdig''s JadePuffer report.'
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Sysdig's payload comments are in English, which gives no guess; Microsoft and Sysdig give no hosting countries.
 outcome:
   summary: Most targeted storage accounts were deleted; additional Azure services were destroyed. SQL and recovery-lock deletion attempts failed.
   data_access: Azure storage-account access keys.
@@ -92,12 +106,28 @@ quantities:
     source_section: Attackoverview
     source_date: 2026-09-25
 quantities_note: Two compromised service principals belonged to one Azure tenant. More than 100 storage-account deletion attempts are operations within that tenant. Sysdig's earlier JadePuffer case on a Langflow honeypot is recorded as C454.
+initial_access: [valid_accounts]
 techniques:
+  - id: T1078.004
+    note: Two compromised service principals were used for discovery and destruction under their existing role assignments (group-granted Storage Account Contributor, direct Contributor and SQL DB Contributor).
+    sources: [S110]
+  - id: T1526
+    note: The identities enumerated subscriptions, VMs, resource groups, Azure Storage, Web Apps, App Service plans, locks and Recovery Services (Microsoft maps T1526).
+    sources: [S110]
+  - id: T1580
+    note: About 15.5 hours of enumeration of VMs, subscriptions and resource groups (300+ successful reads) by one principal; the second enumerated VMs and resource groups across two subscriptions in five seconds.
+    sources: [S110]
   - id: T1485
-    note: Microsoft documented widespread storage-account deletion.
+    note: 100+ storage-account deletion attempts in about seven minutes, most successful (some blocked by resource locks and deletion protection), and deletion of a Key Vault, Function App and App Service plan; Azure SQL deletions all failed on an unsupported API version.
+    sources: [S110]
+  - id: T1490
+    note: Attempted deletion of Azure Site Recovery disk locks and an Azure Backup protection lock; the attempts failed.
     sources: [S110]
 discovery_route: vendor_telemetry
 sources:
   - ref: S110
     role: primary
     section: Attackoverview
+  - ref: S519
+    role: attribution
+    section: Ransom note; infrastructure

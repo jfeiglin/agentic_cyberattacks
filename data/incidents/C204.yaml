@@ -12,7 +12,7 @@ dates:
   disclosed: 2026-10-09
 ai:
   role: ai_use_stated_unspecified
-  evidence: Public incident disclosure; framework unassigned. Fireworks CEO Lin Qiao wrote on X on 10 Oct 2026 that, from the behavior, the attack seemed agentic; she cited no specific evidence.
+  evidence: Public incident disclosure; framework unassigned. Fireworks CEO Lin Qiao wrote on X on 10 Oct 2026 that, from the behavior, the attack seemed agentic; she cited no specific evidence. Wiz lists Fireworks among platforms that "reported indications of an 'agent swarm' attack" (S086). Fireworks' own bulletins and IOC list do not mention AI.
   harness_note: |-
     Operator harness is unreported.
 
@@ -24,20 +24,38 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: Fireworks reported probing of its systems.
+      note: Fireworks reported probing of its systems before access was gained.
+      sources: [S1105]
     - phase: initial_access
       performed_by: unknown
-      note: The intruder used stolen Fireworks credentials and a service vulnerability.
+      note: The intruder used stolen Fireworks credentials and a vulnerability in one Fireworks service.
+      sources: [S1105, S111]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder accessed secrets and evaluation job environment variables.
+      note: The intruder captured environment variables used in evaluation jobs, including API keys and tokens stored as secrets, in a limited number of customer accounts.
+      sources: [S1105]
+    - phase: persistence
+      performed_by: unknown
+      note: Fireworks revoked "keys identified as created by the actor" (10 Oct bulletin).
+      sources: [S1105]
     - phase: collection
       performed_by: unknown
-      note: The intruder read customer model files and datasets.
+      note: For a small number of customers the intruder accessed secrets, model files and datasets.
+      sources: [S1105]
+    - phase: impact
+      performed_by: unknown
+      note: Fireworks says the intruder "misused our platform"; its 9 Nov assessment links the evidence to LLMjacking (resale of LLM access).
+      sources: [S1105]
 victims:
-  - description: Fireworks; AI / developer platform
+  - org: fireworks-ai
+    description: Fireworks; AI / developer platform
     sector: [software_it]
     sector_detail: AI inference platform
+  - description: Fireworks customers whose evaluation-job secrets (API keys, tokens), model files or datasets were accessed (a limited number of accounts)
+    sector: [unknown]
+    sector_detail: Fireworks customer accounts; Uber's downstream exposure is C664
+    role: downstream
+    note: Fireworks notified affected customers from 7 October and told them to rotate third-party credentials held as secrets.
 victim_countries:
   value: [USA]
   status: inferred
@@ -54,8 +72,8 @@ actor:
     source_confidence: assessed
     by: Fireworks AI
     sources: [S1105]
-    note: 'Actor type follows the attribution: The 9 November update links evidence to token resale / LLMjacking.'
-  attribution: The 9 November update links evidence to token resale / LLMjacking.
+    note: 'Actor type follows the attribution: Fireworks'' 9 November update links the evidence to a financially motivated cybercriminal group selling LLM access (LLMjacking).'
+  attribution: 'Fireworks'' 9 Nov 2026 bulletin: "The evidence indicates links to a cybercriminal threat actor group, which is financially motivated and aimed at selling tokens from unauthorized access to Large Language Models (LLMs) to illicit routing gateways, known as LLMJacking". The bulletin predates Fireworks'' 17 Nov separation of two incidents, so it may describe either; no group is named and none has claimed the theft (TechCrunch, S973).'
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -72,9 +90,26 @@ quantities_note: One platform incident record. Account/user percentages retain t
 initial_access: [valid_accounts, exploited_vulnerability]
 techniques:
   - id: T1595
-    note: Fireworks reported probing of its systems.
+    note: Fireworks reported that the unauthorized party "probed" its systems before gaining access.
+    sources: [S1105]
   - id: T1078
-    note: The intruder used stolen Fireworks credentials and a service vulnerability.
+    note: The intruder used stolen internal Fireworks credentials; how they were stolen is not reported.
+    sources: [S1105, S111]
+  - id: T1190
+    note: Fireworks says a vulnerability in one of its services was used alongside the stolen credentials; the service, the flaw and whether it was internet-facing are not stated.
+    sources: [S1105]
+  - id: T1098.001
+    note: Fireworks revoked API keys "identified as created by the actor" (10 Oct bulletin).
+    sources: [S1105]
+  - id: T1552
+    note: Environment variables used in evaluation jobs, including API keys and tokens stored as secrets, were captured in a limited number of customer accounts. Fireworks' IOC list advises looking for evaluation jobs or evaluators customers did not create and base64 blobs in logs under markers like *__DUMP_B64, without assigning these to one incident.
+    sources: [S1105, S1600]
+  - id: T1567.004
+    note: Fireworks' IOC list for the October 2026 activity flags outbound requests to webhook.site and to 202.61.139.15 (TCP 8777, POST /exfil). It does not say which of its two incidents these belong to.
+    sources: [S1600]
+  - id: T1496.004
+    note: Fireworks says the intruder "misused our platform", and links the evidence to a group selling stolen LLM access to illicit routing gateways (LLMjacking). Its IOC list notes one-off key validation calls such as model listing.
+    sources: [S1105, S1600]
 discovery_route: victim_disclosure
 detection:
   note: Fireworks says it identified the first incident on 6 October.
@@ -92,3 +127,5 @@ sources:
   - ref: S086
   - ref: S148
   - ref: S292
+  - ref: S1600
+    section: Egress IPs; outbound destination; user agents, naming patterns and behaviors

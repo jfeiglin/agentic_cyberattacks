@@ -3,70 +3,116 @@ id: C340
 title: 'Okta: ARTEX agents forge a JWT against a retailer''s gift-card issuing systems'
 kind: incident
 parent: C339
-summary: Agents found an API endpoint that did not verify JWT signatures and forged a token that bypassed authentication.
+summary: After a day of manual reconnaissance, a financially motivated operator ran a Korean-locale ARTEX build against a retailer for about two hours. The agents found an unauthenticated payments endpoint and forged a self-signed JWT that a suffix-only allow-list accepted. Hundreds of thousands of PIN-less gift-card lookups returned no valid card.
 dates:
+  activity:
+    start: 2026-10-30
+    end: 2026-10-31
   disclosed: 2026-12-01
+  note: Okta's advisory says manual reconnaissance began about 30 October 2026 and the ARTEX run took place on 31 October 2026. The advisory first went to Okta customers on 13 November 2026; the public blog (S340) is the first public account found.
 ai:
   role: attacker_operated_agent
-  evidence: Task records on the attacker's exposed server.
+  evidence: Okta (with Permiso Security's P0 Labs) analysed ARTEX logs collected from the attacker's publicly exposed server (S1632, S340).
   harnesses:
     - ref: artex
+      reported_as: Korean-locale build of Artex
       status: reported
       source_confidence: confirmed
       by: Okta
-      sources: [S340]
+      sources: [S340, S1632]
   models:
     - ref: deepseek-flash
+      reported_as: DeepSeek Flash
       status: reported
       source_confidence: confirmed
       by: Okta
-      sources: [S340]
+      sources: [S340, S1632]
   model_note: |-
-    The linked reporting identifies the model only at the level given here.
+    Okta's blog table (Figure 2) gives "Artex with DeepSeek Flash" for the retail case. Okta's separate advisory on the same attack says only that "attackers used the DeepSeek-based model". The release, checkpoint and access route are not reported.
 
     https://www.okta.com/blog/threat-intelligence/how-attackers-use-agentic-offensive-frameworks/
+    https://www.okta.com/blog/threat-intelligence/ai-agent-led-attack-probed-api-misconfigurations/
   phases:
-    - phase: credential_access
-      performed_by: ai
-      note: The agents forged an authentication token.
-      sources: [S340]
+    - phase: reconnaissance
+      performed_by: both
+      note: Manual reconnaissance of the retailer's identity infrastructure and APIs from about 30 October, then about two hours of ARTEX reconnaissance of its APIs and infrastructure on 31 October.
+      sources: [S1632]
     - phase: initial_access
       performed_by: ai
-      note: The agents bypassed authentication through a signature verification flaw in the retailer’s API.
-      sources: [S340]
-  failures: After two hours and twenty minutes the agents had bypassed an authentication check but had not reached the assigned objective.
+      note: The agents queried an unauthenticated payments endpoint that returned payment context, and bypassed authentication on a gift-card balance API with a forged token.
+      sources: [S340, S1632]
+    - phase: credential_access
+      performed_by: ai
+      note: The agents forged a JWT, signed it with their own key and had the API verify it against a JWKS key on the attacker's server.
+      sources: [S340, S1632]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The threat actors bypassed the WAF with cache-busting query parameters and path-parameter syntax changes.
+      sources: [S1632]
+  failures: After about two hours the agents had bypassed an authentication check but had not obtained gift cards. Hundreds of thousands of lookups with forged tokens returned no valid gift card.
 victims:
-  - description: Retailer gift-card issuing systems
+  - description: Retailer (gift-card issuing systems, custom payment and gift-card APIs)
     sector: [retail]
     sector_detail: Retail gift cards
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Okta does not name the retailer or its country. The Korean locale of the attacker's ARTEX build says nothing about the victim's location.
 actor:
-  label: Unidentified operator
+  label: Unidentified financially motivated operator
   type:
-    note: 'Actor type follows the attribution: Okta names no actor.'
-  attribution: Okta names no actor.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Okta
+    sources: [S1632]
+    note: Okta's advisory describes "financially motivated threat actors" whose goal was "fraudulently obtaining gift cards". No actor is named.
+  attribution: Okta names no actor. Its advisory says P0 Labs "observed financially motivated threat actors using an agentic attack framework against a retailer with the goal of fraudulently obtaining gift cards".
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    sources: [S1632]
+    note: No origin cue in the cited sources. Okta says the attacker ran a "Korean-locale build of Artex"; a tool's interface language is not used as an origin cue on its own, so no origin or operator language is assigned.
 outcome:
-  summary: Goal not reached in 2 hours 20 minutes of activity.
-  data_access: API misconfigurations uncovered.
-  note: Data access is unreported. System changes are unreported. Service effects are unreported.
+  summary: Gift-card fraud goal not reached; the agents exposed API access-control weaknesses.
+  data_access: An unauthenticated payments endpoint returned payment context, which Okta says can include personally identifiable data and order information. Forged JWTs passed the gift-card balance API, but no lookup returned a valid card.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [personal]
+  note: Okta says querying the unauthenticated endpoint with a public client identifier and payment-context UUIDs from the Internet Archive "would return payment context, which can include personally identifiable data and order information"; it does not say how much was retrieved, so confidentiality is coded potentially. System changes are unreported. Service effects are unreported.
+quantities:
+  - value: 100000
+    comparator: ge
+    qualifier: hundreds of thousands
+    unit: lookups
+    description: Gift-card balance lookups run with forged tokens without a PIN
+    quote: The threat actor used forged tokens to run hundreds of thousands of lookups without a PIN. None returned a valid gift card.
+    outcome: No valid gift card returned
+    source: S1632
+    source_date: 2026-12-16
 quantities_note: One of the cases from exposed attacker servers in Okta's report (C339).
 initial_access: [exploited_vulnerability]
 techniques:
-  - id: T1606
-    performed_by: ai
-    note: The agents forged an authentication token.
-    sources: [S340]
+  - id: T1595
+    performed_by: both
+    note: Manual reconnaissance of the retailer's identity infrastructure and APIs began about 30 October; on 31 October ARTEX reconnoitred its APIs and infrastructure for about two hours.
+    sources: [S1632]
+  - id: T1593
+    note: Valid payment-context UUIDs used against the unauthenticated endpoint were retrieved from the Internet Archive.
+    sources: [S1632]
+  - id: T1583.006
+    note: The threat actors used a Cloudflare quick-tunnel hostname (*.trycloudflare.com) that carried the suffix the allow-list expected, to serve their JWKS key.
+    sources: [S1632]
   - id: T1190
     performed_by: ai
-    note: The agents bypassed authentication through a signature verification flaw in the retailer’s API.
-    sources: [S340]
+    note: The agents found and queried an unauthenticated payments API endpoint that returned payment context, and bypassed authentication on a gift-card balance API through its JWT verification flaw. The threat actors also got past the web application firewall by appending cache-busting parameters (?cb=<random>) or path-parameter syntax changes (;x); Okta maps that to T1686 Disable or Modify System Firewall, but the WAF was evaded rather than disabled or modified, so it is not coded separately. Okta maps the endpoint abuse to T1190.
+    sources: [S340, S1632]
+  - id: T1606
+    performed_by: ai
+    note: The agents forged a JWT signed with their own key; the API's issuer allow-list only checked the URL suffix, so it verified the token against a JWKS public key published on the attacker's server. Okta maps this to T1606.
+    sources: [S340, S1632]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Okta Threat Intelligence reviewed task records on exposed attacker servers.
+  method: Okta Threat Intelligence and Permiso Security's P0 Labs reviewed ARTEX logs collected from the attacker's publicly exposed server.
 sources:
   - ref: S340
     role: primary
+  - ref: S1632

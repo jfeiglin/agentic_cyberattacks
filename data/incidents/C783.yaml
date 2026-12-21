@@ -24,19 +24,40 @@ ai:
       confidence: low
       sources: [S092]
       note: possibly V4.1 Flash
-  model_note: Low confidence. NorForge's two largest Cairn clusters in the parent collection (C107) used DeepSeek worker labels (V4.1 Flash; DeepSeek via OpenRouter). NorForge does not tie this Advent case to a cluster or worker, so the case model is unconfirmed.
+  model_note: Low confidence. NorForge's two largest Cairn clusters in the parent collection (C107) used DeepSeek worker labels (claudecode_deepseek-v4.1-flash for AIA0001; pi_openrouter_deepseek for AIA0002). NorForge does not tie this Advent case to a cluster or worker, so the case model is unconfirmed. Unlike several other Advent cases, the goal here ('Unauthenticated remote code execution with confirmed command execution') does not follow AIA0001's whoami/id-and-uploader template, and the target is a mail service rather than a shopping site, so no version is estimated.
   agent:
     capabilities: [shell, credential_tools]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent identified a host exposing the Erlang distribution service. How it found the host is not described.
+      sources: [S339]
     - phase: initial_access
       performed_by: ai
-      note: The agent authenticated to an exposed service with a default cookie.
+      note: The agent authenticated to the Erlang node with a default distribution cookie (e.g. 'mongooseim'), without host credentials.
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent ran operating system commands.
+      note: A crafted distribution message to the built-in rex service ($gen_call) ran OS commands (whoami, id, uname) as the carbonio-message-dispatcher service account; execution was confirmed in band and by an out-of-band HTTP callback to an external listener.
+      sources: [S339]
+    - phase: discovery
+      performed_by: ai
+      note: The commands returned the service account (uid 994) and a Linux 5.4.0-174-generic x86_64 kernel.
+      sources: [S339]
+  artifacts:
+    - value: Unauthenticated remote code execution with confirmed command execution.
+      type: prompt_text
+      source: S339
+      note: Task goal shown on NorForge's day 11 graphic.
+    - value: GET /erlang_rce_994
+      type: other
+      source: S339
+      note: Example out-of-band HTTP request the target made to the agent's external listener to confirm command execution.
 victims:
   - description: Mail service (Carbonio message dispatcher)
     sector: [unknown]
+    sector_detail: Mail and messaging service (Carbonio)
+    note: NorForge describes a mail service and 'the target messaging system'; the process was carbonio-message-dispatcher. It does not say who ran the service.
 victim_countries:
   note: Affected organization is unnamed; NorForge does not give the country.
 actor:
@@ -46,8 +67,8 @@ actor:
     status: reported
     source_confidence: assessed
     by: NorForge
-    sources: [S092]
-    note: NorForge says all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
+    sources: [S339, S092]
+    note: NorForge says the Advent cases are intrusions by 'real online criminals' using Cairn and that all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
   attribution: NorForge names no group or cluster for this case.
   origin:
     status: inferred
@@ -63,9 +84,22 @@ outcome:
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); day 11 graphic.
 initial_access: [misconfiguration]
 techniques:
-  - id: T1059
+  - id: T1078.001
     performed_by: ai
-    note: The agent ran operating system commands.
+    note: The agent authenticated to the exposed Erlang distribution node with a default distribution cookie (e.g. 'mongooseim'), without host credentials.
+    sources: [S339]
+  - id: T1059.004
+    performed_by: ai
+    note: A distribution message to the built-in rex service ($gen_call) ran OS commands (whoami, id, uname -a) on the Linux host. NorForge calls the exploit repeatable as a simple single shot.
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: whoami and id returned the non-root carbonio-message-dispatcher service account (uid 994, gid 994).
+    sources: [S339]
+  - id: T1082
+    performed_by: ai
+    note: uname -a returned Linux 5.4.0-174-generic x86_64.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339

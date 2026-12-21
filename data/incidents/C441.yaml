@@ -2,17 +2,21 @@
 id: C441
 title: 'Gambit Security: pentestcode takes over a large Israeli retailer and works out the ransom'
 kind: incident
-summary: Via a compromised FortiGate VPN the Russian-speaking attacker had pentestcode enumerate systems, reuse credentials and get domain admin within hours; the AI then reviewed bank statements to set the ransom.
+summary: Via a compromised FortiGate VPN connection the Russian-speaking attacker had pentestcode enumerate systems, reuse credentials, get domain admin and find storage, virtualization and backup infrastructure within hours; about 2 TB was stolen. The AI then reviewed bank statements to set a $500,000 ransom and, when the victim pushed back, built a counter-argument and negotiation playbook.
 dates:
-  disclosed: 2026-11-18
+  disclosed: 2026-11-16
+  note: N12 first aired the case on 16 Nov 2026 (S488); Gambit's blog followed on 18 Nov. N12 says the extortion email arrived "a few weeks" before its 19 Nov article. Gambit says some figures and details were modified to protect the victim, so the date on the AI's assessment is not used.
 ai:
   role: attacker_operated_agent
-  evidence: Gambit describes pentestcode working inside the retailer’s network. After exfiltration, the operator directed the agent to assess the victim’s finances for a ransom demand (S486).
+  evidence: Gambit describes pentestcode working inside the retailer’s network. After exfiltration, the operator directed the agent to assess the victim’s finances for a ransom demand (S486). N12 reports that the AI agent was also involved in the intrusion phase (S489).
   harnesses:
     - ref: pentestcode
+      reported_as: PentestCode
       status: reported
       source_confidence: assessed
+      by: Gambit Security
       sources: [S486]
+      note: Gambit calls PentestCode "an autonomous AI pentesting tool".
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -20,7 +24,7 @@ ai:
       confidence: low
       sources: [S486, S322, S340]
   model_note: |-
-    C316 documents DeepSeek Flash with PentestCode and Okta documents DeepSeek and GLM elsewhere. These are comparisons with other operators. The retailer case lacks a model record.
+    C316 documents DeepSeek Flash with PentestCode and Okta documents DeepSeek and GLM elsewhere. These are comparisons with other operators. The retailer case lacks a model record; Gambit and N12 name no model.
 
     https://www.okta.com/blog/threat-intelligence/how-attackers-use-agentic-offensive-frameworks/
     https://gil.consulting/intel/reports/ai-agent-operator-europe-profile
@@ -30,21 +34,35 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker entered through a compromised VPN.
+      note: The attacker entered through a compromised FortiGate VPN connection.
+      sources: [S486]
     - phase: discovery
       performed_by: ai
-      note: The agent enumerated systems inside the retailer’s network.
+      note: The agent enumerated internal systems and discovered network storage, virtualization and backup infrastructure.
+      sources: [S486]
     - phase: privilege_escalation
       performed_by: ai
       note: The agent reused credentials and gained domain administrator rights.
+      sources: [S486]
+    - phase: exfiltration
+      performed_by: unknown
+      note: About 2 TB was stolen, including financial documents, corporate records, executive emails and device backups. Gambit does not say who performed the transfer.
+      sources: [S486]
+    - phase: impact
+      performed_by: both
+      note: After exfiltration the attacker directed the agent to assess the victim's ability to pay; the agent concluded $500,000 was affordable, then reframed the demand as 0.88% of revenue, ranked leverage and drafted a negotiation playbook. The attacker sent the demand in Russian with a proof file.
+      sources: [S486, S489]
 victims:
   - description: Large Israeli retailer
     sector: [retail]
+    sector_detail: Large retail company (N12, "חברת קמעונאות ישראלית גדולה")
 victim_countries:
   value: [ISR]
-  status: inferred
-  confidence: low
-  note: Country assigned by the ully.com AI hacking incidents index; the source text reviewed does not name it directly.
+  status: reported
+  source_confidence: confirmed
+  by: N12
+  sources: [S487, S489]
+  note: N12 describes the victim as a large Israeli company (S487) and a large Israeli retail company (S489), based on Gambit's research. Corrected from an index-based assignment.
 actor:
   label: Russian-speaking attacker
   type:
@@ -52,29 +70,30 @@ actor:
     status: inferred
     confidence: high
     sources: [S486]
-    note: 'Actor type follows the attribution: Gambit names no group.'
-  attribution: Gambit names no group.
+    note: A $500,000 extortion demand with a threat to publish stolen data. Gambit names no group.
+  attribution: Gambit names no group and describes "a Russian-speaking attacker". N12 calls the attacker a "Russian hacker" (S489) and "a group of Russian hackers" (S487); the extortion email, written in Russian, said "we are a group of hackers".
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S486]
-    note: 'Language: Gambit describes a Russian-speaking attacker.'
+    sources: [S486, S489]
+    note: 'Language: Gambit describes a Russian-speaking attacker and N12 says the extortion email was written in Russian. N12''s "Russian hacker" wording rests on the same research and adds no separate location evidence.'
   language:
     value: [ru]
     status: reported
     source_confidence: assessed
     by: Gambit
-    sources: [S486]
+    sources: [S486, S489]
+    note: Gambit describes the attacker as Russian-speaking; N12 reports the extortion message was written in Russian.
 outcome:
-  summary: Extortion.
-  data_access: About 2 TB of data, including bank statements.
+  summary: Data theft and extortion ($500,000 demanded).
+  data_access: About 2 TB (about 400,000 files per Gambit) including financial documents, bank statements and balance confirmations, corporate records, password files, executive emails and personal data, and device backups.
   veris:
     confidentiality:
       value: 'yes'
-      data: [bank, internal]
-  note: The cited reporting describes bank account data and internal data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [bank, internal, personal, credentials]
+  note: The cited reporting describes bank account data, internal records, executives' personal data and password files taken. System changes are unreported. Service effects are unreported; no encryption is reported.
 quantities:
   - value: 2
     comparator: approx
@@ -84,22 +103,51 @@ quantities:
     scope: Includes bank statements
     source: S486
     source_date: 2026-11-18
+  - value: 400000
+    comparator: approx
+    unit: files
+    description: nearly 400,000 stolen files
+    quote: analyze nearly 400,000 stolen files
+    outcome: taken and analysed by the AI
+    scope: Same data as the 2 TB figure; N12 gives about 500,000 files
+    source: S486
+    source_date: 2026-11-18
+  - value: 500000
+    unit: USD
+    description: ransom demand
+    outcome: demanded
+    source: S486
+    source_date: 2026-11-18
+quantities_note: The file and volume figures describe the same stolen data set. Gambit says some figures were slightly modified to protect the victim.
 techniques:
   - id: T1133
-    note: The attacker entered through a compromised VPN.
+    note: The attacker entered through a compromised FortiGate VPN connection.
+    sources: [S486]
+  - id: T1078.002
+    performed_by: ai
+    note: The agent reused credentials and gained domain administrator rights.
+    sources: [S486]
   - id: T1018
     performed_by: ai
     note: The agent enumerated systems inside the retailer’s network.
-  - id: T1078
+    sources: [S486]
+  - id: T1135
     performed_by: ai
-    note: The agent reused credentials and gained domain administrator rights.
+    note: The agent discovered network storage, virtualization and backup infrastructure.
+    sources: [S486]
+  - id: T1657
+    performed_by: both
+    note: The attacker demanded $500,000 to prevent publication of the stolen data; the agent assessed the victim's finances, set the figure and prepared the negotiation strategy.
+    sources: [S486, S489]
 discovery_route: incident_response
 sources:
   - ref: S486
     role: primary
   - ref: S487
+    role: location_basis
   - ref: S488
   - ref: S489
+    role: location_basis
   - ref: S322
     role: model_evidence
   - ref: S340

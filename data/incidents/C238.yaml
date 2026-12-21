@@ -13,7 +13,7 @@ ai:
       status: reported
       source_confidence: assessed
       sources: [S144]
-  harness_note: Reporting also names AI-assisted tooling in the detailed campaign.
+  harness_note: Salesforce says it has observed multiple threat actors using ARTEX to attempt to gain access to Salesforce environments. For the stolen-credential campaign it details, it assesses AI assistance from the TTPs ("strongly indicating an agentic-like operator") but does not say explicitly that this campaign used ARTEX.
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -27,30 +27,48 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://www.salesforce.com/blog/artex-agentic-ai-attacks/
 
-    Salesforce distinguishes ARTEX across several attempts from a separate AI-assisted case. A related Claude article provides no evidence of the operator’s model.
+    Salesforce reports ARTEX use by several actors and, alongside it, a stolen-credential campaign it assesses as AI-assisted without naming the tool or any model. A related Claude article provides no evidence of the operator’s model.
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The campaign used stolen application credentials and trusted sessions.
+      note: The campaign entered Salesforce customer environments through compromised application credentials and trusted integration sessions; Salesforce says it did not result from a platform vulnerability.
       sources: [S144]
     - phase: discovery
       performed_by: unknown
-      note: The intruders enumerated users and privileges.
+      note: The intruders inspected existing Apex source and integration settings and enumerated users, profiles and permission sets to test the compromised account's effective permissions.
+      sources: [S144]
+    - phase: execution
+      performed_by: unknown
+      note: The intruders tried several code-execution paths, including anonymous Apex and deployed components, with different endpoint and authentication configurations.
+      sources: [S144]
+    - phase: persistence
+      performed_by: unknown
+      note: Custom Apex, REST endpoints and Visualforce components were deployed to support data access, outbound requests and persistent access.
       sources: [S144]
     - phase: privilege_escalation
       performed_by: unknown
-      note: Salesforce documented attempted privilege changes.
+      note: Salesforce documented attempted privileged operations such as executing Apex, creating users, assigning permissions and modifying integration settings; it does not say which succeeded.
+      sources: [S144]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Outbound requests were executed through Apex, abusing configured Named Credentials to reach connected services and move laterally, using the Salesforce environments as relays.
       sources: [S144]
 victims:
-  - description: Enterprise SaaS; Connected cloud services
+  - description: Salesforce customer organizations whose environments were accessed with compromised application credentials
     sector: [unknown]
+    sector_detail: Salesforce customers; sectors not stated
+    note: Salesforce says it directly notified affected customers; it gives no count, sector or country.
+  - description: Connected services reached from the compromised Salesforce environments through configured Named Credentials
+    sector: [unknown]
+    sector_detail: Services integrated with the customers' Salesforce orgs; not described
+    role: downstream
 victim_countries:
   note: The affected organization is unnamed; victim countries are unpublished.
 actor:
   label: Multiple unidentified threat actors
   type:
-    note: 'Actor type follows the attribution: Salesforce observed the activity; named groups and nationalities are unpublished.'
-  attribution: Salesforce observed the activity; named groups and nationalities are unpublished.
+    note: 'Actor type follows the attribution: Salesforce names no actor for the activity it observed; named groups and nationalities are unpublished.'
+  attribution: Salesforce observed "multiple threat actors" using ARTEX and assesses ARTEX "should be treated as an accessible capability for numerous threat actors, rather than a tool attributed to a single actor or nation state". It names no actor for the stolen-credential campaign; the Storm-0940 and Storm-3358 activity it cites is Microsoft's reporting on other campaigns.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -66,11 +84,32 @@ outcome:
 quantities_note: Anonymous customer campaign with an unpublished victim count. Relationships to other providers’ incidents are unresolved.
 initial_access: [valid_accounts]
 techniques:
-  - id: T1078
-    note: The campaign used stolen application credentials and trusted sessions.
+  - id: T1078.004
+    note: The campaign used compromised application credentials to access Salesforce customer environments. Corrected 21 Dec 2026 from the parent technique T1078 to the cloud-account sub-technique.
     sources: [S144]
-  - id: T1087
-    note: The intruders enumerated users and privileges.
+  - id: T1059
+    note: The intruders tried executing anonymous Apex and code in deployed components, retrying across execution paths after failures. Editorial mapping.
+    sources: [S144]
+  - id: T1505
+    note: Custom Apex, REST endpoints and Visualforce components tailored to the environment were deployed for data access, outbound requests and persistent access. Editorial mapping.
+    sources: [S144]
+  - id: T1136.003
+    note: Attempted user creation; Salesforce does not say whether it succeeded.
+    sources: [S144]
+  - id: T1098.003
+    note: Attempted permission assignment and modification of integration settings; Salesforce does not say whether these succeeded.
+    sources: [S144]
+  - id: T1087.004
+    note: The intruders enumerated users in the compromised Salesforce orgs.
+    sources: [S144]
+  - id: T1069.003
+    note: The intruders enumerated profiles and permission sets to test the compromised account's effective permissions.
+    sources: [S144]
+  - id: T1550.001
+    note: The campaign used trusted integration sessions, and abused configured Named Credentials so outbound Apex requests authenticated to connected services.
+    sources: [S144]
+  - id: T1090
+    note: The Salesforce environments were used as relays, executing outbound requests through Apex to reach connected services.
     sources: [S144]
 discovery_route: incident_response
 sources:

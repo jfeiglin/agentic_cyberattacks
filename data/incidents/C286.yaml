@@ -6,12 +6,19 @@ summary: At the first company the agent ran commands on the production database 
 dates:
   activity:
     start: 2026-10-23
-    end: 2026-10-23
+    end: 2026-11-06
+    note: File-modification times on the attacker server, 23 Oct to 6 Nov 2026 (UTC). Corrected 21 Dec 2026 from an end date of 23 Oct.
   disclosed: 2026-11-30
 ai:
   role: attacker_operated_agent
-  evidence: The agent's logs on the attacker's server show it running the commands.
-  harness_note: Operator harness is unreported.
+  evidence: The agent's logs on the attacker's server show it running the commands. GIL says pi-bash-*.log files show a coding agent running the commands and that the attacker was "working with an AI coding agent".
+  harnesses:
+    - ref: pi-coding-agent
+      status: inferred
+      confidence: low
+      sources: [S298]
+      note: GIL names no harness. The agent logs are named pi-bash-*.log; the "pi" prefix may refer to the Pi coding agent. This is the only clue.
+  harness_note: GIL reports "a coding agent" and pi-bash-*.log files without naming the harness.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
@@ -20,18 +27,57 @@ ai:
   agent:
     capabilities: [shell, c2]
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The first way in is unknown. At the second company PHP files were planted through an upload feature; at the first, a PHP command file sat in a web uploads folder and a Livewire request script was aimed at another of its sites (result unknown).
+      sources: [S298]
     - phase: execution
       performed_by: ai
       note: Agent logs confirm command execution on a production database host.
+      sources: [S298]
+    - phase: persistence
+      performed_by: unknown
+      note: PHP command files (uploads/new.php, zz.php, up.php) were planted in web upload paths.
       sources: [S298]
     - phase: defense_evasion
       performed_by: unknown
       note: A Sliver beacon was disguised as the Alibaba Cloud agent (AliYunDun).
       sources: [S298]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Sliver beacons called back over mTLS to port 8443 on the attacker server; sessions ran as postgres on the first company's database host and as root on a third host.
+      sources: [S298]
+    - phase: credential_access
+      performed_by: unknown
+      note: The second company's application .env file and two SSH private keys were copied.
+      sources: [S298]
+    - phase: collection
+      performed_by: unknown
+      note: Mailbox subjects were read through a PHP command file; a table list, 30 user records and API documentation were copied from the second company.
+      sources: [S298]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: A stolen key was used over SFTP on 6 Nov 2026.
+      sources: [S298]
+    - phase: discovery
+      performed_by: unknown
+      note: Sites sharing the second company's hosting were probed on an internal address.
+      sources: [S298]
 victims:
-  - description: Payment providers; Financial services
+  - description: First payment provider (Southeast Asia); production database host and web sites
     sector: [finance_insurance]
-    sector_detail: Payment providers
+    sector_detail: Payment provider
+    note: Sliver beacon running as postgres on the production database host from 23 Oct 2026; PHP command file in a web uploads folder used to read mail subjects.
+  - description: Second payment provider (Southeast Asia)
+    sector: [finance_insurance]
+    sector_detail: Payment provider
+    note: Env file, table list, 30 user records and two SSH private keys copied; PHP shell ran as www-data. Copied API documentation includes a partner bank's e-wallet API on the platform.
+  - description: Third host carrying a root Sliver session
+    sector: [unknown]
+    note: GIL does not say whose host this is.
+  - description: WordPress site accessed as admin with a command shell
+    sector: [unknown]
+    note: Logged-in wp-admin page and command output dated 5 Nov 2026; owner not described.
 victim_countries:
   status: reported
   source_confidence: confirmed
@@ -39,7 +85,7 @@ victim_countries:
   note: |-
     GIL places both providers in Southeast Asia without naming countries.
 
-    The source identifies the region only; no country is named.
+    The source identifies the region only; no country is named. The third host and the WordPress site are not located.
   regions: [southeast_asia]
 actor:
   label: Unidentified attacker
@@ -48,7 +94,7 @@ actor:
   attribution: GIL names no actor; details come from the operator's exposed files.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Disguising the implant as Alibaba Cloud's agent reflects the victim's hosting, not the operator's location.
 outcome:
   summary: Two providers compromised between 23 Oct and 6 Nov 2026.
   data_access: Copied the second company's .env file, 30 user records and two SSH private keys.
@@ -74,9 +120,51 @@ quantities:
     scope: Second provider
     source: S298
     source_date: 2026-11-30
+  - value: 2
+    unit: SSH private keys
+    description: 2 SSH private keys copied
+    outcome: copied; one used with SFTP
+    scope: Second provider
+    source: S298
+    source_date: 2026-11-30
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    note: 'GIL maps three routes to this: commands run through a Grafana Postgres data source with superuser rights (pgrun.sh), a Laravel Livewire request script against a first-company site (rce2.py; result unknown), and PHP files uploaded through the second company''s upload feature. The first way in is unknown.'
+    sources: [S298]
+  - id: T1059.004
+    performed_by: ai
+    note: pgrun.sh ran shell commands as postgres on the first company's production database host through the Grafana Postgres data source (COPY ... TO PROGRAM per GIL's hunt); the pi-bash agent logs show the coding agent running the commands.
+    sources: [S298]
+  - id: T1505.003
+    note: Commands were sent to uploads/new.php with a ?c= parameter at the first company; PHP files (zz.php, up.php) were planted through an upload feature at the second company, where a PHP shell ran as www-data.
+    sources: [S298]
   - id: T1036.005
-    note: A Sliver beacon was disguised as the Alibaba Cloud agent (AliYunDun).
+    note: A Sliver beacon was disguised as the Alibaba Cloud agent (AliYunDun, aliyun-service) under /var/tmp/.pcache and /usr/local/bin.
+    sources: [S298]
+  - id: T1070.004
+    note: zz.php was removed over SFTP with the stolen key (rm2.sftp).
+    sources: [S298]
+  - id: T1552.001
+    note: The second company's application .env file was read on 5 Nov 2026.
+    sources: [S298]
+  - id: T1552.004
+    note: Two SSH private keys were copied from the second company.
+    sources: [S298]
+  - id: T1046
+    note: h60.sh probed an internal host and a monitoring site; sites sharing the second company's hosting were probed on an internal address.
+    sources: [S298]
+  - id: T1021.004
+    note: A stolen key was used for SFTP on 6 Nov 2026 (rm2.sftp); GIL's hunt also mentions possible directory links.
+    sources: [S298]
+  - id: T1114.001
+    note: mailsub.py ran commands through uploads/new.php to grep Subject lines in the hosting account's ~/mail/ folder.
+    sources: [S298]
+  - id: T1005
+    note: A table list, 30 user records and API documentation (including a partner bank's e-wallet API) were copied from the second company.
+    sources: [S298]
+  - id: T1573
+    note: Sliver beacons called back over mTLS to port 8443 on the attacker server.
     sources: [S298]
 discovery_route: exposed_operator_infrastructure
 detection:

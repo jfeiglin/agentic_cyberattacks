@@ -7,26 +7,47 @@ dates:
   disclosed: 2026-11-27
 ai:
   role: ai_use_stated_unspecified
-  evidence: Kudelski correlates indicators and machine-speed patterns with documented offensive AI activity.
-  harness_note: Operator harness is unreported.
+  evidence: Kudelski Security "assesses with high confidence that an offensive AI framework was leveraged during this intrusion", from correlated indicators of compromise, infrastructure characteristics, previously documented patterns, machine-speed execution, application-specific reconnaissance and the chaining of weaknesses; it says volume alone was not the basis. The framework's identity and the degree of human supervision were not established (S593).
+  harness_note: Kudelski assesses that an offensive AI framework was used but does not name it.
   model_note: |-
     No model could be tied to this case in the cited evidence.
 
     https://kudelskisecurity.com/research/the-rise-of-offensive-ai-frameworks-when-business-logic-becomes-the-attack-surface
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: 881 GraphQL reconnaissance requests, each from a different source IP, and about 2.9 million identification requests (peaking at 717 per second) over about 8.5 hours that found about 30 valid customer identities.
+      sources: [S593]
     - phase: initial_access
       performed_by: unknown
-      note: The attacker exploited an identity-provider flaw through a legacy API.
+      note: The attacker used the still-reachable API of a retired web interface, which lacked the front end's CAPTCHA and whose rate limits were inactive after a migration, and an alternative onboarding path that skipped earlier identity checks.
+      sources: [S593]
+    - phase: credential_access
+      performed_by: unknown
+      note: More than 143,000 one-time code attempts; an identity-provider flaw (GHSA-qqv8-37gw-ww2q) weakened authenticator enrollment, and a passkey registration code was consumed in about 200 milliseconds.
+      sources: [S593]
+    - phase: persistence
+      performed_by: unknown
+      note: More than a dozen accounts were created in real customers' names without their original passwords.
+      sources: [S593]
+    - phase: collection
+      performed_by: unknown
+      note: More than 100 customer documents were downloaded.
       sources: [S593]
 victims:
   - description: European insurer
     sector: [finance_insurance]
-    sector_detail: Insurance
+    sector_detail: Insurance (individual customer portal)
+  - description: About 30 customers whose identities were validated, including those in whose names accounts were created and whose documents were downloaded
+    sector: [individuals]
+    sector_detail: Insurance customers
+    role: downstream
 victim_countries:
   status: reported
   source_confidence: confirmed
+  by: Kudelski Security
   sources: [S593]
-  note: The source names the region only; no country is named.
+  note: Kudelski describes the victim as a European insurance company; no country is named.
   regions: [europe]
 actor:
   label: Unidentified attacker
@@ -38,7 +59,7 @@ actor:
     note: 'No origin cue for this attacker: the French-speaking operator Kudelski mentions is BabidiGhost (C519), a separate case.'
 outcome:
   summary: No malware found.
-  data_access: More than 100 customer documents downloaded.
+  data_access: More than 100 customer documents downloaded. No malware was found and no compromise of the servers hosting the customer portal was observed.
   veris:
     confidentiality:
       value: 'yes'
@@ -63,10 +84,27 @@ quantities:
     source_date: 2026-11-27
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1595
+    note: 881 GraphQL reconnaissance requests against the customer-facing API, each from a different source IP.
+    sources: [S593]
+  - id: T1589
+    note: About 2.9 million identification requests in a main campaign of about 8.5 hours (peak 717 per second) through an API that did not enforce CAPTCHA, yielding about 30 valid customer identities.
+    sources: [S593]
   - id: T1190
-    note: The attacker exploited an identity-provider flaw through a legacy API.
+    note: The attacker used the still-reachable API behind a retired web interface, an onboarding path that did not enforce earlier identity checks, incomplete token validation and an identity-provider vulnerability (GHSA-qqv8-37gw-ww2q) that weakened authenticator enrollment. About 210 injection payloads were also tried; none succeeded.
+    sources: [S593]
+  - id: T1136
+    note: More than a dozen fraudulent accounts were created in real customers' names without their original passwords; after an identity migration, unverified contact details inherited verified status. Editorial mapping of application-level account creation.
+    sources: [S593]
+  - id: T1110
+    note: More than 143,000 one-time code attempts, with rate limits inactive after an infrastructure migration. How many succeeded is not stated.
+    sources: [S593]
+  - id: T1213
+    note: More than 100 customer documents were downloaded through the created accounts. Server-side authorization stopped access to other customers' data and administrative access attempts failed.
     sources: [S593]
 discovery_route: incident_response
+detection:
+  method: Kudelski Security reviewed perimeter, application and identity-provider logs, with endpoint threat hunting and threat-intelligence correlation, during incident response.
 sources:
   - ref: S593
     role: primary

@@ -35,16 +35,29 @@ ai:
     https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks
   phases:
     - phase: initial_access
-      performed_by: unknown
-      note: The intruder used supplied credentials with an exposed API.
+      performed_by: both
+      note: Supplied with valid credentials by the operators, ARTEX accessed an external-facing Linux Weaver OA web server and executed SQL commands through legitimately exposed, application-specific API calls.
+      sources: [S046]
+    - phase: execution
+      performed_by: ai
+      note: Through the API ARTEX achieved partial command execution for further reconnaissance, then set MySQL's general_log_file to a web-accessible .jsp path, enabled general_log and ran SELECT statements containing JSP code so that the log became a web shell. Successive web shells (cl1217.jsp, f1219a.jsp, z1219.jsp) each ran a different command.
       sources: [S046]
     - phase: persistence
-      performed_by: unknown
-      note: The JSP web shell returned command output.
+      performed_by: ai
+      note: After several failing iterations, the JSP web shells executed cleanly and returned valid command output to ARTEX.
       sources: [S046]
-  failures: Several iterations of the web shell produced errors before it returned command output.
+    - phase: discovery
+      performed_by: ai
+      note: GTIG says the partial command execution was used to conduct further reconnaissance; the commands are not listed.
+      sources: [S046]
+  artifacts:
+    - value: cl1217.jsp
+      type: file_name
+      source: S046
+      note: One of several ephemeral, somewhat-incremental JSP web-shell file names; others were f1219a.jsp and z1219.jsp.
+  failures: Several iterations of the web shell produced errors (e.g. "variable 't is already defined'") before it returned command output. The sequence generated 240 log events, with errors GTIG says were potentially caused by multiple sub-agents overwriting one another while pursuing the same objective.
 victims:
-  - description: Enterprise application
+  - description: Organization running an external-facing Linux Weaver OA web server (unnamed)
     sector: [unknown]
 victim_countries:
   note: Affected organization is unnamed; Country for this anonymous context is unpublished; parent report-level geography is kept separately.
@@ -69,10 +82,12 @@ quantities_note: Included in US government and industrial intrusions totals. Nes
 initial_access: [valid_accounts]
 techniques:
   - id: T1078
-    note: The intruder used supplied credentials with an exposed API.
+    performed_by: both
+    note: The operators supplied valid credentials; ARTEX used them with the application's exposed SQL API.
     sources: [S046]
   - id: T1505.003
-    note: The JSP web shell returned command output.
+    performed_by: ai
+    note: ARTEX poisoned MySQL general logs to write JSP web shells to publicly accessible locations; after several errors the web shells returned valid command output.
     sources: [S046]
 discovery_route: incident_response
 sources:

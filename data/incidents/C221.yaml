@@ -18,6 +18,7 @@ ai:
   harness_note: 'Also named: Cursor; AI-generated brute-force tooling.'
   models:
     - ref: deepseek-v4
+      reported_as: DeepSeek V4
       status: reported
       source_confidence: confirmed
       by: Unit 42
@@ -29,12 +30,27 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The intruders found 13 user identities through public site content.
+      note: Subdomain enumeration found 12 subdomains; WordPress REST API post-author fields and author sitemaps gave 13 active user IDs with real names, bypassing the Cloudflare WAF block on direct user enumeration. Unit 42 says the enumeration reports are consistent with AI-generated output.
       sources: [S131]
+    - phase: resource_development
+      performed_by: unknown
+      note: A generator script produced a brute-force tool with 117 usernames derived from the enumeration and 28 common passwords.
+      sources: [S131]
+    - phase: credential_access
+      performed_by: unknown
+      note: The brute-force tool flagged one WordPress login as valid; Unit 42 shows it as a candidate credential.
+      sources: [S131]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: Unit 42
+    sources: [S131]
+    note: Unit 42 says the actor ran Hermes with DeepSeek V4 under a system-prompt override and Cursor with safety controls disabled (see C220).
 victims:
-  - description: Higher education
+  - description: Indian university online education platform
     sector: [education]
-    sector_detail: Higher education
+    sector_detail: Higher education (WordPress site, learning management system, student portal, administration dashboard)
 victim_countries:
   value: [IND]
   status: reported
@@ -51,16 +67,21 @@ actor:
     by: Unit 42
     sources: [S131]
     note: 'Actor type follows the attribution: Unit42 calls BUGSTER an English-speaking, financially motivated multi-domain criminal operator with no prior reporting. Published identifiers include display name, email, Telegram and Cursor IDs; US-hosted server does not establish operator location.'
-  attribution: Unit42 calls BUGSTER an English-speaking, financially motivated multi-domain criminal operator with no prior reporting. Published identifiers include display name, email, Telegram and Cursor IDs; US-hosted server does not establish operator location.
+  attribution: 'Unit 42: "We assess the actor is a financially motivated, multi-domain criminal operator with no prior reporting. The actor is English-speaking with informal, frequently broken grammar." The actor operated under the handle BUGSTER; Unit 42 publishes the display name, email, Telegram user ID and Cursor IDE user ID as attribution indicators.'
   origin:
+    value: [IND]
+    cues: [targeting]
     status: inferred
-    note: 'Language only: Unit 42 calls BUGSTER English-speaking; the US-hosted server does not establish location.'
+    confidence: low
+    sources: [S131]
+    note: 'Weak guess, as in parent C220. Targeting: the attacks were "primarily in India". Unit 42 also says the Wi-Fi cracking indicates "local access to the targeted locations", but does not place those networks, so this is not used as a location cue. English gives no guess; the US-hosted server does not establish location.'
   language:
     value: [en]
     status: reported
     source_confidence: assessed
     by: Unit 42
     sources: [S131]
+  infrastructure_countries: [USA]
 outcome:
   summary: Tool recorded a candidate login. Source does not independently establish successful authenticated intrusion for this target.
   data_access: 13 public user IDs/names; one credential flagged valid by actor tool.
@@ -101,8 +122,17 @@ quantities:
     source_date: 2026-10-21
 quantities_note: Included in BUGSTER multi-domain Hermes campaign totals. Target-count child only; candidate credential is not a verified account-takeover count.
 techniques:
+  - id: T1590
+    note: Subdomain enumeration identified 12 subdomains, including the main WordPress site, an LMS, a student portal and an administration dashboard. The method is not described.
+    sources: [S131]
   - id: T1594
-    note: The intruders found 13 user identities through public site content.
+    note: The intruders found 13 user identities through public site content (WordPress REST API post-author fields and author sitemaps), bypassing the Cloudflare WAF that blocked the direct user endpoint.
+    sources: [S131]
+  - id: T1589
+    note: The enumeration extracted 13 active user IDs with real names.
+    sources: [S131]
+  - id: T1110.003
+    note: A generated tool tried 28 common passwords across 117 usernames against the WordPress login and flagged one login as valid. Successful authentication is not independently established.
     sources: [S131]
 discovery_route: exposed_operator_infrastructure
 detection:

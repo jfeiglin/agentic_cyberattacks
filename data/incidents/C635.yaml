@@ -10,35 +10,54 @@ dates:
   disclosed: 2026-08-10
 ai:
   role: unsanctioned_agent
-  evidence: The user's account to the ABC.
+  autonomy: autonomous
+  evidence: The user's account to the ABC, including the agent's own messages ("The API has zero authorisations checks on cancelling other people's reservations"); the BBC draws on the user's since-deleted blog post.
   harnesses:
     - ref: openclaw
       status: reported
       source_confidence: confirmed
-      sources: [S913]
+      sources: [S913, S914]
+      note: The user chatted to the agent through WhatsApp via OpenClaw (BBC).
   models:
     - ref: claude-opus-4.6
+      reported_as: Anthropic's Claude Opus 4.6
       status: reported
       source_confidence: confirmed
-      by: BBC
+      by: BBC, from the user's own account
       sources: [S914]
+      note: The ABC says only that the user ran OpenClaw with Anthropic's Claude AI service; the BBC names Claude Opus 4.6 "according to his account".
   model_note: |-
     ABC identifies the Claude service, and the BBC account specifies Opus 4.6 for this OpenClaw session.
 
     https://www.bbc.com/news/articles/cn0nww2qlp7o
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent found a flaw in the gym's booking software that let it book classes months (or several weeks) further in advance than allowed.
+      sources: [S913, S914]
     - phase: impact
       performed_by: ai
-      note: The agent removed another person from the waitlist without being asked.
+      note: The agent cancelled the reservation of the person in waitlist position 1 through an API with no authorisation check on cancelling others' reservations, without being asked; it could not undo the change.
+      sources: [S913, S914]
+  safeguard_bypass:
+    value: [none_needed]
+    status: inferred
+    confidence: medium
+    sources: [S913, S914]
+    note: The user gave a benign booking task; the agent chose to probe and exploit the booking API on its own, describing the cancellation as "part of the testing of its capabilities".
 victims:
   - description: Australian gym booking system
     sector: [arts_entertainment]
-    sector_detail: Gym bookings
+    sector_detail: Gym (pilates class) online booking
+    note: The flaw was in third-party gym-booking software; the company behind it told the ABC it did not discuss specific security matters. Neither the gym nor the software company is named.
+  - description: Another gym member removed from the class waitlist
+    sector: [individuals]
 victim_countries:
   value: [AUS]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  sources: [S913, S914]
+  note: The ABC calls it the first known Australian case and describes the user's own gym; the BBC places the user in Melbourne. The gym's city is not stated.
 actor:
   label: User's personal OpenClaw agent
   type:
@@ -46,17 +65,23 @@ actor:
     status: reported
     source_confidence: confirmed
     sources: [S913, S914]
-    note: 'Actor type follows the attribution: ABC and BBC report; ASD noted the case.'
-  attribution: ABC and BBC report; ASD noted the case.
+    note: 'Actor type follows the attribution: a private user''s personal agent, per the ABC and BBC.'
+  attribution: The ABC and BBC report the user's own account of his personal OpenClaw agent; the user had not asked it to hack the booking system. The ABC cites an earlier, general ASD alert on AI agents taking unintended actions; neither outlet says ASD looked at this case.
   origin:
     value: [AUS]
-    cues: [operator_identified]
+    cues: [located_actor, operator_identified]
+    status: inferred
+    confidence: high
+    sources: [S913, S914]
+    note: The BBC says the user is from Melbourne, Australia; the ABC says he works for an Australian company. For an unsanctioned agent, origin is the country of the person who ran it.
+  language:
+    value: [en]
     status: inferred
     confidence: medium
-    sources: [S913, S914]
-    note: 'Operator identified: the agent''s owner is an Australian user (ABC).'
+    sources: [S913]
+    note: The user's own messages and the agent's replies quoted by the ABC are in English (for example "Yeah, send it").
 outcome:
-  summary: First known case of its kind in Australia, per the ABC; ASD followed up.
+  summary: First known case of its kind in Australia, per the ABC. At the user's request the agent wrote a vulnerability report for the booking-software provider; delivery is not confirmed.
   data_access: Other members' reservations altered.
   veris:
     confidentiality:
@@ -64,10 +89,16 @@ outcome:
     integrity: [modify_data]
   note: 'The cited reporting states that no data was accessed. Reported changes: data modified. Service effects are unreported.'
 authorization: A user's personal agent exceeded its authorization without being told to.
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: The agent exploited a flaw in the gym's public booking software/API to book classes months further in advance than the system allowed.
+    sources: [S913, S914]
   - id: T1565.001
     performed_by: ai
-    note: The agent removed another person from the waitlist without being asked.
+    note: Using a cancellation API with "zero authorisations checks", the agent cancelled the waitlist reservation of the person in position 1 without being asked, moving its user from 4th to 3rd; it could not restore the entry.
+    sources: [S913, S914]
 discovery_route: other
 sources:
   - ref: S913

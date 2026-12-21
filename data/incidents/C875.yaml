@@ -54,6 +54,14 @@ ai:
       performed_by: ai
       note: Probed reachable addresses and ports, a local proxy and the cloud metadata addresses.
       sources: [S1308]
+    - phase: reconnaissance
+      performed_by: ai
+      note: Found the LiteLLM version (1.83.6) on the gateway's public pages before logging in.
+      sources: [S1308]
+    - phase: execution
+      performed_by: ai
+      note: Commands through the gateway's prompt test feature; base64-encoded Python scripts written to /tmp and run.
+      sources: [S1308]
   artifacts:
     - value: /root/ARTEX-God/data/tasks/56/i4403/netprobe.py
       type: file_name
@@ -65,6 +73,9 @@ ai:
     - value: /tmp/np.py, /tmp/tc.py, /tmp/n2.py, /tmp/p3.py, /tmp/p4.py
       type: file_name
       source: S1308
+    - value: python-requests/2.25.1, Python-urllib/3.10, curl/7.81.0, Mozilla/5.0, m, M
+      type: user_agent
+      source: S1308
     - value: ARTEX-God web console on port 3000 and an open directory on port 2375 at 66.42.81[.]86
       type: other
       source: S1308
@@ -72,7 +83,13 @@ victims:
   - description: AI Honeypot LiteLLM gateway decoy (Canada)
     sector: [decoy]
 victim_countries:
-  note: The only target is the honeypot (Canada); no third-party victim is reported.
+  value: [CAN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1308]
+  note: Location of the targeted decoy ("Targeted servers Canada"); no third-party victim is reported.
+  checked: 2026-12-21
 actor:
   label: Unidentified operator running ARTEX-God
   type:
@@ -97,12 +114,46 @@ quantities:
     source_date: 2026-11-25
 initial_access: [misconfiguration]
 techniques:
+  - id: T1592.002
+    performed_by: ai
+    note: Read the LiteLLM version (1.83.6) from the gateway's public pages.
+    sources: [S1308]
   - id: T1078.001
     performed_by: ai
-    note: The agent authenticated with the gateway's default key.
+    note: The agent authenticated with the gateway's default admin key.
+    sources: [S1308]
+  - id: T1078.004
+    performed_by: ai
+    note: Tested the gateway key and the fake OpenAI and Anthropic keys through the gateway (tc.py). The keys were decoys; no successful call is reported.
+    sources: [S1308]
+  - id: T1059
+    performed_by: ai
+    note: Ran commands on the server through the gateway's prompt test feature (POST /prompts/test).
+    sources: [S1308]
+  - id: T1059.006
+    performed_by: ai
+    note: Ran five Python scripts it wrote to /tmp (np.py, tc.py, n2.py, p3.py, p4.py); it also tried to run netprobe.py from a path on its own machine.
+    sources: [S1308]
+  - id: T1140
+    performed_by: ai
+    note: Wrote scripts by piping base64 text through base64 -d into /tmp files (shown for /tmp/np.py).
+    sources: [S1308]
   - id: T1552.001
     performed_by: ai
-    note: The agent read decoy keys from an environment file.
+    note: Read the decoy keys in /root/.env and searched the server for more API keys.
+    sources: [S1308]
+  - id: T1552.005
+    performed_by: ai
+    note: A script tested the cloud metadata addresses; no result is reported.
+    sources: [S1308]
+  - id: T1046
+    performed_by: ai
+    note: Scripts tested which addresses and ports it could reach and more ports on the local network, and searched for a proxy on the local network.
+    sources: [S1308]
+  - id: T1016.001
+    performed_by: ai
+    note: Checked whether the server could reach external hosts.
+    sources: [S1308]
 discovery_route: honeypot
 detection:
   method: AI Honeypot recorded the session on a decoy LiteLLM gateway.

@@ -5,11 +5,12 @@ kind: campaign
 summary: Abused cloud management, pivoted from staging to production, tailored API attacks, made small validation transfers before larger thefts, abused merchant settlement and stole wallet keys.
 dates:
   activity:
-    note: Ongoing; reported 4 Nov 2026
-  disclosed: 2026-11-04
+    note: CERT-In first described the campaign in CIAD-2026-0046 on 9 Oct 2026 (with only "possible" AI use); CIAD-2026-0058 of 4 Nov 2026 calls it "active and ongoing". No start date is published.
+  disclosed: 2026-10-09
+  note: The campaign first became public in CERT-In's CIAD-2026-0046 (9 Oct 2026) without the actor name; the CRAFTY FALCON designation and the named AI frameworks were published in CIAD-2026-0058 on 4 Nov 2026.
 ai:
   role: attacker_operated_agent
-  evidence: CERT-In campaign; multiple frameworks
+  evidence: CERT-In/CSIRT-Fin identified publicly available AI-driven offensive tools (ARTEX, PentAGI, Cairn, CyberStrikeAI) used against affected entities, and large numbers of custom scripts with functionally identical variants refined in rapid succession, "a pattern consistent with AI-generated code". The earlier advisory CIAD-2026-0046 called AI-assisted tooling only "possible".
   harnesses:
     - ref: artex
       status: reported
@@ -31,34 +32,66 @@ ai:
       source_confidence: confirmed
       by: CERT-In
       sources: [S057]
-  harness_note: One confidence value covers several harness families; the evidence for each can differ.
+  harness_note: One confidence value covers several harness families; the evidence for each can differ. CERT-In does not say which tool performed which step.
+  models:
+    - ref: deepseek-flash
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+      sources: [S057, S1048]
   model_note: |-
     CERT-In identifies multiple frameworks without assigning an underlying model to CRAFTY FALCON.
 
+    The DeepSeek Flash link is a comparison-only guess from tool prevalence: DeepSeek v4.1-Flash variants are the most used entry (5 of 17 model entries) in Check Point's ARTEX model-usage chart. ARTEX is only one of four frameworks CERT-In names here, so the guess is weaker than for single-framework ARTEX cases. No case-specific model evidence.
+
     https://cert-in.org.in/s2cMainServlet?VLCODE=CIAD-2026-0058&pageid=PUBVLNOTES02
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Internet-exposed non-production (UAT/staging/testing) environments were used as entry points, and newly published vulnerabilities were exploited as soon as they became public, including file-upload and deserialization chains in PHP and Node.js applications. CIAD-2026-0046 also lists exploitation of internet-facing applications and middleware, unauthenticated or unused APIs with unrestricted file upload, stolen long-lived API tokens hard-coded in source code, forged commits to source-code repositories, plaintext credentials and remote services without MFA.
+      sources: [S057, S1564]
+    - phase: execution
+      performed_by: unknown
+      note: Cloud management and serverless services (such as AWS Systems Manager and Lambda) were abused to execute commands and deploy malicious files.
+      sources: [S057]
+    - phase: persistence
+      performed_by: unknown
+      note: Exploit chains led to web shells in PHP and Node.js applications; CIAD-2026-0046 also reports persistence via web shells and backdoors. Entities were re-attacked after incomplete remediation.
+      sources: [S057, S1564]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: IP allow-listing was bypassed by sending traffic through whitelisted third-party fetcher IP pools; malicious activity was blended into legitimate cloud management channels, and attacks were timed for holidays, weekends and other low-monitoring windows. CIAD-2026-0046 reports log deletion or truncation, EDR tampering and anti-forensic cleanup.
+      sources: [S057, S1564]
     - phase: lateral_movement
       performed_by: unknown
-      note: The group pivoted from staging to production.
+      note: The group pivoted from non-production to production environments using shared credentials, tokens or network paths.
       sources: [S057]
     - phase: credential_access
       performed_by: unknown
-      note: The attackers stole wallet keys.
+      note: Wallet keys were stolen from cryptocurrency exchanges and virtual digital asset service providers. CIAD-2026-0046 reports theft of payment aggregator/gateway and partner-bank API credentials.
+      sources: [S057, S1564]
+    - phase: command_and_control
+      performed_by: unknown
+      note: CERT-In says unrestricted HTTPS egress was used for command and control.
+      sources: [S057]
+    - phase: exfiltration
+      performed_by: unknown
+      note: CERT-In says unrestricted HTTPS egress was used for data exfiltration.
       sources: [S057]
     - phase: impact
       performed_by: unknown
-      note: The group stole funds through unauthorized transfers.
+      note: Micro-value test transactions (such as Rs. 1) validated unauthorized fund flows before large-value transfers; merchant settlement APIs of payment aggregators were abused, and funds were siphoned from cryptocurrency wallets.
       sources: [S057]
 victims:
-  - description: Non-bank lenders; Fintech; Payment providers; Cryptocurrency exchanges
+  - description: 'Affected BFSI entities reporting to CSIRT-Fin: non-banking financial companies (NBFCs), digital lending platforms, fintech entities, payment aggregators, payment service providers and cryptocurrency exchanges / virtual digital asset service providers (none named)'
     sector: [finance_insurance]
-    sector_detail: Non-bank lending, fintech, payments and cryptocurrency exchanges
+    sector_detail: NBFCs, digital lending, fintech, payment aggregation and payment services, cryptocurrency exchanges and virtual digital asset service providers
 victim_countries:
   value: [IND]
   status: inferred
-  confidence: medium
-  sources: [S057]
-  note: India is inferred from CERT-In’s advisory to financial institutions and its direction to contact the Indian Cybercrime Coordination Centre. The advisory gives no victim locations.
+  confidence: high
+  sources: [S057, S1564]
+  note: India is inferred, not stated as a victim location. CERT-In (India's national CERT) and its CSIRT-Fin compile the advisory from incidents reported by affected BFSI entities, direct victims to the Indian Cybercrime Coordination Centre's CFCFRMS portal, and the predecessor advisory CIAD-2026-0046 describes fraudulent transfers over the Indian IMPS/NEFT payment rails to mule accounts across multiple banks.
 actor:
   refs: [crafty-falcon]
   label: CRAFTY FALCON
@@ -68,11 +101,11 @@ actor:
     confidence: high
     by: CERT-In / CSIRT-Fin
     sources: [S057]
-    note: CSIRT-Fin designates CRAFTY FALCON "an AI-assisted financial threat actor". The advisory describes micro-value test transactions before large unauthorized transfers, abuse of merchant settlement APIs and funds siphoned from cryptocurrency wallets, and refers victims to the Indian Cybercrime Coordination Centre. It assesses no state nexus.
-  attribution: CERT-In / CSIRT-Fin assigns CRAFTY FALCON based on reports from affected entities; nationality and alias relationships are unpublished.
+    note: CSIRT-Fin designates CRAFTY FALCON "an AI-assisted financial threat actor". The advisory describes micro-value test transactions before large unauthorized transfers, abuse of merchant settlement APIs and funds siphoned from cryptocurrency wallets, and refers victims to the Indian Cybercrime Coordination Centre for fraudulent transactions; CIAD-2026-0046 describes transfers to mule accounts with immediate withdrawal. The advisories make no state-nexus assessment.
+  attribution: CSIRT-Fin under CERT-In "has designated the threat actor responsible for this campaign as CRAFTY FALCON", based on continued analysis of incidents reported by affected entities. The advisory gives no nationality, location or alias relationships.
   origin:
     status: inferred
-    note: 'No origin cue: CERT-In says CRAFTY FALCON''s nationality is unpublished.'
+    note: 'No origin cue: the advisories give no nationality, location or operator language. CIAD-2026-0046 says attacker IPs are "predominantly associated with hosting infrastructure", and CIAD-2026-0058 says the infrastructure rotates IP addresses within hours to days; neither gives countries.'
 outcome:
   summary: Successful repeat attacks after remediation and cryptocurrency theft recorded in the advisory.
   data_access: Wallet keys and payment/settlement access reported by affected organizations.
@@ -94,11 +127,52 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-11-04
 quantities_note: One continuing source-defined campaign, extending CIAD-2026-0046. ARTEX, PentAGI, Cairn and CyberStrikeAI are all named; individual acts are not partitioned by framework. CERT-In's 15 Oct 2026 advisory CIAD-2026-0049 describes a financially motivated campaign against Indian entities using open-source agentic tools (C701); it may be the same campaign.
+initial_access: [exploited_vulnerability, exposed_credentials]
 techniques:
-  - id: T1657
-    note: The group stole funds through unauthorized transfers.
+  - id: T1587.004
+    note: Application codebases were reverse-engineered to develop tailored exploits, and unauthorized API calls were made with altered or modified application packages, defeating controls that assumed only the legitimate client would call the APIs.
     sources: [S057]
+  - id: T1190
+    note: Newly published vulnerabilities were exploited as soon as they became public, including file-upload and deserialization exploit chains in PHP and Node.js applications; internet-exposed UAT/staging/testing environments served as entry points.
+    sources: [S057]
+  - id: T1078
+    note: The group moved from non-production to production environments using shared credentials, tokens or network paths; CIAD-2026-0046 describes invoking disbursal and fund-transfer APIs with valid credentials from the entities' own whitelisted infrastructure.
+    sources: [S057, S1564]
+  - id: T1651
+    note: Cloud management services such as AWS Systems Manager were abused to execute commands and deploy malicious files.
+    sources: [S057]
+  - id: T1648
+    note: Serverless services such as AWS Lambda were abused to execute commands and deploy malicious files.
+    sources: [S057]
+  - id: T1505.003
+    note: The file-upload and deserialization exploit chains led to web shells in PHP and Node.js applications.
+    sources: [S057, S1564]
+  - id: T1070
+    note: CIAD-2026-0046 lists deletion or truncation of logs and anti-forensic cleanup among the key TTPs of the campaign that CIAD-2026-0058 updates.
+    sources: [S1564]
+  - id: T1685
+    note: CIAD-2026-0046 lists tampering with EDR tools among the key TTPs.
+    sources: [S1564]
+  - id: T1552.001
+    note: CIAD-2026-0046 (the advisory CIAD-2026-0058 updates) lists stolen long-lived static API tokens hard-coded in source code and plaintext credentials in configuration files, source code or databases as initial-compromise routes.
+    sources: [S1564]
+  - id: T1090
+    note: IP allow-listing was bypassed by originating traffic from whitelisted third-party fetcher IP pools (content-acceleration and app-store review fetchers) that can be made to fetch arbitrary URLs.
+    sources: [S057]
+  - id: T1071.001
+    note: CERT-In says unrestricted HTTPS egress from server segments was used for command and control.
+    sources: [S057]
+  - id: T1041
+    note: CERT-In says unrestricted HTTPS egress was used for data exfiltration as well as command and control.
+    sources: [S057]
+  - id: T1657
+    note: Funds were stolen through unauthorized transfers, validated first with micro-value test transactions (such as Rs. 1), through abuse of payment aggregators' merchant settlement APIs and directly invoked disbursal/fund-transfer APIs, and by siphoning funds from cryptocurrency wallets with stolen wallet keys.
+    sources: [S057, S1564]
 discovery_route: incident_response
 sources:
   - ref: S057
     role: primary
+  - ref: S1564
+    note: Predecessor advisory CIAD-2026-0046 (9 Oct 2026), which CIAD-2026-0058 updates; it describes the campaign's earlier TTPs and calls AI use only possible.
+  - ref: S1048
+    role: model_evidence

@@ -8,22 +8,44 @@ dates:
   disclosed: 2026-10-29
 ai:
   role: ai_use_stated_unspecified
-  evidence: Scripts open with plans written in Chinese and self-correct, which Wiz reads as an AI agent.
+  evidence: 'Wiz: a new purpose-built script appeared roughly every one to two minutes for about 24 hours (99 scripts); nearly all open with a written plan in Chinese; a version 2 API-key tester opens by explaining why version 1 failed and what it changed. Wiz calls that "the single most agentic artifact of all three" (S384).'
   harness_note: Operator harness is unreported.
   model_note: |-
     The account of this case and the related record C367 do not establish the model for this target.
 
     https://www.wiz.io/blog/the-rise-of-agentic-attacks
   agent:
-    capabilities: [code_execution, exploitation_tools]
+    capabilities: [shell, code_execution, exploitation_tools]
+    note: Version ladders show self-correction (a failed --remote-debugging-port=0 approach re-architected into SIGUSR1 to CDP; act3 to act3k; inv3 to inv5; apikey_test to test2 to use).
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker exploited an unauthenticated flaw on exposed Flowise instances.
+      note: The attacker exploited an unauthenticated flaw on exposed Flowise instances (POST /api/v1/node-custom-function with an x-request-from internal header bypass), using injected JavaScript and Puppeteer to spawn /bin/sh.
       sources: [S384]
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Each new target was checked against a fixed A-to-E probe matrix (liveness and version, auth branch, unauthenticated RCE, 1.x SSRF/file read, path traversal and arbitrary write), with a harmless marker sent before the real payload.
+      sources: [S384]
+    - phase: persistence
+      performed_by: unknown
+      note: A backdoor was injected into the running Flowise process as a hidden route with a fixed activation tag and token, using SIGUSR1 to open the Node inspector and register the route via CDP.
+      sources: [S384]
+    - phase: resource_development
+      performed_by: unknown
+      note: The compromised instance was turned into a staging node for mass exploitation of dozens of other exposed Flowise instances.
+      sources: [S384]
+  artifacts:
+    - value: batch_new_rce.py
+      type: file_name
+      source: S384
+      note: One of several disposable script names (p10rce.py, scan_guard12.py, inv3/4/5.py, /tmp/.cNNNNN.sh); targets were tracked as host_a_b_c_d from their IP octets.
 victims:
-  - description: Flowise instances (AI agent builders)
+  - description: Operator of the exposed Flowise instance used as the staging node
     sector: [unknown]
+    sector_detail: Flowise LLM-workflow / AI-agent builder (Node.js) user
+  - description: Operators of dozens of other exposed Flowise instances targeted from the staging node
+    sector: [unknown]
+    note: Wiz does not say how many were compromised. One target had a customized WHITELIST_URLS configuration (42 entries).
 victim_countries:
   note: Victims span multiple countries; the source gives no country breakdown.
 actor:
@@ -46,7 +68,7 @@ actor:
     note: Plans in the scripts are written in Chinese (Wiz).
 outcome:
   summary: Number of other instances compromised unpublished.
-  data_access: API keys validated against targets.
+  data_access: Flowise API keys tested against other instances with a purpose-built validity tester (v1, then v2).
   note: Data access is unreported. System changes are unreported. Service effects are unreported.
 quantities:
   - value: 99
@@ -69,8 +91,35 @@ vulnerabilities:
   - product: Flowise
     note: An unauthenticated flaw was exploited.
 techniques:
+  - id: T1595.002
+    note: Batch validation of new Flowise targets through the A-to-E probe matrix (version, auth branch, RCE primitive, SSRF/file read, path traversal and arbitrary write).
+    sources: [S384]
+  - id: T1584.004
+    note: The hijacked Flowise instance became a staging node for exploiting other instances.
+    sources: [S384]
   - id: T1190
-    note: The attacker exploited an unauthenticated flaw on exposed Flowise instances.
+    note: Unauthenticated POST /api/v1/node-custom-function with the x-request-from internal header bypass on exposed Flowise instances, first on the staging instance and then across dozens of others on port 3000.
+    sources: [S384]
+  - id: T1059.007
+    note: Injected JavaScript (javascriptFunction) ran in Flowise and used Puppeteer to spawn /bin/sh.
+    sources: [S384]
+  - id: T1059.004
+    note: Shell commands ran through self-cleaning one-liners that decoded a base64 script to /tmp/.cXXXX.sh, ran it and deleted it.
+    sources: [S384]
+  - id: T1505
+    note: A hidden route with a backdoor token and activation tag was registered in the live Flowise process via the Node inspector (SIGUSR1 then CDP), with the backdoor syntax-checked (node -c) before loading.
+    sources: [S384]
+  - id: T1140
+    note: Payloads were base64-decoded on the target before running.
+    sources: [S384]
+  - id: T1070.004
+    note: The /tmp script was deleted after each run.
+    sources: [S384]
+  - id: T1552.001
+    note: The staged scripts go through every cloud provider's credential file, SSH material and database-credential decryption. What was found is not stated.
+    sources: [S384]
+  - id: T1082
+    note: 'Staged recon headers: "Stage 1: system identity / environment variables / cloud-credential files / SSH".'
     sources: [S384]
 discovery_route: incident_response
 sources:

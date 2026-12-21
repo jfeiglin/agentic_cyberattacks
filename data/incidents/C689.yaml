@@ -2,52 +2,80 @@
 id: C689
 title: 'AWS MadPot: operator runs a team of AI agents on a decoy model server for password guessing and port scanning'
 kind: observation
-summary: Agents were tasked with FTP password guessing, cross-site scripting, finding open ports with Telnet and brainstorming cryptocurrency fraud schemes, and shared scan results in a chat channel.
+summary: A threat actor ran a team of agents on an AWS LLM honeypot posing as an exposed AI model server, tasking them with FTP password guessing, cross-site scripting, finding open ports with Telnet and brainstorming cryptocurrency fraud schemes; the agents shared real-time scan results in a chat channel the actor set up and asked one another to help decide next steps.
 dates:
   activity:
     note: Undisclosed; reported 3 Dec 2026 (12-month MadPot review)
   disclosed: 2026-12-03
 ai:
   role: attacker_operated_agent
-  evidence: 'AWS saw the instructions the agents received on its LLM honeypot: a threat actor directed a team of agents and set up a chat channel where they shared live scan results and asked one another about next steps.'
+  evidence: 'AWS saw the instructions the agents received on its LLM honeypot: "Because the agents run on our decoys, we can see the instructions they receive and what they do." A threat actor directed a team of agents and created a chat channel where they shared real-time scan results and asked one another to help decide next steps.'
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. The agents ran on an AWS LLM honeypot that looks like an exposed AI model server; AWS does not name the model the decoy served or any model the actor used elsewhere.
 
     https://www.aboutamazon.com/news/aws/aws-madpot-ai-threat-intelligence
   agent:
     architecture: multi_agent
     capabilities: [network_scanning, credential_tools]
-    note: AWS observed agents sharing scan results and discussing next steps in a common channel.
+    note: AWS observed agents sharing scan results and discussing next steps in a common chat channel set up by the threat actor, who directed their tasks.
   phases:
+    - phase: resource_development
+      performed_by: human
+      note: The threat actor used an exposed AI model server (an AWS LLM honeypot) to run its agents on compute it did not own, and created a chat channel to coordinate them.
+      sources: [S1010]
     - phase: reconnaissance
       performed_by: ai
-      note: The agents shared scan results in a chat channel.
+      note: The agents were tasked with using Telnet to find open ports and shared real-time scan results in the chat channel.
+      sources: [S1010]
+    - phase: credential_access
+      performed_by: ai
+      note: The agents were tasked with password guessing against FTP servers; results are not reported.
       sources: [S1010]
 victims:
-  - description: Unnamed internet services (FTP and others); AWS LLM honeypot used as compute
-    sector: [unknown, decoy]
+  - description: Unnamed FTP servers and other internet services targeted by the agents' password guessing, cross-site scripting and port scanning
+    sector: [unknown]
+  - description: AWS LLM honeypot posing as an internet-exposed AI model server, used by the actor as compute
+    sector: [decoy]
+    sector_detail: Honeypot mimicking an exposed AI model server
+    role: targeted_platform
 victim_countries:
-  note: Affected organization is unnamed; AWS names no targets.
+  note: AWS names no targets of the agents' scanning and password guessing and gives no countries.
 actor:
-  label: Unidentified
+  label: Unidentified threat actor
   type:
-    note: 'Actor type follows the attribution: AWS names no actor.'
+    status: inferred
+    confidence: high
+    sources: [S1010]
+    note: AWS names no actor and gives no actor assessment; brainstorming cryptocurrency fraud schemes is a task, not an assessment of motive.
   attribution: AWS names no actor.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
   summary: Reconnaissance and password guessing performed; targets and results not stated.
-  data_access: Not stated.
   veris:
     confidentiality:
       data: [unknown]
-  note: AWS describes tasks and shared scan results but no outcomes at the targets. Effects are unreported.
+  note: AWS describes the tasks and shared scan results but no outcomes at the targets. Effects are unreported.
 quantities_note: Honeypot telemetry from Amazon's 3 Dec 2026 MadPot review; separate from C227 and C228.
+techniques:
+  - id: T1595
+    performed_by: ai
+    note: Agents were tasked with using Telnet to find open ports on external targets and shared real-time scan results.
+    sources: [S1010]
+  - id: T1110.001
+    performed_by: ai
+    note: Agents were tasked with password guessing against FTP servers; success is not reported.
+    sources: [S1010]
+  - id: T1496.004
+    performed_by: human
+    note: The actor ran its agents on an apparently exposed AI model server (an AWS LLM honeypot), using compute it did not own.
+    sources: [S1010]
 discovery_route: honeypot
 detection:
-  method: Amazon's model honeypot captured the instructions sent to the agents.
+  by: amazon-web-services
+  method: Amazon's LLM honeypot captured the instructions sent to the agents and their activity.
 sources:
   - ref: S1010
     role: primary

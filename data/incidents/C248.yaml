@@ -2,51 +2,85 @@
 id: C248
 title: 'European Commission: AI-assisted campaign and EU Academy data'
 kind: incident
-summary: Intrusion affecting internal applications. The Commission took payroll, time-management and medical-reimbursement applications (including Sysper) offline as a precaution and restored them; the EU Academy platform was breached and taken offline.
+summary: Intrusion into the European Commission's internal networks, detected on 22 Oct 2026. The Commission took payroll, time-management and medical-reimbursement applications (including Sysper and MyPMO) offline as a precaution and restored them; the EU Academy learning platform was breached and taken offline, and names and email addresses of its external users were taken. The Commission called it an AI-generated campaign misusing a publicly available AI tool; CERT-EU reportedly identified ARTEX, and Euronews reported that the Commission suspects a China-backed network.
 dates:
   activity:
-    start: 2026-10-26
-    end: 2026-10-26
-    note: Detected 22 Oct 2026; confirmed 26 Oct; disclosed 19 Nov; EU Academy data breach confirmed 23–24 Nov
+    note: The Commission's IT department detected a malicious actor on its internal networks on 22 Oct 2026 and confirmed the intrusion on 26 Oct. Euronews reported on 23 Nov that the breach was still not fully contained and the attack was still spreading. When the intrusion began is not reported. EU Academy data breach confirmed 23–24 Nov. The activity start and end previously recorded (both 26 Oct) were the confirmation date.
   discovered: 2026-10-22
   disclosed: 2026-11-19
 ai:
   role: attacker_operated_agent
-  evidence: The Commission described an AI-generated cyber campaign without naming a tool; Politico reported that CERT-EU identified ARTEX.
+  evidence: Commission spokesperson Thomas Regnier said "this was an AI generated cyber campaign", "a misuse of an AI tool" that "is publicly available", without naming the tool (S1610). Politico reported that CERT-EU detected attackers using ARTEX (per S1610, S220); Euronews's sources cite ARTEX use as one basis for suspecting a China-backed group (S1609). The Commission has not confirmed ARTEX.
   harnesses:
     - ref: artex
       status: reported
       source_confidence: suspected
-      sources: [S220]
+      by: CERT-EU, per Politico
+      sources: [S220, S1610, S1609]
+  models:
+    - ref: deepseek-flash
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+      sources: [S053, S1048]
   model_note: |-
-    Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
+    Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity. Security Affairs notes that ARTEX has no built-in model and connects to an external model chosen by the operator.
 
     https://www.bankinfosecurity.com/eu-commission-confirms-data-theft-in-ai-assisted-hack-a-33509
+    https://securityaffairs.com/?p=203483
+
+    Tool-based guess only: DeepSeek V4.1 Flash variants led Check Point's ARTEX model-usage chart (5 of 17 model entries), and Check Point's write-up of 10 exposed ARTEX instances says models of the DeepSeek Flash family were the most prevalent. No case-specific model evidence; Check Point's sample covers financially motivated cybercrime, which may differ from this case.
+
+    https://research.checkpoint.com/2026/hacking-on-autopilot-inside-artex-cybercrime-campaigns/
+    https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The Commission reported a breach of the EU Academy platform.
+      note: The Commission's IT department detected a malicious actor on its internal networks; the EU Academy platform was breached. No public source says how the attackers got in (CSA, S221).
+      sources: [S1609, S218, S221]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Euronews reported on 23 Nov that the attack was still spreading through Commission IT systems a month after detection; per its sources, the threat assessment is that the actor was not targeting specific systems or people but testing how far it could compromise the Commission's networks. How it spread is not described.
+      sources: [S1609]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The Commission confirmed that names and email addresses of EU Academy users were taken. The method is not described.
+      sources: [S218, S1609]
 victims:
   - org: european-commission
     description: European Commission; EU institution (staff HR applications; EU Academy learning platform)
     sector: [public_administration]
+    sector_detail: EU executive; affected services include Sysper (HR, payslips, timesheets, leave), MyPMO (medical reimbursements), the JSIS staff health-insurance portal, translation services and the EU Academy online learning platform
+  - description: External users of the EU Academy online learning platform (people outside the EU institutions taking policy courses)
+    sector: [individuals]
+    role: downstream
+    note: Names and email addresses taken; the Commission posted a general notice warning of spear-phishing, impersonation and spam rather than emailing users. Number affected not disclosed.
 victim_countries:
   status: inferred
   confidence: high
   sources: [S218]
-  note: EU institution in Brussels; recorded at regional level (Europe) rather than as a member-state victim.
+  note: EU institution in Brussels; recorded at regional level (Europe) rather than as a member-state victim. External EU Academy users' countries are not reported.
   regions: [europe]
 actor:
-  label: Unidentified
+  label: Unidentified; China-backed network suspected (internally codenamed "Panda", per Euronews sources)
   type:
-    note: 'Actor type follows the attribution: The Commission declined attribution while the investigation continues.'
-  attribution: The Commission said there would be no attribution while the investigation continues.
+    value: state_linked
+    status: reported
+    source_confidence: suspected
+    by: European Commission, per two unnamed sources cited by Euronews
+    sources: [S1609]
+    note: 'Actor type follows the attribution: Euronews reported, citing two sources, that the Commission suspects a China-backed network of threat actors. Publicly the Commission has made no attribution while the investigation continues, and China denies sponsoring hacking.'
+  attribution: Publicly, the Commission said there would be "no attributions from our side" while the investigation continues (S218). Euronews (23 Nov 2026), citing two sources, reported that the Commission suspects a China-backed network of threat actors, internally codenamed "Panda", on the basis of the attack's sophistication and the use of ARTEX, which Euronews describes as Chinese-developed (S1609). This is a suspicion, not an attribution; China has consistently denied sponsoring hacking.
   origin:
+    value: [CHN]
+    cues: [suspicion, tooling]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S1609]
+    note: 'Suspicion: per two sources cited by Euronews, the Commission suspects a China-backed group, citing the attack''s sophistication and the use of ARTEX (a Chinese-developed tool). ARTEX is publicly available and also used by criminals, so the tooling cue is weak on its own.'
 outcome:
   summary: Internal services disrupted for more than ten days; EU Academy offline until January 2027, with users needing new accounts; EDPS informed.
-  data_access: Names and email addresses of external EU Academy users; scale under investigation. The spokesperson said no internal staff data was breached through the Academy.
+  data_access: Names and email addresses of external EU Academy users; scale under investigation. The spokesperson said no internal staff data was breached through the Academy, and on 19 Nov said no evidence had been found of a data breach affecting Commission staff.
   veris:
     confidentiality:
       value: 'yes'
@@ -65,8 +99,10 @@ quantities:
     source: S218
     source_section: Named victim incident report. One identified organization.
     source_date: 2026-11-19
-quantities_note: Separate from the CERT-EU constituency aggregate (C070).
+quantities_note: Separate from the CERT-EU constituency aggregate (C070). Earlier 2026 Commission incidents (the January mobile-device-management intrusion and the March cloud breach via a compromised Trivy update) are separate events and not part of this record.
 discovery_route: victim_disclosure
+detection:
+  note: The Commission's IT department detected a malicious actor on its internal networks on 22 Oct 2026 (Euronews); Politico reported that CERT-EU detected the attackers' use of ARTEX.
 responses:
   - type: regulatory_notice
     note: The European Data Protection Supervisor was informed.
@@ -77,3 +113,12 @@ sources:
   - ref: S219
   - ref: S220
   - ref: S221
+  - ref: S1609
+    role: attribution
+    note: 'Euronews exclusive (23 Nov 2026): Commission suspects China-backed network ("Panda"), per two sources; attack still spreading; EU Academy data leak.'
+  - ref: S1610
+    note: Spokesperson's on-record wording ("AI generated cyber campaign", publicly available tool); Politico/CERT-EU ARTEX report.
+  - ref: S053
+    role: model_evidence
+  - ref: S1048
+    role: model_evidence

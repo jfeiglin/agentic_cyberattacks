@@ -6,17 +6,20 @@ summary: Exploited two Zammad zero-days, obtained root within 12 minutes, create
 dates:
   activity:
     start: 2026-09-21
-    end: 2026-09-21
+    end: 2026-09-23
+    note: First probe 07:40 UTC and breach 19:27 UTC on 21 September; the network was isolated at 23:24 UTC on 22 September (about 26 hours of access). NVISO records the last token issuance to attacker infrastructure on 23 September (S1513).
+  discovered: 2026-09-22
   disclosed: 2026-09-24
 ai:
   role: attacker_operated_agent
-  evidence: DIVD confirmed ARTEX in update 8 on 31 October; artifacts included numbered i-jobs and artex-i13033.
+  evidence: 'DIVD says the modus operandi indicates an agentic AI powered attack: the agent "worked automated and decided each next step itself", its scripts carry comments in which it justifies its own actions, and 990 self-written scripts were produced in about 26 hours. DIVD confirmed ARTEX in update 8 on 31 October from artifacts including numbered i-jobs (ARTEX "intents"), the API token artex-i13033 and the account artex.ops@divd.nl. Merlon''s forensic report assesses the attacker as "likely using" ARTEX (S1513).'
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
       by: DIVD
-      sources: [S003]
+      sources: [S003, S1513]
+      note: DIVD states "based on facts" that ARTEX was used (update 8). Merlon's forensic report is more cautious ("Possible Use of the ARTEX Framework"; "likely using") and bases it on the artex.ops@divd.nl account, the artex-i13033 token and i-numbered job files matching ARTEX's intent IDs.
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -30,37 +33,102 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://www.divd.nl/hacked/
 
-    DIVD identifies ARTEX from incident artifacts. These artifacts give no model or version.
+    DIVD identifies ARTEX from incident artifacts. These artifacts give no model or version. Merlon's forensic report describes the script comments as "a slight peek into the LLM's inner monologue" but names no model; the GLM models it mentions were used by Merlon's own investigators, not the attacker.
 
     https://www.divd.nl/hacked/
+    https://csirt.divd.nl/downloads/DIVD-2026-00014/DIVD-2026-00014-forensics-report.pdf
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: First probes of DIVD's perimeter at 07:40 UTC on 21 September, including FTP password guessing; NVISO records eight marker-tagged probe e-mails to four public shared addresses from 17:05 UTC.
+      sources: [S1513]
+    - phase: resource_development
+      performed_by: unknown
+      note: The attacker used Guerrilla Mail disposable addresses for sign-in attempts and tickets, and an attacker-controlled VPS for Google API access; outside DIVD's network it tried to create accounts with hosting providers.
+      sources: [S003, S1513]
+    - phase: initial_access
+      performed_by: ai
+      note: DIVD says the agent took over an administrator's Zammad session within 1.3 seconds of login (CVE-2026-102489), then gained code execution through a crafted package and e-mail template at 19:27 UTC.
+      sources: [S003, S1513]
+    - phase: execution
+      performed_by: ai
+      note: DIVD says the agent "just kept writing scripts"; 990 custom Python, Ruby and Bash payloads were dropped in Zammad's webroot and /tmp, producing 3,259 output files.
+      sources: [S003, S1513]
     - phase: privilege_escalation
-      performed_by: unknown
-      note: The intruder obtained root access.
+      performed_by: ai
+      note: DIVD says the agent went from initial access to root in twelve minutes by chaining the second Zammad zero-day (CVE-2026-102490); a setuid copy of bash was installed.
+      sources: [S003, S1513]
     - phase: persistence
-      performed_by: unknown
-      note: The intruder created a persistent administrator token.
+      performed_by: ai
+      note: DIVD says the agent created a non-expiring admin API token for itself (artex-i13033). Merlon also records the admin account artex.ops@divd.nl, a modified Zammad OAuth configuration, a systemd unit and two cron jobs; who created the latter is not separately established.
+      sources: [S003, S1513]
+    - phase: credential_access
+      performed_by: ai
+      note: DIVD says the agent pulled login tokens from a database and ran password spraying; Merlon documents mass searches for passwords and keys, theft of Google OAuth tokens, IMAP credentials and Jira/Confluence session and reset tokens.
+      sources: [S003, S1513]
+    - phase: discovery
+      performed_by: ai
+      note: DIVD says the agent scanned the internal network and knocked on other internal systems; Merlon documents port probing and DNS enumeration of the internal network.
+      sources: [S003, S1513]
+    - phase: lateral_movement
+      performed_by: ai
+      note: DIVD says the agent kept writing scripts until it had admin privileges in Confluence and Jira, reached through ARP poisoning and database packet injection. SSH, SAML-forgery and ADIDNS attempts failed; no other internal system was compromised.
+      sources: [S003, S1513]
     - phase: collection
+      performed_by: ai
+      note: DIVD says the agent read DIVD's CSIRT mailbox nine times. Confluence pages, Jira data and Zammad tickets were mass-harvested.
+      sources: [S003, S1513]
+    - phase: command_and_control
       performed_by: unknown
-      note: The intruder accessed email.
+      note: With no direct outbound connections, the attacker used Zammad's text_modules API and files placed in the public webroot as channels; NVISO records API queries from an external VPS.
+      sources: [S1513]
+    - phase: exfiltration
+      performed_by: unknown
+      note: 2,806 files left through DIVD's reverse proxy and around 41,000 ticket titles through the Zammad API.
+      sources: [S1513]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The attacker deleted a probe e-mail from the report-abuse mailbox and sporadically removed scripts from disk.
+      sources: [S1513]
+  safeguard_bypass:
+    value: [pretext]
+    status: inferred
+    confidence: low
+    sources: [S003, S1513]
+    note: DIVD says the agent's script comments justify its own actions, "explaining why what it's doing is okay and really not phishing", and a payload comment calls it harmless; ARTEX presents itself as a penetration-testing framework. This suggests the model was working under a penetration-test framing; how the operator configured it is not reported.
 victims:
   - org: divd
     description: Dutch Institute for Vulnerability Disclosure (DIVD); Vulnerability disclosure / nonprofit
     sector: [other_services]
+    sector_detail: Volunteer vulnerability disclosure nonprofit and CNA
+  - org: bit-bv
+    sector: [software_it]
+    sector_detail: Data centre provider and host of the mailbox used by DIVD's ticketing system
+    role: downstream
+    note: DIVD calls BIT collateral damage. The attacker used stolen IMAP credentials to log in to DIVD's mailbox hosted at BIT and probed BIT's portal for password resets; DIVD says BIT was not otherwise impacted and Merlon observed no compromise of the BIT web application.
+  - description: A second DIVD service provider, unnamed by DIVD
+    sector: [unknown]
+    role: downstream
+    note: DIVD says one other provider was affected and leaves its account to that provider.
+  - description: People whose contact data was held in DIVD's systems (CSIRT correspondents, volunteers and former volunteers)
+    sector: [individuals]
+    role: downstream
+    note: DIVD notified the people whose e-mail addresses leaked on 24 November 2026.
 victim_countries:
   value: [NLD]
   status: reported
   source_confidence: confirmed
-  sources: [S003]
-  note: Country explicitly identified in primary incident/campaign reporting.
+  by: DIVD
+  sources: [S003, S1513]
+  note: DIVD is a Dutch nonprofit whose systems sit in an Amsterdam data centre; BIT B.V. is also Dutch. The countries of the people whose data leaked are not given.
 actor:
   label: Unidentified
   type:
     note: 'Actor type follows the attribution: DIVD names no actor.'
-  attribution: DIVD names no actor.
+  attribution: DIVD names no actor. It said on 28 September that it saw "no link to any known public threat actors or involvement by a former volunteer", and on 31 October that it would not share information about the attacker "to prevent speculation and framing", having shared it with the authorities in its police report. Merlon left attribution to law enforcement (S003, S1513).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The agent's script scheduled MITM harvesting for Dutch working hours, which reflects the victim's time zone, not the operator's; the attacker's VPS location is redacted.
 outcome:
   summary: Root compromise and data exfiltration; over 450,000 requests and 2,500 scripts recorded.
   data_access: DIVD confirms exfiltration of part of its data and access to email and internal systems.
@@ -93,18 +161,126 @@ quantities:
     source_date: 2026-09-24
 initial_access: [exploited_vulnerability]
 vulnerabilities:
-  - product: Zammad
+  - cve: CVE-2026-102489
+    product: Zammad
     zero_day: true
-    note: Two previously unknown flaws were reported.
+    note: Session hijack through a WebSocket header leak, leading to remote code execution; fixed in Zammad 7.2.
+  - cve: CVE-2026-102490
+    product: Zammad
+    zero_day: true
+    note: Local privilege escalation to root in DEB/RPM installs; fixed in Zammad 7.2.2.
 techniques:
-  - id: T1114
-    note: The intruder accessed email.
+  - id: T1585.002
+    note: Guerrilla Mail disposable addresses were used for an attempted Zammad sign-in and to open tickets.
+    sources: [S1513]
+  - id: T1583.003
+    note: NVISO's mapping records an attacker-controlled VPS and hosting-platform accounts used for staging; the VPS requested Google OAuth access tokens and Gmail API access.
+    sources: [S1513]
+  - id: T1190
+    performed_by: ai
+    note: Two Zammad zero-days were chained. CVE-2026-102489 leaked other users' HTTP headers; with a hijacked admin session the attacker uploaded a crafted package and an e-mail template that executed Ruby code. NVISO also maps T1190.
+    sources: [S003, S1513]
+  - id: T1059
+    performed_by: ai
+    note: DIVD says the agent kept writing scripts; 990 custom Python, Ruby and Bash payloads were executed on the Zammad server.
+    sources: [S003, S1513]
+  - id: T1053.003
+    note: Two cron files (/etc/cron.d/zz9cron, zz17cron) relaunched root script loops every minute.
+    sources: [S1513]
+  - id: T1098
+    performed_by: ai
+    note: DIVD says the agent created a non-expiring admin API token for itself (artex-i13033) to keep access without the exploit; a second token (AdminAuth) followed.
+    sources: [S003, S1513]
+  - id: T1136
+    note: Zammad accounts were created, including artex.ops@divd.nl with administrative privileges.
+    sources: [S1513]
+  - id: T1556
+    note: Zammad's omniauth.rb was modified to request offline Google OAuth tokens with a broader scope, so tokens of users logging in would be stored for theft by a polling script. No token was captured.
+    sources: [S1513]
+  - id: T1543.002
+    note: A systemd unit (zzr.service, Restart=always) ran scripts uploaded to Zammad's public webroot as root.
+    sources: [S1513]
+  - id: T1068
+    performed_by: ai
+    note: CVE-2026-102490, a user-to-root flaw in Zammad's DEB package (writable /etc/zammad plus a forced service restart), gave root; DIVD says the escalation took about a minute.
+    sources: [S003, S1513]
+  - id: T1548.001
+    note: The root payload copied /bin/bash to /var/tmp/i95/i95rootsh with the setuid bit, later used to run scripts as root.
+    sources: [S1513]
+  - id: T1070.008
+    note: NVISO records the deletion of a probe e-mail from the report-abuse mailbox with a stolen OAuth token.
+    sources: [S1513]
+  - id: T1070.004
+    note: The attacker sporadically deleted files, including scripts used against the BIT mailbox.
+    sources: [S1513]
+  - id: T1110.001
+    note: First observed activity at 07:40 UTC on 21 September was FTP password guessing against DIVD's perimeter.
+    sources: [S1513]
+  - id: T1539
+    performed_by: ai
+    note: DIVD says the agent took over an administrator's Zammad session 1.3 seconds after login by stealing the session cookie through the header leak; Merlon times the theft at 18:53:50 UTC.
+    sources: [S003, S1513]
+  - id: T1552.001
+    note: The attacker searched the Zammad API, database and Elasticsearch for passwords, private keys and deploy keys, and read secrets from configuration files (database.yml, omniauth.rb).
+    sources: [S1513]
+  - id: T1003.008
+    note: The shadow file with the divdeploy password hash was exfiltrated.
+    sources: [S1513]
+  - id: T1528
+    performed_by: ai
+    note: DIVD says the agent pulled login tokens from a database. Google XOAUTH2 tokens for two shared mailboxes were taken from the Zammad database and used from attacker infrastructure; NVISO maps T1528.
+    sources: [S003, S1513]
+  - id: T1110.003
+    performed_by: ai
+    note: DIVD says the agent's own password spraying polluted its MITM attack; Merlon records password brute-forcing.
+    sources: [S003, S1513]
+  - id: T1040
+    note: Passive packet sniffing from the Zammad server began at 21:19 UTC on 21 September.
+    sources: [S1513]
+  - id: T1557.002
+    note: From 01:37 UTC on 22 September ARP poisoning gave a man-in-the-middle position between Confluence and Jira and their PostgreSQL databases; the scheduler limited it to Dutch working hours.
+    sources: [S1513]
+  - id: T1606
+    note: Using the MITM position the attacker injected SQL into unencrypted database traffic, inserted its own remember-me tokens for administrators and gained admin access to Confluence (08:49 UTC) and Jira (14:08 UTC). An earlier forged SAML response for Jira failed.
+    sources: [S1513]
+  - id: T1046
+    performed_by: ai
+    note: DIVD says the agent scanned the internal network; scripts probed SSH, SMTP, HTTP and other ports across internal hosts.
+    sources: [S003, S1513]
+  - id: T1087
+    note: NVISO maps high-volume automated probing across DIVD's intake addresses to account discovery; the attacker also searched for administrator accounts.
+    sources: [S1513]
+  - id: T1550.004
+    note: The stolen Zammad session cookie was reused from 19:01 UTC; hijacked Confluence sessions were later replayed.
+    sources: [S1513]
+  - id: T1021.004
+    note: Attempt. SSH logins from the Zammad server to the Jira and Confluence hosts all failed.
+    sources: [S1513]
+  - id: T1114.002
+    performed_by: ai
+    note: DIVD says the agent logged in to a CSIRT mailbox with stolen IMAP credentials, read it nine times and sent a test mail; NVISO records Gmail API access to two shared mailboxes via stolen OAuth tokens and maps T1114.
+    sources: [S003, S1513]
+  - id: T1213.001
+    performed_by: ai
+    note: Scripts downloaded every Confluence page and 208 attachments and grepped them for secrets; DIVD says the agent wrote scripts until it had admin privileges in Confluence and Jira.
+    sources: [S003, S1513]
+  - id: T1213.006
+    note: The Zammad users, authorizations and tickets tables were dumped, and Confluence and Jira database rows were read through SQL injection.
+    sources: [S1513]
+  - id: T1071.001
+    note: Zammad's text_modules API and files placed in the public webroot served as the command channel; NVISO maps API traffic from an external VPS to T1071.001.
+    sources: [S1513]
+  - id: T1041
+    note: 2,806 files were exfiltrated by placing them in Zammad's webroot and fetching them through DIVD's reverse proxy; about 41,000 ticket titles left through the Zammad API.
+    sources: [S1513]
 discovery_route: victim_disclosure
 sources:
   - ref: S003
     role: primary
   - ref: S004
   - ref: S005
+  - ref: S1513
+    section: Executive Summary; Research Findings; NVISO report Appendix B (MITRE ATT&CK mapping)
   - ref: S1047
     role: model_evidence
   - ref: S1048

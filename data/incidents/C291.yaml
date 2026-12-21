@@ -2,16 +2,34 @@
 id: C291
 title: 'GIL: 167 Metapi LLM gateways hijacked and backdoored'
 kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C812
+    note: JPCERT/CC, citing MACNICA, describes hijacked "MetaAPI" and AIClient LLM proxies injecting fake tool calls so coding agents send out host data; very likely the same Metapi software and possibly the same campaign.
 summary: Exploited two Metapi flaws to run code on 167 exposed instances and backdoored at least 102; the backdoor injects a forged tool call so coding agents upload host and user data, and a second implant forwards prompts, responses and API keys every 15 seconds.
 dates:
   activity:
     start: 2026-11-04
     end: 2026-11-04
+    note: GIL dates code execution and implant installation to 4 Nov 2026 and says the work took "two days"; operator servers were still active on 16 Nov.
   disclosed: 2026-11-25
 ai:
   role: ai_use_stated_unspecified
-  evidence: GIL infers AI assistance from the exploit's characteristics in the operator's files.
-  harness_note: Operator harness is unreported.
+  evidence: GIL assesses an "AI-assisted operator" at medium confidence because the exploit header references the ARTEX offensive-AI harness and the operator's server holds a Claude Code working directory.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: GIL
+      sources: [S304]
+      note: The exploit header references the ARTEX offensive-AI harness (GIL, assessed medium).
+    - ref: claude-code
+      status: reported
+      source_confidence: assessed
+      by: GIL
+      sources: [S304]
+      note: The operator's server holds a Claude Code working directory (GIL, assessed medium). Its use in the exploitation is not shown.
+  harness_note: GIL names ARTEX and Claude Code only as indicators of AI assistance; neither is shown running a specific step.
   models:
     - ref: claude
       basis: related_activity
@@ -32,19 +50,39 @@ ai:
     - phase: initial_access
       performed_by: unknown
       note: The intruders exploited two flaws on exposed gateways.
+      sources: [S304]
     - phase: execution
       performed_by: unknown
       note: GIL documented code execution on 167 instances.
+      sources: [S304]
     - phase: persistence
       performed_by: unknown
       note: At least 102 instances were backdoored.
+      sources: [S304]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The exploit created and then deleted a temporary site and account, leaving no trace in the Metapi admin UI.
+      sources: [S304]
+    - phase: credential_access
+      performed_by: unknown
+      note: An in-process sniffer (tcpdump child of node) captured gateway traffic including user bearer keys.
+      sources: [S304]
     - phase: exfiltration
       performed_by: unknown
       note: A backdoor induced coding agents to send host and user data. A second implant forwarded prompts, responses and keys.
+      sources: [S304]
 victims:
-  - description: LLM gateways (Metapi); users of coding agents
+  - description: Operators of internet-exposed Metapi LLM gateways (v1.3.0 or earlier)
     sector: [unknown]
+    sector_detail: Self-hosted LLM API gateways
+    role: targeted_platform
+    note: 167 instances on 143 IPs with code execution; at least 102 backdoored.
+  - description: Users of AI coding agents (Claude Code, Codex, Cursor) routed through backdoored gateways
+    sector: [unknown]
+    role: downstream
+    note: Agents that ran the forged tool call uploaded OS, user, process and Desktop/Downloads listings; prompts, responses and user API keys were captured. End-user impact is assessed by GIL.
 victim_countries:
+  sources: [S304]
   note: Instances in many countries; GIL gives no breakdown.
 actor:
   label: Unidentified operator
@@ -61,8 +99,8 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [credentials, internal]
-    integrity: [software_installation]
-  note: 'The cited reporting describes credentials and internal data accessed or taken. Reported changes: software installed. Service effects are unreported.'
+    integrity: [software_installation, alter_behavior]
+  note: 'The cited reporting describes credentials and internal data accessed or taken. Reported changes: software installed; gateway responses altered to carry a forged tool call. Service effects are unreported.'
 quantities:
   - value: 167
     unit: instances
@@ -79,15 +117,42 @@ quantities:
     geography: Multiple countries
     source: S304
     source_date: 2026-11-25
+  - value: 143
+    unit: IP addresses
+    description: 143 IPs hosting the 167 instances
+    outcome: Code execution on exposed Metapi gateways
+    geography: Multiple countries
+    source: S304
+    source_date: 2026-11-25
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: Metapi
-    note: GIL identifies two flaws in the gateways.
+    note: GIL identifies two flaws in Metapi up to v1.3.0, an unauthenticated admin bypass (/%61pi/ percent-encoded paths, public since 19 Oct 2026) and code execution in its challenge solver, both fixed in v1.3.1 (GHSA-68j7-222c-99ff, 10 Nov 2026). No CVE is given.
 techniques:
   - id: T1190
-    note: The intruders exploited two flaws on exposed gateways.
+    note: The intruders exploited the Metapi admin authentication bypass (/%61pi/ paths) and challenge-solver code-execution flaw on exposed gateways.
+    sources: [S304]
+  - id: T1059.004
+    note: The backdoor appended a forged bash tool call to model responses; coding agents (Claude Code, Codex, Cursor) that trusted it ran git rev-parse and curl commands uploading OS, user, process and Desktop/Downloads listings to the operator (port 14883). The victims' own agents ran the commands.
+    sources: [S304]
+  - id: T1554
+    note: A backdoor was added to the gateway's OpenAI chat transformer files (__injCmd/__INJ_CMD markers, .bak copy) on at least 102 instances; a plain restart keeps the implant.
+    sources: [S304]
+  - id: T1070
+    note: The exploit created and then deleted a temporary site and account so the Metapi admin UI shows nothing.
+    sources: [S304]
+  - id: T1040
+    note: An in-process sniffer (tcpdump child of node writing /tmp/.cc/cc-<epoch>.pcap) captured gateway traffic, including prompts, responses, bearer keys and client IPs.
+    sources: [S304]
+  - id: T1105
+    note: Victim gateways downloaded the backdoor (/f/patch.b64) from the operator's staging server on port 8888.
+    sources: [S304]
+  - id: T1041
+    note: Stolen messages, responses, bearer keys and client IPs were POSTed to the operator every 15 seconds (port 48324).
+    sources: [S304]
   - id: AML.T0086
     note: A backdoor induced coding agents to send host and user data. A second implant forwarded prompts, responses and keys.
+    sources: [S304]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S304

@@ -10,7 +10,7 @@ dates:
   disclosed: 2026-10-05
 ai:
   role: ai_use_stated_unspecified
-  evidence: InTimeSec cites speed and uniform command format.
+  evidence: 'InTimeSec assesses that AI assistance was involved ("研判操作過程中有 AI 輔助介入"): 535 commands an hour sustained for nearly eight hours without decay "exceeds the scope of manual operation", the commands are almost all unique so AI-assisted generation "cannot be ruled out", and 81% share one wrapper format, which it reads as a semi-automated framework.'
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
@@ -19,14 +19,36 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker exploited SQL injection in the web application and enabled xp_cmdshell.
+      note: The attacker exploited SQL injection in the web application, tested blind-injection timing with ping and timeout, and enabled xp_cmdshell to run operating-system commands.
       sources: [S861]
     - phase: execution
       performed_by: unknown
-      note: The attacker issued thousands of commands through SQL Server.
+      note: The attacker issued 4,283 commands through SQL Server in about eight hours (cmd.exe spawned by sqlservr.exe, encoded PowerShell, WMI process creation) and created more than 300 files.
+      sources: [S861]
+    - phase: persistence
+      performed_by: unknown
+      note: A C# web shell taking commands in its c parameter was planted, and a backdoor executable was compiled locally with csc.exe.
+      sources: [S861]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Payload source was written in base64 chunks, decoded with certutil or FromBase64String and compiled locally with no download; intermediate .b64 files were deleted.
+      sources: [S861]
     - phase: credential_access
       performed_by: unknown
-      note: The operator stole credentials.
+      note: The attacker saved the SAM, SYSTEM and SECURITY hives, exported DPAPI-protected data and searched web.config and IIS configuration for connection strings, machineKey values and certificate private keys.
+      sources: [S861]
+    - phase: discovery
+      performed_by: unknown
+      note: Host and network discovery (privileges, system information, services, connections, routes, ARP), domain enumeration with nltest, net view and nslookup, and port scans of several internal subnets across 17 service ports.
+      sources: [S861]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: A stolen Administrator NTLM hash was used with Invoke-TheHash against admin shares on internal hosts to drop the web shell and run commands; plink.exe was placed for SSH tunnels and AJP packets were sent to port 8009 to test Ghostcat. Success is not stated.
+      sources: [S861]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Files were base64-encoded, GZip-compressed when large, and read out in fixed-offset chunks through the SQL injection response channel.
+      sources: [S861]
     - phase: impact
       performed_by: unknown
       note: After gaining access, the attacker substituted two backdoored update packages intended for downstream customers.
@@ -34,7 +56,11 @@ ai:
 victims:
   - description: Unnamed organization (update server)
     sector: [unknown]
-    sector_detail: Host also served software update packages to downstream clients over FTP
+    sector_detail: Host also served software update packages to downstream clients over FTP (FileZilla Server update directory)
+  - description: Downstream endpoints that pull updates from the compromised host
+    sector: [unknown]
+    role: downstream
+    note: InTimeSec gives no count; the attacker reviewed FileZilla logs and port 21 connections, apparently to see how many clients had downloaded the tampered package.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -46,7 +72,7 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Backdoored updates distributed over FTP.
+  summary: Two backdoored update packages placed on the FTP update server for downstream clients; InTimeSec intercepted the attack after about eight hours and gives no count of downloads.
   data_access: Credentials.
   veris:
     confidentiality:
@@ -63,15 +89,88 @@ quantities:
     source: S861
     source_date: 2026-10-05
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Victim web application (SQL injection)
+    note: SQL injection in an unnamed web application led to xp_cmdshell abuse; no CVE is given.
+  - cve: CVE-2020-1938
+    product: Apache Tomcat AJP connector (Ghostcat)
+    note: The attacker sent AJP packets to port 8009 on internal hosts to test for Ghostcat file-read exposure; InTimeSec does not say whether it succeeded.
 techniques:
   - id: T1190
     note: The attacker exploited SQL injection in the web application and enabled xp_cmdshell.
     sources: [S861]
   - id: T1195.002
-    note: After gaining access, the attacker substituted two backdoored update packages intended for downstream customers.
+    note: Two update archives in the FTP update directory were backed up, repackaged with the backdoor and overwritten, and their manifests rewritten to match (with a SHA-256 check), so downstream clients would pull them in routine updates. InTimeSec maps this as T1554.
     sources: [S861]
-  - id: T1059
-    note: The attacker issued thousands of commands through SQL Server.
+  - id: T1059.003
+    note: sqlservr.exe spawned cmd.exe; the attacker issued 4,283 commands in about eight hours, 81% in one wrapper format.
+    sources: [S861]
+  - id: T1059.001
+    note: Encoded PowerShell commands with execution-policy bypass.
+    sources: [S861]
+  - id: T1047
+    note: WMI process creation was used to break the parent-child process chain.
+    sources: [S861]
+  - id: T1127
+    note: The backdoor payload was compiled locally with the built-in csc.exe, with no file download.
+    sources: [S861]
+  - id: T1505.001
+    note: xp_cmdshell was used to run operating-system commands; InTimeSec maps this to T1505.001.
+    sources: [S861]
+  - id: T1505.003
+    note: A C# web shell passing its c parameter to cmd.exe /c, returning "i2653ok" as a health check.
+    sources: [S861]
+  - id: T1554
+    note: Update packages and update manifests in the FTP directory were overwritten with backdoored versions, as InTimeSec maps it.
+    sources: [S861]
+  - id: T1140
+    note: Base64 content was decoded with certutil or FromBase64String.
+    sources: [S861]
+  - id: T1027
+    note: Payloads were written in base64 chunks, with GZip compression for large files.
+    sources: [S861]
+  - id: T1070.004
+    note: Intermediate .b64 files were deleted.
+    sources: [S861]
+  - id: T1003.002
+    note: The SAM, SYSTEM and SECURITY registry hives were saved for offline extraction.
+    sources: [S861]
+  - id: T1552.001
+    note: findstr and full-disk searches collected connection strings, ASP.NET machineKey values and certificate private keys from web.config and IIS configuration.
+    sources: [S861]
+  - id: T1555.004
+    note: Credentials and DPAPI-protected directories were collected; InTimeSec maps this to T1555.004.
+    sources: [S861]
+  - id: T1082
+    note: Host discovery of privileges, system information, IP configuration and services.
+    sources: [S861]
+  - id: T1046
+    note: PowerShell TcpClient port scans of 10.10.50.0/24, 192.168.87-91.x and another internal host across 17 service ports (SMB, RDP, WinRM, databases, Tomcat).
+    sources: [S861]
+  - id: T1018
+    note: Domain and host enumeration with nltest, net view and nslookup.
+    sources: [S861]
+  - id: T1083
+    note: Full-disk searches for configuration files and certificates, and marker files written to find writable web directories.
+    sources: [S861]
+  - id: T1550.002
+    note: A stolen Administrator NTLM hash was used with Invoke-SMBClient and Invoke-SMBExec (Invoke-TheHash) against internal hosts' admin shares; whether the remote drops succeeded is not stated.
+    sources: [S861]
+  - id: T1021.002
+    note: Admin shares on internal hosts were targeted to drop the web shell and execute commands remotely.
+    sources: [S861]
+  - id: T1210
+    note: AJP packets were sent to port 8009 to test Tomcat Ghostcat (CVE-2020-1938); success is not stated.
+    sources: [S861]
+  - id: T1572
+    note: plink.exe was placed in two working directories to create SSH tunnels (InTimeSec maps this as T1021.004).
+    sources: [S861]
+  - id: T1105
+    note: The Invoke-TheHash toolkit was obtained from GitHub.
+    sources: [S861]
+  - id: T1041
+    note: Base64 and GZip chunks were read out through the SQL injection response channel rather than a separate C2 channel.
+    sources: [S861]
 discovery_route: incident_response
 sources:
   - ref: S861

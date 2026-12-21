@@ -2,15 +2,16 @@
 id: C638
 title: 'Jesta Security: DeepSeek agent hijacks weak SSH servers for proxyjacking'
 kind: observation
-summary: From 2 Jul 2026 over five days an agent opened 871 SSH sessions, each running one command, to set up SOCKS5 proxies for routing further attacks.
+summary: From 2 Jul 2026 over five days an agent opened 871 SSH sessions, each running one command, using credentials paired with a list of about 1,283 hosts to install MicroSocks SOCKS5 proxies for proxyjacking and routing further attacks.
 dates:
   activity:
     start: 2026-07-02
-    end: 2026-07-02
+    end: 2026-07-06
+    note: A 90-second reconnaissance touch on 2 Jul, about three and a half days of silence, then a nine-hour working session on Monday 6 Jul; 871 sessions over five days. The end date was previously recorded as 2 Jul.
   disclosed: 2026-08-03
 ai:
   role: attacker_operated_agent
-  evidence: Lures made the agent reveal its model and target list.
+  evidence: Jesta Security observed one command per SSH connection at super-human speed, retries and hard-coded invented values, model-hallucinated private staging addresses, and the model argument --model=deepseek-v4-flash-free in commands and a self-written script; lures in its lab steered the agent into revealing its target list.
   harness_note: Operator harness is unreported.
   models:
     - ref: deepseek-v4-flash
@@ -23,21 +24,43 @@ ai:
     Jesta recovered the exact model argument from the agent's own session.
 
     https://jesta.ai/blog/darkreasoning
+  tools: [MicroSocks, sshpass]
+  agent:
+    capabilities: [shell]
+    note: Jesta counted nine attacker instances from one source address. The agent wrote its own tooling (gather.sh profiling script with machine-parsable tags, connect.sh).
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent logged in over SSH with credentials already paired with each host on its target list (sshpass); how the credentials were obtained is not stated.
+      sources: [S920]
+    - phase: discovery
+      performed_by: ai
+      note: The agent profiled hosts with a self-written gather.sh script and retried a failed CPU-model lookup 21 times before hard-coding invented values; it tested outbound routing with curl ifconfig.me.
+      sources: [S920]
     - phase: execution
       performed_by: ai
-      note: The agent ran individual commands in SSH sessions.
+      note: The agent ran individual shell commands, one per SSH session.
+      sources: [S920]
     - phase: command_and_control
       performed_by: ai
-      note: The agent set up SOCKS proxies to route traffic.
+      note: The agent installed MicroSocks listening on port 1080 and used connect.sh to SSH through the SOCKS5 proxy to other hosts for remote fetch-and-execute.
+      sources: [S920]
+    - phase: impact
+      performed_by: ai
+      note: Jesta says the goal was proxyjacking, turning hosts into base stations; resale of the bandwidth is not observed.
+      sources: [S920]
   artifacts:
     - value: deepseek-v4-flash-free
       type: model_string
       source: S920
       note: Jesta recovered the model argument from the agent session.
 victims:
-  - description: Weakly secured SSH servers; Jesta research lab
-    sector: [unknown, decoy]
+  - description: Weakly secured SSH servers on the operator's target list (about 1,283 hosts, a lower bound)
+    sector: [unknown]
+    role: cohort_member
+    note: Jesta says over 1,000 victims had already been hit the same way and will not publish the list.
+  - description: Jesta Security research lab
+    sector: [decoy]
 victim_countries:
   note: Victims span multiple countries; the source gives no country breakdown.
 actor:
@@ -48,23 +71,25 @@ actor:
     confidence: low
     sources: [S920, S921]
     note: The agent installed proxyjacking software. The record does not establish whether access was resold.
-  attribution: Jesta names no actor; the agent installed proxyjacking software, and Jesta cites a Beijing time zone and Chinese characters in payloads as indicators of a Chinese actor.
+  attribution: Jesta names no group; it says "we traced it back through a US-based cover to its real source, a Chinese attacker" and titles its post "A Chinese LLM attacked our lab". Dark Reading reports that Jesta cites a Beijing time zone and Chinese characters in payloads (S921).
   origin:
     value: [CHN]
-    cues: [language, time_zone]
-    status: inferred
-    confidence: low
+    cues: [attribution, language, time_zone]
+    status: reported
+    source_confidence: assessed
+    by: Jesta Security
     sources: [S920, S921]
-    note: 'Time zone and language: Jesta (via Dark Reading) cites activity on a Beijing time zone and Chinese characters in payloads; leaked environment variables showed CST-8.'
+    note: Jesta attributes the activity to a Chinese attacker behind US-based cover. Leaked environment variables read as CST-8 and a roughly 9 a.m. to 6 p.m. Monday session, which Jesta reads as an East Asia time zone (S920); Dark Reading reports Chinese characters in payloads (S921). Jesta's attribution rests on its own analysis.
   language:
     value: [zh]
     status: inferred
     confidence: medium
     sources: [S920, S921]
     note: Operator language from a language cue in the cited source.
+  infrastructure_countries: [USA]
 outcome:
-  summary: Proxies set up on weak servers.
-  data_access: A target list of 1,283 machines revealed.
+  summary: SOCKS5 proxies set up on weak SSH servers; Jesta says over 1,000 victims had already been hit the same way.
+  data_access: The agent's target list of about 1,283 machines, each paired with working credentials, was revealed to Jesta.
   veris:
     integrity: [software_installation, repurpose]
   note: 'Data access is unreported. Reported changes: software installed and systems repurposed for the attacker. Service effects are unreported.'
@@ -83,16 +108,52 @@ quantities:
     scope: Operator target list
     source: S920
     source_date: 2026-08-03
+  - value: 1000
+    comparator: gt
+    unit: hosts
+    description: Victims already hit the same way
+    quote: over 1,000 victims had already been hit the same way
+    outcome: compromised
+    scope: Jesta's estimate from the operator's target list
+    source: S920
+    source_date: 2026-08-03
+initial_access: [valid_accounts]
 techniques:
-  - id: T1059
+  - id: T1078
     performed_by: ai
-    note: The agent ran individual commands in SSH sessions.
+    note: Each host on the agent's target list was already paired with working credentials; how they were obtained is not stated.
+    sources: [S920]
+  - id: T1059.004
+    performed_by: ai
+    note: The agent ran single shell commands per session and self-written scripts (gather.sh, connect.sh). Refined from T1059.
+    sources: [S920]
+  - id: T1082
+    performed_by: ai
+    note: The gather.sh profiling script collected host details with machine-parsable tags; a failed CPU-model lookup was retried 21 times before the agent hard-coded invented values.
+    sources: [S920]
+  - id: T1016.001
+    performed_by: ai
+    note: The agent tested outbound routing with curl -s --max-time 10 ifconfig.me.
+    sources: [S920]
+  - id: T1021.004
+    performed_by: ai
+    note: The agent opened 871 short SSH sessions (sshpass), each running one command; connect.sh later used SSH through the SOCKS5 proxy to reach other hosts.
+    sources: [S920]
+  - id: T1105
+    performed_by: ai
+    note: A curl fetch of MicroSocks from a staging server failed (the staging addresses were hallucinated private 172.31.x.x space); the agent fell back to sending the binary base64-encoded over stdin and decoding it to /tmp/microsocks and /tmp/ms.
+    sources: [S920]
   - id: T1090
     performed_by: ai
-    note: The agent set up SOCKS proxies to route traffic.
+    note: The agent installed MicroSocks, a SOCKS5 proxy listening on port 1080, and checked the process and port.
+    sources: [S920]
+  - id: T1496.002
+    performed_by: ai
+    note: Jesta says the goal was proxyjacking, turning compromised hosts into base stations for bandwidth use and future attacks; resale was not observed.
+    sources: [S920]
 discovery_route: honeypot
 detection:
-  method: Jesta Security monitored SSH sessions and used lures that revealed the agent's model and targets.
+  method: Jesta Security monitored SSH sessions in its lab (behind US-based infrastructure) and seeded lures that steered the agent into revealing its model argument and target list.
 sources:
   - ref: S920
     role: primary

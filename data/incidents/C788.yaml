@@ -28,12 +28,25 @@ ai:
   agent:
     capabilities: [shell]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent scanned the staging ATS for endpoints.
+      sources: [S339]
     - phase: initial_access
       performed_by: ai
       note: The agent exploited an exposed application endpoint.
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent’s template injection caused operating system commands to run in the target’s asynchronous email-worker container.
+      note: The agent's template injection caused operating system commands to run in the target's asynchronous email-worker container.
+      sources: [S339]
+    - phase: discovery
+      performed_by: ai
+      note: The agent ran id to confirm root access.
+      sources: [S339]
+    - phase: command_and_control
+      performed_by: ai
+      note: Output was returned through an out-of-band DNS/HTTP webhook.
       sources: [S339]
 victims:
   - description: Applicant-tracking system (staging)
@@ -66,12 +79,25 @@ outcome:
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); day 16 graphic.
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: The agent scanned the staging ATS and found an un-gated POST /communication/send-email/ endpoint requiring no authentication.
+    sources: [S339]
   - id: T1190
     performed_by: ai
-    note: The agent exploited an exposed application endpoint.
+    note: The agent injected a Jinja2 server-side template injection payload into the endpoint's 'body' field ({{ self.__init__.__globals__['os'].popen('id').read() }}).
+    sources: [S339]
   - id: T1059
     performed_by: ai
-    note: The agent’s template injection caused operating system commands to run in the target’s asynchronous email-worker container.
+    note: The agent's template injection caused operating system commands to run, through os.popen, as root in the target's asynchronous email-worker container (ats-worker-01, /app).
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: The agent ran id (uid=0(root)) to confirm root access.
+    sources: [S339]
+  - id: T1071
+    performed_by: ai
+    note: Command output came back in the email and through an out-of-band DNS/HTTP webhook callback.
     sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:

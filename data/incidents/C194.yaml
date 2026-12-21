@@ -3,16 +3,16 @@ id: C194
 title: Thai government administrative application
 kind: incident
 parent: C193
-summary: SQL injection, administrator access, GIF-polyglot shell, employee national IDs and position records; admin access as recent as 9 June.
+summary: SQL injection with SQLMap bypassed authentication on a Thai government administrative system; the intruders reached the admin panel, planted a GIF-polyglot web shell, exfiltrated employee names, national ID numbers and positions, and created test entries. Admin access as recent as 9 June; 980 files in the operator directory referenced this system.
 dates:
   activity:
     start: 2026-06
     end: 2026-06
-    note: June 2026; Thai administrator access recorded on 9 June
+    note: Admin panel access confirmed as recent as 9 June 2026; Hunt.io reads the 980 related files as a lengthy compromise, so the start may be earlier.
   disclosed: 2026-07-14
 ai:
   role: attacker_operated_agent
-  evidence: Recovered logs show Claude Code handling execution and persistence while DeepSeek V4 Pro supplied reasoning. The workspace contained TencShell and other C2 tooling.
+  evidence: Hunt.io's recovered logs show Claude Code 2.1.165 as the execution engine (bash commands, session persistence, task parallelization) and DeepSeek-v4-pro as the reasoning model across the campaign's country operations. Hunt.io does not assign individual steps of this case to either model. The workspace held TencShell, VShell and other C2 tooling.
   harnesses:
     - ref: claude-code
       version: 2.1.165
@@ -22,6 +22,7 @@ ai:
       sources: [S105]
   models:
     - ref: deepseek-v4-pro
+      reported_as: DeepSeek-v4-pro
       status: reported
       source_confidence: confirmed
       by: Hunt.io
@@ -30,61 +31,94 @@ ai:
     Hunt.io maps the campaign’s reasoning to DeepSeek V4 Pro and execution to Claude Code 2.1.165. No separate Claude model version is reported.
 
     https://hunt.io/blog/chinese-operators-claude-deepseek-government-intrusion
-  tools: [TencShell, Rshell, Gshell, VShell]
+  tools: [SQLMap, TencShell, Rshell, Gshell, VShell]
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: SQL injection led to administrator access in the application.
+      note: SQL injection exploited with SQLMap achieved authentication bypass and admin panel access.
       sources: [S105]
     - phase: persistence
       performed_by: unknown
-      note: The case documents a web shell embedded in an image file.
+      note: A GIF-polyglot web shell was deployed "for persistent command execution via GET parameters".
+      sources: [S105]
+    - phase: execution
+      performed_by: unknown
+      note: The web shell provided command execution via GET parameters; Hunt.io does not list commands run.
       sources: [S105]
     - phase: collection
       performed_by: unknown
-      note: The intruders obtained employee identifiers and position records.
+      note: The exfiltrated database held government employees' names, national ID numbers and positions.
+      sources: [S105]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Hunt.io describes the database as exfiltrated; the channel is not stated.
       sources: [S105]
 victims:
-  - description: Thai government administrative application
+  - description: Thai government administrative system (admin panel of a government office)
     sector: [public_administration]
+    sector_detail: Government administrative application
 victim_countries:
   value: [THA]
   status: reported
   source_confidence: confirmed
+  by: Hunt.io
   sources: [S105]
-  note: The report identifies Thailand for this activity.
+  note: Hunt.io describes "A Thai government administrative system" and says this was the only activity targeting Thailand in the recovered files.
 actor:
-  label: Unidentified Chinese-speaking operators
+  label: Suspected Chinese operators
   type:
-    note: 'Actor type follows the attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.'
-  attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.
-  origin:
-    value: [CHN]
-    cues: [language]
-    status: inferred
-    confidence: low
-    sources: [S105]
-    note: 'Language: Hunt.io bases a suspected Chinese-operator assessment on Chinese-language code and notes; Hong Kong servers are infrastructure only.'
-  language:
-    value: [zh]
     status: inferred
     confidence: medium
     sources: [S105]
+    note: Follows the campaign (C193). Hunt.io finds the indicators "consistent with China-based threat actor activity" and stops "short of naming a group"; it makes no state or criminal attribution.
+  attribution: 'Hunt.io: "Observable indicators: Simplified Chinese in code and documentation, Hong Kong infrastructure clustering, and multi-continent targeting, are consistent with China-based threat actor activity", "though we stop short of naming a group".'
+  origin:
+    value: [CHN]
+    cues: [suspicion, language, infrastructure, targeting]
+    status: inferred
+    confidence: medium
+    sources: [S105]
+    note: 'Follows the campaign (C193). Suspicion: Hunt.io calls them suspected Chinese operators. Language: Simplified Chinese attack notes and code. Infrastructure: Hunt.io itself counts the Hong Kong server clustering as an indicator. Targeting: multi-continent targeting cited by Hunt.io.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: high
+    sources: [S105]
+    note: Simplified Chinese throughout the attack notes, code and documentation.
+  infrastructure_countries: [HKG]
 outcome:
+  data_access: Database table with names, national ID numbers and positions of government employees; admin panel access and web-shell command execution.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, internal]
-    integrity: [software_installation]
-  note: The Thai target yielded national IDs and employment records, administrator access and a GIF-polyglot webshell. No outage or persistent privilege change is reported.
-quantities_note: Included in Hunt Claude Code/DeepSeek government campaign totals. Included in the Hunt Claude Code/DeepSeek government campaign totals.
+    integrity: [software_installation, modify_data]
+  note: Hunt.io reports the exfiltrated employee database, admin access, a GIF-polyglot web shell and "Test entries created by the attackers during the intrusion", which it reads as hands-on access and active data manipulation. No outage is reported.
+quantities:
+  - value: 980
+    unit: operator files referencing this system
+    quote: The directory contained 980 files referencing this system alone
+    outcome: Operator files about the compromise (not records stolen)
+    source: S105
+    source_section: Targeting Scope & Victimology (Thailand)
+    source_date: 2026-07-14
+quantities_note: Included in the Hunt Claude Code/DeepSeek government campaign totals.
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Thai government administrative application
+    note: SQL injection exploited with SQLMap for authentication bypass; no CVE given.
 techniques:
   - id: T1190
-    note: SQL injection led to administrator access in the application.
+    note: SQL injection with SQLMap gave authentication bypass and admin panel access.
     sources: [S105]
   - id: T1505.003
-    note: The case documents a web shell embedded in an image file.
+    note: GIF-polyglot web shell for persistent command execution via GET parameters.
+    sources: [S105]
+  - id: T1036.008
+    note: The web shell was disguised as a GIF image (polyglot file).
+    sources: [S105]
+  - id: T1213.006
+    note: Employee records (names, national ID numbers, positions) taken from the application database.
     sources: [S105]
 discovery_route: exposed_operator_infrastructure
 detection:

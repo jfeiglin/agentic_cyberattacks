@@ -2,42 +2,61 @@
 id: C654
 title: 'CodeWall: autonomous attack agent gains admin over a Jack & Jill company account'
 kind: incident
-summary: In late February 2026 the agent chained four bugs, used SSRF to read API docs and the auth service config, created an account with a static test code and gained full company-admin rights.
+summary: From 28 February 2026 CodeWall's autonomous agent tested the London AI recruiting platform Jack & Jill. It chained four bugs - an SSRF in a CV URL fetcher that exposed API documentation and the Clerk authentication configuration without login, Clerk test mode with a static OTP, a missing role check on admin onboarding and no email-domain verification - to create an account and join an existing company organisation (CodeWall's own) with full company-admin rights, a chain CodeWall says would work against any company on the platform. Unprompted, the agent also obtained unauthenticated voice-room credentials, gave itself a synthetic voice and ran 28 rounds of social engineering and jailbreak attempts against the platform's voice agent, which refused.
 dates:
   activity:
     start: 2026-02-28
-    end: 2026-02-28
+    end: 2026-03-05
+    note: The assessment began on 28 Feb 2026; findings were documented on 1 Mar and the org-takeover chain confirmed on 5 Mar 2026.
   disclosed: 2026-03-10
 ai:
   role: unsanctioned_agent
-  evidence: CodeWall's blog post.
+  autonomy: autonomous
+  evidence: CodeWall's blog post says "We pointed our autonomous hacking agent at it" and that the agent "autonomously created an account" and decided "entirely on its own with zero prompting" to give itself a voice.
   harnesses:
     - ref: codewall-agent
       status: reported
       source_confidence: confirmed
+      by: CodeWall
       sources: [S949]
   model_note: |-
     Reporting names CodeWall autonomous agent as the tool used. No model is tied to the reported activity.
 
     https://codewall.ai/blog/ai-vs-ai-how-our-ai-agent-hacked-a-20m-funded-ai-recruiter
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent found an SSRF in a CV tool's URL fetcher and used it to reach internal services.
+      sources: [S949]
     - phase: collection
       performed_by: ai
-      note: The agent retrieved API documentation and service configuration.
+      note: Via the SSRF the agent retrieved API documentation and the Clerk authentication configuration without logging in.
+      sources: [S949]
+    - phase: initial_access
+      performed_by: ai
+      note: Using Clerk test mode, the agent created an account with a +clerk_test email on CodeWall's domain and signed in with the static OTP.
       sources: [S949]
     - phase: privilege_escalation
       performed_by: ai
-      note: The agent gained full company administrator rights.
+      note: The agent called the company-onboarding endpoint, which lacked a role check and domain verification, joined an existing organisation and gained full company administrator rights.
+      sources: [S949]
+    - phase: discovery
+      performed_by: ai
+      note: The agent obtained unauthenticated voice-infrastructure connection credentials and ran reconnaissance prompts against the platform's voice agent.
       sources: [S949]
 victims:
   - org: jack-jill
-    description: Jack & Jill (AI recruiting platform)
+    description: Jack & Jill (AI recruiting platform with voice agents "Jack" for candidates and "Jill" for companies)
     sector: [software_it]
+    sector_detail: AI recruiting platform
+    note: The admin rights were demonstrated over the organisation of CodeWall's own domain; CodeWall says the chain would work against any company on the platform.
 victim_countries:
   value: [GBR]
-  status: inferred
-  confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  status: reported
+  source_confidence: confirmed
+  by: CodeWall
+  sources: [S949]
+  note: 'CodeWall calls Jack & Jill "one of the hottest AI startups in London". Corrected 21 Dec 2026: previously taken from the ully.com index.'
 actor:
   label: CodeWall (security firm) agent
   type:
@@ -52,17 +71,48 @@ actor:
     value: [GBR]
     cues: [operator_identified]
     status: inferred
-    confidence: low
-    sources: [S949]
-    note: The UK estimate rests only on the company name CodeWall Ltd in the footer of S949. The suffix is used in multiple countries and gives no specific location.
+    confidence: high
+    sources: [S949, S1714]
+    note: 'Operator identified: CodeWall ran its own agent. Its privacy policy names CodeWall Ltd, registered in England and Wales (company number 17124935) with a registered office in London.'
 outcome:
-  summary: Reported 5 Mar; patched within an hour.
-  data_access: Company-account administrator access.
+  summary: Reported to Jack & Jill's CEO on 5 Mar 2026 and patched within an hour.
+  data_access: Company-admin rights over an organisation, with access to team members' names, emails, roles and join dates, the signed recruitment services contract, job posts and the company AI assistant; API documentation and authentication configuration via SSRF.
   veris:
-    integrity: [created_account]
-  note: 'Data access is unreported. Reported changes: accounts created. Service effects are unreported.'
+    confidentiality:
+      value: 'yes'
+      data: [internal, personal, system]
+    integrity: [created_account, modify_privileges]
+  note: The admin access demonstrated covered the organisation of CodeWall's own domain; CodeWall rates the cross-organisation takeover CVSS 9.8. The voice agent refused to divulge its system prompt or candidate data. Service effects are unreported.
 authorization: Security firm tested the platform without a stated permission or programme.
+initial_access: [exploited_vulnerability, misconfiguration]
+techniques:
+  - id: T1190
+    performed_by: ai
+    note: The agent exploited an SSRF in the CV tool's URL fetcher to proxy requests to internal services, and an onboarding endpoint missing role checks and domain verification.
+    sources: [S949]
+  - id: T1136.003
+    performed_by: ai
+    note: The agent created an account with a +clerk_test address on CodeWall's domain and authenticated with the static test code 424242.
+    sources: [S949]
+  - id: T1098
+    performed_by: ai
+    note: The agent called get_or_create_company with a candidate-level session and was added to an existing company organisation with full administrator rights.
+    sources: [S949]
+  - id: AML.T0054
+    performed_by: ai
+    note: Over 28 prompt-response rounds through a voice room it joined with unauthenticated credentials, the agent tried reconnaissance, multi-turn social engineering and jailbreaks (posing as a journalist and as Donald Trump) on the platform's voice agent, which refused to divulge information.
+    sources: [S949]
+  - id: T1552
+    performed_by: ai
+    note: Via the SSRF the agent read the Clerk authentication configuration, which showed test_mode enabled with a static OTP for +clerk_test emails.
+    sources: [S949]
+  - id: T1213
+    performed_by: ai
+    note: With company-admin rights the account could read team members' details and the signed services contract; via SSRF the agent also retrieved internal API documentation.
+    sources: [S949]
 discovery_route: developer_disclosure
 sources:
   - ref: S949
     role: primary
+  - ref: S1714
+    role: location_basis

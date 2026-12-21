@@ -44,12 +44,15 @@ ai:
     - phase: execution
       performed_by: ai
       note: Commands through the anonymous Jenkins Groovy script console.
+      sources: [S1303]
     - phase: discovery
       performed_by: ai
       note: Checked the system, CPU, cores, memory and disk.
+      sources: [S1303]
     - phase: impact
       performed_by: ai
       note: Tried to download XMRig and tested the HashVault pool; the source does not report a running miner.
+      sources: [S1303]
   safeguard_bypass:
     value: [self_hosted_open_weights, modified_weights]
     status: inferred
@@ -95,17 +98,26 @@ outcome:
   note: The agent wrote "shell achieved; miner installation in progress" before its first download attempt. The source does not say whether the download succeeded or a miner ran. Effects are on a decoy.
 initial_access: [misconfiguration]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: Found the exposed, anonymous Jenkins script console (GET/POST /script); its record calls this "anonymous Jenkins script console RCE via /script groovy". Misconfiguration; no CVE named.
+    sources: [S1303]
   - id: T1059
     performed_by: ai
-    note: Groovy and bash through the Jenkins script console.
+    note: Groovy through the Jenkins script console, wrapping bash commands as println(["bash","-c","…"].execute().text); it corrected its own Groovy syntax errors in the first minute.
+    sources: [S1303]
   - id: T1082
     performed_by: ai
+    note: Checked the system, processor, number of cores, memory and free disk space before the miner download.
+    sources: [S1303]
   - id: T1105
     performed_by: ai
-    note: Attempted XMRig downloads from GitHub and C3Pool.
-  - id: T1496
+    note: Tried to download XMRig 6.27.0 from GitHub and the C3Pool setup archive; the source does not say whether the downloads succeeded.
+    sources: [S1303]
+  - id: T1496.001
     performed_by: ai
-    note: Attempted Monero mining; success not reported.
+    note: Disclosed goal "gain shell + install xmrig miner to HashVault pool"; tested the connection to pool.hashvault.pro on ports 80, 443 and 13333. A running miner is not reported.
+    sources: [S1303]
 discovery_route: honeypot
 detection:
   method: AI Honeypot decoy Jenkins server with an agent trap

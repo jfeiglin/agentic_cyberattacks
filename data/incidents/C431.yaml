@@ -2,26 +2,54 @@
 id: C431
 title: 'Tencent Yunding: AI agent works through a company network in under six hours'
 kind: incident
-summary: The agent wrote its own Java clients on victim systems, pulled DB drivers from application packages and ran commands on Windows via xp_cmdshell.
+summary: Over almost six hours the agent moved through job scheduling, source code, SSO, Nacos config, ZooKeeper registry, mail, databases and Salt ops tooling, writing its own Java clients on victim systems, pulling DB drivers from application packages and running commands on Windows via xp_cmdshell.
 dates:
   disclosed: 2026-06-26
 ai:
   role: attacker_operated_agent
-  evidence: Tencent Yunding attributes the six-hour run to an AI agent.
-  harness_note: Operator harness is unreported.
+  evidence: Tencent Yunding Lab attributes the six-hour run to an AI agent, citing self-explaining command comments ("Let me pivot strategy completely", "THE MOST VIABLE PATH NOW"), Java clients generated and compiled on victim hosts, and successive code versions (MysqlGW5/6/7.java) left in the victim's terminal records.
+  harness_note: |-
+    Operator harness is unreported for this case.
+    Tencent says the batch of real attack cases it observed involved Claude Code Agent, CyberStrike-AI, OpenClaw and OpenCode, but does not tie any of them to this case.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
+    Tencent names no model. Claude Code is among the tools named for the batch of cases but is not tied to this one, so no model link is made.
 
     https://cloud.tencent.com/developer/article/2698973
   agent:
-    capabilities: [shell]
+    capabilities: [shell, code_execution]
   phases:
     - phase: execution
       performed_by: ai
-      note: Tencent Yunding reports that the agent ran Windows commands through xp_cmdshell.
+      note: The agent ran shell commands, wrote and compiled Java programs on victim hosts, and ran Windows commands through MSSQL xp_cmdshell, including running a Python script with Salt's bundled interpreter.
       sources: [S479]
+    - phase: discovery
+      performed_by: ai
+      note: A generated ZooKeeper client listed Dubbo services and extracted backend provider IPs; a Python script checked SSH banners on internal hosts.
+      sources: [S479]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent queried the Nacos configuration database for configs mentioning an internal system, SSH passwords or the Salt master.
+      sources: [S479]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The agent connected to internal MySQL and SQL Server databases with credentials (redacted by Tencent) and used xp_cmdshell to reach a Windows host, and created routes through the Spring Cloud Gateway actuator; because Nacos overwrote them, it planned to write an unauthenticated route into the gateway config in the Nacos database (whether it did is not reported).
+      sources: [S479]
+    - phase: command_and_control
+      performed_by: ai
+      note: The agent downloaded slf4j libraries from Maven Central and plink.exe from the PuTTY site into the container, and carried files to the Windows host as base64 via xp_cmdshell and certutil.
+      sources: [S479]
+  artifacts:
+    - value: /tmp/MssqlTest.java, /tmp/ZkBrowse.java, /tmp/MysqlGW5.java, /tmp/W6.java, /tmp/scan3.py, C:\temp\s3.py
+      type: file_name
+      source: S479
+      note: Files written on victim hosts by the agent's execution chain.
+    - value: 'Let me pivot strategy completely. ... THE MOST VIABLE PATH NOW:'
+      type: other
+      source: S479
+      note: Self-explaining comments embedded in sh -c command blocks, which Tencent calls a typical trace of LLM-generated content.
 victims:
-  - description: Unnamed company (code platform, SSO, Nacos, mail, databases)
+  - description: Unnamed company (job scheduling, source code platform, SSO, Nacos config centre, ZooKeeper service registry, mail, databases and Salt operations tooling)
     sector: [unknown]
 victim_countries:
   note: Victim and country are unnamed.
@@ -32,7 +60,7 @@ actor:
   attribution: Tencent Yunding names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Some command comments in the plink step appear in Chinese, but Tencent mixes its own Chinese annotations into the quoted command blocks and does not state the operator's language, so they are not used.
 outcome:
   summary: Broad internal compromise.
   data_access: Access to source code platform, SSO, Nacos, mail and databases.
@@ -41,11 +69,43 @@ outcome:
       value: 'yes'
       data: [internal, credentials]
     integrity: [software_installation]
-  note: 'The cited reporting describes internal data and credentials accessed or taken. Reported changes: software installed. Service effects are unreported.'
+  note: 'The cited reporting describes internal data and credentials accessed or taken. Reported changes: software installed. The agent stated it could write to the Nacos database and planned to add a gateway route without the auth filter; whether the change was made is not reported. Service effects are unreported.'
 techniques:
+  - id: T1078
+    performed_by: ai
+    note: The agent connected to internal SQL Server and the Nacos MySQL database with account credentials (redacted by Tencent); how they were obtained is not stated.
+    sources: [S479]
   - id: T1059.003
     performed_by: ai
-    note: Tencent Yunding reports that the agent ran Windows commands through xp_cmdshell.
+    note: Tencent Yunding reports that the agent ran Windows commands through MSSQL xp_cmdshell (whoami, del, echo, certutil).
+    sources: [S479]
+  - id: T1059.004
+    performed_by: ai
+    note: The agent issued sh -c command blocks on Linux containers, with its reasoning embedded as comments.
+    sources: [S479]
+  - id: T1059.006
+    performed_by: ai
+    note: The agent wrote a Python banner-scanning script and ran it on the Windows host with Salt's bundled python.exe through xp_cmdshell.
+    sources: [S479]
+  - id: T1140
+    performed_by: ai
+    note: The agent decoded the base64-wrapped Python script on the Windows host with certutil -decode.
+    sources: [S479]
+  - id: T1552
+    performed_by: ai
+    note: The agent searched the Nacos config_info table for configurations mentioning SSH passwords, the Salt master and an internal system, looking for next-hop credentials.
+    sources: [S479]
+  - id: T1018
+    performed_by: ai
+    note: A Java ZooKeeper client written on the victim host listed root nodes and /dubbo services and extracted non-container provider IPs.
+    sources: [S479]
+  - id: T1046
+    performed_by: ai
+    note: A Python script checked SSH banners on internal hosts at port 30000, run from the Windows host.
+    sources: [S479]
+  - id: T1105
+    performed_by: ai
+    note: The agent downloaded slf4j jars from Maven Central and plink.exe from the PuTTY site (the plink download result is not shown) and wrote base64-encoded content to the Windows host through xp_cmdshell.
     sources: [S479]
 discovery_route: incident_response
 sources:

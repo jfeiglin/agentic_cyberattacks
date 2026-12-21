@@ -3,7 +3,7 @@ id: C686
 title: 'CrowdStrike Apereo CAS case 2: agent takes about 9,000 MFA seeds and signing keys from a multinational insurer'
 kind: incident
 parent: C684
-summary: Gained code execution on two CAS hosts, dumped the CAS configuration, harvested Kerberos keytabs, JMX credentials, OAuth/OIDC registrations and SAML IdP private keys, pulled about 9,000 TOTP seeds from the Oracle MFA database, planted an SSH key, tried reverse tunnels through the corporate proxy, then ran about 80 cleanup commands.
+summary: Gained code execution as the tomcat service account on two CAS hosts, enumerated EDR processes, dumped the CAS configuration, harvested Kerberos keytabs, JMX credentials, OAuth/OIDC registrations and SAML IdP private keys, pulled about 9,000 TOTP seeds from the Oracle MFA database with Groovy SQL scripts, planted an SSH key, tried seven tunnelling methods to reach its C2 through the corporate proxy, then ran about 80 cleanup commands.
 dates:
   activity:
     start: 2026-10-05
@@ -11,70 +11,110 @@ dates:
     note: 5 Oct 2026, 03:48–04:57 UTC
   disclosed: 2026-12-07
 ai:
-  role: ai_use_stated_unspecified
-  evidence: 'CrowdStrike: the tunnelling phase bears hallmarks of LLM-assisted operations, with seven structurally different methods in quick succession; identical scripts ran on both hosts at once.'
-  harness_note: |-
-    Operator harness is unreported.
-
-    Also named: SSH reverse tunnel; Python TLS proxy.
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: 'CrowdStrike: the network tunnelling phase "bears hallmarks of LLM-assisted operations", with seven structurally distinct methods issued in rapid succession; from the SSH persistence phase on, both hosts received identical scripts simultaneously with branching on host names. Pauses of several minutes and about 13 minutes separated the three acts (credential theft, fortifying access, cleanup). CrowdStrike assesses that in all three intrusions the operator almost certainly relied on an LLM-enabled agentic framework to generate and execute most commands, with human intervention at key phase transitions.'
+  harness_note: Operator harness is unreported.
   model_note: |-
-    Partial identification — Custom or fine-tuned model
-    CrowdStrike suspects a custom or fine-tuned model across C684. MiMo and GLM were comparison models. There is no reliable identification of the base model.
+    No model is identified. CrowdStrike assesses with moderate confidence, for the campaign as a whole (C684), a custom or fine-tuned model with cyber capabilities comparable to dealignai/MiMo-V2.6-Flash-RL-UNCENSORED or GLM-5.3; these are capability comparisons only and are not linked.
 
     https://www.crowdstrike.com/en-us/blog/crowdstrike-observed-llm-assisted-campaign-against-apereo-cas/
-
-    CrowdStrike assesses this with moderate confidence for C684. MiMo-V2.6-Flash-RL-UNCENSORED and GLM-5.3 are capability comparisons only.
+  tools:
+    - Groovy SQL scripts against the Oracle MFA database
+    - SSH reverse tunnel through the corporate HTTP proxy (nc -X connect)
+    - Python-based TLS proxy
+    - Bash /dev/tcp connectivity probes
+  agent:
+    capabilities: [shell, code_execution, file_system, credential_tools, c2]
+    note: The early phases were staggered across the two hosts; from SSH persistence onward identical scripts ran on both nodes at once, with per-host port assignment. The operator reached the main objective (the TOTP seed dump) after about ten minutes.
   phases:
-    - phase: execution
+    - phase: initial_access
       performed_by: unknown
-      note: The attacker obtained code execution on two CAS hosts.
+      note: RCE on HOST1, then on HOST2 two minutes later, via the CAS web application on Tomcat; CrowdStrike assesses the CAS SpEL injection as the likely vector across the campaign.
+      sources: [S1009]
+    - phase: execution
+      performed_by: both
+      note: Commands ran as the tomcat service account; Oracle queries were run through Groovy SQL scripts.
+      sources: [S1009]
+    - phase: discovery
+      performed_by: both
+      note: Situational awareness including enumeration of CrowdStrike Falcon and Microsoft Defender processes, internal DNS resolution and route enumeration, and privilege-escalation reconnaissance.
       sources: [S1009]
     - phase: credential_access
-      performed_by: unknown
-      note: The intruder obtained identity-provider private keys and other credentials.
+      performed_by: both
+      note: Kerberos keytabs, JMX credentials, SAML IdP private keys, OAuth/JWT signing material and about 9,000 TOTP seeds from the Oracle MFA database.
+      sources: [S1009]
+    - phase: collection
+      performed_by: both
+      note: CAS configuration dump, all OAuth/OIDC service registration files, Groovy scripts and SAML service definitions.
+      sources: [S1009]
+    - phase: exfiltration
+      performed_by: both
+      note: CrowdStrike reports mass exfiltration of all OAuth/OIDC service registration files and exfiltration of the TOTP seeds, keytabs and signing keys; the channel is not described.
       sources: [S1009]
     - phase: persistence
-      performed_by: unknown
-      note: The attacker planted an SSH key.
+      performed_by: both
+      note: The root@blackfyre SSH key was added to the tomcat user's authorized_keys on both hosts (04:11–04:19 UTC), with near-identical commands repeated several times.
       sources: [S1009]
     - phase: command_and_control
-      performed_by: unknown
-      note: The attacker attempted to establish reverse tunnels.
+      performed_by: both
+      note: Attempted reverse SSH tunnel to 84.75.40[.]95 over port 443 through the corporate HTTP proxy, then a Python TLS proxy (04:19–04:50 UTC); the tunnel likely failed and the proxy's success is unclear.
       sources: [S1009]
+    - phase: defense_evasion
+      performed_by: both
+      note: From 04:53 UTC almost 80 cleanup commands, many redundant, killed launched processes and deleted tunnel tooling, the private key, Python scripts and finally the whole /home/tomcat/.ssh directory.
+      sources: [S1009]
+  artifacts:
+    - value: root@blackfyre
+      type: other
+      source: S1009
+      note: Comment on the SSH public key planted in authorized_keys; reused as KANAL-TEST-blackfyre in case 3 (C687).
+    - value: KEYON_$(hostname)_$(wc -l < /home/tomcat/.ssh/authorized_keys)
+      type: other
+      source: S1009
+      note: Status token echoed after planting the SSH key; CrowdStrike says status tokens differed between the three cases.
+    - value: /home/tomcat/.ssh/tun
+      type: file_name
+      source: S1009
+      note: Dedicated Ed25519 key pair generated for the reverse tunnel.
+  failures: The reverse SSH tunnel likely failed, and the success of the Python TLS proxy is unclear. The actor left on the victim's disk a private key that grants root access to its own infrastructure, an OPSEC failure. The cleanup ran almost 80 commands, many redundant.
 victims:
-  - description: Multinational insurance company (Apereo CAS on Tomcat, two hosts)
+  - description: Multinational insurance company (Apereo CAS on Apache Tomcat, two neighbouring hosts)
     sector: [finance_insurance]
     sector_detail: Insurance
 victim_countries:
-  note: Affected organization is unnamed; CrowdStrike does not give the insurer's country.
+  note: CrowdStrike describes the victim only as a multinational insurance company and does not give its country.
 actor:
-  label: Unnamed threat actor
+  label: Unknown threat actor (unnamed by CrowdStrike)
   type:
-    note: 'Actor type follows the attribution: Linked to the campaign by the ''blackfyre'' SSH key and shared C2; no attribution.'
-  attribution: Linked to the campaign by the 'blackfyre' SSH key and shared C2; no attribution.
+    status: inferred
+    confidence: high
+    sources: [S1009]
+    note: 'Actor type follows the campaign (C684): CrowdStrike does not attribute the activity to a named adversary.'
+  attribution: CrowdStrike links the case to the campaign operator (C684) through the exploited software, the C2 address 84.75.40[.]95 shared with case 1 and the blackfyre identifier reused in case 3; it does not attribute the activity to a named adversary.
   origin:
     value: [TUR]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S1009]
-    note: 'Language: CrowdStrike says a few language artifacts suggest a Turkish-speaking operator, but working hours fit UTC+7 to UTC+10 (or UTC-8 to UTC-6), outside Turkish business hours. Weak.'
+    note: 'Campaign-level language cue (C684): CrowdStrike says a few language artifacts suggest a Turkish-speaking operator, but working hours fit UTC+7 to UTC+10 (or UTC-8 to UTC-6), outside Turkish business hours. No language artifact is described for this case specifically. Weak.'
   language:
     value: [tr]
     status: reported
     source_confidence: suspected
     by: CrowdStrike
     sources: [S1009]
-    note: 'Operator language from a language cue in the cited source: CrowdStrike links all three cases through Turkish-language artifacts.'
+    note: 'Campaign-level cue (C684): a few language artifacts suggest a Turkish-speaking operator; none is described for this case specifically.'
 outcome:
-  summary: Material to forge authentication tokens and bypass MFA across systems that CAS federates was taken; the attacker removed its artifacts.
-  data_access: About 9,000 TOTP seeds; Kerberos keytabs; SAML signing keys; OAuth/JWT signing material.
+  summary: Material to forge authentication tokens and bypass MFA across every system that CAS federates was taken; the attacker removed its artifacts. CrowdStrike did not establish whether the stolen secrets were used.
+  data_access: About 9,000 TOTP seeds; Kerberos keytabs; JMX credentials; SAML IdP private keys; OAuth/JWT signing material; CAS configuration and OAuth/OIDC service registrations.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, secrets]
+      data: [credentials, secrets, internal]
     integrity: [modify_configuration]
-  note: 'CrowdStrike reports MFA seeds, keytabs and signing keys exfiltrated. Reported changes: an SSH key added, later removed. Service effects are unreported.'
+  note: 'CrowdStrike reports the CAS configuration dumped and MFA seeds, keytabs, signing keys and OAuth/OIDC registrations exfiltrated. Reported changes: an SSH key added to authorized_keys, later removed. BleepingComputer reports CrowdStrike did not establish whether the attackers tried to use the stolen secrets. Service effects are unreported.'
 quantities:
   - value: 9000
     comparator: approx
@@ -85,18 +125,70 @@ quantities:
     source: S1009
     source_section: Incident report and relevant case sections
     source_date: 2026-12-07
+  - value: 2
+    unit: hosts
+    description: two neighbouring CAS hosts with remote code execution
+    outcome: Compromised
+    scope: Included in C684.
+    source: S1009
+    source_section: Case 2
+    source_date: 2026-12-07
 quantities_note: Included in C684.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Apereo CAS 7.3.x
+    zero_day: false
+    note: Likely entry point per CrowdStrike's campaign-level assessment (unauthenticated SpEL injection via the theme header, patched in 7.3.8.3 on 8 Sep 2026, no CVE).
 techniques:
-  - id: T1552.004
-    note: The intruder obtained identity-provider private keys and other credentials.
+  - id: T1190
+    note: Remote code execution on the CAS web application on Tomcat at two hosts, likely through the CAS SpEL injection (campaign-level assessment).
+    sources: [S1009]
+  - id: T1059.004
+    performed_by: both
+    note: Shell commands ran as the tomcat service account; identical scripts were later sent to both hosts.
     sources: [S1009]
   - id: T1098.004
-    note: The attacker planted an SSH key.
+    performed_by: both
+    note: The root@blackfyre Ed25519 key was appended to /home/tomcat/.ssh/authorized_keys on both hosts, with near-identical commands run several times, most likely to bypass detections (CrowdStrike).
+    sources: [S1009]
+  - id: T1070.004
+    performed_by: both
+    note: Cleanup deleted tunnel tooling, the private SSH key, Python scripts and finally /home/tomcat/.ssh, removing the planted public key.
+    sources: [S1009]
+  - id: T1552.001
+    performed_by: both
+    note: CAS configuration dump; Kerberos keytabs, JMX credentials and OAuth/OIDC service registration files harvested from the CAS deployment.
+    sources: [S1009]
+  - id: T1552.004
+    performed_by: both
+    note: SAML IdP private keys and OAuth/JWT signing material were taken.
+    sources: [S1009]
+  - id: T1518.001
+    performed_by: both
+    note: Process enumeration for the CrowdStrike Falcon sensor and Microsoft Defender.
+    sources: [S1009]
+  - id: T1016
+    performed_by: both
+    note: Internal DNS resolution and route enumeration.
+    sources: [S1009]
+  - id: T1213.006
+    performed_by: both
+    note: About 9,000 TOTP seeds were pulled from the Oracle MFA database through Groovy SQL scripts.
     sources: [S1009]
   - id: T1572
-    note: The attacker attempted to establish reverse tunnels.
+    performed_by: both
+    note: A reverse SSH tunnel over port 443 bound the host's SSH port back to 84.75.40[.]95; it likely failed.
+    sources: [S1009]
+  - id: T1090
+    performed_by: both
+    note: The SSH tunnel was routed through the corporate HTTP proxy via HTTP CONNECT, followed by a Python TLS proxy to the C2; success unclear.
     sources: [S1009]
 discovery_route: vendor_telemetry
+detection:
+  by: crowdstrike
+  method: CrowdStrike Counter Adversary Operations observed the activity on the two CAS hosts.
 sources:
   - ref: S1009
     role: primary
+  - ref: S1725
+  - ref: S1726

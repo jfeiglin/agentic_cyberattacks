@@ -3,80 +3,122 @@ id: C009
 title: Shinhan Bank
 kind: incident
 parent: C008
-summary: Reported data breach
+summary: An outsider bypassed the simplified authentication of the loan-broker inquiry service on Shinhan Bank's mobile site ("M Shinhan"), cycled inquiry inputs to collect customer numbers and pulled contact and loan details for about 25,700 customers. The Korea Financial Security Institute traced the attack IPs and logs and found evidence of ARTEX use.
 dates:
   activity:
     start: 2026-09
-    end: 2026-10
-    note: Late September–early October 2026
-  disclosed: 2026-10-14
+    end: 2026-09-30
+    note: Late September 2026; the bank confirmed the breach on 30 September. The exact start is not reported; the bank took 15 hours 26 minutes to detect the intruder (S1050, S1517).
+  discovered: 2026-09-30
+  disclosed: 2026-10-01
+  note: The bank published an apology on its website on 1 October (S1515). The anomaly was found by a development team rather than the security department (S1517).
 ai:
   role: attacker_operated_agent
-  evidence: Part of the reported ARTEX-linked financial campaign and named in the initial seven-firm breach group; investigators report ARTEX evidence in the related campaign infrastructure.
+  evidence: The Korea Financial Security Institute traced the attack IPs and server logs from Shinhan Bank and found evidence pointing to ARTEX; an official said AI was used but "did not act independently without human involvement" (S1516). Yonhap reports ARTEX traces on the IPs that attacked the banks (S026). Part of the ARTEX-linked financial campaign (C008).
   harnesses:
     - ref: artex
       status: reported
-      source_confidence: assessed
-      sources: [S019, S1049]
+      source_confidence: confirmed
+      by: Korea Financial Security Institute
+      sources: [S1516, S026, S019, S1049]
+      note: FSI found ARTEX evidence in Shinhan's attack IPs and server logs; CrowdStrike's ARTEX instance is described as likely responsible for the Korean attacks.
   models:
     - ref: deepseek-v4.1-flash
       basis: parent_campaign
       status: inferred
       confidence: medium
       sources: [S019, S1049, S1050]
-  model_note: |-
-    Medium confidence — DeepSeek V4.1 Flash
-    Yonhap names Shinhan Bank among seven firms linked to the same suspected actor and identifies DeepSeek V4.1 Flash as the main ARTEX model. GLM-5.3 and Grok 4.6 were also reported in the campaign. No firm-specific model log.
-
-    https://www.yna.co.kr/amp/view/AKR20261008020052017
-    https://www.ajupress.com/view/20261211135327840
-    https://www.crowdstrike.com/en-us/blog/unknown-threat-actor-uses-artex-to-target-south-korean-finance/
-
-    CrowdStrike identifies the campaign’s primary ARTEX model and two additional models in Claude Code sessions. The report gives no model mapping by bank.
-
-    https://www.crowdstrike.com/en-us/blog/unknown-threat-actor-uses-artex-to-target-south-korean-finance/
-
-    Model unconfirmed for this institution. C008 used DeepSeek V4.1 Flash, GLM-5.3 and Grok 4.6
+  model_note: Medium confidence — DeepSeek V4.1 Flash. CrowdStrike identifies DeepSeek v4.1-flash as the primary backend of the ARTEX instance likely responsible for the Korean attacks, with GLM-5.3 and Grok 4.6 in additional Claude Code sessions (S019). ARTEX use is confirmed for Shinhan by the Financial Security Institute (S1516), but no source gives a model log for this bank. Aju Business Daily describes the tool as powered mainly by DeepSeek (S1050).
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Unauthorized access to the loan-broker simple inquiry service by hacking its message (data-exchange) format and bypassing its simplified authentication.
+      sources: [S1515, S1521]
+    - phase: collection
+      performed_by: unknown
+      note: Random substitution of inquiry inputs to obtain customer numbers, then queries of another service for contact details.
+      sources: [S1515]
+    - phase: command_and_control
+      performed_by: unknown
+      note: IPs in Korea, the US, Japan, Hong Kong, Singapore, Vietnam, Thailand and the UK, per Shinhan's report to the National Assembly.
+      sources: [S026]
 victims:
   - org: shinhan-bank
     sector: [finance_insurance]
+    sector_detail: Commercial bank; loan-broker simple inquiry service on the M Shinhan mobile site
+    note: Customers who had applied for loans through brokers were affected.
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
-  sources: [S021]
-  note: Named Korean organization.
+  sources: [S021, S1515]
+  note: Named Korean bank; Korean customer data.
 actor:
-  label: Korean finance cluster association
+  label: Unattributed operator of the ARTEX financial campaign (TAG-217 per Recorded Future at campaign level)
   type:
     value: criminal
     status: inferred
     confidence: medium
     sources: [S021, S026, S019]
-    note: 'Actor type follows the attribution: Named in the initial breach group of the TAG-217 financial campaign (FSC; Yonhap); attribution is at campaign level.'
-  attribution: Named in the initial breach group of the TAG-217 financial campaign (FSC; Yonhap); attribution is at campaign level.
+    note: 'Actor type follows the campaign attribution: CrowdStrike assesses a likely Chinese-speaking, financially motivated actor (moderate confidence). Shinhan is named in the FSC''s seven-firm group with the same attacker IPs.'
+  attribution: Named among the seven firms where the FSC found the same attacker IPs (Yonhap); CrowdStrike and Zscaler attribute the campaign to a likely Chinese-speaking, financially motivated actor; attribution is at campaign level. A Shinhan attack IP had earlier probed another internet bank (S1517).
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [suspicion, language]
     status: inferred
     confidence: low
-    sources: [S021, S026, S019]
-    note: 'Language (campaign level): named in the TAG-217 initial breach group; CrowdStrike assesses the campaign operator as likely Chinese-speaking (Chinese-language prompts).'
+    sources: [S019, S1049, S026]
+    note: 'Campaign level (C008): résumé details in a Claude Code session pointed to Guangdong, China, which CrowdStrike could not definitively tie to the actor; Chinese-language prompts. The multi-country IPs are infrastructure only.'
   language:
     value: [zh]
     status: inferred
     confidence: medium
     sources: [S019]
     note: CrowdStrike assesses a Chinese-speaking operator for the campaign (C008). No separate language observation is reported for this victim.
+  infrastructure_countries: [KOR, USA, JPN, HKG, SGP, VNM, THA, GBR]
 outcome:
-  summary: Reported data breach
+  summary: Personal credit data of about 25,700 loan customers exfiltrated
+  data_access: Customer names, phone numbers, annual income and calculated loan limits, including 66 resident registration numbers and 97 connecting-information (CI) values.
   veris:
     confidentiality:
       value: 'yes'
-      data: [unknown]
-  note: This organization is individually recorded as a reported data breach within the seven-company cohort. The cited reporting does not identify its particular data categories or integrity/availability impact.
-quantities_note: Included in South Korean finance / TAG-217 totals. A listed legal organization contributes one entity. These seven initial breaches are nested within the sixteen-firm official cohort.
-discovery_route: other
+      data: [personal]
+  note: Shinhan promised full compensation for any customer losses and opened a lookup menu and call centre for affected customers (S1515).
+quantities:
+  - value: 25729
+    unit: people
+    description: Personal information of 25,729 people leaked
+    quote: 개인정보 2만5729명의 정보가 유출됐다
+    outcome: Personal data exfiltrated
+    scope: Shinhan Bank loan-broker inquiry service breach
+    geography: South Korea
+    source: S1517
+    source_date: 2026-10-23
+  - value: 66
+    unit: resident registration numbers
+    description: Resident registration numbers among the leaked records
+    quote: 주민등록번호 66건과 CI 97건을 포함해 고객 약 2만5000명의 이름, 전화번호, 연소득, 산출한도 등
+    outcome: Exfiltrated
+    scope: Shinhan Bank breach, as of 1 October
+    source: S1515
+    source_date: 2026-10-02
+quantities_note: Included in South Korean finance / TAG-217 totals. A listed legal organization contributes one entity. These seven initial breaches are nested within the sixteen-firm official cohort. Early reports gave about 25,000 customers (S1515); Aju Business Daily gives 25,727 (S1050) and the National Assembly audit 25,729 (S1517).
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    note: The attacker hacked the message format of the M Shinhan loan-broker inquiry service, which needed only simplified (phone) verification, and bypassed its authentication.
+    sources: [S1515, S1521]
+  - id: T1119
+    note: Inquiry inputs were substituted at random to harvest customer numbers, which were then used to query contact details from another service; the FSI says the attacker extracted information by querying rather than taking over systems.
+    sources: [S1515, S1516]
+  - id: T1090
+    note: Attack traffic came from IPs in eight countries and the attacker switched IPs when blocked.
+    sources: [S026, S1516]
+discovery_route: victim_disclosure
+detection:
+  by: shinhan-bank
+  method: Anomaly in the monitored service noticed by a development department rather than the security team, about 15 hours after the intrusion began.
+  note: Detection time of 15 hours 26 minutes cited in the National Assembly audit (S1517, S1050).
 sources:
   - ref: S021
     role: primary
@@ -87,3 +129,8 @@ sources:
     role: model_evidence
   - ref: S1050
     role: model_evidence
+  - ref: S1515
+  - ref: S1516
+    role: attribution
+  - ref: S1517
+  - ref: S1521

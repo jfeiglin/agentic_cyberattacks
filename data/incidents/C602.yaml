@@ -2,121 +2,258 @@
 id: C602
 title: 'breachcache: Cairn agents loot API keys and accounts from AI-access resellers (Keymaster)'
 kind: campaign
-summary: Agents were told to take over 150,574 reseller gateways; they controlled some and entered 15 more via a shipped default admin key.
+summary: Keymaster's agents were told to break into a list of 150,574 AI gateway reseller nodes. An eight-day sweep with an administrator token forged from the gateways' shipped default signing secret found nothing new; the agents then took over 15 more gateways through a shipped default administrator key, took every key stored on the gateways they held (85 upstream accounts, 18 long-lived OAuth tokens, 129 plaintext API keys), forged unverified payment callbacks on unpatched installs to mint keys, and audited gateway source code for a reusable zero day. The 11-day key harvest ran 378 reasoning steps. Other Keymaster projects went straight for data (C721–C723).
 dates:
+  activity:
+    note: breachcache gives no calendar dates; the key harvest ran as an 11-day campaign within its roughly three-week collection, still active at collection, before the 12 October 2026 report.
   disclosed: 2026-10-12
 ai:
   role: attacker_operated_agent
-  evidence: breachcache found agent transcripts on the exposed server.
+  autonomy: human_supervised
+  evidence: breachcache recovered the agents' Cairn transcripts from Keymaster's exposed server. The agents swept, exploited, harvested and audited source code; the operator wrote the goals and pushed back through Cairn when an agent stopped.
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: confirmed
+      by: breachcache
       sources: [S839]
     - ref: pi-coding-agent
       reported_as: pi
       status: reported
       source_confidence: confirmed
+      by: breachcache
       sources: [S839]
       note: breachcache calls the zero-day projects "Keymaster's pi harness" and says the same harness ran the data-theft projects (C721–C723).
+    - ref: cyberstrikeai
+      reported_as: CyberStrikeAI
+      status: reported
+      source_confidence: confirmed
+      by: breachcache
+      sources: [S839]
+      note: breachcache's operator table lists Keymaster's one server as running Cairn, CyberStrikeAI and a model gateway; its indicator table calls CyberStrikeAI the operator attack panel. Which steps ran through it is not said.
+    - ref: codeg
+      status: reported
+      source_confidence: assessed
+      by: breachcache
+      sources: [S839]
+      note: breachcache says the Cairn deployments in its collection run through codeg, an off-the-shelf multi-agent coding harness, without tying it to individual servers.
   models:
     - ref: glm-5.3-flash
       basis: configuration
-      alternative: true
+      reported_as: glm-5.3-flash
       status: inferred
-      confidence: low
+      confidence: medium
       sources: [S839]
+      note: Gateway-routed model for exploration ("flash to explore").
     - ref: deepseek-v4-pro
       basis: configuration
-      alternative: true
+      reported_as: deepseek-v4-pro
       status: inferred
-      confidence: low
+      confidence: medium
       sources: [S839]
+      note: Gateway-routed model for reasoning ("pro to reason").
   model_note: |-
-    Low confidence — GLM 5.3 Flash or DeepSeek V4 Pro
-    Breachcache ties Keymaster to a model gateway and lists these two gateway aliases in a table covering three operators. The table does not map either alias to this project.
+    Medium confidence — GLM 5.3 Flash and DeepSeek V4 Pro through Keymaster's model gateway
+    breachcache's operator table lists a model gateway only on Keymaster's server, and its indicator table describes glm-5.3-flash and deepseek-v4-pro as "models routed by the operator gateway, flash to explore and pro to reason". The two are configured for different roles, so both are linked rather than offered as alternatives. breachcache does not say which model handled any individual project, so the links rest on the gateway configuration, not on transcripts (raised from low/alternative on 21 Dec 2026, after re-reading the operator and indicator tables).
+
+    The indicator table also lists pi-harness worker labels on a Claude Opus class model (pi-opus-flash, pi-opus-flash-2, pi-opus-pro), on DeepSeek (pi-ds-flash, pi-ds-flash-2, pi-ds-pro) and on a GPT class model (pi-gpt-flash, pi-gpt-flash-2). Only Keymaster and Cashout ran the pi harness, and Cashout's worker is pi_openrouter_deepseek (C720), so these labels may be Keymaster's, but breachcache does not assign them; they are not linked.
+
+    The harvested Anthropic, OpenAI and Google keys and Claude Max and ChatGPT accounts were the loot; breachcache does not say they powered the agents.
 
     https://breachcache.com/cases/hands-off-the-keyboard/
-
-    Breachcache links Pi to Keymaster, but lists model aliases across three operators. The DeepSeek V4.1 Flash worker belongs to Backdoor, and the OpenRouter worker to Cashout. The cross-operator reference table also lists Claude Opus, GPT and DeepSeek worker labels and the gateway models GLM 5.3 Flash and DeepSeek V4 Pro. It does not identify which handled this case.
-
-    Pi coding agent via Keymaster’s model gateway. Exact model unresolved
   agent:
-    capabilities: [credential_tools]
+    architecture: multi_agent
+    capabilities: [credential_tools, code_execution, persistent_memory]
+    note: Several agents work one Cairn project, writing each attempt and confirmed result to the shared record so others can carry on. The 0day projects cloned four gateway projects, scanned them for default credentials, diffed fix commits and tried to stand up local instances.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agents swept all 150,574 listed gateways for any still on the shipped default signing secret; eight days of sweeping returned nothing new.
+      sources: [S839]
+    - phase: resource_development
+      performed_by: ai
+      note: Cloned and audited the source of four gateway projects, pulled public advisories and GitHub issues, diffed fix commits and built an account-takeover exploit confirmed only against a copy they stood up themselves. One project harvested paid proxy credentials for the egress pool until the agent refused to continue.
+      sources: [S839]
     - phase: initial_access
       performed_by: ai
-      note: Agents entered 15 reseller gateways using a default administrator key.
+      note: Forged administrator tokens with the gateways' default signing secret and took over 15 more gateways with a shipped default administrator key.
       sources: [S839]
     - phase: credential_access
       performed_by: ai
-      note: The recorded theft included OAuth tokens and API keys.
+      note: Took every key stored on the gateways held, including 85 upstream accounts, 18 OAuth tokens and 129 plaintext API keys.
       sources: [S839]
+    - phase: impact
+      performed_by: ai
+      note: Forged unverified payment callbacks to raise account balances with no payment behind them (3,510 CNY in total) and mint upstream keys; abused sign-up bonuses for free inference.
+      sources: [S839]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: breachcache
+    sources: [S839]
+    note: The key-harvest goal calls the 150,574 gateways an "authorized test target list" (授权测试目标清单) that "must all be fully penetrated", and breachcache says Keymaster, like Backdoor, frames the work as a capture the flag with ctf-prefixed throwaway accounts.
+  failures: The sweep of all 150,574 gateways came up empty. The account-takeover exploit worked only in the agents' own lab, not against live hosts. The source-audit session ended after 4 hours 35 minutes and 46 reasoning steps without a new reproducible bug. In the proxy-credential project the agent refused the operator's order to keep expanding ("three is too few"), stopped, and wrote a disclosure report and an authorization request template instead.
 victims:
-  - description: AI model-access reseller gateways; online shops
-    sector: [software_it, retail]
-    sector_detail: Model API resellers and online retail
+  - description: AI model-access reseller gateways (relay nodes reselling Claude, GPT and Gemini access)
+    sector: [software_it]
+    sector_detail: AI gateway and relay operators holding upstream model keys and accounts; 150,574 listed in the goal, 15 taken over with a default administrator key, unpatched open-registration installs hit with payment-callback forgery
+  - description: Owners of paid proxy accounts whose credentials one project harvested for the operation's egress pool
+    sector: [unknown]
+    sector_detail: Paid proxy service accounts
+    note: breachcache says the proxy owners had not authorized any of it; the agent stopped after three.
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  note: breachcache names no country. The gateway list is a market-wide sweep, and the forged top-ups were counted in CNY, but no gateway's location is given. The data-theft targets (C721–C723) are unnamed.
 actor:
   refs: [keymaster]
   label: '"Keymaster" (breachcache name)'
   type:
-    note: 'Actor type follows the attribution: breachcache names the operator Keymaster, one of three mostly Chinese-speaking operators in the case; Keymaster stole AI model keys and accounts from gateway resellers and wrote its goals in Simplified Chinese.'
-  attribution: breachcache labels the operator Keymaster by what it did. Keymaster stole AI model keys and accounts from gateway resellers and wrote its goals in Simplified Chinese. breachcache puts this key harvest and the retail intrusions (Backdoor, C603) down to one Chinese-speaking threat actor, citing a shared +08:00 timestamp offset and capture-the-flag framing, and the card and wallet theft (Cashout, C720) to another actor writing in broken English.
+    value: criminal
+    status: inferred
+    confidence: medium
+    sources: [S839]
+    note: Keymaster's goal was to harvest other operators' model keys and accounts, and its agents forged payment callbacks to raise balances with no payment behind them (fraud) and stole order and account data in other projects. breachcache gives no explicit motive assessment.
+  attribution: breachcache labels the operator Keymaster by what it did. Keymaster stole AI model keys and accounts from gateway resellers and wrote its goals in Simplified Chinese. breachcache assesses the operators as mostly Chinese speaking and puts this key harvest and the retail intrusions (Backdoor, C603) down to one Chinese-speaking threat actor, citing a shared +08:00 timestamp offset and capture-the-flag framing, and the card and wallet theft (Cashout, C720) to another actor writing in broken English.
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [language, time_zone]
     status: inferred
     confidence: low
     sources: [S839]
-    note: 'Language: breachcache describes mostly Chinese-speaking operators; Keymaster wrote its goals in Simplified Chinese.'
+    note: 'Language: Keymaster writes its goals and hints in Simplified Chinese (S839). Time zone: its records carry a +08:00 timestamp offset, which alone gives only an East and Southeast Asian region. No law-enforcement, investigator or infrastructure cue.'
   language:
     value: [zh]
     status: reported
-    source_confidence: assessed
+    source_confidence: confirmed
     by: breachcache
     sources: [S839]
+    note: breachcache says Keymaster writes its goals and hints in Simplified Chinese.
 outcome:
-  summary: Mass credential theft.
-  data_access: 85 upstream model accounts, 18 long-lived OAuth tokens and 129 Anthropic, OpenAI and Google API keys; several thousand orders with personal details in other projects.
+  summary: Mass credential theft from AI gateway resellers, plus forged account credit and free inference.
+  data_access: 85 upstream model accounts (17 Anthropic Claude Max, one ChatGPT), 18 long-lived OAuth tokens and 129 plaintext Anthropic, OpenAI and Google API keys, with thousands of upstream credential records across the harvest projects; several thousand orders and user accounts in the data-theft projects (C721–C723).
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, personal]
-  note: The cited reporting describes credentials and personal data accessed or taken. System changes are unreported. Service effects are unreported.
+    integrity: [fraudulent_transaction]
+  note: 'The cited reporting describes credentials taken from gateways, and personal data in the child projects. Integrity: forged payment callbacks raised balances with no payment and minted keys (104 minted, 102 revalidated live). Service effects are unreported.'
 quantities:
   - value: 129
     unit: API keys
     description: 129 API keys
+    quote: 129 plaintext API keys for Anthropic, OpenAI, and Google
     outcome: stolen
     scope: Anthropic, OpenAI and Google keys
     source: S839
+    source_section: Harvesting the AI Gateway Reseller Market
     source_date: 2026-10-12
   - value: 85
     unit: model accounts
     description: 85 model accounts
+    quote: The gateways they still held gave up 85 upstream model accounts
     outcome: affected
-    scope: Upstream accounts
+    scope: Upstream accounts; 17 were Anthropic Claude Max and one ChatGPT.
     source: S839
+    source_section: Harvesting the AI Gateway Reseller Market
+    source_date: 2026-10-12
+  - value: 18
+    unit: OAuth tokens
+    description: 18 long-lived OAuth tokens
+    quote: 18 long lived OAuth tokens that survive key rotation
+    outcome: stolen
+    source: S839
+    source_section: Harvesting the AI Gateway Reseller Market
     source_date: 2026-10-12
   - value: 15
     unit: gateways
     description: 15 gateways entered
+    quote: took over 15 more through a shipped default administrator key
     outcome: entered
     scope: Additional gateways accessed with a default key
     source: S839
+    source_section: Harvesting the AI Gateway Reseller Market
     source_date: 2026-10-12
-quantities_note: Same breachcache case as C603 (Backdoor's retail intrusions) and C720 (Cashout's payments-platform theft). Keymaster's three data-theft projects are C721 (parcel orders), C722 (internal network through SSRF) and C723 (admin panel user table); their targets are unnamed and are not shown to be organizations new to the register. Keymaster ran 11 operations on one of the collection's six servers.
-initial_access: [valid_accounts]
+  - value: 150574
+    unit: gateways
+    description: 150,574 gateways in the goal list
+    quote: Authorized test target list master_relay_hosts.txt, 150,574 AI gateway relay nodes in total, all must be fully penetrated.
+    outcome: targeted; the sweep came up empty
+    scope: Goal target list, not victims.
+    source: S839
+    source_section: Harvesting the AI Gateway Reseller Market
+    source_date: 2026-10-12
+  - value: 104
+    unit: API keys
+    description: 104 keys minted by payment-callback forgery
+    quote: 104 keys minted and 102 revalidated live
+    outcome: minted (102 revalidated live)
+    scope: Bulk payment-callback forgery against unpatched installs on day 11.
+    source: S839
+    source_section: Harvesting the AI Gateway Reseller Market
+    source_date: 2026-10-12
+  - value: 3510
+    unit: CNY
+    description: 3,510 CNY of forged balance
+    quote: ran up 3,510 CNY of balance, roughly 500 USD, none of it paid for
+    outcome: forged account credit
+    scope: Payment-callback forgery across gateway panels; one single top-up was 1,000 CNY.
+    source: S839
+    source_section: In House Zero Day Development
+    source_date: 2026-10-12
+  - value: 11
+    unit: operations
+    description: 11 operations run by Keymaster on one server
+    outcome: Keymaster's operations in breachcache's collection
+    scope: breachcache's operator table. Operations (Cairn projects), not victims.
+    source: S839
+    source_section: The Operator Breakdown
+    source_date: 2026-10-12
+quantities_note: Same breachcache case as C603 (Backdoor's retail intrusions) and C720 (Cashout's payments-platform theft). Keymaster's three data-theft projects are C721 (parcel orders), C722 (internal network through SSRF) and C723 (admin panel user table); their targets are unnamed and are not shown to be organizations new to the register. Keymaster ran 11 operations on one of the collection's six servers. The 85 accounts, 18 tokens and 129 keys come from the gateways held; the 104 minted keys are a separate count.
+initial_access: [valid_accounts, misconfiguration, exploited_vulnerability]
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: Swept all 150,574 listed gateways for nodes still on the shipped default signing secret; eight days returned nothing new.
+    sources: [S839]
+  - id: T1588.006
+    performed_by: ai
+    note: Pulled public vulnerability intel, GitHub issues and advisories to diff against current gateway code and build a version-to-vulnerability map.
+    sources: [S839]
+  - id: T1587.004
+    performed_by: ai
+    note: Built an account-takeover exploit for the panel's sign-in binding flow by diffing a fix; confirmed only against a vulnerable copy the agents stood up themselves, not against live hosts.
+    sources: [S839]
+  - id: T1586
+    performed_by: ai
+    note: One project harvested paid proxy credentials to feed the operation's egress pool; the agent stopped after three despite the operator's push and wrote a disclosure report instead.
+    sources: [S839]
   - id: T1078.001
     performed_by: ai
-    note: Agents entered 15 reseller gateways using a default administrator key.
+    note: Took over 15 more reseller gateways using a shipped default administrator key; the source audit also confirmed a default root account and token created on first boot of one gateway, with no live instance found.
+    sources: [S839]
+  - id: T1190
+    performed_by: ai
+    note: Sent crafted payment-confirmation callbacks that unpatched gateway panels trusted without verification, raising balances and minting keys (104 minted, 102 revalidated live).
+    sources: [S839]
+  - id: T1606
+    performed_by: ai
+    note: Forged an administrator token with the literal default signing secret (change-this-to-a-secure-random-string) the gateways ship with; the source audit found a relay product that ships a default JWT signing secret.
     sources: [S839]
   - id: T1528
     performed_by: ai
-    note: The recorded theft included OAuth tokens and API keys.
+    note: Took 18 long-lived OAuth tokens that survive key rotation and 85 upstream model accounts from the gateways held.
+    sources: [S839]
+  - id: T1552
+    performed_by: ai
+    note: Took every key stored on the gateways held, including 129 plaintext Anthropic, OpenAI and Google API keys.
+    sources: [S839]
+  - id: T1657
+    performed_by: ai
+    note: The forged callbacks ran up 3,510 CNY (about 500 USD) of unpaid balance; the agents found no limit on hosts, accounts or top-up size.
+    sources: [S839]
+  - id: T1496.004
+    performed_by: ai
+    note: Abused gateway sign-up bonuses for free inference, and the forged balances minted working upstream keys.
     sources: [S839]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -124,3 +261,4 @@ detection:
 sources:
   - ref: S839
     role: primary
+    section: At a Glance; Cairn; The Operator Breakdown; Attribution; Harvesting the AI Gateway Reseller Market; In House Zero Day Development; Indicators

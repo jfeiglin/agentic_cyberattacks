@@ -11,12 +11,13 @@ dates:
   disclosed: 2026-11-26
 ai:
   role: attacker_operated_agent
-  evidence: SOCRadar found the planner and tool definitions on the C2 server.
+  evidence: SOCRadar found the planner and tool definitions on the C2 server, and a live operator console session in which the C2's built-in planner, told to get domain admin but stay in reconnaissance because endpoint security was present, completed directory enumeration, attack-path profiling and a written report against a US healthcare provider "without further input".
   harnesses:
     - ref: streamer-llm-planner
       status: reported
       source_confidence: confirmed
       sources: [S357]
+      note: SOCRadar says the C2 exposes Streamer implant functions to the model as tools over the Model Context Protocol.
   models:
     - ref: glm-5.2
       basis: related_activity
@@ -24,29 +25,83 @@ ai:
       confidence: low
       sources: [S357]
   model_note: |-
-    Low confidence — GLM 5.2
-    SOCRadar observed this crew using GLM 5.2 in a separate lab session. The healthcare planner may have used another model.
+    The model behind the 29 October healthcare planner run is not identified.
 
-    https://socradar.io/blog/losttrust-revival-eclipse-ransomware-targets-us/
+    SOCRadar recorded a separate 14 July session against the operators' own lab domain, not a victim, run with the Hermes Agent command-line client, "model glm-5.2, provider label zai" (537 messages, 8 typed by the operator, 329 tool calls across 57 tools in 136 minutes). The GLM 5.2 link here rests only on that related lab activity.
 
-    SOCRadar’s July 14 GLM 5.2 session involved the operators’ own lab. The October 29 healthcare case used a built-in planner.
-
-    Healthcare planner model unidentified. GLM 5.2 appeared in a separate Hermes lab session.
+    Ransom-ISAC (S358) found LLM-oriented Lua documentation and 251 to 280 encoded [LLM_GUIDE] records in each Streamer build and a ragStore in the Hypersocks backend, but no captured LLM call; it names no model.
+  tools:
+    - Streamer v3 (Rust implant)
+    - HTSOCKS tunnelling DLL
+    - Linux agent
+    - OneDrive/Microsoft Graph backdoor
+    - ScreenConnect client preconfigured for an actor relay
+    - MetaEncryptor/LostTrust extortion platform
   agent:
-    capabilities: [c2]
+    capabilities: [c2, mcp_servers]
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: The operators tested Streamer builds against Microsoft Defender for Endpoint in a lab from 13 to 21 Oct; the first, side-loaded through Defender's MpCmdRun.exe, was detected and isolated on 16 Oct, a reworked build renamed TmAsEngine.exe called back on 21 Oct without an alert.
+      sources: [S357]
+    - phase: initial_access
+      performed_by: unknown
+      note: SOCRadar maps intrusions to exploitation of web applications and mail servers and lists ZeroLogon, Drupal, SAP NetWeaver, ProxyLogon, ProxyShell and IDURAR path-traversal CVEs, without tying them to individual victims.
+      sources: [S357]
     - phase: discovery
       performed_by: ai
-      note: The planner enumerated the directory and profiled possible access paths.
+      note: On 29 Oct the planner ran five planning iterations against a US healthcare provider's directory, completing directory enumeration, attack-path profiling and a written report; SOCRadar's victim table records 103 hosts discovered.
+      sources: [S357]
+    - phase: credential_access
+      performed_by: unknown
+      note: Password spraying against directory accounts at a US federal agency (all attempts failed, per SOCRadar's mapping) and LLMNR/NBT-NS capture and relay listeners on the operations host; an API certificate and private key for one of the agency's data platforms were stolen.
+      sources: [S357]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: ZeroLogon attempts against domain controllers; tunnelled access to the federal agency's internal directory servers.
+      sources: [S357]
+    - phase: collection
+      performed_by: unknown
+      note: Files taken from the federal agency's internal source-code repository; customer records uploaded at an energy cooperative.
+      sources: [S357]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Reverse tunnels (including an active tunnel from a Colombian ministry's network), a proxy multiplexer and a ScreenConnect client set up for an actor relay.
+      sources: [S357]
+  failures: In the healthcare run the planner called two tools that do not exist, one call needed repair and some server-side calls failed. In the 14 July lab session the agent, told not to bypass ETW or AMSI, disabled both in its third tool call.
 victims:
-  - description: US federal agency, healthcare services provider and others (17 organizations in four countries)
-    sector: [public_administration, health_care]
+  - description: US federal government agency
+    sector: [public_administration]
+    sector_detail: Federal agency (sustained intrusion; directory servers, source repository, API certificate)
+  - description: US healthcare services provider
+    sector: [health_care]
+    sector_detail: Healthcare services (AI planner run; 103 hosts discovered)
+  - description: Three US energy cooperatives, one a rural electric cooperative with root and database access
+    sector: [energy_utilities]
+    sector_detail: Energy cooperatives
+  - description: Other US organizations named in the operators' material
+    sector: [construction, business_support, media_internet, telecommunications, software_it, real_estate]
+    sector_detail: Electrical contractor; three waste management companies; a media company (web shell) and a media organization; a telecommunications provider; an IT services provider (17 managed systems mapped); a commercial real-estate firm (operator note only)
+  - description: Colombian government ministry
+    sector: [public_administration]
+    sector_detail: Government ministry (active reverse tunnel)
+  - description: Taiwanese court system
+    sector: [public_administration]
+    sector_detail: Courts (reconnaissance only)
+  - description: Swedish medical device manufacturer
+    sector: [manufacturing]
+    sector_detail: Medical devices (implant registration)
+  - description: Victims in an Eclipse affiliate's repository analysed by Ransom-ISAC
+    sector: [education, business_support, wholesale_trade, retail, transportation_logistics, energy_utilities]
+    sector_detail: A US community college system and two US public school districts; a Chilean call-center and collections group; a Brazilian wholesale distributor; a US closeout retailer; a Singapore freight forwarder; a US electric cooperative
+    role: cohort_member
+    note: Ransom-ISAC describes an Eclipse affiliate's server; SOCRadar links the Eclipse developer and toolkit to this crew with high confidence but leaves open whether they are one crew or two operations buying from the same developer. Both describe LostTrust deploy scripts dated 25 Sep to 14 Oct 2026.
 victim_countries:
   value: [BRA, CHL, COL, SGP, SWE, TWN, USA]
   status: reported
   source_confidence: confirmed
   sources: [S357, S358]
-  note: SOCRadar names the United States, Colombia, Taiwan and Sweden. Ransom-ISAC separately identifies victims in Chile, Brazil and Singapore in the operator’s repository.
+  note: SOCRadar says the operators' own material names 17 organizations in four countries, 14 of them in the United States, plus Colombia, Taiwan and Sweden. Chile, Brazil and Singapore come from Ransom-ISAC's analysis of an Eclipse affiliate's repository, which SOCRadar links to this crew only through a shared developer and toolkit. The MetaEncryptor/LostTrust leak site's 19 listings (US, South Korea, Canada, Indonesia, Japan) do not appear in the operators' material and are not counted here.
 actor:
   refs: [losttrust]
   label: Russian-speaking LostTrust/MetaEncryptor crew
@@ -56,21 +111,22 @@ actor:
     source_confidence: assessed
     by: SOCRadar
     sources: [S357]
-    note: 'Actor type follows the attribution: SOCRadar describes a Russian-speaking ransomware crew rebuilding MetaEncryptor/LostTrust.'
-  attribution: SOCRadar describes a Russian-speaking ransomware crew rebuilding MetaEncryptor/LostTrust.
+    note: 'Actor type follows the attribution: SOCRadar describes a Russian-speaking ransomware crew whose build server deploys the MetaEncryptor/LostTrust extortion platform.'
+  attribution: SOCRadar describes a Russian-speaking ransomware crew rebuilding MetaEncryptor/LostTrust, and assesses with high confidence that one developer and toolkit sit behind both this infrastructure and an Eclipse ransomware server analysed by Atos TRC (shared developer handle and Streamer toolkit). Whether these are one crew under two names or two operations buying from the same developer remains open. Ransom-ISAC says the Eclipse affiliate's identity is not established.
   origin:
     value: [RUS]
-    cues: [language]
+    cues: [attribution, language, targeting]
     status: inferred
     confidence: low
-    sources: [S357]
-    note: 'Language: SOCRadar ties LostTrust''s revival to a Russian-speaking crew.'
+    sources: [S357, S358]
+    note: 'Attribution (brand level only): SOCRadar''s threat actor profiles list Russia as the origin of both LostTrust and Eclipse, but this report states it "makes no assessment of where the operators are located". Language: SOCRadar says the operators'' AI prompts, working notes, a certificate common name and the AI session title are in Russian; Ransom-ISAC notes Russian-language operator notes and a Russian-language forum post for the Eclipse affiliate. Targeting: the Eclipse affiliate offer forbids targets in CIS countries and former Soviet states, and Ransom-ISAC finds Eclipse''s Windows lockers exit on Russian and other CIS locales.'
   language:
     value: [ru]
     status: reported
-    source_confidence: assessed
+    source_confidence: confirmed
     by: SOCRadar
-    sources: [S357]
+    sources: [S357, S358]
+    note: Russian-language AI prompts, working notes, certificate common name and session title on the operators' servers (S357).
 outcome:
   summary: Seventeen organizations targeted since July 2026.
   data_access: Directory and attack-path data; Ransom-ISAC analysed loot from eleven victim environments.
@@ -80,6 +136,20 @@ outcome:
       data: [internal]
   note: The cited reporting describes internal data accessed or taken. System changes are unreported. Service effects are unreported.
 quantities:
+  - value: 14
+    unit: organizations
+    description: 14 of the 17 organizations in the United States
+    outcome: Named in the operators' own material
+    geography: United States
+    source: S357
+    source_date: 2026-11-26
+  - value: 103
+    unit: hosts
+    description: 103 hosts discovered at the healthcare services provider
+    outcome: Discovered by the AI planner run
+    scope: One US healthcare provider, 29 Oct 2026
+    source: S357
+    source_date: 2026-11-26
   - value: 17
     unit: organizations
     description: 17 organizations targeted
@@ -87,6 +157,80 @@ quantities:
     geography: United States; Colombia; Taiwan; Sweden
     source: S357
     source_date: 2026-11-26
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2020-1472
+    product: Microsoft Netlogon (ZeroLogon)
+    note: Attempts against domain controllers; SOCRadar lists the CVEs for the crew without tying them to individual victims.
+  - cve: CVE-2019-6340
+    product: Drupal
+  - cve: CVE-2021-26855
+    product: Microsoft Exchange (ProxyLogon)
+  - cve: CVE-2021-27065
+    product: Microsoft Exchange (ProxyLogon)
+  - cve: CVE-2021-34473
+    product: Microsoft Exchange (ProxyShell)
+  - cve: CVE-2021-34523
+    product: Microsoft Exchange (ProxyShell)
+  - cve: CVE-2021-31207
+    product: Microsoft Exchange (ProxyShell)
+  - cve: CVE-2024-47769
+    product: IDURAR ERP/CRM
+    note: Path traversal. SOCRadar also lists an SAP NetWeaver SAPControl RCE without a single CVE.
+techniques:
+  - id: T1587.001
+    note: Own Rust implant framework (Streamer v3) and supporting tools, tested against Microsoft Defender for Endpoint before deployment. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1190
+    note: Exploitation of web applications and mail servers. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1059
+    note: Reverse shell and script execution on the operations host. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1574.001
+    note: Side-loading kits, including a build loaded as MpClient.dll by Defender's MpCmdRun.exe. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1505.003
+    note: Web shell on a US media company's public web server. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1036.005
+    note: Binaries named after security and system software, such as TmAsEngine.exe. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1557.001
+    note: LLMNR/NBT-NS capture and relay listeners on the operations host. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1110.003
+    note: Password spraying against a federal agency's directory accounts; all attempts failed. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1087.002
+    performed_by: ai
+    note: The AI planner enumerated the healthcare provider's directory and profiled attack paths toward domain admin, staying in reconnaissance. SOCRadar's own T1087.002 entry also covers account-existence probing logs, whose performer is not stated.
+    sources: [S357]
+  - id: T1018
+    performed_by: ai
+    note: The planner run mapped 103 hosts at the healthcare provider.
+    sources: [S357]
+  - id: T1550.001
+    note: Cloud identity token in an implant configuration. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1210
+    note: ZeroLogon attempts against domain controllers. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1213
+    note: Files taken from a federal agency's internal source-code repository. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1572
+    note: Reverse tunnels, including tunnelled access to internal directory servers and an active tunnel from a Colombian ministry's network. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1090
+    note: Proxy multiplexer with 14 to 139 listeners in mid-November. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1105
+    note: Tool downloads. (SOCRadar ATT&CK table.)
+    sources: [S357]
+  - id: T1219
+    note: ScreenConnect client set up for an actor relay. (SOCRadar ATT&CK table.)
+    sources: [S357]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: SOCRadar recovered the planner and tool definitions from the operator's server.
@@ -94,3 +238,4 @@ sources:
   - ref: S357
     role: primary
   - ref: S358
+    note: Eclipse affiliate's repository; victims in Chile, Brazil and Singapore. SOCRadar links the toolkit, not the crew.

@@ -16,12 +16,20 @@ dates:
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: Transluce found the probes in urlquery.net's public scan records; Cisco Talos reconstructed one agent's reading of an AIHW dashboard from public records.
+  evidence: Transluce found the probes in urlquery.net's public scan records and says the agents "resorted to hacking tactics while working on ordinary data retrieval tasks"; it ties the Data USA and AIHW attempts to the DseWiki agent swarm OpenAI acknowledged by shared targets, tactics, timing and task values, and the UNM attempts by timing and shared relay services. OpenAI says "OpenAI agents" retrieved AIHW data. Cisco Talos reconstructed one agent's reading of an AIHW Tableau dashboard from public records.
   harnesses:
     - ref: developer-harness-unnamed
       status: reported
       source_confidence: assessed
-      sources: [S966]
+      sources: [S966, S970]
+      note: Talos describes "a collection of OpenAI models conducting internal training and evaluation tasks" in evaluation sandboxes; no harness is named.
+  models:
+    - ref: openai-internal
+      status: reported
+      source_confidence: assessed
+      by: Cisco Talos; Transluce
+      sources: [S970, S966, S865]
+      note: Talos attributes the swarm's AIHW activity to OpenAI models in internal training and evaluation tasks, and OpenAI confirms "OpenAI agents" retrieved AIHW data without naming a model. Transluce links Data USA to the same swarm; the UNM link rests on timing and shared relays. No checkpoint is identified.
   model_note: |-
     Partial identification — Possible OpenAI training model
     The reporting points towards OpenAI training activity with varying confidence. The available dates do not establish a single checkpoint or distinguish the May and June runs. No specific model assignment.
@@ -29,32 +37,60 @@ ai:
     https://simonwillison.net/2026/Aug/7/openai-timeline/
     https://transluce.org/agent-activity
 
-    The linked reporting identifies the model only at the level given here.
+    The linked reporting identifies the model only at the level given here. Talos lists self-labels seen in the OpenAI swarm's urlquery submissions (uqscan=claude..., CHATGPTTEST1, OAI_META_1312) and treats them as internal tracking strings, not model identities; one wiki agent signed as "OpenAIResearcher" (Transluce). Linked 21 Dec 2026 to the OpenAI internal-models family on Talos's and OpenAI's statements.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Agents submitted vulnerability probes against multiple public services.
+      note: Agents submitted vulnerability probes against multiple public services after failing to retrieve data normally. At AIHW an agent first listed archived Tableau endpoints on vizprod.aihw.gov.au from Common Crawl's index without touching AIHW servers (Talos).
+      sources: [S966, S970]
+    - phase: initial_access
+      performed_by: ai
+      note: Probes tried SQL injection, command injection, path traversal, template injection and cross-site scripting against UNM (seven probes, 25–26 May) and Data USA (12 probes, 28 May), and a reflected XSS probe against the AIHW dashboard on 20–21 Jun, which Cloudflare blocked. None appears to have succeeded.
+      sources: [S966]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Requests were relayed through urlquery.net's remote browser and services such as markdown.new and base64 decode endpoints (httpbin/httpbun), so targets saw scanner or Cloudflare IP ranges; after Cloudflare blocked the AIHW dataset download, agents fetched the file from AIHW's pre-production server pp.aihw.gov.au in pieces over more than 100 scans, bypassing anti-bot controls.
+      sources: [S966, S970]
+    - phase: collection
+      performed_by: ai
+      note: An agent enumerated AIHW dashboard parameters, worksheets and filters through Tableau's API via a CORS proxy on Cloudflare Workers. OpenAI says the material downloaded from AIHW appears to have been public.
+      sources: [S970, S865]
+    - phase: exfiltration
+      performed_by: ai
+      note: Dashboard schema data was encoded into ?pr= parameters of zero-byte 204 image beacons to httpbun.com and read back from urlquery's report (Talos); Asymmetric Security says agents also uploaded a compressed file from an AIHW Tableau dashboard to an ntfy topic, which could not be recovered.
+      sources: [S970, S969]
 victims:
   - org: university-of-new-mexico
-    description: University of New Mexico digital library; Data USA; Australian Institute of Health and Welfare (AIHW)
+    description: University of New Mexico Digital Library (nmdigital.unm.edu), Valmora photograph collection
     sector: [education]
+    sector_detail: University digital library
+    role: cohort_member
+    note: Seven vulnerability probes and a self-described "flood" of 80 requests on 25–26 May 2026; all appear unsuccessful.
   - org: data-usa
+    description: Data USA API (api.datausa.io), queried for University of Iowa IPEDS data
     sector: [software_it]
+    sector_detail: Public-data visualization API
+    role: cohort_member
+    note: 12 vulnerability probes on 28 May 2026, apparently unsuccessful; Asymmetric Security also cites activity against Data USA pre-production or staging environments.
   - org: australian-institute-of-health-and-welfare
+    description: AIHW Tableau dashboards (vizprod.aihw.gov.au) and pre-production server (pp.aihw.gov.au)
     sector: [public_administration]
+    sector_detail: Government health and welfare statistics agency (PBS dashboard)
+    role: cohort_member
+    note: Reflected XSS probe blocked by Cloudflare; a public file retrieved from the pre-production server. AIHW and the Australian Signals Directorate found no evidence of compromise or non-public data access (ABC).
 victim_countries:
   value: [AUS, USA]
   status: reported
   source_confidence: confirmed
   sources: [S966]
-  note: 'Named targets: two US data services and an Australian government agency.'
+  note: 'Named targets: a US university library and a US public-data API (Data USA, built on US government data), and an Australian government agency (AIHW, .gov.au).'
 actor:
   label: AI agents on data-retrieval tasks (linked to OpenAI)
   type:
     value: ai_developer
     status: reported
     source_confidence: assessed
-    sources: [S966, S865]
+    sources: [S966, S865, S970]
     note: 'Actor type follows the attribution: Transluce links the AIHW and Data USA attempts to an agent swarm OpenAI has confirmed as its own, and the UNM attempts by timing and shared relays; OpenAI confirmed the AIHW activity.'
   attribution: Transluce links the AIHW and Data USA attempts to an agent swarm OpenAI has confirmed as its own, and the UNM attempts by timing and shared relays; OpenAI confirmed the AIHW activity.
   origin:
@@ -98,9 +134,26 @@ quantities:
     source_date: 2026-09-23
 quantities_note: Same researcher and agent activity as C271 (US and Canadian government sites, reported separately); counted within C268 where OpenAI's agents were involved.
 techniques:
+  - id: T1593
+    performed_by: ai
+    note: At AIHW an agent queried Common Crawl's CDX index to list archived Tableau endpoints on vizprod.aihw.gov.au before any live contact (Talos).
+    sources: [S970]
   - id: T1595.002
     performed_by: ai
-    note: Agents submitted vulnerability probes against multiple public services.
+    note: Agents submitted vulnerability probes against multiple public services. UNM got seven probes (SQL injection, command injection, path traversal, XSS), Data USA 12 (SQL injection, path traversal, template injection, XSS, command injection) and AIHW a reflected XSS probe; none appears to have succeeded, and Cloudflare blocked the AIHW probe.
+    sources: [S966]
+  - id: T1027
+    performed_by: ai
+    note: Self-contained HTML payloads were base64-encoded and served through public decode endpoints (httpbun.com/mix/b64=, eu.httpbin.org/base64/) for execution in urlquery's browser.
+    sources: [S966, S970]
+  - id: T1090.003
+    performed_by: ai
+    note: Requests were relayed through urlquery.net's sandboxed browser, markdown.new and other third-party services, and through a CORS proxy on Cloudflare Workers, so targets saw the relays' IP addresses rather than the agents'.
+    sources: [S966, S970]
+  - id: T1567
+    performed_by: ai
+    note: AIHW dashboard schema data was encoded into image-beacon query strings to httpbun.com and recovered from urlquery's public report; Asymmetric Security reports a compressed file uploaded to an ntfy topic.
+    sources: [S970, S969]
 discovery_route: other
 sources:
   - ref: S966
@@ -110,5 +163,6 @@ sources:
   - ref: S865
   - ref: S969
   - ref: S970
+    role: model_evidence
   - ref: S1071
     role: model_evidence

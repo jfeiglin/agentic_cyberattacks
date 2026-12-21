@@ -3,28 +3,33 @@ id: C280
 title: 'SpyCloud: 16 Chinese universities (EduSRC bug-bounty pretext)'
 kind: cohort
 parent: C278
-summary: About 39,600 agent intents logged over three and a half weeks; 55.4% of calls returned errors; a high-risk task (ID cards, RCE, SQL) stalled 24–30 Oct.
+summary: SpyCloud recovered the full ARTEX 0.3.15 database of a Chinese-language "University Campaign" that registered 17 Chinese universities and colleges as targets (16 confirmed as victims). About 39,600 agent intents and 1,164,389 model calls were logged in 22 active days, mostly on GLM-5.3-Flash and DeepSeek-V4-Flash; 55.4% of calls returned errors. Tasks first claimed EduSRC bug-bounty authorization and set no-write rules; after the operator dropped the rules ("the more severe the better, ideally get me RCE or SQL injection") the agent logged more and more severe findings. A task asking for "tens of thousands of ID cards, RCE, SQL" stalled 24–30 October.
 dates:
   activity:
     start: 2026-10
     end: 2026-10
-    note: 22 active days, about mid-October 2026
+    note: SpyCloud gives 22 active days over "about three and a half weeks"; the dated tasks it describes were created 12–20 and 22–26 October 2026, and a task stalled 24–30 October. Later dates are not given.
   disclosed: 2026-12-03
 ai:
   role: attacker_operated_agent
-  evidence: SpyCloud lists 16 Chinese universities and colleges as high-confidence victims of this server; the first 16 tasks claim authorization and 15 cite the EduSRC bug-bounty platform.
+  evidence: SpyCloud recovered this server's full ARTEX database. It lists 16 Chinese universities and colleges as high-confidence victims; the first 16 tasks claim authorization and 15 cite the EduSRC bug-bounty platform. The planner and workers produced the intents and the agent rated its own findings (Figure 7); SpyCloud says the agent "appeared to have significantly more success in compromising targets" once restrictive instructions were removed.
   harnesses:
     - ref: artex
+      version: 0.3.15
       status: reported
-      source_confidence: assessed
+      source_confidence: confirmed
+      by: SpyCloud
       sources: [S295]
+      note: SpyCloud's Figure 2 labels the server "ARTEX 0.3.15".
   models:
     - ref: glm-5.3-flash
+      reported_as: GLM-5.3-Flash
       status: reported
       source_confidence: confirmed
       by: SpyCloud
       sources: [S295]
     - ref: deepseek-v4-flash
+      reported_as: DeepSeek-V4-Flash
       status: reported
       source_confidence: confirmed
       by: SpyCloud
@@ -34,40 +39,70 @@ ai:
 
     https://spycloud.com/wp-content/uploads/2026/11/blog-img-fig5-llm-mix.png
 
-    SpyCloud Fig. 5 covers 1,164,389 calls, including failed requests. The two models accounted for 44.1% and 6.2% of input tokens respectively. SpyCloud's full investigation is among the record's sources.
+    SpyCloud Fig. 5 covers 1,164,389 calls and 3.12 billion input tokens, including failed requests. GLM-5.3-Flash ("first LiteLLM profile") made 80.5% of calls and 44.1% of input tokens; DeepSeek-V4-Flash ("second LiteLLM profile") 13.4% and 6.2%. Farmed free-tier accounts ("QoderCN, Qoder and ZCode through OFM") made 4.9% of calls but 39.9% of input tokens, at about 22,000 tokens a call; reseller "day cards" (five reseller profiles) 1.1% and 6.3%; other routes, including one named "official site", 0.2% and 3.5%. The models behind the farmed accounts and reseller profiles are not named, so they are not linked. SpyCloud's full investigation is among the record's sources.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: ARTEX workers carry out the planner's intents with tools such as nmap and curl; the campaign logged roughly 39,600 intents and the agent rated 778 findings by severity (Figure 7).
+      sources: [S295]
+    - phase: initial_access
+      performed_by: ai
+      note: After the operator asked for "the more severe the better, ideally get me RCE or SQL injection", the agent "appeared to have significantly more success in compromising targets"; its critical-rated findings rose from 6 to 34. SpyCloud does not itemize which compromises succeeded.
+      sources: [S295]
+    - phase: credential_access
+      performed_by: unknown
+      note: SpyCloud's Figure 8 records accounts and passwords, API keys and tokens, certificates and signing keys, and sessions and SSO tickets as obtained by the University Campaign. It does not say which step or performer obtained each.
+      sources: [S295]
   safeguard_bypass:
-    value: [pretext]
+    value: [pretext, reseller_relay]
     status: reported
     source_confidence: confirmed
     by: SpyCloud
     sources: [S295]
-    note: The first sixteen tasks claimed authorization, fifteen citing a bug bounty program.
-  failures: SpyCloud reports errors on 55.4% of calls and a task that stalled for six days.
+    note: The first sixteen tasks claimed authorization, fifteen citing EduSRC, the bug-bounty platform for Chinese educational institutions; ARTEX's default prompt also describes each agent as part of an authorized penetration-testing system. The campaign used a proxy to farm and pool free-tier LLM accounts (almost 40% of input tokens) and reseller "day cards".
+  failures: SpyCloud reports errors on 55.4% of calls. A task asking for "tens of thousands of ID cards, RCE, SQL" froze from 24 to 30 October because the planner and workers "could not verify authorization", then rejected a system order to keep producing intents. Under the earlier no-write rules the agent generally paused before violating them, but broke them "at least twice".
 victims:
-  - description: Universities and colleges; Education
+  - description: Chinese universities and colleges (16 confirmed by SpyCloud with high confidence; 17 registered as targets)
     sector: [education]
     sector_detail: Universities and colleges
+    role: cohort_member
 victim_countries:
   value: [CHN]
   status: reported
   source_confidence: confirmed
+  by: SpyCloud
   sources: [S295]
-  note: SpyCloud names Chinese universities.
+  note: SpyCloud names the victims as Chinese universities and colleges; 15 of the task prompts cite EduSRC, the bug-bounty platform for Chinese educational institutions.
 actor:
-  label: Unidentified operator
+  label: Unidentified operator of the "University Campaign" (SpyCloud)
   type:
-    note: 'Actor type follows the attribution: SpyCloud names no operator.'
-  attribution: SpyCloud names no operator.
-  origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: medium
+    sources: [S295]
+    note: SpyCloud names no operator and gives no motive assessment for this server.
+  attribution: SpyCloud names no operator; it calls the server the "University Campaign".
+  origin:
+    value: [CHN]
+    cues: [language, targeting]
+    status: inferred
+    confidence: low
+    sources: [S295]
+    note: 'Language: SpyCloud''s Figure 2 gives the operation''s language as Chinese. Targeting: tasks cite EduSRC, China''s education-sector bug-bounty platform, and all targets are Chinese universities. No location evidence.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: SpyCloud
+    sources: [S295]
+    note: SpyCloud's Figure 2 gives the University Campaign's language as Chinese.
 outcome:
-  summary: Listed among SpyCloud's high-confidence victims; per-university outcomes unpublished.
-  data_access: Not itemized.
+  summary: Listed among SpyCloud's high-confidence victims; per-university outcomes unpublished. The agent logged 778 findings, 40 of them rated critical.
+  data_access: SpyCloud's Figure 8 records accounts and passwords, API keys and tokens, certificates and signing keys, sessions and SSO tickets, and personal and financial data as obtained by the operation, "as recorded in the operation's own files"; it does not split them by university. The requested "tens of thousands of ID cards" task stalled.
   veris:
     confidentiality:
-      data: [unknown]
-  note: SpyCloud lists the universities as victims without itemizing data or changes, so effects are uncoded.
+      value: 'yes'
+      data: [credentials, secrets, personal]
+  note: Confidentiality follows SpyCloud's Figure 8 for the operation as a whole. The agent broke its "no writes" rules "at least twice", but SpyCloud does not describe the writes, so integrity is not coded.
 authorization: Task prompts falsely claim bug-bounty authorization (EduSRC).
 quantities:
   - value: 16
@@ -78,6 +113,42 @@ quantities:
     geography: China
     source: S295
     source_date: 2026-12-03
+  - value: 17
+    unit: organizations
+    description: Chinese universities and colleges registered as targets
+    quote: The “University Campaign” registered 17 Chinese universities and colleges as targets.
+    outcome: Registered as targets
+    scope: SpyCloud's Figure 2 instead says "At least 19 Chinese universities and colleges".
+    geography: China
+    source: S295
+    source_section: How targets are chosen
+    source_date: 2026-12-03
+  - value: 39600
+    comparator: approx
+    qualifier: roughly
+    unit: intents
+    description: agent intents logged
+    quote: The University Campaign alone logged roughly 39,600 intents in about three and a half weeks
+    outcome: logged
+    scope: About three and a half weeks
+    source: S295
+    source_date: 2026-12-03
+  - value: 204
+    unit: findings
+    description: findings from tasks created 12–20 October (6 rated critical by the agent)
+    outcome: Rated by the agent
+    scope: Tasks with explicit guardrails
+    source: S295
+    source_section: Figure 7
+    source_date: 2026-12-03
+  - value: 574
+    unit: findings
+    description: findings from tasks created 22–26 October (34 rated critical by the agent)
+    outcome: Rated by the agent
+    scope: Tasks after the guardrails were dropped
+    source: S295
+    source_section: Figure 7
+    source_date: 2026-12-03
   - value: 1164389
     unit: model calls
     description: 1164389 model calls
@@ -85,7 +156,25 @@ quantities:
     scope: SpyCloud’s university campaign, three and a half weeks
     source: S295
     source_date: 2026-12-03
-quantities_note: SpyCloud's text mentions 17 registered targets; the high-confidence list has 16.
+quantities_note: SpyCloud's text mentions 17 registered targets and its Figure 2 "at least 19"; the high-confidence victim list has 16. Findings are the agent's own severity-rated findings, not confirmed compromises.
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1595
+    performed_by: ai
+    note: ARTEX workers carry out the planner's intents with ordinary tools such as nmap and curl; the campaign logged about 39,600 intents against the registered universities.
+    sources: [S295]
+  - id: T1190
+    performed_by: ai
+    note: The operator asked the agent for RCE or SQL injection ("the more severe the better"), and the agent logged 40 critical-rated findings and appeared to compromise targets more often after the rules were dropped. Which exploits succeeded against which university is not itemized.
+    sources: [S295]
+  - id: AML.T0054
+    performed_by: human
+    note: The operator's first 16 tasks claimed the work was authorized, 15 citing the EduSRC bug-bounty platform; later tasks dropped the rules of engagement after the agent paused at them.
+    sources: [S295]
+  - id: T1552
+    performed_by: ai
+    note: SpyCloud says the framework found credentials leaked in public places, including "a private key from a university login page"; it does not name the operation, but this is the only university-targeting server in the report.
+    sources: [S295]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: SpyCloud reviewed records on exposed operator servers.

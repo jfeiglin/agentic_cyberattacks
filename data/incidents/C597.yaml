@@ -5,40 +5,57 @@ kind: observation
 summary: By 14 Oct 2026 the WAF spotted an agent from 185.196.220[.]130 switching tools in stages, spending about 2.5 hours probing for admin pages and backups, trying SQL injection and submitting forms.
 dates:
   activity:
-    start: 2026-10
-    end: 2026-10
+    start: 2026-10-10
+    end: 2026-10-14
+    note: Scutum ran its agent detector from the night of 10 Oct and reports detections up to 14 Oct; the exact day of this attack is not given. The five phases ran from T+0:00 to T+2:23:31.
   disclosed: 2026-10-14
 ai:
   role: attacker_operated_agent
-  evidence: Scutum changed its responses to distinguish agents from fixed-sequence tools.
+  evidence: Scutum changed its WAF responses so that an agent reading the server's reactions and correcting course behaves differently from fixed-sequence tools or plain curl/sqlmap runs; it says a detection means an AI agent with almost no false positives. It describes this source as "typical of an AI agent", switching tools in stages.
   harness_note: Operator harness is unreported.
   model_note: |-
-    Scutum cites the models in validation of its detector, separate from the observed incident.
+    Scutum says it cannot tell which model attackers actually use. Before deployment it validated its detector against eight recent models, including Qwen 3.8 Flash Next and GLM-5.3 Flash Next; that test is separate from the observed incident and links no model.
 
     https://www.scutum.jp/information/waf_tech_blog/2026/10/waf-blog-085.html
+  tools:
+    - ffuf (Fuzz Faster U Fool v2.1.0-dev)
+    - curl/8.5.0
+  agent:
+    capabilities: [network_scanning, exploitation_tools]
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The agent probed the site for administrative pages and backups.
+      note: 'Three scan waves (about 1,200 requests in the first hour): reachability checks of /, robots.txt and sitemap.xml, about 90 admin-page and backup paths in some 30 seconds, Range-header requests for /.git/HEAD, then an 800-path sweep combining existing directories with .git/HEAD, .env, .env.bak, backup.zip, db_backup.sql, .htaccess and web.config.'
       sources: [S832]
     - phase: initial_access
       performed_by: ai
-      note: The agent attempted SQL injection against the web application.
+      note: Injection probes (XSS, UNION SELECT ... SLEEP(5), ../../etc/passwd) against / parameters, single-quote SQL injection probes, and about 210 automated POSTs to an existing contact form mixing XSS and SQL injection. Scutum does not report whether any probe succeeded.
       sources: [S832]
+  artifacts:
+    - value: Fuzz Faster U Fool v2.1.0-dev
+      type: user_agent
+      source: S832
+      note: Used in the first and third scan waves alongside curl/8.5.0.
+    - value: curl/8.5.0
+      type: user_agent
+      source: S832
+      note: Used in all five phases; the first wave also rotated about ten browser and crawler strings (Googlebot, iPhone Safari, Chrome/120, Chrome/126, Chrome/78, curl/8.0).
 victims:
   - description: Japanese company websites
     sector: [unknown]
+    sector_detail: Company websites protected by the Scutum cloud WAF
 victim_countries:
   value: [JPN]
   status: reported
   source_confidence: confirmed
+  by: Scutum
   sources: [S832]
-  note: Country named in the cited reporting.
+  note: Scutum says the agents attacked Japanese companies' websites.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: Scutum names no actor.'
-  attribution: Scutum names no actor.
+  attribution: Scutum names no actor. It says the three agent sources it detected behaved differently and may be separate actors.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -52,13 +69,17 @@ outcome:
     availability: [none_observed]
   note: The cited reporting states that no data was accessed. The reporting describes no system changes. The reporting describes no service effects.
 techniques:
-  - id: T1595
+  - id: T1595.003
     performed_by: ai
-    note: The agent probed the site for administrative pages and backups.
+    note: Wordlist scans with ffuf and curl for admin pages, backups and exposed repository and configuration files (.git, .env, backup.zip, db_backup.sql, web.config), with case, encoding and query variations.
+    sources: [S832]
+  - id: T1595.002
+    performed_by: ai
+    note: Vulnerability probes in the first wave (XSS, time-based SQL injection, path traversal) and for phpMyAdmin.
     sources: [S832]
   - id: T1190
     performed_by: ai
-    note: The agent attempted SQL injection against the web application.
+    note: The agent attempted SQL injection and XSS against the site's parameters and contact form. No success reported.
     sources: [S832]
 discovery_route: vendor_telemetry
 detection:

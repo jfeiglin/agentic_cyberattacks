@@ -2,16 +2,17 @@
 id: C193
 title: Hunt Claude Code/DeepSeek government campaign
 kind: campaign
-summary: Thai government SQL injection yielded administrator access, a polyglot webshell and employee records. An Afghan application yielded Laravel source code, credentials and complaints. Taiwan exploitation and US reconnaissance/phishing preparation were separately recorded.
+summary: Thai government SQL injection yielded administrator access, a polyglot webshell and employee records. An Afghan government application yielded Laravel source code, credentials and citizen complaints. In Taiwan a chemical manufacturer and a telecom/edge-device maker were exploited after reconnaissance of supply-chain firms. US government sites saw reconnaissance and cloned phishing pages, and a parallel financial-services track extracted WordPress administrator data from a payment processor.
 dates:
   activity:
     start: 2026-06
     end: 2026-06
-    note: June 2026; Thai administrator access recorded on 9 June
+    note: Claude Code session timestamps span 8-12 June 2026; Thai administrator access recorded as recent as 9 June and Taiwan activity as recent as 11 June. Infrastructure shared SSH keys from 17 May and was maintained until 18-19 June.
   disclosed: 2026-07-14
+  note: Hunt.io notified affected organizations and national CERTs on 6 July 2026 and published on 14 July (S105).
 ai:
   role: attacker_operated_agent
-  evidence: Recovered logs show Claude Code handling execution and persistence while DeepSeek V4 Pro supplied reasoning. The workspace contained TencShell and other C2 tooling.
+  evidence: 'Hunt.io''s recovered log files document "a split-model LLM architecture": Claude Code 2.1.165 as the execution engine (agentic tool use, bash command execution, session persistence, task parallelization) and DeepSeek-v4-pro as the reasoning model (attack logic, script generation, decision-making). Hundreds of LLM output files and a CLAUDE.md directing Claude Code to build and iterate cloned pages were recovered. The workspace also held TencShell, VShell and other C2 tooling.'
   harnesses:
     - ref: claude-code
       version: 2.1.165
@@ -21,107 +22,241 @@ ai:
       sources: [S105]
   models:
     - ref: deepseek-v4-pro
+      reported_as: DeepSeek-v4-pro
       status: reported
       source_confidence: confirmed
       by: Hunt.io
       sources: [S105]
   model_note: |-
-    Hunt.io’s recovered logs identify DeepSeek V4 Pro as the underlying model. Version 2.1.165 is the Claude Code harness release.
+    Hunt.io's recovered logs identify DeepSeek-v4-pro as the underlying reasoning model behind Claude Code ("offensive logic is routed through a Chinese domestic LLM while leveraging Anthropic's agentic execution infrastructure"). Version 2.1.165 is the Claude Code harness release; no Claude model is named. Hunt.io does not say how model safeguards were handled.
 
     https://hunt.io/blog/chinese-operators-claude-deepseek-government-intrusion
-  tools: [TencShell, Rshell, Gshell, VShell]
+  tools:
+    - TencShell
+    - Rshell
+    - Gshell
+    - VShell
+    - Asset Reconnaissance Lighthouse (ARL)
+    - DeepAudit
+    - SQLMap
+    - custom Python exploits
+    - custom bash reconnaissance script
+    - HSEWH-Ur Linux/ARM implant
+  agent:
+    capabilities: [shell]
+    note: Session IDs show the same Claude Code setup used across country campaigns, with Taiwan operations in dedicated working directories. Hunt.io thinks inconsistent file naming means several operators worked independently.
   phases:
-    - phase: execution
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Scanning of 5,890+ government hosts across 10 countries with a scoring scale; DNS brute-forcing, certificate-transparency queries and HTTP fingerprinting of Taiwanese firms; NASA hosts in scan logs. Hunt.io says the model output files "touch" reconnaissance but does not assign individual steps.
+      sources: [S105]
+    - phase: resource_development
       performed_by: ai
-      note: Recovered logs attribute execution to Claude Code.
+      note: Claude Code "managed the attackers' phishing infrastructure operations", with a CLAUDE.md telling it to create, test and iterate cloned pages across targets; the models also "reworked exploits after failed attempts".
+      sources: [S105]
+    - phase: initial_access
+      performed_by: unknown
+      note: SQL injection (Thai government system, Taiwanese chemical company), hardcoded cloud keys in public JavaScript (Taiwanese telecom maker) and a CORS exploit page (payment processor).
+      sources: [S105]
+    - phase: persistence
+      performed_by: unknown
+      note: A GIF-polyglot web shell gave persistent command execution on the Thai system. Hunt.io's "session persistence" for Claude Code refers to the agent's sessions, not a foothold.
       sources: [S105]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders acquired credentials from the Afghan application.
+      note: Database credentials and encryption keys dumped from the Afghan application; failed password brute-forcing against billing platforms.
       sources: [S105]
     - phase: collection
       performed_by: unknown
-      note: The intruders obtained employee records and citizen complaints.
-      sources: [S105]
-    - phase: reconnaissance
-      performed_by: unknown
-      note: Hunt.io reported US reconnaissance.
-      sources: [S105]
-    - phase: persistence
-      performed_by: ai
-      note: Recovered logs attribute persistence to Claude Code.
+      note: Thai employee records, Afghan source code and citizen complaints, Taiwanese source code and database information, and WordPress administrator data.
       sources: [S105]
 victims:
-  - description: Government; Finance
-    sector: [public_administration, finance_insurance]
-    sector_detail: Government and finance
+  - description: Thai government administrative system
+    sector: [public_administration]
+    sector_detail: Government administrative application (government office)
+    note: C194.
+  - description: Afghan government web application for citizen complaints
+    sector: [public_administration]
+    sector_detail: Government complaint-submission application
+    note: C195.
+  - description: Taiwanese chemical manufacturing and trading company
+    sector: [manufacturing, wholesale_trade]
+    sector_detail: Chemical manufacturing and trading
+    note: C196.
+  - description: Taiwanese multinational telecom and edge-device manufacturer
+    sector: [manufacturing]
+    sector_detail: Telecom and edge-device manufacturing
+    note: C196.
+  - description: Large payment processing platform (country not stated)
+    sector: [finance_insurance]
+    sector_detail: Payment processing
+    note: An attacker-built CORS exploit page extracted WordPress administrator account data (four users).
+  - description: Billing platforms in Europe, Australia and Asia targeted with password brute-forcing
+    sector: [finance_insurance]
+    sector_detail: Billing platforms
+    role: cohort_member
+    note: Hunt.io found screenshots and logs of failed brute-force attempts.
+  - org: council-of-the-district-of-columbia
+    role: cohort_member
+    note: Cloned homepage and WordPress login page; no intrusion confirmed (C197).
+  - org: delaware-county-pennsylvania
+    role: cohort_member
+    note: Cloned contact-form page, unfinished; no intrusion confirmed (C197).
+  - org: nasa
+    role: cohort_member
+    note: Hosts launchpad.nasa.gov and ngis.nasa.gov appear in scan logs only (C197).
 victim_countries:
-  value: [AFG, THA, TWN, USA]
+  value: [AFG, THA, TWN, USA, AUS]
+  regions: [europe, asia]
   status: reported
   source_confidence: confirmed
+  by: Hunt.io
   sources: [S105]
-  note: Active exploitation involved Afghanistan, Thailand and Taiwan. US government systems appeared in reconnaissance and phishing preparation.
+  note: Active exploitation in Afghanistan, Thailand and Taiwan; US government sites saw reconnaissance and phishing staging. The financial-services brute-forcing targeted billing platforms "across Europe, Australia, and Asia"; the payment processor's country is not given. The government scan set covered 10 countries Hunt.io does not list.
 actor:
-  label: Unidentified Chinese-speaking operators
+  label: Suspected Chinese operators
   type:
-    note: 'Actor type follows the attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.'
-  attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.
-  origin:
-    value: [CHN]
-    cues: [language]
-    status: inferred
-    confidence: low
-    sources: [S105]
-    note: 'Language: Hunt.io bases a suspected Chinese-operator assessment on Chinese-language code and notes; Hong Kong servers are infrastructure only.'
-  language:
-    value: [zh]
     status: inferred
     confidence: medium
     sources: [S105]
+    note: Hunt.io finds the indicators "consistent with China-based threat actor activity" and says it stops "short of naming a group"; it makes no state or criminal attribution. Its remarks that the Afghan data would be valuable "for state actors" and that US targeting "aligns with documented Chinese intelligence collection priorities" describe targeting, not attribution.
+  attribution: 'Hunt.io: "Observable indicators: Simplified Chinese in code and documentation, Hong Kong infrastructure clustering, and multi-continent targeting, are consistent with China-based threat actor activity", "though we stop short of naming a group". The report title calls them "Suspected Chinese Operators". The TencShell implant family was assessed by Cato CTRL as suspected China-linked.'
+  origin:
+    value: [CHN]
+    cues: [suspicion, language, infrastructure, targeting]
+    status: inferred
+    confidence: medium
+    sources: [S105]
+    note: 'Suspicion: Hunt.io calls the actors suspected Chinese operators consistent with China-based activity. Language: attack notes, code and documentation in Simplified Chinese. Infrastructure: Hunt.io itself counts the Hong Kong server clustering as an indicator (hosting alone would not suffice). Targeting: Hunt.io links the US targeting to Chinese intelligence collection priorities. The ARL certificate''s Shanghai fields are the tool''s defaults and are not a cue.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: high
+    sources: [S105]
+    note: Simplified Chinese throughout the attack notes, code and documentation; a Chinese-language login panel on Gshell servers.
+  infrastructure_countries: [HKG]
 outcome:
-  summary: Government-system compromise recorded in Afghanistan, Thailand and Taiwan; US activity remained reconnaissance and preparation.
-  data_access: Employee records, application source code, credentials and citizen complaints.
+  summary: Government-system compromise in Afghanistan and Thailand, compromise of two Taiwanese companies, and extraction of WordPress administrator data from a payment processor; US activity remained reconnaissance and preparation.
+  data_access: Thai employee names, national ID numbers and positions; Afghan Laravel source code, encryption keys, database credentials, mail code and citizen complaints; Taiwanese development source code, database information and cloud service account access; payment-processor WordPress administrator account data.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, personal, internal, system, copyrighted]
-    integrity: [software_installation]
-  note: The campaign obtained Thai employee records and an Afghan application’s source code, credentials and complaints. A polyglot webshell was deployed in the Thai case.
+      data: [credentials, personal, internal, system, source_code, secrets]
+    integrity: [software_installation, modify_data]
+  note: A GIF-polyglot web shell was deployed and test entries were created in the Thai database. Hunt.io reports no outage.
 quantities:
   - value: 5890
     comparator: gt
     unit: government hosts scanned
-    description: more than 5,890 government hosts scanned
-    outcome: Government-system compromise recorded in Afghanistan, Thailand and Taiwan; US activity remained reconnaissance and preparation.
-    scope: Hunt describes the September SecFlow case separately from this July campaign.
-    geography: Afghanistan; Thailand; Taiwan; United States
+    quote: Scanning of 5,890+ government hosts across 10 countries with a Python-developed automated scoring scale.
+    outcome: Scanned and scored
+    scope: 10 countries, not listed
     source: S105
-    source_section: Keyfindings; TargetingScope
+    source_section: Key Findings
     source_date: 2026-07-14
   - value: 10
     unit: countries in scan set
-    description: 10 countries in scan set
-    outcome: Government-system compromise recorded in Afghanistan, Thailand and Taiwan; US activity remained reconnaissance and preparation.
-    scope: Hunt describes the September SecFlow case separately from this July campaign.
-    geography: Afghanistan; Thailand; Taiwan; United States
+    quote: Scanning of 5,890+ government hosts across 10 countries
+    outcome: Countries covered by the government-host scan
     source: S105
-    source_section: Keyfindings; TargetingScope
+    source_section: Key Findings
+    source_date: 2026-07-14
+  - value: 8
+    unit: Taiwanese organizations reconnoitred
+    quote: Reconnaissance activity spanned 8 organizations, with varying levels of probing.
+    outcome: Enumerated and fingerprinted
+    geography: Taiwan
+    source: S105
+    source_section: Targeting Scope & Victimology (Taiwan)
+    source_date: 2026-07-14
+  - value: 2
+    unit: Taiwanese organizations exploited
+    quote: two organizations in critical industries were successfully exploited
+    outcome: Exploited
+    geography: Taiwan
+    source: S105
+    source_section: Targeting Scope & Victimology (Taiwan)
+    source_date: 2026-07-14
+  - value: 4
+    unit: WordPress administrator accounts extracted
+    quote: Attacker-controlled CORS exploit page identifying four users extracted.
+    outcome: Account data extracted from a payment processing platform
+    source: S105
+    source_section: Financial Services Targeting
     source_date: 2026-07-14
   - value: 13
     unit: Hong Kong operator-infrastructure servers
-    description: 13 Hong Kong operator-infrastructure servers
-    outcome: Government-system compromise recorded in Afghanistan, Thailand and Taiwan; US activity remained reconnaissance and preparation.
-    scope: Hunt describes the September SecFlow case separately from this July campaign.
-    geography: Afghanistan; Thailand; Taiwan; United States
+    quote: Infrastructure pivots identified 13 Hong Kong-based servers spanning four separate ASNs
+    outcome: Operator infrastructure (not victims)
     source: S105
-    source_section: Keyfindings; TargetingScope
+    source_section: Key Findings
     source_date: 2026-07-14
-quantities_note: Hunt describes the September SecFlow case separately from this July campaign.
-initial_access: [exploited_vulnerability]
+  - value: 2431
+    unit: files in the exposed operator directory
+    quote: contained 2,431 files and 80 subdirectories
+    outcome: Operator files (not victims)
+    source: S105
+    source_section: Directory Contents
+    source_date: 2026-07-14
+quantities_note: The 5,890 scanned hosts include the named victims. Whether the two exploited Taiwanese organizations are among the eight reconnoitred ones is unclear in Hunt.io's text. Server and file counts describe operator infrastructure, not victims. Hunt describes the September SecFlow case separately from this July campaign.
+initial_access: [exploited_vulnerability, exposed_credentials]
+vulnerabilities:
+  - product: Thai government administrative application
+    note: SQL injection exploited with SQLMap (authentication bypass).
+  - product: Laravel 5.8.38 (Afghan government application)
+    note: Custom Python exploit targeting Laravel deserialization for RCE, built with recovered credentials; use not confirmed.
+  - product: WordPress site of a payment processing platform
+    note: CORS misconfiguration exploited by an attacker-built page to extract administrator account data.
+techniques:
+  - id: T1595
+    note: Scanning of more than 5,890 government hosts across 10 countries with a Python-built scoring scale; ARL ran on operator servers.
+    sources: [S105]
+  - id: T1590.002
+    note: DNS brute-forcing and subdomain enumeration of Taiwanese firms by a custom bash script.
+    sources: [S105]
+  - id: T1596.003
+    note: Certificate-transparency queries in the Taiwan reconnaissance script.
+    sources: [S105]
+  - id: T1592.002
+    note: HTTP service, webmail, VPN gateway, GitLab and Jira fingerprinting of Taiwanese targets.
+    sources: [S105]
+  - id: T1594
+    note: Public JavaScript files of a Taiwanese telecom maker were searched and found to hold hardcoded Supabase anon keys and Azure Logic App SAS tokens.
+    sources: [S105]
+  - id: T1587.004
+    performed_by: both
+    note: Custom exploits for specific framework versions (Laravel deserialization); Hunt.io says Claude Code and DeepSeek "reworked exploits after failed attempts" and touched exploit development, without assigning a specific exploit.
+    sources: [S105]
+  - id: T1608.005
+    performed_by: ai
+    note: Cloned web and login pages (D.C. Council, Delaware County, Taiwanese firms) staged for credential harvesting; Hunt.io says Claude Code managed the phishing infrastructure under CLAUDE.md instructions to create, test and iterate cloned pages.
+    sources: [S105]
+  - id: T1190
+    note: SQL injection against the Thai government system (SQLMap) and a Taiwanese chemical company's website; CORS exploit against a payment processor's WordPress site.
+    sources: [S105]
+  - id: T1078.004
+    note: The exposed keys gave direct access to backend cloud infrastructure and were used to compromise cloud service accounts.
+    sources: [S105]
+  - id: T1505.003
+    note: GIF-polyglot web shell on the Thai system for command execution via GET parameters; JSP and PHP web shells, some disguised as images, were in the operator directory.
+    sources: [S105]
+  - id: T1036.008
+    note: Web shells disguised as image files (GIF polyglot).
+    sources: [S105]
+  - id: T1110
+    note: Password brute-forcing against a Taiwanese container-shipping operator and billing platforms; the billing-platform attempts failed, the shipping-operator outcome is not stated.
+    sources: [S105]
+  - id: T1552.001
+    note: Database credentials and encryption keys dumped with the Afghan application's source code.
+    sources: [S105]
+  - id: T1213.006
+    note: Thai employee database, Afghan complaint database and Taiwanese database information extracted.
+    sources: [S105]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Investigators examined recovered agent logs and workspace files.
+  by: hunt-io
+  method: Hunt.io pivoted from known TencShell C2 infrastructure on an HTTP header hash and found an open directory (Python SimpleHTTP, port 8888) holding agent logs, exploit scripts, victim data and cloned pages.
 sources:
   - ref: S105
     role: primary
-    section: Keyfindings; TargetingScope
+    section: Key Findings; Discovery and Infrastructure; Targeting Scope & Victimology; Attacker Methodology; Threat Actor Assessment

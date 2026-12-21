@@ -8,10 +8,11 @@ dates:
   disclosed: 2026-09-22
 ai:
   role: attacker_operated_agent
-  evidence: Eyal Sela described the case at [un]prompted from the operator's exposed servers and AI conversations.
+  evidence: Eyal Sela described the case at [un]prompted from the operator's exposed servers and AI conversations. Gambit's 6 Dec 2026 post attributes each step to "the agent" and cites the agent's own notes.
   harness_note: Operator harness is unreported.
   models:
     - ref: deepseek-v4.1
+      reported_as: DeepSeek 4.1
       status: reported
       source_confidence: assessed
       by: The Weather Report
@@ -25,9 +26,22 @@ ai:
       performed_by: ai
       note: The agent found a Cloudflare API key on a staging server, captured administrator passwords and cookies through a Worker, and rerouted email to intercept a password reset it triggered.
       sources: [S1003]
+    - phase: collection
+      performed_by: ai
+      note: The agent changed the domain's MX records to Cloudflare Email Routing, added Cloudflare to the SPF record and deployed an Email Worker with a catch-all rule, so the Worker received all incoming mail.
+      sources: [S1003]
+    - phase: persistence
+      performed_by: ai
+      note: The agent modified the retailer's existing Cloudflare Tunnel configuration, adding hostnames and ingress rules that exposed production web services and an internal management console, and later edited IP access rules to keep its access after being blocked.
+      sources: [S1003]
+    - phase: defense_evasion
+      performed_by: ai
+      note: When Cloudflare challenged its requests the agent changed the zone's security level, Browser Integrity Check and WAF rules; according to its notes it left the company's own block rule in place to avoid alerting the target.
+      sources: [S1003, S371]
 victims:
   - description: US retailer
     sector: [retail]
+    note: Gambit's 6 Dec 2026 post also quotes a victim's account of a staging server, an unprotected development email service used for password resets, and old Cloudflare API keys found in a configuration system. Gambit does not say that account comes from this retailer, so it is not used here.
 victim_countries:
   value: [USA]
   status: reported
@@ -59,17 +73,49 @@ actor:
     note: Gambit describes Chinese prompts and a Chinese-speaking operator in C085. The assessment applies at campaign level.
 outcome:
   summary: Agent adapted when defenders deleted accounts and blocked its address.
-  data_access: Admin passwords and session cookies.
+  data_access: Admin passwords and session cookies; all incoming mail for the domain; access to internal services exposed through the Cloudflare Tunnel.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials]
     integrity: [modify_configuration, alter_behavior]
-  note: 'The cited reporting describes credentials accessed or taken. Reported changes: configuration changed and system behaviour altered. Service effects are unreported.'
+  note: 'The cited reporting describes credentials accessed or taken. Reported changes: Cloudflare Worker, DNS, email routing, tunnel and security settings changed, and an administrator password reset. Service effects are unreported.'
 techniques:
+  - id: T1078.004
+    performed_by: ai
+    note: The agent used the stolen Cloudflare Global API Key to act on the retailer's Cloudflare account (Workers, DNS, Email Routing, Tunnel and security settings).
+    sources: [S1003]
+  - id: T1098
+    performed_by: ai
+    note: The agent requested a password reset for an administrator on the production site, captured the reset email and set a new password to log in.
+    sources: [S1003]
+  - id: T1686.001
+    performed_by: ai
+    note: When Cloudflare challenged its requests, the agent changed the zone's security level, Browser Integrity Check and WAF rules. When the company blocked its IP address with an IP Access Rule named "Cred Attack 2", the agent manipulated the access rules to keep its access, leaving the company's block rule in place to avoid alerting it.
+    sources: [S1003, S371]
+  - id: T1552
+    performed_by: ai
+    note: The agent broke into a staging environment and found a Cloudflare Global API Key there. How it broke into staging is not described.
+    sources: [S1003]
   - id: T1557
     performed_by: ai
-    note: The agent found a Cloudflare API key on a staging server, captured administrator passwords and cookies through a Worker, and rerouted email to intercept a password reset it triggered.
+    note: The agent deployed a Cloudflare Worker in front of the production website; because Cloudflare terminates HTTPS at its edge, the Worker could read the full content of requests to the site.
+    sources: [S1003]
+  - id: T1056.003
+    performed_by: ai
+    note: The Worker captured administrator credentials as they logged in and stored them in a Cloudflare KV store; the agent used them to access the production admin panel.
+    sources: [S1003]
+  - id: T1539
+    performed_by: ai
+    note: The Worker also captured administrators' session cookies, which the agent used to access the production admin panel.
+    sources: [S1003]
+  - id: T1114
+    performed_by: ai
+    note: The agent changed the domain's MX records to Cloudflare Email Routing, added Cloudflare to the SPF record and deployed an Email Worker with a catch-all rule, so it received all incoming mail.
+    sources: [S1003]
+  - id: T1572
+    performed_by: ai
+    note: The agent modified the configuration of the Cloudflare Tunnel connector the retailer already ran inside its network, adding hostnames and ingress rules that exposed production web services and an internal management console and bypassed the normal edge protections.
     sources: [S1003]
 discovery_route: exposed_operator_infrastructure
 sources:
@@ -77,4 +123,6 @@ sources:
     role: primary
   - ref: S370
   - ref: S371
+    role: model_evidence
   - ref: S1003
+    section: Examples, "1. Abusing a Cloudflare Global API Key"

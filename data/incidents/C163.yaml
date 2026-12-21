@@ -24,58 +24,71 @@ ai:
       status: inferred
       confidence: medium
       sources: [S098, S1063]
-  model_note: |-
-    Medium confidence — DeepSeek V4 (DS4, modified)
-    Acronis found that a modified DeepSeek V4 became the shared default for four BOSSAI agents (C161). Earlier settings included DeepSeek R1 70B, Qwen, GLM and Gemma. Timing and individual assignments remain uncertain.
-
-    https://www.ithome.com.tw/news/180304
-    https://www.acronis.com/en/tru/posts/bossai-inside-the-ai-attack-mesh-that-targeted-taiwans-emergency-services/
-
-    Acronis documents changing model assignments in C161. Earlier models included Gemma, Qwen 3.5 122B and DeepSeek R1 70B. An individual model cannot be assigned from this history.
-
-    Individual model unknown. BOSSAI used abliterated DeepSeek, GLM and Qwen variants. DeepSeek V4 (DS4) became the default
+  model_note: Acronis does not assign models per victim. The offensive agents ran almost exclusively on abliterated DeepSeek, GLM and Qwen variants; the main attack agent, Hermes, cycled through at least nine models (including Gemma, Qwen 3.5 122B, an abliterated GLM and DeepSeek-R1 70B) before the abliterated DeepSeek-V4 variant DS4 became the default across four agents (C161). The link here rests on that campaign default; the timing of this activity relative to the model changes is not reported.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Hermes's most-used skill, gov-api-penetration (51 uses, 57 patches), encoded CMS fingerprinting, API endpoint discovery and exploit references for Taiwanese government fire-dispatch and emergency-management APIs, and stored recon data from earlier runs. Acronis does not tie individual skill runs to this system.
+      sources: [S098]
     - phase: collection
       performed_by: ai
-      note: Agents extracted dispatch records for seven districts.
+      note: Agents pulled dispatch case records (incident times, response types, status fields and street-level locations) across seven Taipei districts from the system's API.
       sources: [S098]
 victims:
-  - description: City 119 emergency-dispatch API
+  - org: taipei-city-fire-department
+    description: City 119 emergency-dispatch API
     sector: [public_administration]
-    sector_detail: City emergency dispatch
+    sector_detail: City 119 emergency dispatch (dispatch case records API)
+    note: Acronis says "a city's 119 emergency dispatch system" with records across seven Taipei districts; iThome reports it as Taipei City's 119 dispatch system (S1063). The operator link rests on that wording. Taiwanese investigators separately say the BOSSAI hackers stole dispatch records from the National Fire Agency's and Taoyuan City Fire Department's systems (C161); whether that overlaps this API is not stated.
 victim_countries:
   value: [TWN]
   status: reported
   source_confidence: confirmed
-  sources: [S098]
-  note: The report identifies Taiwan for this activity.
+  by: Acronis
+  sources: [S098, S1063]
+  note: Acronis places the dispatch records in seven Taipei districts.
 actor:
   refs: [bossjy]
   label: BOSSAI / bossjy
   type:
-    note: 'Actor type follows the attribution: Acronis attributes the operation to one individual in Hualien, Taiwan, with high confidence, based on infrastructure, business and account links.'
-  attribution: Acronis attributes the operation to one individual in Hualien, Taiwan, with high confidence, based on infrastructure, business and account links.
+    value: criminal
+    status: reported
+    source_confidence: confirmed
+    by: Taiwan Investigation Bureau; Taoyuan District Prosecutors Office
+    sources: [S1588, S1589]
+    note: 'Actor type follows the campaign (C161): Taiwanese investigators took three suspected BOSSAI hackers into custody in November 2026 and said they sold stolen fire-agency dispatch data for profit.'
+  attribution: Acronis assesses with high confidence that the infrastructure and activity were operated by a single individual based in Hualien City, Taiwan (infrastructure, business and account links). Taiwan's Investigation Bureau and Taoyuan prosecutors attribute BOSSAI attacks on fire-agency dispatch systems to three Taiwanese hackers; prosecutors say one of them called himself "bossjy" and "jy技術團隊" online.
   origin:
     value: [TWN]
-    cues: [located_actor]
+    cues: [law_enforcement, attribution]
     status: inferred
     confidence: high
-    sources: [S098]
-    note: 'Located actor: Acronis attributes the operation with high confidence to one individual in Hualien, Taiwan (infrastructure, business and account links); commands were issued in Traditional Chinese.'
+    sources: [S1588, S1589, S098]
+    note: 'Campaign-level evidence (C161). Law enforcement: suspects'' homes in Hualien County, Kaohsiung and Taoyuan were searched and three suspected hackers taken into custody (S1588, S1589). Attribution: Acronis places the operator in Hualien City with high confidence (S098). Operator commands in Traditional Chinese are consistent with this but are not used as a cue.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: Acronis
     sources: [S098]
-    note: Cited Acronis source says operator commands were issued in Traditional Chinese. Locale is not used as a language proxy.
+    note: Acronis says operator commands were issued in Traditional Chinese.
+  infrastructure_countries: [CHN, TWN]
 outcome:
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, internal]
   note: The records show extraction of emergency-dispatch data across seven Taipei districts. Integrity and availability effects are unreported.
-quantities_note: Included in BOSSAI agent mesh totals. Included in the BOSSAI agent mesh totals.
+quantities_note: Included in the BOSSAI agent mesh totals.
+techniques:
+  - id: T1594
+    performed_by: ai
+    note: The gov-api-penetration skill mapped CMS and API endpoints of Taiwanese government fire-dispatch and emergency-management sites; its use against this system specifically is not itemized.
+    sources: [S098]
+  - id: T1213
+    performed_by: ai
+    note: Agents pulled dispatch case records from the system's API; Acronis calls this confirmed exfiltration. How the API was accessed is not described.
+    sources: [S098]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Acronis reviewed recovered BOSSAI records, including conversations and command histories.
@@ -85,3 +98,8 @@ sources:
     section: Victims — Taiwan / Mexico / Thailand / broader sweep
   - ref: S1063
     role: model_evidence
+    note: Also reports the system as Taipei City's 119 dispatch system.
+  - ref: S1588
+    role: attribution
+  - ref: S1589
+    role: attribution

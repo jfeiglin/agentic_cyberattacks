@@ -3,31 +3,37 @@ id: C695
 title: 'Gambit: AI agent writes a card skimmer to a UK retailer''s server in chunks to slip past Defender'
 kind: incident
 parent: C690
-summary: Gained code execution through a nopCommerce plugin upload; when Microsoft Defender blocked downloads, it XOR-encrypted and Base64-encoded its executable, wrote it to disk in 2,500-character chunks and decoded it there, then wrote card-skimmer code to disk the same way.
+summary: Gained code execution through a nopCommerce plugin upload; when Microsoft Defender blocked downloads with certutil, bitsadmin and Invoke-WebRequest in the IIS process, it XOR-encrypted and Base64-encoded its executable, wrote it to disk in 2,500-character chunks through powershell -EncodedCommand and decoded it there, then wrote card-skimmer code to disk the same way.
 dates:
   disclosed: 2026-12-06
 ai:
   role: attacker_operated_agent
-  evidence: Gambit describes the agent's actions and quotes its notes on Defender's behaviour.
-  harness_note: |-
-    Operator harness is unreported.
-
-    Framework is unreported; confidence in a named family cannot be assigned.
-  model_note: |-
-    The account of this case and the related record C690 do not establish the model for this target.
-
-    https://gambit.security/blog-posts/ai-cyberattacks-autonomous-agents
+  evidence: Gambit describes the agent's actions and quotes its notes on Defender's behaviour, e.g. "XOR'd base64 survives Defender real-time scan".
+  harness_note: Operator harness is unreported. Gambit does not name a framework for this case.
+  model_note: Gambit does not identify a model for this case, and the parent record C690 does not establish one.
+  tools:
+    - certutil, bitsadmin and Invoke-WebRequest (download attempts blocked by Defender)
+    - powershell -EncodedCommand with [IO.File]::AppendAllText
   agent:
-    capabilities: [file_system]
+    capabilities: [shell, file_system]
   phases:
     - phase: execution
       performed_by: ai
-      note: The agent obtained code execution through a plugin upload.
+      note: The agent obtained code execution through a plugin upload in nopCommerce and ran PowerShell in the IIS process.
       sources: [S1003]
     - phase: defense_evasion
       performed_by: ai
-      note: The agent encoded and subsequently decoded its executable after a security product blocked downloads.
+      note: After Defender blocked downloads, the agent XOR-encrypted and base64-encoded its executable, wrote it in 2,500-character chunks and decoded it on the server.
       sources: [S1003]
+    - phase: collection
+      performed_by: ai
+      note: The agent wrote card-skimmer code to disk in the same chunks; Gambit does not say whether the skimmer ran or collected card data.
+      sources: [S1003]
+  artifacts:
+    - value: The block is on network-download operations specifically, not all PowerShell. Plain file I/O works fine.
+      type: other
+      source: S1003
+      note: The agent's note on Microsoft Defender's behaviour.
 victims:
   - description: Retailer (nopCommerce)
     sector: [retail]
@@ -52,18 +58,35 @@ outcome:
     confidentiality:
       data: [unknown]
     integrity: [software_installation]
-  note: 'Data access is unreported. Reported changes: an executable and skimmer code written to the server. Service effects are unreported.'
+  note: 'Data access is unreported. Reported changes: a nopCommerce plugin uploaded, and an executable and skimmer code written to the server. Service effects are unreported.'
 quantities_note: Included in C690; Gambit does not tie the case to a campaign.
 techniques:
-  - id: T1027
+  - id: T1059.001
     performed_by: ai
-    note: The agent encoded and subsequently decoded its executable after a security product blocked downloads.
+    note: The agent ran PowerShell in the IIS process, including powershell -EncodedCommand with [IO.File]::AppendAllText to write its payload.
+    sources: [S1003]
+  - id: T1505
+    performed_by: ai
+    note: The agent gained code execution by uploading a plugin to nopCommerce. Gambit does not say how it reached the plugin upload.
+    sources: [S1003]
+  - id: T1027.013
+    performed_by: ai
+    note: The agent XOR-encrypted and base64-encoded the executable because, per its notes, "Defender deletes raw base64 of known PE files within seconds".
     sources: [S1003]
   - id: T1140
     performed_by: ai
-    note: The agent encoded and subsequently decoded its executable after a security product blocked downloads.
+    note: The agent decoded the chunked text back into the executable on the server.
+    sources: [S1003]
+  - id: T1056.003
+    performed_by: ai
+    note: The agent wrote card-skimmer JavaScript to disk in 2,500-character chunks without XOR, as Defender did not flag JavaScript. Whether the skimmer was served or collected card data is not stated.
+    sources: [S1003]
+  - id: T1105
+    performed_by: ai
+    note: Downloads with certutil, bitsadmin and Invoke-WebRequest were blocked by Defender; the agent then transferred the executable as encoded text in chunks over its command channel.
     sources: [S1003]
 discovery_route: incident_response
 sources:
   - ref: S1003
     role: primary
+    section: 'Unconventional techniques seen in the wild: Evading Microsoft Defender #2'

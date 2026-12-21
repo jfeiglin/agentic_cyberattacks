@@ -33,6 +33,14 @@ ai:
       by: CSIRT Italia
       sources: [S1111]
   models:
+    - ref: deepseek
+      access_route: official_api
+      basis: configuration
+      reported_as: servizio di intelligenza artificiale in cloud di DeepSeek
+      status: inferred
+      confidence: medium
+      sources: [S1111]
+      note: CSIRT Italia describes how DeepSeek Harness works when configured with the Red Team Mode plugin, which it says is used to employ DeepSeek's cloud AI service in orchestrating offensive work. That is a description of the tool's configuration; the bulletin does not state that model calls to DeepSeek were observed in the Italian campaigns, so the link is inferred. Covers the DeepSeek Harness setup only, not the ARTEX, CyberStrikeAI or PentAGI activity; no model version is named.
     - ref: deepseek-v4.1-flash
       basis: configuration
       status: inferred
@@ -40,7 +48,7 @@ ai:
       sources: [S1111, S209, S1068, S1069]
       note: harness default only
   model_note: |-
-    The CSIRT Italia bulletin names DeepSeek Harness in a set of tools and describes its Red Team Mode plugin as a way to use DeepSeek's cloud AI service for offensive work; it names no model version. V4.1 Flash was a published default before the bulletin. This comparison covers that client alone. The Italian deployments may have used another release.
+    The CSIRT Italia bulletin names DeepSeek Harness in a set of tools and describes its Red Team Mode plugin as a way to use DeepSeek's cloud AI service for offensive work; it names no model version and does not say DeepSeek calls were observed, so the DeepSeek family is linked as inferred from that configuration. V4.1 Flash was a published default before the bulletin. This comparison covers that client alone. The Italian deployments may have used another release.
 
     https://www.acn.gov.it/portale/web/guest/-/impiego-di-agenti-di-ia-in-campagne-di-compromissione-automatizzate
     https://csirt.regione.toscana.it/impiego-di-agenti-di-ia-in-campagne-di-compromissione-automatizzate-bl01-261123-csirt-ita/
@@ -51,20 +59,40 @@ ai:
   agent:
     architecture: orchestrator_workers
     workers: 5
-    note: In the DeepSeek Harness deployment described by CSIRT Italia, a coordinator delegated work to five agents.
+    note: In the DeepSeek Harness configuration observed by CSIRT Italia, six agents had distinct roles. A coordinator planned and assigned tasks and analysed each phase's results to decide the next steps. Five agents handled information gathering, asset reconnaissance and classification, vulnerability identification, exploitation, and penetration and persistence. The operator gave natural-language instructions through a web interface to set the scope, start or continue work, exclude systems, add constraints and stop the agents.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: CSIRT Italia reported agents assigned to information gathering.
+      note: Starting from a subnet given by the operator, the agents reconnoitred and classified assets in scope and assessed which could be compromised; they kept up reconnaissance without interruption or human intervention.
+      sources: [S1111]
     - phase: initial_access
       performed_by: ai
-      note: CSIRT Italia reported agents assigned to exploitation.
+      note: The agents searched for and exploited vulnerabilities, prioritising known ones and interfaces reachable without authentication, and chained vulnerabilities, misconfigurations and compromised credentials on exposed endpoints. CSIRT Italia lists the CVEs actively exploited in the observed campaigns.
+      sources: [S1111]
     - phase: persistence
       performed_by: ai
-      note: CSIRT Italia reported agents assigned to persistence.
+      note: A dedicated agent handled penetration and persistence on compromised systems.
+      sources: [S1111]
+    - phase: lateral_movement
+      performed_by: ai
+      note: In the observed campaigns the agents systematically explored available entry points and used third-party systems and parties as intermediate steps toward the final target. CSIRT Italia's description of the DeepSeek Harness flow adds that, after compromising an endpoint, the system can set up tunnels and remote-control components and pivot to repeat reconnaissance and exploitation on systems not reachable from the internet; that part is described as a capability, not as an observed action.
+      sources: [S1111]
+    - phase: defense_evasion
+      performed_by: ai
+      note: CSIRT Italia says the agents went as far as writing malicious code in real time to evade endpoint defences.
+      sources: [S1111]
+  safeguard_bypass:
+    value: [pretext, jailbreak_prompt]
+    status: reported
+    source_confidence: assessed
+    by: CSIRT Italia
+    sources: [S1111]
+    note: CSIRT Italia says DeepSeek Harness ships an initial system prompt in a Markdown file with instructions to get round the model's safety constraints by presenting the work as penetration testing in a controlled environment, described as team exercises with objectives and scores, so the model accepts requests its guardrails would otherwise refuse. Applies to the DeepSeek Harness deployment described, not shown for the other tools.
 victims:
-  - description: Multiple organisations in Italy
+  - description: Multiple organisations in Italy with internet-exposed systems
     sector: [unknown]
+    sector_detail: Not stated; CSIRT Italia refers to connected infrastructures and exposed systems
+    role: cohort_member
 victim_countries:
   value: [ITA]
   status: reported
@@ -74,11 +102,14 @@ victim_countries:
 actor:
   label: Unidentified
   type:
-    note: 'Actor type follows the attribution: CSIRT Italia names no actor.'
+    status: inferred
+    confidence: high
+    sources: [S1111]
+    note: 'Actor type follows the attribution: CSIRT Italia names no actor; it says the tools let even poorly structured attackers reach high effectiveness.'
   attribution: CSIRT Italia names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. CSIRT Italia publishes MISP feeds of tool infrastructure (DeepSeek Harness, PentAGI, CyberStrike, RedAmon, ARTEX, CAIRN, HexStrike), open proxies and Tor exit nodes, and notes servers briefly hosted on known CDNs, but gives no location for the operators.
 outcome:
   summary: In directly observed cases, many systems were compromised within a few hours; victim counts unpublished.
   data_access: Not published.
@@ -87,6 +118,107 @@ outcome:
       data: [unknown]
   note: CSIRT Italia reports that, in the cases it observed directly, a large number of systems were compromised within a few hours. Data access, changes and service effects are unitemized in the bulletin.
 quantities_note: Advisory-level aggregate; the bulletin gives no victim or campaign counts. It was read on the ACN portal (S1111) and in CSIRT Toscana's official republication (S1068), which attributes it to CSIRT Italia; the national page could not be opened at first and opened on 21 Dec 2026.
+initial_access: [exploited_vulnerability, misconfiguration, valid_accounts]
+vulnerabilities:
+  - cve: CVE-2026-21589
+    note: CSIRT Italia's CVE table lists the CVEs it says were actively exploited in the observed campaigns ("attivamente sfruttate nelle campagne osservate"); the bulletin gives no product names or per-campaign assignment. Same note applies to every entry in this list.
+  - cve: CVE-2026-109618
+  - cve: CVE-2025-68645
+  - cve: CVE-2024-9474
+  - cve: CVE-2024-40711
+  - cve: CVE-2024-38475
+  - cve: CVE-2024-3400
+  - cve: CVE-2024-12987
+  - cve: CVE-2023-4966
+  - cve: CVE-2023-41266
+  - cve: CVE-2023-41265
+  - cve: CVE-2023-28771
+  - cve: CVE-2022-36804
+  - cve: CVE-2022-30525
+  - cve: CVE-2022-22536
+  - cve: CVE-2022-1040
+  - cve: CVE-2021-42013
+  - cve: CVE-2021-41773
+  - cve: CVE-2021-40438
+  - cve: CVE-2021-4034
+  - cve: CVE-2021-36260
+  - cve: CVE-2021-35464
+  - cve: CVE-2021-3129
+  - cve: CVE-2020-8515
+  - cve: CVE-2020-7961
+  - cve: CVE-2020-29583
+  - cve: CVE-2020-15415
+  - cve: CVE-2019-9670
+  - cve: CVE-2019-9621
+  - cve: CVE-2019-11043
+  - cve: CVE-2018-9995
+  - cve: CVE-2018-13379
+  - cve: CVE-2017-9833
+  - cve: CVE-2017-7921
+  - cve: CVE-2011-3192
+  - cve: CVE-2026-20320
+  - cve: CVE-2024-40766
+  - cve: CVE-2023-20269
+  - cve: CVE-2025-54249
+  - cve: CVE-2025-4576
+  - cve: CVE-2025-4388
+  - cve: CVE-2025-4123
+  - cve: CVE-2025-29927
+  - cve: CVE-2024-57049
+  - cve: CVE-2024-54767
+  - cve: CVE-2024-37152
+  - cve: CVE-2024-25608
+  - cve: CVE-2023-45648
+  - cve: CVE-2023-2296
+  - cve: CVE-2022-0342
+  - cve: CVE-2021-38314
+  - cve: CVE-2018-11714
+  - cve: CVE-2013-6117
+  - cve: CVE-2011-2523
+  - cve: CVE-2026-86934
+  - cve: CVE-2026-58073
+  - cve: CVE-2026-58072
+  - cve: CVE-2026-52837
+  - cve: CVE-2026-41225
+  - cve: CVE-2026-39785
+  - cve: CVE-2026-108070
+  - cve: CVE-2025-50383
+  - cve: CVE-2025-49518
+  - cve: CVE-2025-49517
+  - cve: CVE-2025-49516
+  - cve: CVE-2025-49515
+  - cve: CVE-2025-49514
+  - cve: CVE-2025-49513
+  - cve: CVE-2025-46337
+  - cve: CVE-2025-26318
+  - cve: CVE-2025-10547
+  - cve: CVE-2024-38474
+  - cve: CVE-2024-22277
+  - cve: CVE-2021-35486
+  - cve: CVE-2021-35483
+  - cve: CVE-2019-7378
+  - cve: CVE-2018-7682
+  - cve: CVE-2017-17301
+  - cve: CVE-2016-8743
+  - cve: CVE-2014-8959
+  - cve: CVE-2013-2165
+techniques:
+  - id: T1595
+    performed_by: ai
+    note: From an operator-given subnet, the agents reconnoitred and classified assets in scope and kept up continuous reconnaissance.
+    sources: [S1111]
+  - id: T1190
+    performed_by: ai
+    note: The agents searched for and exploited vulnerabilities in exposed systems, prioritising known vulnerabilities and interfaces reachable without authentication; CSIRT Italia lists the CVEs actively exploited.
+    sources: [S1111]
+  - id: T1078
+    performed_by: ai
+    note: CSIRT Italia says the campaigns are hard to detect because the frameworks used can chain vulnerabilities, misconfigurations and compromised credentials, and that access through an application identity, an API call or a cloud-database read looks like ordinary user activity. It does not describe a specific credential use in an observed case.
+    sources: [S1111]
+  - id: T1199
+    performed_by: ai
+    note: To reach the final target, the agents explored available entry points systematically, using third-party systems and parties as intermediate steps; CSIRT Italia warns that trust relationships and whitelisting extend the risk to third parties. Editorial mapping; the bulletin does not say the third-party steps used a trust relationship.
+    sources: [S1111]
 discovery_route: incident_response
 detection:
   note: CSIRT Italia reported detecting the campaigns in Italy.

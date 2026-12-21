@@ -12,6 +12,7 @@ dates:
   disclosed: 2026-10-18
 ai:
   role: attacker_operated_agent
+  autonomy: human_supervised
   evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs.
   harnesses:
     - ref: cairn
@@ -29,24 +30,36 @@ ai:
       by: VULONE
       sources: [S094]
   model_note: |-
-    VULONE reports that all task workers in this deployment used a single model through a local gateway, global:deepseek-v4.1-flash. This is a deployment-wide assignment.
+    VULONE reports that all task workers in this deployment used a single model through a local gateway, global:deepseek-v4.1-flash (also seen in provider traffic as cline-pass/deepseek-v4.1-flash and deepseek/deepseek-v4.1-flash). This is a deployment-wide assignment; VULONE does not quote the session logs for this target. Credentials for at least two other LLM services were held as fallbacks; their models are not named.
 
     https://vulone.com/blog/a-china-linked-operator-used-ai-agents-to-attack-governments-across-asia
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: A Directus schema SQL injection was exploited.
+      sources: [S094]
     - phase: execution
       performed_by: unknown
       note: SQL injection led to operating-system command execution.
       sources: [S094]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S094]
+    note: VULONE reports that the deployment's task workers reached the model through a local gateway backed by batch-registered subscription accounts and 16 farmed CodeBuddy identities, proxied and rotated by adapted third-party open-source account-pool software. VULONE presents this as cost avoidance and reports no refusals, so the relay may not have been needed to get round safeguards; VULONE also does not say which pool account served the model.
 victims:
-  - description: hatinh.gov.vn
+  - org: ha-tinh-provincial-peoples-committee
+    description: hatinh.gov.vn
     sector: [public_administration]
-    sector_detail: Ha Tinh government
+    sector_detail: Ha Tinh provincial government portal
 victim_countries:
   value: [VNM]
   status: reported
   source_confidence: confirmed
-  sources: [S094]
-  note: The report identifies Vietnam for this activity.
+  by: VULONE
+  sources: [S094, S1580]
+  note: VULONE lists hatinh.gov.vn among its Vietnam government targets (§6.2); the portal is the Ha Tinh provincial e-portal (S1580).
 actor:
   label: Chinese-speaking operator or small group
   type:
@@ -55,33 +68,46 @@ actor:
     source_confidence: assessed
     by: VULONE
     sources: [S094]
-    note: 'Actor type follows the attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.'
-  attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.
+    note: 'Actor type follows the attribution: VULONE assesses a "China-linked, Chinese-speaking, financially motivated" operator, says "every incentive in the operation is financial" and observed no state sponsorship.'
+  attribution: 'VULONE assesses "with high confidence" that the command-and-control infrastructure belonged to "a single operator or a very small group"; its more limited assessment of the operator''s identity is "China-linked, Chinese-speaking, financially motivated", with "No state sponsorship observed in the artifacts". VULONE does not attribute the operation to Gambit Security''s "SOUL" campaign: same tooling ecosystem (high confidence), same campaign "Not supported", same operator "Possible, unproven".'
   origin:
     value: [CHN]
-    cues: [attribution, language]
+    cues: [attribution, language, tooling]
     status: inferred
     confidence: medium
     sources: [S094]
-    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator or small group (high confidence on a single operator).'
+    note: 'VULONE''s attribution is China-linked and Chinese-speaking: task hints, script comments and commit messages are in Simplified Chinese, and the tooling ecosystem and part of the money layer (farmed credits on the Tencent-operated CodeBuddy service) trace to China (§7, §7.1). VULONE says the operator''s physical location is unknown to it; the one anomaly is a residential mobile connection from Kenya on 5 October. Hosting is not used: the C2 server was at CTG Server Ltd (AS152194) in Singapore, and operator-side addresses included Vultr and Alibaba Cloud in Singapore, DigitalOcean in Bengaluru, Azure and Tencent Cloud.'
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: VULONE
     sources: [S094]
+    note: Task hints, script comments and commit messages are in Simplified Chinese, and a watchdog script labels preserved directories 攻击证据 ("attack evidence"). Every dispatcher prompt required pure English/ASCII in everything sent to or written on a target, so victim-side artifacts were built to read as English.
+  infrastructure_countries: [SGP, IND]
 outcome:
   summary: Command execution.
   note: SQL injection led to command execution; no particular read, write or service impact is stated.
-quantities_note: Included in VULONE Cairn campaign totals. Included in the VULONE Cairn campaign totals.
+quantities_note: Included in the VULONE Cairn campaign totals (C127).
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: Directus
-    note: The report describes a schema SQL injection.
+    note: The report describes a schema SQL injection leading to OS execution; no CVE is named.
+techniques:
+  - id: T1190
+    note: Directus schema SQL injection on hatinh.gov.vn; no CVE is named.
+    sources: [S094]
+  - id: T1059
+    note: The SQL injection led to operating-system command execution; the interpreter is not stated.
+    sources: [S094]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: vulone
   method: VULONE reviewed the recovered project database and agent session logs.
 sources:
   - ref: S094
     role: primary
     section: §6.2–6.5
+  - ref: S1580
+    section: Footer
+    note: Identifies hatinh.gov.vn as the Ha Tinh provincial portal.

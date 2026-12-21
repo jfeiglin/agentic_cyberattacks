@@ -11,12 +11,15 @@ dates:
   disclosed: 2026-11-06
 ai:
   role: attacker_operated_agent
-  evidence: Likely ARTEX; multi-operator aggregate
+  evidence: Okta assesses that "multiple actors have almost certainly tasked one or more agentic frameworks, likely the ARTEX multi-agent autonomous penetration testing framework", with identity-centric reconnaissance and compromise attempts, and that the activity "appears to be customized on the fly according to the results of reconnaissance activity", but "cannot independently confirm all observed activity was performed using ARTEX specifically". Agents often registered accounts by calling the Auth0 Authentication API directly and preferred disposable-mail providers with "well-documented (agent-friendly!) APIs" (S050).
   harnesses:
     - ref: artex
+      reported_as: likely the ARTEX multi-agent autonomous penetration testing framework
       status: reported
       source_confidence: assessed
+      by: Okta
       sources: [S050]
+      note: Okta assesses Storm-0940 is one of multiple operators using a fork or derivative of ARTEX, and that some similarities may come from shared agent skills.
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -30,36 +33,59 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://www.okta.com/blog/threat-intelligence/agentic-attack-tools-used-to-accelerate-reconnaissance-of-identi/
 
-    Okta assesses likely ARTEX activity across several operators and does not resolve their models.
+    Okta assesses likely ARTEX activity across several operators and names no model.
 
     https://www.okta.com/blog/threat-intelligence/agentic-attack-tools-used-to-accelerate-reconnaissance-of-identi/
+  tools:
+    - mail.tm disposable email API
+    - residential proxy pools
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The campaign probed authentication and token handling.
+      note: Fraudulent OAuth requests used valid client IDs and redirect URIs taken from federated applications' sign-in pages, likely scraped from public sources; the operators tested whether applications accept arbitrary redirect domains, verify scopes, require PKCE or DPoP and verify JWT signatures. In its Storm-0940 section Okta also reports passive reconnaissance of at least two software providers serving managed IT service providers, without saying which infrastructure carried it out.
+      sources: [S050]
+    - phase: resource_development
+      performed_by: unknown
+      note: Disposable mailboxes were created through providers with well-documented APIs, most notably mail.tm, whose API can generate addresses without an API key.
+      sources: [S050]
+    - phase: initial_access
+      performed_by: unknown
+      note: Thousands of accounts were registered across several hundred self-service Auth0 and Okta tenants, including probe accounts whose usernames encoded the technique and a Unix timestamp, and shared-mailbox prefixes (admin, billing, security, support) at target domains; staff sometimes clicked the verification links.
       sources: [S050]
     - phase: credential_access
       performed_by: unknown
-      note: Reporting describes password attacks.
+      note: Credential stuffing against existing accounts and password spraying distributed across residential proxy pools, where weak flows such as ROPC or Auth0 cross-origin authentication were found.
       sources: [S050]
 victims:
-  - description: Tenants targeted by the identity probes and fraudulent account registrations
+  - description: Customer identity tenants of cryptocurrency providers, including exchanges (the initial focus)
+    sector: [finance_insurance]
+    sector_detail: Cryptocurrency providers and exchanges
+  - description: Okta customers attacked from infrastructure overlapping Storm-0940, in the energy, defence industry, manufacturing, legal and public policy sectors
+    sector: [energy_utilities, manufacturing, professional_services, other_services]
+    sector_detail: Energy, defence industry, manufacturing, legal and public policy
+  - description: At least two software providers serving managed IT service providers (passive reconnaissance only)
+    sector: [software_it]
+    sector_detail: Software for managed IT service providers
+  - description: Other organizations with Auth0 and Okta tenants targeted by the identity probes and fraudulent registrations
     sector: [unknown]
 victim_countries:
-  note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
+  note: Affected organizations are unnamed; Okta gives no target country. No country is assigned from nationality, publisher location, hosting or regional context.
 actor:
   refs: [storm-0940]
   label: Multiple operators; Storm-0940 subset
   type:
-    note: 'Actor type follows the attribution: Okta assesses multiple operators likely using ARTEX and correlates a defined 9–23 October infrastructure subset with Storm-0940.'
-  attribution: Okta assesses multiple operators likely using ARTEX and correlates a defined 9–23 October infrastructure subset with Storm-0940.
+    status: inferred
+    confidence: medium
+    sources: [S050]
+    note: 'Aggregate mixing actors: Okta assesses multiple operators using ARTEX forks or derivatives "each with different motives", and correlates only a defined 9–23 October infrastructure subset with Storm-0940, which Microsoft attributes to a China state-aligned actor.'
+  attribution: 'Okta: "A subset of the total observed activity overlaps with a specific ARTEX operator Microsoft calls Storm-0940", via IP addresses shared by ConnectWise and Microsoft (including 144.172.64.60, 144.172.64.99 and 144.172.64.128) seen in ARTEX activity from 9 to 23 October 2026; "Storm-0940 is one of multiple operators using a fork or derivative of ARTEX, each with different motives" (S050). Other operators are unattributed.'
   origin:
     value: [CHN]
     cues: [attribution]
     status: inferred
     confidence: low
     sources: [S050]
-    note: 'Attribution: Okta correlates a defined 9–23 October infrastructure subset with Storm-0940 (China-state-aligned, per Microsoft); other operators are unattributed.'
+    note: 'Attribution (subset only): Okta correlates a defined 9–23 October infrastructure subset with Storm-0940 and cites Microsoft: "Microsoft attributes Storm-0940 activity to a China state-aligned actor". Other operators are unattributed and have no origin cue.'
 outcome:
   summary: Reconnaissance and fraudulent registrations across hundreds of tenants.
   data_access: Thousands of fraudulent accounts; the source records occasional staff validation of attacker-created accounts.
@@ -68,7 +94,48 @@ outcome:
       value: 'no'
     integrity: [created_account]
   note: The record confirms fraudulent account registrations and public identity-flow probes. It does not document reads of protected victim data; account creation is a confirmed integrity change.
+quantities:
+  - comparator: unspecified
+    qualifier: several hundred
+    unit: tenants
+    description: Auth0 and Okta tenants with fraudulent account registrations
+    quote: We observed fraudulent registration of thousands of accounts across several hundred Auth0 and Okta tenants
+    outcome: targeted
+    scope: October and early November 2026, all operators
+    source: S050
+    source_date: 2026-11-06
+  - comparator: unspecified
+    qualifier: thousands
+    unit: accounts
+    description: Fraudulently registered accounts
+    quote: We observed fraudulent registration of thousands of accounts across several hundred Auth0 and Okta tenants
+    outcome: created
+    scope: October and early November 2026, all operators
+    source: S050
+    source_date: 2026-11-06
 quantities_note: Multi-operator telemetry aggregate. Keep the correlated Storm-0940 subset nested under Storm-0940 / ConnectWise and avoid summing tenant counts across sources.
+techniques:
+  - id: T1594
+    note: Valid OAuth client IDs and redirect URIs were taken from federated applications' public sign-in pages, which Okta says were likely scraped from public sources.
+    sources: [S050]
+  - id: T1589
+    note: Probe registrations and sign-ins tested responses to existing usernames, nonexistent usernames and password recovery for registered and unregistered accounts.
+    sources: [S050]
+  - id: T1585.002
+    note: Disposable mailboxes were created through API-driven providers, most notably mail.tm, to register accounts.
+    sources: [S050]
+  - id: T1136
+    note: Thousands of fraudulent accounts registered across several hundred self-service Auth0 and Okta tenants, including shared-mailbox prefixes at target company domains.
+    sources: [S050]
+  - id: T1110.004
+    note: Credential stuffing against existing accounts, including addresses from known leaked credential lists.
+    sources: [S050]
+  - id: T1110.003
+    note: Password spraying distributed across residential proxy pools; success not reported.
+    sources: [S050]
+  - id: T1090.002
+    note: Password spraying was distributed across residential proxy pools, a pattern Okta calls consistent with an effort to evade per-IP lockout thresholds.
+    sources: [S050]
 discovery_route: vendor_telemetry
 sources:
   - ref: S050

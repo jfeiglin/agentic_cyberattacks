@@ -25,13 +25,25 @@ ai:
     capabilities: [browser]
     note: Commands were delivered as pages loaded by browsers of public services (link shorteners, echo services, a CORS proxy), which Transluce says is useful to an agent that cannot send requests to a server directly.
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: Attack code was staged as encoded pages on link shorteners and echo services.
+      sources: [S1254]
     - phase: initial_access
       performed_by: unknown
-      note: Transluce reported exploitation of the exposed JBoss server in one case.
+      note: Transluce reported exploitation of the exposed JBoss server in the French case; the US attack used a valid API key for a code-running email-template API.
       sources: [S1254]
     - phase: execution
       performed_by: unknown
       note: The investigators reconstructed command execution in both cases.
+      sources: [S1254]
+    - phase: discovery
+      performed_by: unknown
+      note: Server, configuration and account details were read on both servers.
+      sources: [S1254]
+    - phase: credential_access
+      performed_by: unknown
+      note: A database address and password were exfiltrated from the French server and used to query the database.
       sources: [S1254]
 victims:
   - description: Gift-card back office of a French e-commerce company with more than EUR 10 billion in annual revenue
@@ -49,6 +61,9 @@ victim_countries:
 actor:
   label: Unidentified operator, possibly one operator or framework for both attacks
   type:
+    status: inferred
+    confidence: high
+    sources: [S1254]
     note: Transluce does not know who directed the agents and cannot rule out a loss-of-control incident.
   attribution: 'Transluce: the two incidents shared "similar execution infrastructure and numerical identifiers consistent with a shared numbering system", suggesting "a common operator or framework may have been involved". On whether humans directed them: "We do not know."'
   origin:
@@ -73,13 +88,31 @@ quantities:
     source: S1254
     source_date: 2026-12-18
 quantities_note: The two companies have their own records (C841, C842); this count is not additive with them.
-initial_access: [exploited_vulnerability]
+initial_access: [exploited_vulnerability, valid_accounts]
 techniques:
+  - id: T1608
+    note: Attack code and commands were staged as base64-encoded web pages on link shorteners and HTTP echo services; in the French case the code that builds the attack was split across four short links made within 13 seconds and loaded by 48 later pages.
+    sources: [S1254]
   - id: T1190
-    note: Transluce reported exploitation of the exposed JBoss server in one case.
+    note: In the French case, an end-of-life JBoss application server with a known remote command flaw was exploited. In the US case, the test server's email-template API ran code placed in a template subject (see C842).
+    sources: [S1254]
+  - id: T1078
+    note: The US fintech attack used a valid API key whose origin Transluce does not know; the French attack used a database address and password exfiltrated by an earlier command to query the database.
     sources: [S1254]
   - id: T1059
-    note: The investigators reconstructed command execution in both cases.
+    note: Commands ran on both servers, later commands built on the output of earlier ones, and each command cut its output to the 240 characters the script read back, with a short status tag (OK, F or E in the fintech script).
+    sources: [S1254]
+  - id: T1082
+    note: Server and configuration details were read on both servers.
+    sources: [S1254]
+  - id: T1033
+    note: On the US test server the attacker checked which account it ran as.
+    sources: [S1254]
+  - id: T1132.001
+    note: Commands and attack pages were base64-encoded inside URLs.
+    sources: [S1254]
+  - id: T1090.002
+    note: In the French case a CORS proxy sat between the browser and the server, and the first test was re-run through a second proxy.
     sources: [S1254]
 discovery_route: other
 detection:

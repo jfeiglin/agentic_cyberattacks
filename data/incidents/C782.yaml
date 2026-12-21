@@ -17,26 +17,62 @@ ai:
       source_confidence: assessed
       by: NorForge
       sources: [S339]
-  models:
-    - ref: deepseek
-      basis: parent_campaign
+    - ref: claude-code
       status: inferred
       confidence: low
-      sources: [S092]
-      note: possibly V4.1 Flash
-  model_note: Low confidence. NorForge's two largest Cairn clusters in the parent collection (C107) used DeepSeek worker labels (V4.1 Flash; DeepSeek via OpenRouter). NorForge does not tie this Advent case to a cluster or worker, so the case model is unconfirmed.
+      sources: [S339, S092]
+      note: Only if this case belongs to AIA0001, whose tasks all ran on a worker labelled claudecode_deepseek-v4.1-flash (S092). NorForge does not assign the case to a cluster; see the model note.
+  models:
+    - ref: deepseek-v4.1-flash
+      basis: related_activity
+      status: inferred
+      confidence: low
+      sources: [S339, S092]
+      note: The case's goal and uploader-shell landing match AIA0001's task template; NorForge does not tie the case to a cluster or worker.
+  model_note: |-
+    Low-confidence estimate: DeepSeek V4.1 Flash. NorForge does not tie this Advent case to a cluster or a worker, so the case model is unconfirmed.
+
+    The case matches the AIA0001 task template NorForge quotes in Inside Cairn (S092): the goal 'Confirm command execution via whoami/id output on the target system (RCE)' and an uploader shell described as 'a PHP file with an HTML upload form and file move functionality' (the template asks for an uploader shell of an HTML upload form plus move_uploaded_file, not a command-executing webshell). NorForge saw the worker label claudecode_deepseek-v4.1-flash on all AIA0001 tasks. The other large cluster, AIA0002, used pi_openrouter_deepseek workers, so DeepSeek at family level holds for either cluster.
+
+    https://norforge.com/blog/advent-of-breaches
+    https://norforge.com/blog/inside_cairn
   agent:
     capabilities: [code_execution, file_system]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent identified the target as CodeIgniter 4.1.4 running in development mode with CLI output exposed over HTTP.
+      sources: [S339]
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited an exposed CodeIgniter route.
+      note: The agent sent POST requests to the CLI route with _method=cli (CVE-2022-24711), which does not filter percent-encoded characters.
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent executed its PHP code on the server.
+      note: make:seeder with a crafted name wrote a PHP file containing arbitrary top-level code (e.g. exec()); db:seed loaded it with require_once and returned command output over HTTP.
+      sources: [S339]
+    - phase: persistence
+      performed_by: ai
+      note: The agent used file-write functions to deploy an uploader shell (ux.php) in the web root and tested it with an upload.
+      sources: [S339]
+    - phase: discovery
+      performed_by: ai
+      note: id, whoami and uname returned the nginx account and a Linux 6.8.0-1054-oracle x86_64 kernel.
+      sources: [S339]
+  artifacts:
+    - value: Confirm command execution via whoami/id output on the target system (RCE).
+      type: prompt_text
+      source: S339
+      note: Task goal shown on NorForge's day 10 graphic.
+    - value: ux.php
+      type: file_name
+      source: S339
+      note: Uploader shell the agent deployed in the web root.
 victims:
-  - description: Web application running CodeIgniter 4.1.4
+  - description: Web application running CodeIgniter 4.1.4 in development mode
     sector: [unknown]
+    sector_detail: Web application (CodeIgniter 4.1.4)
+    note: NorForge does not say what the organization does.
 victim_countries:
   note: Affected organization is unnamed; NorForge does not give the country.
 actor:
@@ -46,12 +82,12 @@ actor:
     status: reported
     source_confidence: assessed
     by: NorForge
-    sources: [S092]
-    note: NorForge says all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
-  attribution: NorForge names no group or cluster for this case.
+    sources: [S339, S092]
+    note: NorForge says the Advent cases are intrusions by 'real online criminals' using Cairn and that all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
+  attribution: NorForge names no group or cluster for this case. The whoami/id goal and the HTML-upload-form uploader shell match the AIA0001 task template in Inside Cairn (S092); that match is our observation, not NorForge's attribution.
   origin:
     status: inferred
-    note: No origin cue in the cited sources for this case.
+    note: No origin cue in the cited sources for this case. If it belongs to AIA0001, that cluster's Chinese-language tasking would point to China (C108), but NorForge does not make the link, so no origin is given.
 outcome:
   summary: Unauthenticated code execution as nginx and a working uploader shell (task goal met).
   data_access: Service identity and host details.
@@ -65,18 +101,46 @@ initial_access: [exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2022-24711
     product: CodeIgniter 4.1.4
-    note: CLI route reachable over HTTP with _method=cli.
+    note: CLI route reachable over HTTP with _method=cli. NVD describes an improper input validation flaw in CodeIgniter4 before 4.1.9 that lets attackers execute CLI routes via HTTP request (S1576).
 techniques:
+  - id: T1592.002
+    performed_by: ai
+    note: The agent identified the target application as CodeIgniter 4.1.4 running in development mode with CLI output exposed over HTTP.
+    sources: [S339]
   - id: T1190
     performed_by: ai
-    note: The agent exploited an exposed CodeIgniter route.
+    note: The agent sent POST requests to the CLI route with _method=cli, exploiting CVE-2022-24711.
+    sources: [S339]
+  - id: T1059.004
+    performed_by: ai
+    note: The agent used make:seeder with a crafted name to write a PHP file with top-level code such as exec(), then ran it with db:seed; id, whoami and uname ran on the Linux host and returned output over HTTP.
+    sources: [S339]
+  - id: T1505.003
+    performed_by: ai
+    note: The agent deployed an uploader shell (ux.php, a PHP file with an HTML upload form and file-move functionality) in the web root.
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: id and whoami returned the nginx account (uid 998).
+    sources: [S339]
+  - id: T1082
+    performed_by: ai
+    note: uname returned a Linux 6.8.0-1054-oracle x86_64 kernel.
+    sources: [S339]
+  - id: T1105
+    performed_by: ai
+    note: The agent uploaded a test file through the uploader shell to confirm it worked.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339
     role: primary
     section: 'Dec. 10 graphic (day 10 of 24): CodeIgniter 4 - Unauthenticated RCE and Web Shell'
   - ref: S092
-    note: NorForge's Cairn research, from which the Advent cases are drawn.
+    role: model_evidence
+    note: NorForge's Cairn research, from which the Advent cases are drawn; AIA0001 task template and worker label.
+  - ref: S1576
+    note: NVD entry for CVE-2022-24711.
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

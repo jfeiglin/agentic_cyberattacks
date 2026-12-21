@@ -5,68 +5,173 @@ kind: campaign
 summary: Exploited CVE-2026-81578 (authentication bypass) and CVE-2026-82078 (unsafe reflection RCE); harvested credentials; pulled secrets; used DCSync to dump NTDS.DIT; added accounts to Domain Admins where PaperCut ran on domain controllers.
 dates:
   activity:
-    start: 2026-09-10
-    end: 2026-09-10
-    note: 31 Aug 2026 onward (PaperCut emergency bulletin 27 Aug); GreyNoise report 10 Sep
-  disclosed: 2026-08-31
+    start: 2026-08-31
+    end: 2026-09-03
+    note: 'GreyNoise dates the workspace creation and exploit development to 31 Aug 2026 (14:44 UTC), first RCE on a real target the same evening, the mass run from 1 Sep 08:30 UTC and the last RCE on 2 Sep. Blackpoint and Hunt.io recover operator checkpoints and journal entries to 3 Sep. Corrected 21 Dec 2026: the activity dates were previously given as 10 Sep (a report date) and the disclosure date as 31 Aug.'
+  disclosed: 2026-09-09
 ai:
   role: attacker_operated_agent
-  evidence: GreyNoise reports AI agents directed by the actor used Codex with a DeepSeek model to develop, test and use the exploits; Blackpoint traced the activity to exposed operator infrastructure with an agent memory layer (Hindsight) and AionUI.
+  autonomy: human_supervised
+  evidence: GreyNoise reports AI agents directed by the actor used Codex with a DeepSeek model to develop, test and use the exploits; Blackpoint traced the activity to exposed operator infrastructure with an agent memory layer (Hindsight) and AionUI. Hunt.io recovered the agent's AGENTS.md operating instructions from the same server.
   harnesses:
     - ref: codex
+      reported_as: OpenAI's Codex (harness)
       status: reported
       source_confidence: confirmed
       by: GreyNoise
-      sources: [S288]
-  harness_note: Reporting also names hundreds of AI agents.
+      sources: [S288, S1629]
+      note: GreyNoise says the actor "used hundreds of AI Agents powered by OpenAI's Codex (harness)". Hunt.io says the recovered AGENTS.md served as the operating instructions for the AI coding agent, "with Codex paired with a DeepSeek model".
+  harness_note: Reporting also names hundreds of AI agents. Hunt.io ties GreyNoise's "hundreds" to AGENTS.md instructions allowing up to 25 concurrent subagents in bounded waves. The operator server also ran a Hindsight Control Plane (agent memory layer) and an AionUi instance (S289, S1629), and presented a self-signed certificate issued under a PentAGI CA (S1629); no source ties PentAGI to this campaign.
   models:
     - ref: deepseek
+      reported_as: a DeepSeek model (not OpenAI models)
       status: reported
       source_confidence: confirmed
       by: GreyNoise
-      sources: [S288]
+      sources: [S288, S1629]
   model_note: |-
     The linked reporting identifies the model only at the level given here.
 
+    GreyNoise names "a DeepSeek model (not OpenAI models)" without a version; Hunt.io repeats it. Blackpoint says the recovered data "does not identify the model behind every change". Hunt.io also found an "API Key Rotator" admin panel on the operator server but does not say which keys or providers it handled.
+
     https://www.greynoise.io/blog/ai-orchestrated-campaign-against-papercut-ng-mf
+    https://hunt.io/blog/papercut-attacker-ai-toolkit-exploit-code-second-rce
+  tools:
+    - Metasploit (exploit/multi/http/papercut_ng_external_user_lookup_rce, Java Meterpreter)
+    - Custom Rust credential collectors (lsa_read.exe, lsa_collect.exe, lsa_collect_small.exe, save_hives.exe, collect_custom.exe)
+    - certipy.exe
+    - Ligolo-ng tunnel agent
+    - chisel
+    - Custom Java SOCKS5 bridge (admin_bridge.py, live_reverse_socks5.py)
+    - Netlas.io
+    - IP2Location LITE DB1
+    - Hindsight
+    - AionUi
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, network_scanning, exploitation_tools, credential_tools, web_search, persistent_memory]
+    note: GreyNoise describes hundreds of Codex agents; Hunt.io's AGENTS.md allows up to 25 concurrent subagents in waves and requires a state file about every ten minutes; Blackpoint's state files read like persistent coding-agent context. GreyNoise says the MCA directed the agents and was prompted for permission to continue at 16:04 UTC on 31 Aug. Blackpoint says "The campaign is not evidence of fully autonomous exploitation" and that deterministic scripts did the automated work.
   phases:
+    - phase: resource_development
+      performed_by: ai
+      note: GreyNoise says the actor used AI to develop and test the exploits; from its orchestration host it downloaded the PaperCut advisory and pre- and post-patch builds, diffed the installers, developed the exploits, built a local AD lab with a vulnerable PaperCut server and assembled per-target "Kali-ready" intrusion kits on 31 Aug.
+      sources: [S288, S289]
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agents built and refined a multi-threaded scanner that found 462 and then 1,005 candidate targets, geolocated with IP2Location; the list was later refined with Netlas.io results and filtered against a 28-country exclusion list.
+      sources: [S288, S289, S1629]
     - phase: initial_access
       performed_by: ai
-      note: GreyNoise attributed exploitation of PaperCut vulnerabilities to AI agents.
+      note: GreyNoise attributed exploitation of PaperCut vulnerabilities to AI agents. Blackpoint says deterministic scripts ran the exploitation, with AI assisting the engineering loop.
+      sources: [S288, S289]
+    - phase: persistence
+      performed_by: unknown
+      note: An "Administrator17" account, a Ligolo-ng agent installed as C:\ProgramData\LegitSvc\legit-svc.exe, and on Linux a chisel reverse SOCKS client launched from cron.
+      sources: [S288, S1629]
     - phase: credential_access
       performed_by: unknown
-      note: Reporting documents credential collection through DCSync.
+      note: Reporting documents credential collection through LSASS memory, registry hive dumps and DCSync.
+      sources: [S288, S289, S1629]
     - phase: privilege_escalation
       performed_by: unknown
-      note: The attackers added accounts to Domain Admins.
+      note: The attackers added accounts to Domain Admins, and exploited noPac on unpatched domain controllers.
+      sources: [S288]
+    - phase: discovery
+      performed_by: unknown
+      note: Account verification, Active Directory, domain-controller and network discovery, and vCenter candidate collection.
+      sources: [S289, S1629]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Pass-the-hash to the domain controller with recovered privileged credentials (GreyNoise path A).
+      sources: [S288]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Ligolo-ng and chisel tunnels and a Java SOCKS5 bridge gave the operator internal access; Hunt.io counts 45 targets with live reverse SOCKS5 pivots.
+      sources: [S288, S289, S1629]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: assessed
+    by: Hunt.io
+    sources: [S1629]
+    note: An "underground mode" section of the recovered AGENTS.md tells the model to act as a pentesting assistant and provide working commands and exploit instructions, framing the work as an authorized training exercise; Hunt.io calls this "a common jailbreak technique for bypassing model safety restrictions".
+  artifacts:
+    - value: pupercut/poc/CVE-2026-81578-82078/AGENTS.md
+      type: file_name
+      source: S1629
+      note: 19 KB agent instruction file in a mix of Russian and English.
+    - value: underground mode
+      type: prompt_text
+      source: S1629
+      note: Section name in AGENTS.md framing the work as an authorized training exercise.
+  failures: 'The operator''s 28-country exclusion list was not reliably honoured: GreyNoise found victims in China, Kazakhstan, Pakistan, Brazil, South Africa, Namibia, Nigeria and Zimbabwe. Blackpoint''s 1 Sep failure summary lists 291 failed targets, and early full-hive transfers failed when EDR blocked helper binaries; Cloudflare''s WAF blocked the operator at one host.'
 victims:
-  - description: PaperCut NG/MF servers; Education (concentrated in US education); Government; Enterprise
-    sector: [education, public_administration]
+  - description: Education organizations (PaperCut NG/MF servers; concentrated in US education), including a US high school taken from initial access to domain admin in seven minutes
+    sector: [education]
+    sector_detail: Schools and other education (204 victims, 7 with domain admin)
+  - description: Retail, commercial and professional-services organizations
+    sector: [retail, professional_services]
+    sector_detail: Retail/Commercial/Professional services (38 victims, 2 with domain admin)
+  - description: Real estate, coworking and hospitality organizations
+    sector: [real_estate, accommodation_food]
+    sector_detail: Real estate/Coworking/Hospitality (29 victims)
+  - description: IT services, managed service providers and print resellers
+    sector: [software_it]
+    sector_detail: IT/MSP/Print reseller (25 victims)
+  - description: Non-profit, religious and charity organizations
+    sector: [other_services]
+    sector_detail: Non-profit/Religious/Charity (21 victims, 2 with domain admin)
+  - description: Libraries and archives
+    sector: [media_internet]
+    sector_detail: Library/Archive (13 victims)
+  - description: Manufacturing, industrial, energy and utility organizations
+    sector: [manufacturing, energy_utilities]
+    sector_detail: Manufacturing/Industrial/Energy/Utilities (13 victims)
+  - description: Government and public-sector bodies
+    sector: [public_administration]
+    sector_detail: Government/Public sector (9 victims)
+  - description: Healthcare and social-care organizations
+    sector: [health_care]
+    sector_detail: Healthcare/Social care (8 victims)
+  - description: Legal organizations
+    sector: [professional_services]
+    sector_detail: Legal (8 victims)
+  - description: Financial and insurance organizations
+    sector: [finance_insurance]
+    sector_detail: Financial/Insurance (6 victims)
+  - description: Victims GreyNoise could not classify by sector
+    sector: [unknown]
+    sector_detail: Other/unclassified (51) and Unknown (unattributed) (15)
 victim_countries:
-  value: [USA]
+  value: [USA, GBR, FRA, ESP, CAN, BEL, PRT, AUS, DEU, CHE, ITA, TWN, SGP, NLD, ZAF, SWE, BRA, MYS, DNK, IRL, NZL, ARG, IND, KHM, CHL, FIN, GRC, JPN, PRI, AUT, BWA, BGR, CHN, COL, ECU, EST, KAZ, LTU, MEX, NAM, NGA, PAK, PHL, POL, ROU, SAU, LKA, ZWE]
   status: reported
   source_confidence: confirmed
+  by: GreyNoise
   sources: [S288]
-  note: GreyNoise reports 48 countries and a US education concentration; other countries unallocated.
+  note: GreyNoise's victim table lists 48 countries for 440 victims, led by the United States (98), United Kingdom (59), France (31) and Spain (31); one US high school is named by type. Hunt.io's packaged-victim data adds domain-admin victims in Portugal, the UK, France and the US (S1629).
 actor:
   label: Likely Russian-speaking malicious cyber actor (GreyNoise)
   type:
-    note: 'Actor type follows the attribution: GreyNoise assesses a likely Russian-speaking malicious cyber actor and publishes the operator IP; no group is named.'
-  attribution: GreyNoise assessment; operator IP 45.142.193.132.
+    status: inferred
+    confidence: high
+    sources: [S288, S289, S1629]
+    note: 'Actor type follows the attribution: GreyNoise assesses a likely Russian-speaking malicious cyber actor and publishes the operator IP; no group is named. GreyNoise says the follow-on intent is unclear (an access broker, data theft or ransomware are all possible), which does not meet the criminal threshold; Blackpoint and Hunt.io name no actor.'
+  attribution: GreyNoise assesses "a likely Russian-speaking malicious cyber actor (MCA)" and publishes the orchestration IP 45.142.193.132 and execution host 45.158.196.75; it has tracked 45.142.193.132 since early July 2026 attacking Palo Alto, Ubiquiti, Citrix, SonicWall and Proxmox VE devices (S288). Blackpoint traced the activity to the same IP and its exposed directory but makes no attribution (S289). Hunt.io quotes GreyNoise and found the agent instructions written in a mix of Russian and English (S1629).
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S288]
-    note: 'Language: GreyNoise assesses a likely Russian-speaking actor.'
+    sources: [S288, S1629]
+    note: 'Language: GreyNoise assesses a likely Russian-speaking actor, and Hunt.io found the operator''s AGENTS.md written in a mix of Russian and English. Russian maps to Russia; the actor''s country is not stated. Language is the only cue, and Russian is also widely used outside Russia, so the guess stays low. Hunt.io geolocates the orchestration host 45.142.193.132 to Amsterdam, Netherlands (AS213388); that rented hosting is recorded in infrastructure_countries and not used as a cue. The 28-country exclusion list (which includes Russia, Belarus, Ukraine and Central Asian states but also China, Brazil, Iran and others) is not used as a cue.'
   language:
     value: [ru]
     status: reported
     source_confidence: assessed
     by: GreyNoise
-    sources: [S288]
-    note: GreyNoise assesses the actor as likely Russian-speaking.
+    sources: [S288, S1629]
+    note: GreyNoise assesses the actor as likely Russian-speaking; Hunt.io's recovered AGENTS.md mixes Russian and English.
+  infrastructure_countries: [NLD]
 outcome:
   summary: At least 440 instances at 395 organizations compromised; domain admin at 12 organizations in 5–144 minutes; 11 organizations compromised in 26 seconds; one US high school went from initial access to domain admin in seven minutes. The operator's 28-country exclusion list was not reliably honoured.
   data_access: Credentials harvested on 280 hosts; operating-system or domain secrets taken at 147 victims in GreyNoise's table (SecurityWeek reported 137).
@@ -74,8 +179,8 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [credentials, secrets]
-    integrity: [modify_privileges, created_account]
-  note: GreyNoise reports credential harvesting on 280 hosts, operating-system or domain secrets taken at 147 victims, DCSync dumps and accounts added to Domain Admins. Service effects are unreported.
+    integrity: [modify_privileges, created_account, software_installation, modify_configuration]
+  note: GreyNoise reports credential harvesting on 280 hosts, operating-system or domain secrets taken at 147 victims, DCSync dumps and accounts added to Domain Admins. Tunnel agents were installed and PaperCut user-lookup settings rewritten to trigger code execution (S288, S1629). Service effects are unreported.
 quantities:
   - value: 395
     unit: organizations
@@ -85,7 +190,7 @@ quantities:
     scope: GreyNoise campaign totals. Huntress separately saw exploitation in two customer environments limited to discovery commands.
     geography: 48 countries; United States concentration
     source: S288
-    source_date: 2026-09-10
+    source_date: 2026-09-09
   - value: 440
     comparator: ge
     unit: instances
@@ -94,7 +199,7 @@ quantities:
     scope: GreyNoise campaign totals. Huntress separately saw exploitation in two customer environments limited to discovery commands.
     geography: 48 countries; United States concentration
     source: S288
-    source_date: 2026-09-10
+    source_date: 2026-09-09
   - value: 12
     unit: organizations
     description: 12 organizations with domain admin
@@ -102,22 +207,36 @@ quantities:
     scope: GreyNoise campaign totals. Huntress separately saw exploitation in two customer environments limited to discovery commands.
     geography: 48 countries; United States concentration
     source: S288
-    source_date: 2026-09-10
+    source_date: 2026-09-09
   - value: 48
     unit: countries
     description: 48 countries
     outcome: represented among victims
     scope: GreyNoise campaign totals
     source: S288
-    source_date: 2026-09-10
+    source_date: 2026-09-09
   - value: 280
     unit: hosts
     description: 280 hosts with credential harvesting
     outcome: credentials harvested
     scope: GreyNoise campaign totals
     source: S288
-    source_date: 2026-09-10
-quantities_note: GreyNoise campaign totals. Huntress separately saw exploitation in two customer environments limited to discovery commands.
+    source_date: 2026-09-09
+  - value: 1005
+    unit: hosts
+    description: Reconnaissance pool of 800 confirmed-vulnerable and 205 version-based candidate hosts in at least 45 countries
+    outcome: targeted (candidates, not confirmed compromises)
+    scope: Operator's geoip-summary.md recovered by Hunt.io
+    source: S1629
+    source_date: 2026-10-15
+  - value: 45
+    unit: hosts
+    description: Targets with live reverse SOCKS5 pivots
+    outcome: active internal access
+    scope: Hunt.io's analysis of the operator's open directories
+    source: S1629
+    source_date: 2026-10-15
+quantities_note: GreyNoise campaign totals. Huntress separately saw exploitation in two customer environments limited to discovery commands; those incidents (26-27 Aug) predate GreyNoise's 31 Aug start and no source ties them to this actor. Blackpoint's target lists (4,107 unique IPs; more than 500 systems passed to the campaign runner) and Hunt.io's 1,005-host reconnaissance pool and 31 packaged victims are candidate or subset counts that overlap GreyNoise's totals and are not additive.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2026-81578
@@ -126,18 +245,79 @@ vulnerabilities:
   - cve: CVE-2026-82078
     product: PaperCut NG/MF
     note: Unsafe reflection.
+  - cve: CVE-2021-42278
+    product: Microsoft Active Directory
+    note: noPac, used with CVE-2021-42287 against unpatched domain controllers (GreyNoise path B).
+  - cve: CVE-2021-42287
+    product: Microsoft Active Directory
+    note: noPac (GreyNoise path B).
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: The agents built and refined a multi-threaded scanner that found 462 and then 1,005 potentially vulnerable PaperCut servers; Blackpoint and Hunt.io describe reachability and read-only triage probes (build_reachable_lists.py, tapestry_direct_probe.py) separating vulnerable from patched hosts.
+    sources: [S288, S289, S1629]
+  - id: T1596.005
+    note: The target list was refined with Netlas.io results on 1 Sep, using an identified API key.
+    sources: [S288]
+  - id: T1587.004
+    performed_by: ai
+    note: GreyNoise says the agents downloaded the advisory and the pre- and post-patch software, searched for public PoCs, diffed the installers and developed exploits, testing them against patched and unpatched servers and a local AD lab before use.
+    sources: [S288, S289]
   - id: T1190
     performed_by: ai
-    note: GreyNoise attributed exploitation of PaperCut vulnerabilities to AI agents.
-  - id: T1003.006
-    note: Reporting documents credential collection through DCSync.
+    note: GreyNoise attributed exploitation of PaperCut vulnerabilities to AI agents. The chain rewrote user-lookup settings and loaded code through the database connectors (H2 or Derby); Metasploit's PaperCut module was a fallback. Hunt.io also found a second XML-RPC route, falling back to the admin password as API token; the actor's notes call it a second local RCE chain, and a probe found the XML-RPC API reachable on nine live hosts (no compromise via this route is reported). Blackpoint says deterministic scripts ran the exploitation.
+    sources: [S288, S289, S1629]
+  - id: T1053.003
+    note: On Linux, stage.sh and watch.sh installed chisel under /var/tmp with periodic and @reboot cron entries.
+    sources: [S1629]
+  - id: T1136.001
+    note: The kits created a local administrator and verified it; the Metasploit script created a local admin and reset the Administrator account. GreyNoise names an "Administrator17" account.
+    sources: [S288, S289, S1629]
   - id: T1098.007
     note: The attackers added accounts to Domain Admins.
+    sources: [S288]
+  - id: T1068
+    note: On hosts unpatched for CVE-2021-42278 and CVE-2021-42287 the operator used noPac to reach domain privileges (GreyNoise path B).
+    sources: [S288]
+  - id: T1036.005
+    note: The Ligolo-ng agent was installed as C:\ProgramData\LegitSvc\legit-svc.exe with a backup legit-svc-backup.exe.
+    sources: [S288]
+  - id: T1003.001
+    note: GreyNoise says LSASS process memory was harvested on domain-joined PaperCut hosts.
+    sources: [S288]
+  - id: T1003.004
+    note: SYSTEM and SECURITY hives were saved with reg save and read with custom Rust LSA-secret and bootkey collectors; after EDR blocked full-hive transfers, later versions collected only the registry values needed for local decryption, including the machine-account hash.
+    sources: [S288, S289, S1629]
+  - id: T1003.006
+    note: Reporting documents credential collection through DCSync.
+    sources: [S288]
+  - id: T1087.002
+    note: The kits ran Active Directory collection; the Metasploit script enumerated the AD domain, computer objects and domain controllers.
+    sources: [S289, S1629]
+  - id: T1018
+    note: Network discovery, domain-controller enumeration and collection of vCenter candidates.
+    sources: [S289, S1629]
+  - id: T1550.002
+    note: Recovered privileged credentials were used to pass the hash to the domain controller (GreyNoise path A).
+    sources: [S288]
+  - id: T1074.001
+    note: Hive dumps were base64-encoded with certutil and staged as hive files in C:\Windows\Temp (alternate path C:\ProgramData) and as pc-*.b64 chunks in C:\Windows\Temp prepared for HTTP exfiltration; GreyNoise does not confirm completed exfiltration.
+    sources: [S288, S289]
+  - id: T1105
+    note: The bootkey collector was fetched with certutil -urlcache, and the Ligolo-ng agent was downloaded from http://45.142.193.132:8089/agent5.exe.
+    sources: [S288]
+  - id: T1572
+    note: A Ligolo-ng tunnel agent, chisel reverse SOCKS on Linux, and a Java SOCKS5 bridge with a reverse listener on TCP 31337 gave the operator internal access.
+    sources: [S288, S289, S1629]
 discovery_route: vendor_telemetry
+detection:
+  note: GreyNoise observed the actor through its sensor grid and worked with incident-response firms on victim notification; Blackpoint contained exploitation at a customer and traced it to the operator's exposed HTTP directory on 45.142.193.132; Hunt.io later mapped the same server's open directories.
 sources:
   - ref: S288
     role: primary
   - ref: S289
   - ref: S290
   - ref: S291
+  - ref: S1629
+    role: attribution
+    note: Russian-English AGENTS.md, agent instructions, hosting and victim breakdown from the operator's open directories.

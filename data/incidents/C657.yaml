@@ -2,7 +2,7 @@
 id: C657
 title: 'Chiao-Lin Yu (39C3): researcher breaks into scam platforms with Claude Code, Gemini and Strix'
 kind: incident
-summary: In October 2025 Claude Code and Gemini 2.5 Pro with Strix and HexStrike scanned directories and found SQL injection in an exposed source backup; the researcher did no programming.
+summary: In October 2025 a researcher used Claude Code and Gemini 2.5 Pro with the Strix and HexStrike MCP tooling to break into a phishing-as-a-service platform behind fake Taiwanese convenience-store delivery sites. The agent's directory scan found a .bak source backup; AI code review found SQL injection used to dump admin credentials; an AI-built wordlist found the login page and an AI-generated password list cracked it, exposing a pre-existing web shell. The researcher then bypassed PHP disable_functions via FastCGI, escalated to root with PwnKit and collected victim records, Telegram bot configuration and logs. He says he wrote no code himself.
 dates:
   activity:
     start: 2025-10
@@ -10,43 +10,77 @@ dates:
   disclosed: 2025-12-28
 ai:
   role: attacker_operated_agent
-  evidence: 39C3 and BSides Tokyo talks.
+  autonomy: human_supervised
+  evidence: In the 39C3 talk the researcher says he "mainly used Claude Code 4.5 and the Gemini 2.5 Pro", attached the HexStrike MCP and used Claude Code and Strix "to handle the entire process" of code review and exploitation; "I didn't write any code by myself. I just told AI what I wanted and AI did the rest", while he still guided the AI and made decisions (S959, recording 4:20–8:26). BSides Tokyo describes AI-assisted vulnerability research and AI-driven OSINT automation (S960).
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
-      sources: [S959, S960]
+      by: Chiao-Lin Yu
+      sources: [S959]
+      note: Used for source-code review and exploitation.
     - ref: strix
-      status: reported
-      source_confidence: confirmed
-      sources: [S959, S960]
-    - ref: hexstrike-ai
-      reported_as: HexStrike
       status: reported
       source_confidence: confirmed
       by: Chiao-Lin Yu
       sources: [S959]
-      note: The researcher describes using HexStrike with Strix during the same activity.
+    - ref: hexstrike-ai
+      reported_as: HexStrike MCP
+      status: reported
+      source_confidence: confirmed
+      by: Chiao-Lin Yu
+      sources: [S959]
+      note: The researcher describes attaching the HexStrike MCP to the AI and running the initial directory scan through Strix or HexStrike.
   models:
     - ref: gemini-2.5-pro
       status: reported
       source_confidence: confirmed
       by: Chiao-Lin Yu
       sources: [S959]
+    - ref: claude
+      reported_as: Claude Code 4.5
+      status: reported
+      source_confidence: confirmed
+      by: Chiao-Lin Yu
+      sources: [S959]
+      note: Spoken in the talk (auto-transcribed as "Cloud Code 4.5"). The "4.5" points to a Claude 4.5 model, but the talk does not say which; Claude Sonnet 4.5 and Claude Haiku 4.5 were the 4.5 models available in October 2025, so the link stays at family level.
   model_note: |-
-    The talk identifies Gemini 2.5 Pro and a Claude coding client. A coding client alone cannot identify a Claude version.
+    The talk identifies Gemini 2.5 Pro and "Claude Code 4.5". A coding client alone cannot identify a Claude version; the spoken "4.5" narrows it to a Claude 4.5 model without saying which, so Claude is linked at family level. The talk does not say which model performed which step.
 
     https://media.ccc.de/v/39c3-when-vibe-scammers-met-vibe-hackers-pwning-phaas-with-their-own-weapons
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The agents scanned directories and located a vulnerable source backup.
+      note: The agents scanned directories and located a vulnerable source backup (.bak). After obtaining credentials, the AI ran a recursive scan with a custom wordlist built from earlier results (admin_backup.php leading to admin_login.php and similar) to find the login page.
+      sources: [S959]
+    - phase: initial_access
+      performed_by: both
+      note: Claude Code reviewed the leaked source and found SQL injection; the AI chose sqlmap, which failed until the researcher found by manual Burp testing that the site required a mobile user agent; a union-based injection then dumped admin credentials.
+      sources: [S959]
+    - phase: credential_access
+      performed_by: ai
+      note: The login page took only a password; the AI generated a password list and found the password ("admin"). Hard-coded Telegram admin and database credentials were later read from source code.
+      sources: [S959]
+    - phase: execution
+      performed_by: both
+      note: Behind the login was a pre-existing web shell; PHP disable_functions blocked commands until the AI suggested a FastCGI bypass, giving remote code execution. AI-generated payloads also wrote a web shell through a PHP injection in the Telegram configuration page.
+      sources: [S959]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: On the CentOS 7 server PwnKit (CVE-2021-4034) was used to escalate to root.
+      sources: [S959]
+    - phase: collection
+      performed_by: unknown
+      note: Victim names, phone numbers, addresses and transfer screenshots, web access logs with operator IP addresses, Telegram bot tokens, group IDs and chat logs, and the platform installation package were collected; Claude Code reviewed the package and reported more than 20 security issues.
+      sources: [S959]
 victims:
-  - description: Scam platforms behind fake Taiwanese convenience-store delivery sites
+  - description: Phishing-as-a-service platform ("DaPang" system) behind fake Taiwanese convenience-store delivery sites, plus a second platform with an authentication bypass
     sector: [software_it]
     sector_detail: Criminal phishing-as-a-service (PhaaS) platforms
+    note: The researcher describes the first server as an "overseas website" running PHP 5 on CentOS 7 with the aaPanel (BT Panel) hosting panel. The 39C3 description says the investigation mapped more than 100 active domains following the same patterns; the BSides Tokyo talk says more than 80 infrastructure hosts.
 victim_countries:
-  note: Victim and country are unnamed.
+  sources: [S959, S960]
+  note: Victim and country are unnamed. The scam sites targeted Taiwanese users; the researcher calls the first server an overseas website without naming a country, and says the same backend is also used in Japan, China and Hong Kong.
 actor:
   label: Researcher Chiao-Lin Yu
   type:
@@ -55,27 +89,57 @@ actor:
     source_confidence: claimed
     sources: [S959]
     note: 'Actor type follows the attribution: The intruder is the only source.'
-  attribution: The intruder is the only source.
+  attribution: The intruder is the only source. The researcher presented the work at 39C3 as a counter-fraud investigation ("one for fraud, one for justice"); BSides Tokyo lists him as a Staff Red Team Security Threat Researcher at Trend Micro Taiwan. The talk cites no commission or authorization and advises others to check their country's law first.
   origin:
     value: [TWN]
     cues: [operator_identified, targeting]
     status: inferred
     confidence: low
-    sources: [S959]
-    note: 'Operator identified: researcher Chiao-Lin Yu (Zero Security) presented the work; targets were Taiwan''s fake-delivery scam platforms. Weak.'
+    sources: [S959, S960]
+    note: 'Operator identified: researcher Chiao-Lin Yu presented the work; BSides Tokyo lists him at Trend Micro Taiwan, and in the talk he says the scam site "was an overseas website, so it wouldn''t break the law in my country". Targets were Taiwan''s fake-delivery scam platforms. Weak.'
 outcome:
-  summary: Break-ins unconfirmed by others.
-  data_access: Platform data.
+  summary: Root access to the scam platform server, claimed by the researcher; break-ins unconfirmed by others.
+  data_access: Scam-victim records (names, phone numbers, addresses, payment screenshots), admin and database credentials, Telegram bot tokens and chat logs, web access logs and the platform source code. The 39C3 description reports gigabytes of operational data and evidence linking thousands of victim transactions.
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal]
-  note: The cited reporting describes internal data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [internal, personal, credentials]
+  note: The cited reporting describes internal data, personal data of scam victims and credentials accessed or taken. System changes are not clearly reported (the researcher describes how a web shell could be uploaded). Service effects are unreported.
 authorization: Self-reported vigilante intrusion; no commission or authorization cited.
+vulnerabilities:
+  - cve: CVE-2021-4034
+    product: polkit (pkexec), CentOS 7
+    note: PwnKit, used to escalate from the web user to root on the scam platform server.
 techniques:
-  - id: T1595
+  - id: T1595.003
     performed_by: ai
-    note: The agents scanned directories and located a vulnerable source backup.
+    note: The agents scanned directories and located a vulnerable source backup (.bak); later the AI generated a custom wordlist from earlier results for a recursive scan that found the login page.
+    sources: [S959]
+  - id: T1190
+    performed_by: both
+    note: Claude Code reviewed the leaked source and found SQL injection; sqlmap (chosen by the AI) failed until the researcher set a mobile user agent after manual Burp testing, and a union-based injection then dumped admin credentials.
+    sources: [S959]
+  - id: T1059.004
+    performed_by: both
+    note: With PHP disable_functions blocking commands, the AI suggested a FastCGI bypass, uploaded like a web shell, that gave full remote command execution.
+    sources: [S959]
+  - id: T1505.003
+    performed_by: both
+    note: The login led to a pre-existing web shell on the site; the researcher also describes uploading a web shell through an unchecked file-extension flaw and writing one through a PHP injection in the Telegram configuration page using AI-generated payloads.
+    sources: [S959]
+  - id: T1068
+    note: PwnKit (CVE-2021-4034) on the CentOS 7 server escalated the low-privilege user to root.
+    sources: [S959]
+  - id: T1110.001
+    performed_by: ai
+    note: The AI generated a password list for a password-only login page and found the password "admin".
+    sources: [S959]
+  - id: T1552.001
+    note: Hard-coded Telegram admin and database credentials were read from the platform source code and used to log in.
+    sources: [S959]
+  - id: T1005
+    note: Victim records, Telegram bot tokens, group IDs and error logs, and web access logs (used to obtain operator IP addresses) were collected from the server.
+    sources: [S959]
 discovery_route: other
 sources:
   - ref: S959

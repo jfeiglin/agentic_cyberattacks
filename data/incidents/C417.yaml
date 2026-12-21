@@ -6,30 +6,64 @@ summary: Since April 2026 a Portuguese-speaking group's agent operated through P
 dates:
   activity:
     start: 2026-02
-    note: Unit 42 describes February access in its CL-CRI-1163 case (S458). Trend Micro describes SHADOW-AETHER-064 activity from April (S457). The reports describe different entry routes and do not establish that they concern the same intrusion.
+    note: Unit 42 describes February access in its CL-CRI-1163 case (S458). Trend Micro describes SHADOW-AETHER-064 activity from April (S457). The reports describe different entry routes; Unit 42 ties its SockTz tool and the open directory at 167.148.195[.]53 to Trend Micro's report, and Trend Micro lists the same address as SHADOW-AETHER-064 C&C.
   disclosed: 2026-05-11
 ai:
   role: attacker_operated_agent
-  evidence: Trend Micro observed the agent's tooling in victim networks.
-  harness_note: Operator harness is unreported.
-  model_note: Trend Micro could not identify the LLM service used by SHADOW-AETHER-064. Its Claude reference concerns SHADOW-AETHER-040.
+  evidence: Trend Micro found attack scripts containing descriptions of self-reasoning and autonomous decision-making ("Actually", "Let me try"), which it reads as on-the-fly scripts generated during an AI agent's execution, and lists tasks the actor had the agent carry out (S457). Unit 42 found hundreds of iteratively named campaign scripts (e.g. exploit_creative.py, exploit_careful.py, rce_focused.py, *_output) and attempts to install SockTz versions 1-9 within two hours, iterative naming that it says suggests AI enablement (S458).
+  harness_note: Operator harness is unreported. Unit 42 says the Brazilian cluster showed an AI setup "identical" to the Mexican cluster's self-hosted NextChat interface, but does not report a NextChat instance for CL-CRI-1163 itself (S458).
+  model_note: Trend Micro could not identify the LLM service used by SHADOW-AETHER-064; its Claude reference concerns SHADOW-AETHER-040 (S457). Unit 42 says both of its clusters rely on "commercial large language models (LLMs)" without naming one for CL-CRI-1163; its Claude and GPT-4.1 references concern the Mexican cluster (S458).
   agent:
-    capabilities: [exploitation_tools]
+    capabilities: [exploitation_tools, shell, network_scanning, credential_tools]
+    note: The agent operated compromised servers remotely through SOCKS5 tunnels, ProxyChains and SSH and generated its own commands and scripts rather than relying on pre-built tools (S457).
   phases:
-    - phase: command_and_control
+    - phase: reconnaissance
       performed_by: ai
-      note: The agent used proxies to operate within victim networks.
+      note: The agent scanned ports 443 and 8443 across the target's network ranges to identify exposed web services.
+      sources: [S457]
     - phase: initial_access
       performed_by: unknown
-      note: Unit 42 reports phishing in its Brazilian case. Trend Micro describes exploitation of vulnerable JBoss servers in its account. Neither assigns the entry step to an agent.
+      note: Unit 42 reports a resume-themed phishing attachment in its Brazilian case. Trend Micro describes exploitation of vulnerable JBoss AS servers followed by web shells, and the agent testing SQL injection payloads. Neither assigns the successful entry step to an agent.
       sources: [S457, S458]
+    - phase: command_and_control
+      performed_by: ai
+      note: The agent downloaded Chisel and established a SOCKS5 tunnel back to the C&C server, then worked through ProxyChains and SSH. The custom POW and SOCKTZ tunnelling tools and a compromised WordPress relay were used for C&C.
+      sources: [S457, S458]
+    - phase: discovery
+      performed_by: ai
+      note: The agent generated a shell script to perform connection scanning across the internal network.
+      sources: [S457]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent inspected application configuration files for embedded credentials and ran SSH-based password spraying with collected credentials.
+      sources: [S457]
+    - phase: persistence
+      performed_by: ai
+      note: The agent created unauthorized service accounts (svcbackup, svcmon) on victim servers and in Active Directory.
+      sources: [S457]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent modified Group Policy Preferences to add the attacker's accounts to administrative groups and modified GPOs to remove Domain Admins from SeDenyNetworkLogonRight.
+      sources: [S457]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The agent used stolen NTLM hashes for Pass-the-Hash over SMB and stolen SSH credentials to deploy backdoors.
+      sources: [S457]
+    - phase: exfiltration
+      performed_by: ai
+      note: The agent accessed and exfiltrated data from victims' databases via SQL queries.
+      sources: [S457]
 victims:
   - description: Brazilian financial institutions
     sector: [finance_insurance]
+    sector_detail: Financial organizations (Trend Micro); Brazilian financial sector (Unit 42)
+    note: Trend Micro says the campaign's primary objective was exfiltration of financial-related data. Neither vendor names a victim.
 victim_countries:
   value: [BRA]
   status: reported
   source_confidence: confirmed
+  by: Trend Micro; Unit 42
+  sources: [S457, S458]
   note: Country named in the cited reporting.
 actor:
   refs: [shadow-aether-064]
@@ -39,41 +73,116 @@ actor:
     status: inferred
     confidence: medium
     sources: [S457, S458]
-    note: Financial-sector targeting informs this estimate. The two reports use different cluster names.
-  attribution: Trend Micro names SHADOW-AETHER-064. Unit 42 uses CL-CRI-1163 for its account of activity against Brazilian financial institutions. The overlap is uncertain.
+    note: Financial-sector targeting and Trend Micro's statement that the primary objective was exfiltration of financial-related data inform this estimate. Unit 42 tracks its cluster with a CL-CRI designation.
+  attribution: Trend Micro names SHADOW-AETHER-064 and separates it from the Spanish-speaking SHADOW-AETHER-040 by language, though both share tactics and tools (Chisel, Neo-reGeorg, CrackMapExec, Impacket, ProxyChains); it says the true relationship is unknown. Unit 42 tracks the Brazilian financial activity as CL-CRI-1163, separately from CL-CRI-1131 in Mexico, and links its SockTz tool and 167.148.195[.]53 to previous reporting on persistent targeting of vulnerable JBoss servers, citing Trend Micro's report; Trend Micro lists that address among SHADOW-AETHER-064 C&C servers. Unit 42 does not use the SHADOW-AETHER-064 name.
   origin:
     value: [BRA]
-    cues: [language]
+    cues: [language, targeting]
     status: inferred
     confidence: low
     sources: [S457]
-    note: 'Language: Trend Micro separates SHADOW-AETHER-064 from a related group by language: Portuguese; it attacks Brazilian financial targets.'
+    note: 'Language: Trend Micro says attack scripts and compiled binaries contain Portuguese-language content and the tunnelling server shows Portuguese messages, suggesting a Portuguese-speaking individual or group. Targeting: the campaign attacks Brazilian financial targets.'
   language:
     value: [pt]
     status: reported
     source_confidence: assessed
     by: Trend Micro
     sources: [S457]
+    note: Trend Micro says the actor is likely operated by Portuguese speakers.
 outcome:
-  summary: Ongoing intrusions.
-  data_access: Not itemized.
+  summary: Ongoing intrusions with database exfiltration.
+  data_access: Data from victims' databases exfiltrated via SQL queries; embedded credentials, NTLM hashes and SSH credentials stolen.
   veris:
-    integrity: [software_installation]
-  note: 'Data access is unreported. Reported changes: software installed. Service effects are unreported.'
+    confidentiality:
+      value: 'yes'
+      data: [credentials, internal]
+    integrity: [software_installation, created_account, modify_privileges, modify_configuration]
+  note: 'Trend Micro reports database exfiltration but not its contents beyond "financial related data". Reported changes: backdoors and tunnelling tools installed, service accounts created, Group Policy changed to grant administrative rights. Service effects are unreported.'
 initial_access: [phishing, exploited_vulnerability]
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: The agent scanned ports 443 and 8443 across the target's network ranges. Trend Micro maps T1595.
+    sources: [S457]
+  - id: T1588.007
+    note: Trend Micro maps Obtain Capabilities - Artificial Intelligence for the campaign's use of an AI agent; the LLM service is unidentified.
+    sources: [S457]
+  - id: T1584
+    note: SOCKTZ used a compromised website as relay C&C, and Unit 42 saw SockTz served from a compromised WordPress site.
+    sources: [S457, S458]
+  - id: T1190
+    note: Trend Micro describes exploitation of vulnerable JBoss AS servers followed by web shells, and the agent testing multiple SQL injection payloads; it maps T1190.
+    sources: [S457]
+  - id: T1566.001
+    note: Unit 42 reports access via a resume-themed phishing email attachment in February 2026 in the Brazilian financial services campaign. It does not attribute this step to an agent.
+    sources: [S458]
+  - id: T1505.003
+    note: Web shells were deployed on compromised JBoss servers; the POW tool forwarded SOCKS5 traffic through a JSP web shell.
+    sources: [S457]
+  - id: T1136.001
+    performed_by: ai
+    note: The agent created unauthorized service accounts (svcbackup, svcmon) on victim servers. Trend Micro maps T1136.001.
+    sources: [S457]
+  - id: T1136.002
+    performed_by: ai
+    note: The agent created the same service accounts in Active Directory. Trend Micro maps T1136.002.
+    sources: [S457]
+  - id: T1484.001
+    performed_by: ai
+    note: The agent modified Group Policy Preferences to add attacker-controlled accounts to administrative groups and GPOs to remove Domain Admins from SeDenyNetworkLogonRight. Trend Micro maps T1484.001.
+    sources: [S457]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent inspected application configuration files on compromised servers to extract embedded credentials. Trend Micro maps T1552.001.
+    sources: [S457]
+  - id: T1110.003
+    performed_by: ai
+    note: The agent used collected credentials for SSH-based password spraying. Trend Micro maps T1110.003.
+    sources: [S457]
+  - id: T1046
+    performed_by: ai
+    note: The agent generated a shell script to perform connection scanning across the internal network. Trend Micro maps T1046.
+    sources: [S457]
+  - id: T1550.002
+    performed_by: ai
+    note: The agent used stolen NTLM hashes for Pass-the-Hash over SMB to deploy a backdoor. Trend Micro maps T1550.002.
+    sources: [S457]
+  - id: T1021.002
+    performed_by: ai
+    note: Backdoors were deployed over SMB with stolen hashes. Trend Micro maps T1021.002.
+    sources: [S457]
+  - id: T1021.004
+    performed_by: ai
+    note: The agent used stolen SSH credentials to run commands that deployed a backdoor, and operated servers through ProxyChains and SSH. Trend Micro maps T1021.004.
+    sources: [S457]
+  - id: T1213
+    performed_by: ai
+    note: The agent accessed victims' databases via SQL queries. Trend Micro maps T1213.
+    sources: [S457]
+  - id: T1105
+    performed_by: ai
+    note: The agent downloaded Chisel; Unit 42 observed attempts to retrieve SockTz versions 1-8 from a compromised WordPress site and version 9 from attacker infrastructure within two hours, without saying whether an agent made those attempts.
+    sources: [S457, S458]
   - id: T1090
     performed_by: ai
-    note: The agent used proxies to operate within victim networks.
-  - id: T1566.001
-    note: Unit 42 reports access via an email attachment in the Brazilian financial services campaign. It does not attribute this step to an agent.
-    sources: [S458]
-  - id: T1190
-    note: Trend Micro describes exploitation of vulnerable JBoss AS servers followed by web shells.
+    note: The agent established a SOCKS5 tunnel with Chisel and used ProxyChains to operate inside victim networks. Trend Micro maps T1090.
+    sources: [S457]
+  - id: T1572
+    note: The custom POW tool encapsulated SOCKS5 traffic in HTTP POST requests through a JSP web shell, and SOCKTZ provided reverse SOCKS5 tunnelling. Trend Micro maps T1572.
+    sources: [S457, S458]
+  - id: T1071
+    note: Trend Micro maps Application Layer Protocol; SOCKTZ version 9 added remote command execution and used a compromised WordPress site as a relay C&C.
+    sources: [S457]
+  - id: T1041
+    performed_by: ai
+    note: The agent exfiltrated database data. Trend Micro maps Exfiltration Over C2 Channel.
     sources: [S457]
 discovery_route: incident_response
+detection:
+  method: Trend Micro analysed attack scripts and tools used by the campaign; Unit 42 found campaign scripts and SockTz installers in an open directory at 167.148.195[.]53.
 sources:
   - ref: S457
     role: primary
   - ref: S458
-notes: The original model link carried over a model named in another campaign. The two accounts here do not establish one shared initial access path.
+    role: attribution
+notes: The original model link carried over a model named in another campaign. The two accounts here do not establish one shared initial access path. The ATT&CK techniques here follow Trend Micro's own SHADOW-AETHER-064 table (S457, table 6), plus T1105, T1505.003, T1566.001 and T1584 from the reported actions.

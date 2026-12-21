@@ -7,10 +7,12 @@ dates:
   activity:
     start: 2026-09-16
     end: 2026-09-16
+  discovered: 2026-09-16
   disclosed: 2026-09-17
+  contained: 2026-09-16
 ai:
   role: ai_use_stated_unspecified
-  evidence: Hostinger cites near-continuous activity and repeated patterns.
+  evidence: Hostinger says the attack was sophisticated and targeted and, "based on its near-continuous activity and repeated patterns, appeared to be automated and AI-driven" (S887). No agent, tool or model is named.
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
@@ -19,22 +21,33 @@ ai:
   phases:
     - phase: privilege_escalation
       performed_by: unknown
-      note: The attacker obtained root privileges through a LiteSpeed flaw.
+      note: A zero-day in LiteSpeed Web Server before 6.3.7 Build 2 let a low-privileged shared-hosting user bypass isolation such as CloudLinux CageFS and append data to files with root privileges, giving root on one server.
+      sources: [S887, S888]
     - phase: persistence
       performed_by: unknown
-      note: Web shells were planted on 430 accounts.
+      note: Web shells were planted on 430 accounts on the server, and Hostinger removed malicious scheduled tasks.
+      sources: [S887]
     - phase: execution
       performed_by: unknown
-      note: The attackers ran unauthorized commands on ten accounts.
+      note: Unauthorized commands were detected on ten of the accounts.
+      sources: [S887]
 victims:
   - org: hostinger
-    description: Hostinger shared hosting server (Brazil) and 430 customer accounts
+    description: Hostinger shared hosting server in its Brazil data center; Hostinger also disabled an internal tooling integration after observing attacker activity against it
     sector: [software_it]
+    sector_detail: Web hosting
+  - description: 430 shared-hosting customer accounts on the affected server where web shells were deployed; unauthorized commands on ten
+    sector: [unknown]
+    sector_detail: Shared web hosting customers
+    role: downstream
+    note: Hostinger contacted all potentially affected customers and restored their sites from pre-attack backups on a new server.
 victim_countries:
   value: [BRA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: Hostinger
+  sources: [S887, S888]
+  note: The compromised server was in Hostinger's Brazil data center; the customers' own countries are not given.
 actor:
   label: Unidentified attacker
   type:
@@ -45,10 +58,10 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Patch rolled out across shared hosting the same day.
-  data_access: Not described.
+  data_access: Not described; root access was obtained on the server.
   veris:
     integrity: [software_installation]
-  note: 'Data access is unreported. Reported changes: software installed. Service effects are unreported.'
+  note: 'Data access is unreported. Reported changes: web shells installed and malicious scheduled tasks created. Hostinger cut external access to the server and moved affected sites to a new server; customer-facing downtime is not described.'
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 430
@@ -58,12 +71,23 @@ quantities:
     scope: Shared hosting accounts
     source: S887
     source_date: 2026-09-17
+quantities_note: QWERTYmag (S888) gives 399 accounts with web shells and unauthorized commands on 11; Hostinger's post as read on 2026-12-21 gives 430 and 10.
 techniques:
-  - id: T1505.003
-    note: Web shells were planted on 430 accounts.
   - id: T1059
     note: The attackers ran unauthorized commands on ten accounts.
+    sources: [S887]
+  - id: T1053
+    note: Hostinger removed malicious scheduled tasks during remediation.
+    sources: [S887]
+  - id: T1505.003
+    note: Web shells were planted on 430 accounts.
+    sources: [S887]
+  - id: T1068
+    note: A LiteSpeed Web Server zero-day (before 6.3.7 Build 2; no CVE given) let a low-privileged shared-hosting user bypass CageFS isolation and write files with root privileges; Hostinger suspended the attacker's accounts.
+    sources: [S887, S888]
 discovery_route: victim_disclosure
+detection:
+  method: Hostinger's monitoring flagged unusual activity on the Brazil server at 16:08 UTC on 16 Sep; the security team identified the incident within minutes.
 sources:
   - ref: S887
     role: primary

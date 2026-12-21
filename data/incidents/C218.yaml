@@ -2,20 +2,26 @@
 id: C218
 title: Chainalysis internal-system and customer-account intrusion
 kind: incident
-summary: External actor used offensive agentic techniques to enter systems and internal tools. Continuing activity led to temporary shutdowns of Reactor, Data Solutions, KYT, address screening and login services.
+summary: Chainalysis says an external actor's campaign began on 20 Aug 2026 with a zero-day in a key third-party vendor's software and continued until 4 Nov. In October the actor used "offensive agentic techniques" to exploit an exposed self-registration workflow, an over-broad Data Solutions API endpoint exposed folder metadata, and the actor reached an internal system exposed through the zero-day. In November Chainalysis found a database compromise exposing names, usernames, password hashes and live tokens for all users, an "on-path attack" that exposed a subset of customer passwords, and unauthorized access to some KYT accounts. Reactor, Data Solutions, KYT, address screening and the login service were taken offline and restored in stages by 10 Nov. Forbes reports that the attackers used ARTEX.
 dates:
   activity:
-    start: 2026-10
-    end: 2026-11
-    note: October–November 2026; updates through 2026-11-10
+    start: 2026-08-20
+    end: 2026-11-04
+    note: Chainalysis's incident page says "the actor's campaign began with the exploitation of a zero-day vulnerability of a key third-party software vendor on August 20, 2026", that patching within three days "did not remove access the actor had already established", and that it has "identified no unauthorized access by the actor since November 4, 2026" (S1605). The agentic exploitation of the self-registration workflow was detected on 22 Oct. Corrected 21 Dec 2026 from October–November 2026.
+  discovered: 2026-10-15
   disclosed: 2026-10-30
+  note: 'Detection steps per Chainalysis (S1605): 15 Oct automated scanning found the over-exposed Data Solutions API endpoint; 22 Oct detection alerts on the self-registration exploit; 24 Oct unauthorized access to an internal system exposed by the zero-day; 2 Nov database compromise; 3 Nov on-path password exposure; 4 Nov KYT account access. Affected customers were told privately from 16 and 23 Oct; the public blog post followed on 30 Oct.'
 ai:
-  role: ai_use_stated_unspecified
-  evidence: Owner explicitly describes “offensive agentic techniques.”
-  harness_note: |-
-    Operator harness is unreported.
-
-    Framework is unreported; confidence in a named family cannot be assigned.
+  role: attacker_operated_agent
+  evidence: 'Chainalysis''s customer notice says "Chainalysis detected an external actor using offensive agentic techniques to gain unauthorized access to Chainalysis systems and internal tools" (S129); its incident timeline says detection alerts on 22 Oct "identified that an external actor used offensive agentic techniques to exploit an exposed self-registration workflow" (S1605); its CEO later wrote that "attackers using sophisticated agentic techniques repeatedly attempted to access our systems. In some cases, they succeeded" (S1606). Forbes (Thomas Brewster, via Forbes Colombia) reports that "hackers using Artex also attacked Chainalysis" in late October and used the AI tool to steal usernames, password data and live session tokens (S1066). Chainalysis itself names no tool or model. Corrected 21 Dec 2026 from ai_use_stated_unspecified: the owner describes the agentic exploitation of a specific workflow and Forbes names the harness.'
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Forbes
+      sources: [S1066]
+      note: Forbes states that hackers using Artex attacked Chainalysis and used the tool to steal credentials and live session tokens. It does not say who identified the tool; Chainalysis's own updates do not name it.
+  harness_note: Forbes names ARTEX. Chainalysis describes "offensive agentic techniques" without naming a framework.
   models:
     - ref: deepseek
       basis: tool_prevalence
@@ -23,23 +29,45 @@ ai:
       confidence: low
       sources: [S129, S1066, S1067]
   model_note: |-
-    Forbes specifically links Chainalysis to ARTEX and describes DeepSeek as a common choice across tools. There is no model attribution for Chainalysis itself. The sample covers financial crime, which may differ from this case.
+    Forbes links Chainalysis to ARTEX and says ARTEX and CyberStrikeAI use multiple models, often Chinese ones such as DeepSeek. SecurityScorecard says ARTEX plugs into outside models such as Claude, GPT and, most often, DeepSeek. This is a tool-based guess only; there is no model attribution for Chainalysis itself. The sample covers financial crime, which may differ from this case.
 
     https://forbes.co/tecnologia/herramientas-de-ia-chinas-impulsan-ola-global-de-ciberataques-a-bancos-y-empresas
     https://securityscorecard.com/resources/strike/3783-artex-consoles-and-counting-ai-attack-tooling-seen-from-the-outside/
     https://www.chainalysis.com/blog/security-incident-october-30/
 
-    Chainalysis describes agentic activity without naming the framework or model.
+    Chainalysis describes agentic activity without naming the framework or model. Its own use of "frontier LLMs" and "cyber-capable AI models" refers to its defence, not the attacker.
 
-    https://www.chainalysis.com/blog/security-incident-october-30/
+    https://www.chainalysis.com/incident-update/
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: Chainalysis reported that an external actor entered internal systems.
+      note: The campaign began on 20 Aug 2026 with exploitation of a zero-day in a key third-party software vendor's product; patching within three days stopped further exploitation but did not remove access the actor had already established. On 24 Oct Chainalysis detected the same actor's unauthorized access to an internal system exposed during that zero-day.
+      sources: [S1605]
+    - phase: initial_access
+      performed_by: ai
+      note: On 22 Oct detection alerts showed the external actor "used offensive agentic techniques to exploit an exposed self-registration workflow". Chainalysis fixed the exploit and notified affected customers from 23 Oct.
+      sources: [S1605, S129]
+    - phase: collection
+      performed_by: unknown
+      note: An API endpoint in the Data Solutions platform was "accessible more broadly than intended and returned folder metadata"; Chainalysis disclosed the compromise to affected customers from 16 Oct. User IDs, full names, email addresses and organization role labels were accessed (30 Oct notice).
+      sources: [S1605, S129]
+    - phase: credential_access
+      performed_by: unknown
+      note: A database compromise exposed names, usernames, password hashes and live tokens for all Chainalysis users (found 2 Nov), and an "on-path attack" exposed the passwords of a subset of users (found 3 Nov).
+      sources: [S1605, S129]
+    - phase: initial_access
+      performed_by: unknown
+      note: On 4 Nov monitoring detected abnormal activity on KYT; Chainalysis notified customers whose KYT accounts appear to have been accessed without authorization.
+      sources: [S1605, S129]
 victims:
-  - description: Chainalysis internal-system and customer-account intrusion; AI / developer platform
+  - org: chainalysis
     sector: [software_it]
-    sector_detail: Blockchain analytics software and data
+    sector_detail: Blockchain analytics software and data (Reactor, KYT, Data Solutions, Address Screening)
+  - description: Chainalysis customers and their platform users, whose user IDs, names, email addresses, role labels, usernames, password hashes and live tokens were exposed; a subset had passwords exposed and some had KYT accounts accessed
+    sector: [unknown]
+    sector_detail: Chainalysis platform customers (Chainalysis serves law enforcement, government, exchanges and financial institutions; the affected customers are not identified)
+    role: downstream
+    note: Chainalysis reports no evidence that investigation content, attribution data, transaction data or query results were accessed or modified. No affected-customer count or countries are given.
 victim_countries:
   value: [USA]
   status: inferred
@@ -51,25 +79,65 @@ victim_countries:
     Item 1 Issuer Identity: Name of Issuer: Chainalysis Inc. / Jurisdiction of Incorporation/Organization: DELAWARE — https://www.sec.gov/Archives/edgar/data/1666923/000123191921000037/xslFormDX08/primary_doc.xml
     How to Contact Us: Chainalysis Inc. / 114 5th Avenue, 19th Floor / New York, NY 10011 — https://www.chainalysis.com/privacy-policy/
 actor:
-  label: Unidentified
+  label: Unidentified external actor (Chainalysis); hackers using Artex (Forbes)
   type:
-    note: 'Actor type follows the attribution: Chainalysis names no actor. Wiz has not linked the October AI-platform breaches to a single actor.'
-  attribution: Chainalysis names no actor. Wiz has not linked the October AI-platform breaches to a single actor.
+    note: 'Actor type follows the attribution: neither Chainalysis nor Forbes names an actor or assesses its motive.'
+  attribution: Chainalysis describes "an organized, complex security incident involving an external actor" and an "ongoing multifront cyberattack", and says the incident was "similar to many other tech platforms in recent weeks" and unrelated to the Binance theft (S1605, S129). Forbes reports only that "hackers using Artex" attacked Chainalysis (S1066). No actor is named.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Forbes says ARTEX was created by an anonymous China-based coder, but ARTEX is a public tool used by many actors, and a public tool is not used as an origin cue on its own.
 outcome:
   summary: Credentials reset and API keys rotated; services restored in stages; external forensic experts engaged.
-  data_access: 'Initial disclosure: user IDs, names, emails and role labels. 4 November update: names, usernames, password hashes and live tokens for all users exposed; some KYT accounts accessed.'
+  data_access: 'Initial disclosure: user IDs, names, emails and role labels; Data Solutions folder metadata through an over-exposed API endpoint. 4 November update: names, usernames, password hashes and live tokens for all users exposed; a subset of customer passwords exposed through an on-path attack; some KYT accounts accessed. An internal system exposed through the vendor zero-day was accessed (no customer data affected, per Chainalysis).'
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, credentials, system]
+    integrity: [none_observed]
     availability: [interruption]
-  note: Chainalysis reports user details, password hashes and live tokens exposed, plus unauthorized KYT access. Multiple services were taken offline during response and restored in stages.
+  note: Chainalysis reports user details, password hashes and live tokens exposed, plus unauthorized KYT access. Multiple services were taken offline during response and restored in stages by 10 Nov. A third-party incident-response firm's attestation (20 Nov) found no indication that the actor modified, added or deleted Chainalysis or customer data or modified Chainalysis source code or software (S1605).
 authorization: Owner reports unauthorized access.
 quantities_note: One platform incident record. Account/user percentages retain their source denominator. Downstream records and repeated attacks are linked; record count is not a unique-victim total.
+initial_access: [exploited_vulnerability, misconfiguration]
+vulnerabilities:
+  - product: Software of an unnamed key third-party vendor used by Chainalysis
+    zero_day: true
+    note: Exploited from 20 Aug 2026; the vendor disclosed the vulnerability publicly only when it released a patch after that date. Chainalysis patched within three days. No CVE or product is named (S1605).
+techniques:
+  - id: T1190
+    note: The actor exploited a zero-day in a key third-party vendor's software from 20 Aug 2026 and kept access after patching; on 24 Oct it was detected accessing an internal system exposed during the zero-day. The product is not named.
+    sources: [S1605]
+  - id: T1190
+    performed_by: ai
+    note: On 22 Oct the actor "used offensive agentic techniques to exploit an exposed self-registration workflow" (Chainalysis). What the exploit achieved, for example account creation, is not described.
+    sources: [S1605]
+  - id: T1078
+    note: On 4 Nov abnormal activity revealed that some customers' KYT accounts "appear to have been accessed without authorization". Which exposed credentials or tokens were used is not stated.
+    sources: [S1605, S129]
+  - id: T1557
+    note: Chainalysis says an "on-path attack" exposed the passwords of a subset of users; the vector was contained and the accounts locked. How the attack was positioned is not described.
+    sources: [S1605, S129]
+  - id: T1213
+    note: A Data Solutions API endpoint "accessible more broadly than intended" returned folder metadata; Chainalysis disclosed the compromise and scope of exposure to affected customers. Whether the agentic tooling performed this access is not stated.
+    sources: [S1605]
+  - id: T1213.006
+    note: A database compromise exposed names, usernames, password hashes and live tokens for all Chainalysis users (discovered 2 Nov). The database and access path are not described.
+    sources: [S1605, S129]
 discovery_route: victim_disclosure
+detection:
+  by: chainalysis
+  method: Automated security scanning (15 Oct), detection alerts (22 Oct), and additional proactive monitoring of transaction-screening products (4 Nov).
+  note: Chainalysis engaged incident-response and forensic firms from 22 Oct and an additional firm from 24 Oct, and used frontier LLMs for code scanning, forensics and threat hunting.
+responses:
+  - type: regulatory_notice
+    by: chainalysis
+    date: 2026-11-02
+    note: Chainalysis notified law enforcement after discovering the database compromise.
+    sources: [S1605]
+  - type: keys_revoked
+    by: chainalysis
+    note: Chainalysis reset its shared user-management and authentication system, revoked existing customer API keys, replaced credentials for the authentication database and required password resets; it blocked the actor's known IP addresses.
+    sources: [S1605]
 sources:
   - ref: S129
     role: primary
@@ -79,5 +147,9 @@ sources:
   - ref: S169
   - ref: S1066
     role: model_evidence
+    section: Paragraph on Chainalysis (hackers using Artex) and on the models ARTEX uses
   - ref: S1067
     role: model_evidence
+  - ref: S1605
+    section: Incident overview; Security incident timeline; What did Chainalysis do to respond?
+  - ref: S1606

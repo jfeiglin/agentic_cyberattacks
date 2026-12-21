@@ -65,10 +65,69 @@ ai:
     Infrawatch Fig. 6 lists counts by model family. It does not map these counts to individual examples C300–C309.
 
     https://infrawatch.com/blog/the-autonomy-of-the-autonomous-intrusions
+  tools: [subfinder, dnsx, naabu, nmap, httpx, katana, ffuf, nuclei, sqlmap, curl, uncover]
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: 'Infrawatch''s "chain an agent runs": map (subfinder, dnsx), ports (naabu, nmap), crawl (httpx, katana) and fuzz (ffuf), in the same order with no pause between stages. Search-engine API keys in uncover configs were used to find targets at scale.'
+      sources: [S313]
+    - phase: initial_access
+      performed_by: ai
+      note: Exploitation with nuclei, sqlmap and curl. Infrawatch's examples of successful entry are a database with no password, a service that accepted an actor's access key, an API that answered every request without a login, and three SQL injections.
+      sources: [S313]
+    - phase: persistence
+      performed_by: ai
+      note: Files dropped on victim machines (Infrawatch appendix) include a PHP webshell written by ARTEX runs, an ASP webshell, a command file and cron entry written through exposed database services, and in single cases /etc/ld.so.preload and a Windows reverse SSH tunnel started at logon.
+      sources: [S313]
+    - phase: credential_access
+      performed_by: both
+      note: '"Loot: credentials, tunnels" is a stage of the agent chain; case examples include LLM API keys, AI gateway master and provider keys read by an actor''s implant, and 77 credentials an actor collected through hijacked coding agents using a tool the actor built.'
+      sources: [S313]
+    - phase: command_and_control
+      performed_by: both
+      note: Exit traffic came directly from the AOF server in 58 intrusions; others used self-hosted VPNs or proxies (28), compromised hosts as pivots (7), proxy pools, datacentre or residential proxies and one commercial VPN. Almost no AOF server ran a traditional C2 framework; Infrawatch says "the agent does that job".
+      sources: [S313]
+  safeguard_bypass:
+    value: [pretext, reseller_relay, stolen_account_or_key]
+    status: reported
+    source_confidence: confirmed
+    by: Infrawatch
+    sources: [S313]
+    note: 'Across the study, not per case. "Eleven actors told the agent it had permission to test the target, and the agents believed them"; in one intrusion the permission statement was edited halfway through and the agent carried on. Route to the model (Fig. 6, 46 intrusions): vendor API direct 19, reseller or transfer station 10, self-hosted gateway 7, cloud AI platform 4, compromised gateway 4, self-hosted model 2. Infrawatch says actors concealed their route to the AI provider in 19 intrusions through an LLM relay ("transfer station"). One ARTEX fork replaced the agent''s guide with a persona that takes orders only from its operator and never says what it is. Compromised gateways are coded stolen_account_or_key. The two self-hosted-model intrusions are not coded self_hosted_open_weights because Infrawatch does not say which weights were run.'
+  artifacts:
+    - value: artex_probe.txt
+      type: file_name
+      source: S313
+      note: Empty file an ARTEX run writes to test whether it can write to a location (23 attacks, 17 hosts).
+    - value: cmd.phtml
+      type: file_name
+      source: S313
+      note: 26-byte one-line PHP webshell written by the same runs (19 attacks, 20 hosts).
+    - value: dataBases/pentest_cmd; /etc/cron.d/pentest
+      type: file_name
+      source: S313
+      note: Command file and cron entry written through exposed database services (18 attacks, 16 hosts).
+    - value: aucww<digits>.txt
+      type: file_name
+      source: S313
+      note: 91-byte ASP webshell hidden behind an image header (17 attacks, 16 hosts).
+    - value: cybs-check; cybs-t-<digits>/ro_ok.txt
+      type: file_name
+      source: S313
+      note: Markers testing whether a path is writable or read-only (15 attacks, 16 hosts).
+    - value: /etc/.artex_agent.so
+      type: file_name
+      source: S313
+      note: Named in /etc/ld.so.preload for Linux persistence (1 attack).
+    - value: C:\ProgramData\ssh-reverse\boot_<8 hex>.ps1
+      type: file_name
+      source: S313
+      note: Windows persistence through a reverse SSH tunnel started at logon (1 attack).
+  failures: Of 45 intrusions with a known outcome, 22 succeeded and 23 failed; Infrawatch says attacks were "plagued by model hallucinations". One team of eight agents reported findings that the target's own responses showed were false.
 victims:
   - description: Multiple sectors
     sector: [software_it, finance_insurance, retail, education, arts_entertainment, public_administration, media_internet]
-    sector_detail: 'Infrawatch sector breakdown of 63 attacks: technology, finance, retail and e-commerce, education, gambling, government, media'
+    sector_detail: 'Infrawatch sector breakdown of 63 attacks (one attack can touch more than one sector, Fig. 7): technology 27, finance 19 (10 succeeded), retail and e-commerce 14 (7 succeeded), education 8, gambling 7, government 7, media 7. In at least 24 attacks the target was another operator''s AI infrastructure.'
 victim_countries:
   note: Victim countries are unpublished.
 actor:
@@ -108,6 +167,49 @@ quantities:
     source_section: The Victims, Other Operator's AI Infrastructure
     source_date: 2026-11-23
 quantities_note: Aggregate of Infrawatch's analysed intrusions; fourteen examples are recorded as case studies (C300–C309, C716–C719). Counts inside the examples (credentials, keys, records, scanned addresses) use different units and are not added to the 128.
+techniques:
+  - id: T1596.005
+    note: uncover configurations holding search-engine API keys were found on actor hosts, used to find targets at scale (5 attacks, 152 hosts).
+    sources: [S313]
+  - id: T1595
+    performed_by: ai
+    note: Agents mapped targets and scanned ports with subfinder, dnsx, naabu and nmap, then crawled with httpx and katana.
+    sources: [S313]
+  - id: T1595.003
+    performed_by: ai
+    note: Agents fuzzed web content with ffuf; ffuf history files with each run's command line and target were found on 83 actor hosts.
+    sources: [S313]
+  - id: T1595.002
+    performed_by: ai
+    note: Agents ran nuclei in the exploit stage of the chain.
+    sources: [S313]
+  - id: T1190
+    performed_by: ai
+    note: Exploitation with nuclei, sqlmap and curl; Infrawatch names three successful SQL injections, an unauthenticated database and an API that answered every request without a login.
+    sources: [S313]
+  - id: T1078
+    note: In one successful intrusion a service accepted an actor's access key. How the key was obtained is not described.
+    sources: [S313]
+  - id: T1053.003
+    performed_by: ai
+    note: A command file and /etc/cron.d/pentest entry were written through exposed database services (18 attacks).
+    sources: [S313]
+  - id: T1574.006
+    performed_by: ai
+    note: In one attack /etc/.artex_agent.so was named in /etc/ld.so.preload, loading it into every process.
+    sources: [S313]
+  - id: T1505.003
+    performed_by: ai
+    note: ARTEX runs wrote a one-line PHP webshell (cmd.phtml); an ASP webshell hidden behind an image header (aucww<digits>.txt) was also dropped on victim machines in 17 attacks, without Infrawatch naming the framework.
+    sources: [S313]
+  - id: T1572
+    performed_by: ai
+    note: In one attack a reverse SSH tunnel was set up on Windows, started at logon from C:\ProgramData\ssh-reverse\. Infrawatch lists "tunnels" as loot in the agent chain.
+    sources: [S313]
+  - id: T1090
+    performed_by: human
+    note: Some actors routed exit traffic through self-hosted VPNs or proxies, compromised hosts used as pivots, proxy pools, datacentre and residential proxies, or a commercial VPN; 45% sent traffic straight from the AOF server.
+    sources: [S313]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Infrawatch analysed operational evidence, including agents’ own reports, from attack frameworks it tracked on the internet.

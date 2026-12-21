@@ -19,7 +19,16 @@ ai:
       source_confidence: assessed
       by: Huntress
       sources: [S1156]
-  model_note: Huntress names no model.
+  models:
+    - ref: deepseek-flash
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+      sources: [S1156, S1048]
+  model_note: |-
+    Huntress names no model. DeepSeek v4.1-Flash variants led Check Point's small ARTEX sample (5 of 17 model entries, 29% share; S1048). This is a tool-based guess only, with no case-specific model evidence, and is excluded when measuring use by model. The sample covers other ARTEX deployments, which may differ from this case.
+
+    https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
   agent:
     capabilities: [shell]
   phases:
@@ -33,7 +42,19 @@ ai:
       sources: [S1156]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder requested AWS instance-role credentials.
+      note: The intruder requested AWS instance-role credentials and accessed sensitive credentials and secrets.
+      sources: [S1156]
+    - phase: persistence
+      performed_by: unknown
+      note: A persistence mechanism repeatedly restored the checkout-page skimmer script when it was removed; Huntress does not describe the mechanism.
+      sources: [S1156]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: System logs altered or removed "in an attempt to hinder the investigation"; zz-prefixed JSP files, /tmp/zzorig.txt and Tomcat work directories deleted.
+      sources: [S1156]
+    - phase: collection
+      performed_by: unknown
+      note: An unauthorized script added to checkout pages captured payment information.
       sources: [S1156]
   artifacts:
     - value: /tmp/zz*.jsp
@@ -46,6 +67,10 @@ ai:
       type: other
       source: S1156
       note: Chinese section labels in a command reviewing Tomcat access logs and testing port 9099.
+    - value: (echo > /dev/tcp/[redacted]/9099) 2>/dev/null && echo OPEN || echo CLOSED
+      type: other
+      source: S1156
+      note: Port check in the same command; the labels ask whether port 9099 is closed.
 victims:
   - description: An organization running an Apache Tomcat web application with online checkout, hosted on AWS
     sector: [unknown]
@@ -89,15 +114,33 @@ quantities:
     source_date: 2026-12-07
 initial_access: [other]
 techniques:
-  - id: T1059
+  - id: T1059.004
     performed_by: ai
-    note: Huntress observed the agent running commands under the Tomcat account.
+    note: Huntress observed the agent running more than 270 commands in under an hour under the Tomcat account (for example a -c shell command chain listing Tomcat access logs and testing a port through /dev/tcp). Sub-technique refined from T1059 on the quoted Unix shell command.
+    sources: [S1156]
+  - id: T1070.004
+    note: A command deleted numerous /tmp/zz*.jsp files, /tmp/zzorig.txt and several Tomcat work directories.
+    sources: [S1156]
+  - id: T1685.006
+    note: Attackers altered or removed some system logs to hinder the investigation.
+    sources: [S1156]
+  - id: T1552.005
+    note: The intruder requested AWS instance-role credentials; Huntress does not say whether they were obtained or used.
+    sources: [S1156]
+  - id: T1552
+    note: Investigators found the attackers had accessed sensitive credentials and secrets; the storage locations are not described.
+    sources: [S1156]
+  - id: T1056.003
+    note: An unauthorized script added to checkout pages captured payment information entered by customers, and a persistence mechanism restored it when removed. Editorial mapping of payment-page skimming to web portal capture.
     sources: [S1156]
   - id: T1082
     note: The intruder collected system details.
     sources: [S1156]
-  - id: T1552.005
-    note: The intruder requested AWS instance-role credentials.
+  - id: T1046
+    note: One command tested whether TCP port 9099 on a host was reachable, printing OPEN or CLOSED.
+    sources: [S1156]
+  - id: T1105
+    note: A payload was downloaded and executed, followed later by a second payload download. Huntress does not describe the payloads.
     sources: [S1156]
 discovery_route: incident_response
 detection:
@@ -106,8 +149,10 @@ sources:
   - ref: S1156
     role: primary
     section: Other patterns; Catching zzs
+  - ref: S1048
+    role: model_evidence
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21
   verification: source_checked
-notes: Huntress does not say how the Tomcat account was first reached; initial access is coded other.
+notes: Huntress does not say how the Tomcat account was first reached; initial access is coded other. Huntress also reports tampering with the software build and deployment pipeline, which is kept in the outcome rather than mapped to a technique because the method is not described. Re-read 2026-12-21; T1059 refined to T1059.004 and performers on the unattributed steps set to unknown explicitly.

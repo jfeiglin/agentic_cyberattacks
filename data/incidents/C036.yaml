@@ -10,13 +10,15 @@ dates:
   disclosed: 2026-10-21
 ai:
   role: attacker_operated_agent
-  evidence: Microsoft attribution; corroborating Wiz reporting
+  autonomy: human_supervised
+  evidence: Microsoft says Storm-0940 used ARTEX "to accelerate scanning and reconnaissance, password spraying, and OAuth application abuse", attributes the application credential modification to the actor's "associated agents", and says the AI agents operating on behalf of the actor kept authenticating from the same IP range (S040). Wiz describes ARTEX planner and worker agents chaining reconnaissance and sign-in probing against IT and software vendors, with sessions of 24–30 hours (S043). Huntress describes the 15 October app sign-ins as a script working from a target list and says a later sweep that day appeared manual (S041); GCIT's author does not think AI ran the attack on its own, as the decisions look human to him (S044).
   harnesses:
     - ref: artex
       status: reported
       source_confidence: assessed
       by: Microsoft and Wiz
       sources: [S040, S043]
+      note: Okta assesses Storm-0940 is "one of multiple operators using a fork or derivative of ARTEX" (S050).
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -30,35 +32,62 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/
 
-    Microsoft attributes the activity to ARTEX. No model is tied to this campaign in the reviewed reporting. DeepSeek configurations reported in other ARTEX deployments cannot establish this one.
+    Microsoft attributes the activity to ARTEX. No model is tied to this campaign in the reviewed reporting: Microsoft says ARTEX "can use any AI model", Google says ARTEX uses "APIs from frontier and open source models", and Wiz, Okta, Huntress and Todyl name none (S040, S046, S043, S050, S041, S1551). DeepSeek configurations reported in other ARTEX deployments cannot establish this one.
 
     https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Microsoft says ARTEX accelerated scanning and reconnaissance; Wiz describes agents mapping target applications from JavaScript source maps, runtime configuration and Swagger/OpenAPI documents, and probing sign-in, account-recovery and sign-up flows.
+      sources: [S040, S043]
     - phase: initial_access
+      performed_by: both
+      note: After ConnectWise Cloud Backup was compromised, the actor authenticated to downstream Microsoft 365 tenants as ConnectWise cloud applications (more than 2,250 tenants attempted). Microsoft says AI agents kept authenticating; Huntress says a later sweep on 15 October appeared manual.
+      sources: [S040, S041, S042, S1551]
+    - phase: credential_access
+      performed_by: ai
+      note: ARTEX-driven password spraying, 10–14 October, of 327 accounts in eight organizations (all failed in Microsoft's observed subset); Wiz reports Okta and Entra ID spraying aimed mainly at software engineers. Microsoft also lists compromise of OAuth application authentication material and bulk Azure Key Vault secret reads, without saying whether an agent performed them.
+      sources: [S040, S043, S041]
+    - phase: persistence
+      performed_by: ai
+      note: Microsoft attributes adding credentials to existing OAuth applications to the actor's associated agents; Huntress saw new secrets planted on other applications in two tenants, in one of them on an MSP management app and Huntress's own app (secrets expiring in 2028), via a Python script.
+      sources: [S040, S041]
+    - phase: privilege_escalation
       performed_by: unknown
-      note: Stolen application credentials were used to authenticate to downstream tenants.
+      note: A ConnectWise management application self-assigned Global Administrator (Microsoft); Huntress saw this in two tenants on 15 October and has not tied this phase to the same operator as the IP-based sign-ins. Huntress also saw Cloud Management service principals take directory roles (mostly Exchange Administrator) in about 50 tenants, but says their user agent points to vendor automation, so that is not counted as attacker activity.
+      sources: [S040, S041]
     - phase: discovery
       performed_by: unknown
-      note: The intruders mapped applications through Microsoft Graph.
-    - phase: credential_access
+      note: Graph and directory operations, identification of privileged cloud accounts, mapping of cloud infrastructure and enumeration of cloud resources and Key Vaults.
+      sources: [S040]
+    - phase: defense_evasion
       performed_by: unknown
-      note: The campaign included password spraying.
+      note: Wiz says the actor rotated IPs and user agents when blocked; Google says it fell back to open proxies; Microsoft lists transient VPN addresses for 15–16 October.
+      sources: [S043, S046, S040]
 victims:
   - org: connectwise
-    description: ConnectWise; GCIT; IT managed services; Enterprise software; Industrial automation; Semiconductors; Telecommunications
     sector: [software_it]
+    sector_detail: Cloud Backup (formerly SkyKick) and Cloud Management services for managed service providers
+    note: Upstream compromise; the identities of multiple ConnectWise cloud applications were used against customers' tenants (C037).
   - org: gcit
     sector: [software_it]
+    sector_detail: IT managed service provider
+    role: downstream
+    note: Own Microsoft 365 tenant authenticated by the Cloud Backup app (C038).
+  - description: Downstream Microsoft 365 tenants of ConnectWise application customers (managed service providers and their clients); more than 2,250 attempted, over 300 successful sign-ins within Huntress visibility.
+    sector: [unknown]
+    role: downstream
+  - description: Organizations Microsoft lists as Storm-0940 targets, plus sectors named by Wiz, Huntress and Okta for the same campaign.
+    sector: [manufacturing, energy_utilities, finance_insurance, public_administration, professional_services, media_internet, software_it, telecommunications, other_services]
+    sector_detail: 'Microsoft: aerospace and defense, automotive, chemicals, energy, financial services, government, legal, manufacturing, media, military, semiconductor, software, technology, think tanks and non-profits. Google, citing Wiz: enterprise software, industrial automation, semiconductor manufacturing and design, telecommunications. Huntress: four law firms (password spray) and 16 tenants in policy, national security, trade and critical minerals. Okta: energy, defence industry, manufacturing, legal and public policy, with cryptocurrency exchanges an early cluster.'
+    note: Sources S040, S046, S041, S050. Okta assesses multiple actors used ARTEX and links only a subset to Storm-0940; the cryptocurrency cluster is Okta's earliest activity pattern, not necessarily the Storm-0940-linked subset.
 victim_countries:
-  value: [AUS, USA]
-  regions: [europe]
+  value: [AUS, USA, GBR]
+  regions: [europe, australia_new_zealand]
   status: inferred
   confidence: medium
-  sources: [S040, S045, S049]
-  note: |-
-    Named operating organizations identify the US and Australia. Additional UK/US/EU/ANZ tenant-region evidence retains its separate unit.
-
-    Reported locations: the United States, Australia and unnamed European countries.
+  sources: [S040, S045, S049, S042, S046]
+  note: 'Named organizations: ConnectWise (USA) and GCIT (AUS). Inforcer''s 15 October token sweep spanned UK, EU, US and Australia/New Zealand tenants, and 14–15 October partner-portal and Cloud Management requests hit about 20 and 17 EU tenants (S042). Google, citing Wiz, reports targeting, compromise and data theft at entities in the US and Europe (S046). Microsoft says only "globally".'
 actor:
   refs: [storm-0940, unc7228]
   label: Storm-0940; overlapping UNC7228 activity
@@ -68,15 +97,16 @@ actor:
     source_confidence: assessed
     by: Microsoft
     sources: [S040, S046]
-    note: 'Actor type follows the attribution: Microsoft assigns China-state-aligned Storm-0940. Mandiant identifies overlapping UNC7228 activity. Okta identifies a defined matching subset.'
-  attribution: Microsoft assigns China-state-aligned Storm-0940. Mandiant identifies overlapping UNC7228 activity. Okta identifies a defined matching subset.
+    note: 'Actor type follows the attribution: Microsoft assesses China-state-aligned Storm-0940 was responsible; Google GTIG tracks overlapping UNC7228 activity (corrected from "Mandiant"). Okta links only a subset of the activity it saw.'
+  attribution: 'Microsoft: "Storm-0940 is a China-state aligned actor (with no known industry aliases)", active since 2021, and "Microsoft assesses that Storm-0940 was responsible for the recently disclosed ConnectWise supply chain compromise" (S040). Google GTIG tracks the ARTEX-associated campaign that Wiz follows as UNC7228, which "overlaps with activity tracked by Microsoft as the PRC-nexus actor STORM-0940" (S046). Okta links a subset of the identity-flow activity it saw to Storm-0940 and assesses Storm-0940 is one of multiple operators using ARTEX or a derivative (S050). GCIT stresses this is Microsoft''s assessment, which ConnectWise says appears right (S044); Huntress and Todyl report Microsoft''s attribution without their own (S041, S1551).'
   origin:
     value: [CHN]
     cues: [attribution]
     status: inferred
     confidence: medium
     sources: [S040, S046]
-    note: 'Attribution: Microsoft assigns the activity to Storm-0940, a China-state-aligned actor; Mandiant tracks overlapping UNC7228 activity.'
+    note: 'Attribution: Microsoft assigns the activity to Storm-0940, a China-state-aligned actor; Google GTIG tracks overlapping UNC7228 activity and calls Storm-0940 PRC-nexus. Infrastructure: Inforcer says the backup app signed in from a rented RouterHosting (AS14956) server geolocated to Sydney; Todyl''s indicator table lists Sydney (its enrichment) and Cheyenne, Wyoming (Entra geolocation) for the activity (S042, S1551). Hosting is not an origin cue.'
+  infrastructure_countries: [USA, AUS]
 outcome:
   summary: Microsoft reports over 2,250 attempted downstream tenants. Its 10–14 October password spray generated 151,000 failed attempts against 327 accounts in eight organizations. Huntress records partially overlapping authentication and post-compromise subsets.
   data_access: Microsoft reports privileged access at some organizations. Huntress reports post-compromise administrative changes in two investigated tenants. GCIT records successful token issuance with zero subsequent Graph requests.
@@ -174,12 +204,57 @@ quantities:
     source_section: 16 October update
     source_date: 2026-10-16
 quantities_note: Keep tenant attempts, token issuance, resource permissions, confirmed access and post-compromise actions as separate outcome units. Huntress, Inforcer, GCIT, Microsoft and Okta observe overlapping campaign populations. Theom's white paper (4 Nov 2026) describes a Microsoft 365 case through a vendor's backup application that may belong to this campaign; it is not recorded separately (see C713).
-initial_access: [valid_accounts]
+initial_access: [supply_chain, valid_accounts]
 techniques:
-  - id: T1078
-    note: Stolen application credentials were used to authenticate to downstream tenants.
+  - id: T1595
+    performed_by: ai
+    note: Microsoft says Storm-0940 used ARTEX to accelerate scanning and reconnaissance, including cloud resource scanning (Microsoft's mapping).
+    sources: [S040]
+  - id: T1594
+    performed_by: ai
+    note: Wiz describes ARTEX agents mapping target applications by downloading JavaScript source maps, runtime configuration files and Swagger/OpenAPI documents.
+    sources: [S043]
+  - id: T1195
+    note: Microsoft assesses Storm-0940 was responsible for the ConnectWise supply-chain compromise, acquiring control of the identities of multiple ConnectWise cloud applications; the upstream access route is unpublished (Microsoft's mapping).
+    sources: [S040]
+  - id: T1199
+    performed_by: both
+    note: Abuse of the trusted OAuth relationship between customers' tenants and ConnectWise applications to sign in to more than 2,250 tenants (Microsoft's mapping). Microsoft says AI agents kept authenticating; Huntress describes an operator-steered script and an apparently manual second sweep.
+    sources: [S040, S041]
+  - id: T1078.004
+    performed_by: both
+    note: App-only sign-ins as ConnectWise Cloud Backup and Cloud Management applications, one token per tenant in sorted tenant-ID order, from 144.172.64.128 on 15 October; over 300 succeeded within Huntress visibility (Microsoft's mapping T1078.004).
+    sources: [S040, S041, S042, S1551]
+  - id: T1098.001
+    performed_by: ai
+    note: Microsoft attributes adding credentials to existing OAuth applications to Storm-0940's associated agents; on 15 October Huntress saw secrets planted on other applications in two tenants, in one of them on an MSP management app and Huntress's own app (a certificate attempt failed).
+    sources: [S040, S041]
+  - id: T1098.003
+    note: Self-assignment of Global Administrator by a ConnectWise management application (Microsoft's mapping); Huntress saw the Cloud Management app for Teams add itself to Global Administrator in a partner tenant on 15 October. Huntress's separate observation of Exchange Administrator roles in about 50 tenants points, by its user agent, to vendor automation and is not counted here.
+    sources: [S040, S041]
+  - id: T1606
+    performed_by: ai
+    note: Wiz reports probes of sign-in flows with forged OAuth callback codes, malformed state parameters and unsigned JWTs sent to SSO routes. Attempts; success is not reported.
+    sources: [S043]
   - id: T1110.003
-    note: The campaign included password spraying.
+    performed_by: ai
+    note: ARTEX-driven cross-tenant password spray from 144.172.64.99, 10–14 October, against 327 accounts in eight organizations (151,000+ failures, no success observed); Huntress saw a spray against four law firms on 13–14 October; Wiz reports Okta and Entra ID spraying mainly of software engineer accounts in 20–60 minute bursts.
+    sources: [S040, S041, S043]
+  - id: T1528
+    note: Microsoft maps T1528 to "Compromising OAuth application authentication material" (Microsoft's mapping).
+    sources: [S040]
+  - id: T1555.006
+    note: Bulk secret reads across multiple Azure Key Vaults, with key enumeration and a key-unwrapping operation, in some environments (Microsoft's mapping).
+    sources: [S040]
+  - id: T1087.004
+    note: Identification of privileged cloud accounts (Microsoft's mapping).
+    sources: [S040]
+  - id: T1580
+    note: Mapping of cloud infrastructure and enumeration of cloud resources (Microsoft's mapping).
+    sources: [S040]
+  - id: T1090
+    note: Fallback to open proxies when infrastructure was blocked (Google) and transient VPN addresses for 15–16 October Graph activity (Microsoft).
+    sources: [S046, S040]
 discovery_route: vendor_telemetry
 sources:
   - ref: S040
@@ -190,6 +265,7 @@ sources:
   - ref: S041
   - ref: S045
   - ref: S046
+    role: attribution
   - ref: S047
   - ref: S048
   - ref: S049
@@ -198,3 +274,5 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+  - ref: S1551
+    note: Todyl's investigation of Cloud Backup app sign-ins in its monitored tenants.

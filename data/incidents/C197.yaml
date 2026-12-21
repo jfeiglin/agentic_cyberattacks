@@ -3,7 +3,7 @@ id: C197
 title: US government portals
 kind: incident
 parent: C193
-summary: NASA enumeration and phishing staging; source identifies no follow-on compromise.
+summary: NASA hosts (launchpad.nasa.gov, ngis.nasa.gov) appeared in scan logs, and cloned pages impersonating the D.C. Council (homepage and a fully built WordPress login page) and Delaware County, Pennsylvania (contact form) were staged. Hunt.io found no intrusion and no credential-stealing code.
 dates:
   activity:
     start: 2026-06
@@ -11,7 +11,7 @@ dates:
   disclosed: 2026-07-14
 ai:
   role: attacker_operated_agent
-  evidence: Recovered logs show Claude Code handling execution and persistence while DeepSeek V4 Pro supplied reasoning. The workspace contained TencShell and other C2 tooling.
+  evidence: Hunt.io's recovered logs show Claude Code 2.1.165 as the execution engine (bash commands, session persistence, task parallelization) and DeepSeek-v4-pro as the reasoning model across the campaign's country operations. Hunt.io says Claude Code managed the phishing infrastructure, building cloned pages under CLAUDE.md instructions. The workspace held TencShell, VShell and other C2 tooling.
   harnesses:
     - ref: claude-code
       version: 2.1.165
@@ -21,6 +21,7 @@ ai:
       sources: [S105]
   models:
     - ref: deepseek-v4-pro
+      reported_as: DeepSeek-v4-pro
       status: reported
       source_confidence: confirmed
       by: Hunt.io
@@ -33,42 +34,67 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The intruders enumerated NASA resources. No subsequent compromise was reported.
+      note: NASA hosts launchpad.nasa.gov and ngis.nasa.gov were recorded in network scanning logs; Hunt.io saw no follow-on activity.
+      sources: [S105]
+    - phase: resource_development
+      performed_by: ai
+      note: Cloned D.C. Council and Delaware County pages were staged, at differing completion; Hunt.io says Claude Code created, tested and iterated cloned pages under CLAUDE.md instructions.
       sources: [S105]
 victims:
-  - description: US government portals
-    sector: [public_administration]
+  - org: council-of-the-district-of-columbia
+    role: cohort_member
+    note: Cloned homepage (missing images) and fully built clone of the site's WordPress login page; no intrusion reported.
+  - org: delaware-county-pennsylvania
+    role: cohort_member
+    note: Unfinished clone of the county website's contact form; no intrusion reported.
+  - org: nasa
+    role: cohort_member
+    note: launchpad.nasa.gov and ngis.nasa.gov appear in scan logs only.
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
+  by: Hunt.io
   sources: [S105]
-  note: The report identifies United States for this activity.
+  note: Hunt.io names NASA, the D.C. Council and Delaware County, Pennsylvania, as U.S. government entities scanned or impersonated.
 actor:
-  label: Unidentified Chinese-speaking operators
+  label: Suspected Chinese operators
   type:
-    note: 'Actor type follows the attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.'
-  attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.
-  origin:
-    value: [CHN]
-    cues: [language]
-    status: inferred
-    confidence: low
-    sources: [S105]
-    note: 'Language: Hunt.io bases a suspected Chinese-operator assessment on Chinese-language code and notes; Hong Kong servers are infrastructure only.'
-  language:
-    value: [zh]
     status: inferred
     confidence: medium
     sources: [S105]
+    note: Follows the campaign (C193). Hunt.io finds the indicators "consistent with China-based threat actor activity" and stops "short of naming a group"; it makes no state or criminal attribution.
+  attribution: 'Hunt.io: "Observable indicators: Simplified Chinese in code and documentation, Hong Kong infrastructure clustering, and multi-continent targeting, are consistent with China-based threat actor activity", "though we stop short of naming a group".'
+  origin:
+    value: [CHN]
+    cues: [suspicion, language, infrastructure, targeting]
+    status: inferred
+    confidence: medium
+    sources: [S105]
+    note: 'Follows the campaign (C193). Suspicion: Hunt.io calls them suspected Chinese operators. Language: Simplified Chinese attack notes and code. Infrastructure: Hunt.io itself counts the Hong Kong server clustering as an indicator. Targeting: multi-continent targeting cited by Hunt.io.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: high
+    sources: [S105]
+    note: Simplified Chinese throughout the attack notes, code and documentation.
+  infrastructure_countries: [HKG]
 outcome:
   veris:
     confidentiality:
       value: 'no'
     integrity: [none_observed]
     availability: [none_observed]
-  note: NASA enumeration and phishing preparation are recorded, with no follow-on compromise. Local preparation is not a target integrity event.
-quantities_note: Included in Hunt Claude Code/DeepSeek government campaign totals. Included in the Hunt Claude Code/DeepSeek government campaign totals.
+  note: Hunt.io says the US appeared "not through confirmed intrusions" but through reconnaissance and prepped phishing pages; no client-side credential-stealing code was found. Staging cloned pages is not a target integrity event.
+quantities_note: Included in the Hunt Claude Code/DeepSeek government campaign totals.
+techniques:
+  - id: T1595
+    note: NASA hosts recorded in network scanning logs; not pursued further.
+    sources: [S105]
+  - id: T1608.005
+    performed_by: ai
+    note: Cloned D.C. Council homepage and WordPress login page and Delaware County contact form staged for credential capture; unfinished and not shown in use. Hunt.io attributes the phishing-page work to Claude Code.
+    sources: [S105]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Investigators examined recovered agent logs and workspace files.

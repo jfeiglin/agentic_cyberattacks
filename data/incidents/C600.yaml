@@ -7,7 +7,8 @@ dates:
   disclosed: 2026-10-13
 ai:
   role: attacker_operated_agent
-  evidence: Ján Trenčanský's personal post on Mastodon.
+  autonomy: human_supervised
+  evidence: Ján Trenčanský's personal post on Mastodon says the operator handed post-exploitation to an LLM, reviewing its output and writing new prompts; the scripts, debug logging and decisions in the logs read as model-generated to him.
   harness_note: Operator harness is unreported.
   model_note: |-
     The cited sources do not identify a model.
@@ -16,8 +17,28 @@ ai:
   phases:
     - phase: execution
       performed_by: both
-      note: The model ran PowerShell while the operator reviewed output and issued further instructions.
+      note: The model ran PowerShell while the operator reviewed output and issued further instructions. Everything was living-off-the-land and generic scripting, with no malware.
       sources: [S835]
+    - phase: discovery
+      performed_by: both
+      note: The model checked whoami and hostname "way too often" and once rewrote tasklist in C#.
+      sources: [S835]
+    - phase: lateral_movement
+      performed_by: both
+      note: When WinRM did not work for lateral movement, the model configured it through a remote scheduled task; it also generated a script to copy files between hosts.
+      sources: [S835, S1699]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: assessed
+    by: Incident responder (personal post)
+    sources: [S835]
+    note: '"Operator is pretending it is a pentest. So LLM documents everything."'
+  artifacts:
+    - value: Post-exploitation scripts prefixed with sequential numbers giving their execution order
+      type: file_name
+      source: S835
+  failures: The model could not tell the operator's machine from the beachhead host and leaked the operator's working directory, username and language in a file-copy script. It logged many debug messages, checked whoami and hostname too often and made "baffling" choices; the intrusion spanned days and was very noisy.
 victims:
   - description: Unnamed organization
     sector: [unknown]
@@ -30,7 +51,7 @@ actor:
   attribution: No actor named.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The responder says the model leaked the operator's language but does not say which.
 outcome:
   summary: Real damage done, per the responder.
   data_access: Not described; the model leaked the operator's working directory and username.
@@ -40,7 +61,32 @@ techniques:
     performed_by: both
     note: The model ran PowerShell while the operator reviewed output and issued further instructions.
     sources: [S835]
+  - id: T1053.005
+    performed_by: both
+    note: The model configured WinRM on another host through a remote scheduled task.
+    sources: [S1699]
+  - id: T1033
+    performed_by: both
+    note: The model ran whoami repeatedly.
+    sources: [S835]
+  - id: T1082
+    performed_by: both
+    note: The model ran hostname repeatedly.
+    sources: [S835]
+  - id: T1057
+    performed_by: both
+    note: The model once rewrote tasklist in C# instead of using PowerShell.
+    sources: [S835]
+  - id: T1021.006
+    performed_by: both
+    note: The model tried WinRM for lateral movement; it did not work at first.
+    sources: [S1699]
+  - id: T1570
+    performed_by: both
+    note: The model generated a script to copy files between hosts.
+    sources: [S835]
 discovery_route: incident_response
 sources:
   - ref: S835
     role: primary
+  - ref: S1699

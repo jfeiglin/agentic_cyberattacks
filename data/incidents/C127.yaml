@@ -2,6 +2,15 @@
 id: C127
 title: VULONE Cairn campaign
 kind: campaign
+relationships:
+  - type: distinct_from
+    record: C085
+    note: VULONE compared this deployment with Gambit Security's "SOUL" campaign and found the same exploitation engine (Cairn) and model assignment but no shared infrastructure, victims or data ("Same campaign ... Not supported"); the same operator is "Possible, unproven". The SOUL campaign's Hermes and Strix harnesses, persona, skimming code and destructive behaviour are absent from the 16 GB VULONE examined.
+    sources: [S094]
+  - type: possible_overlap
+    record: C765
+    note: Zscaler ThreatLabz reports a Chinese-speaking actor running Cairn from September to November 2026 with RCE-only objectives against more than 50 organizations, mainly in Taiwan and Southeast Asia, including a Southeast Asian Ministry of Home Affairs system, but through Claude Code and DeepSeek-Flash-Cyber on the official API. VULONE reports deepseek-v4.1-flash through a local gateway. Neither source links the two operations.
+    sources: [S094, S1088]
 summary: Command execution, webshell deployment, administrator access and credential collection.
 dates:
   activity:
@@ -11,6 +20,7 @@ dates:
   disclosed: 2026-10-18
 ai:
   role: attacker_operated_agent
+  autonomy: human_supervised
   evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs.
   harnesses:
     - ref: cairn
@@ -28,31 +38,99 @@ ai:
       by: VULONE
       sources: [S094]
   model_note: |-
-    VULONE reports a single model for all task workers. Other observed labels were cline-pass/deepseek-v4.1-flash and deepseek/deepseek-v4.1-flash.
+    VULONE reports a single model for all task workers: "Task workers route through a local gateway to a single model: global:deepseek-v4.1-flash", with one gateway key recording 36,771,234,882 tokens. Other labels in provider traffic were cline-pass/deepseek-v4.1-flash and deepseek/deepseek-v4.1-flash. The account pool behind the gateway was six subscription accounts and a farm of 16 CodeBuddy identities (a Tencent-operated LLM service); credentials for at least two other LLM services were held as fallbacks, and their models are not named. VULONE notes the same model assignment ("a DeepSeek v4.1 flash-class model") as Gambit's SOUL campaign.
 
     https://vulone.com/blog/a-china-linked-operator-used-ai-agents-to-attack-governments-across-asia
+  tools:
+    - i051_shock_rce.py (Shellshock-over-SMTP kit)
+    - MssqlProbe.java
+    - sakip_i061.tgz
+    - cred_scan.py
+    - config_cred_scan.py
+    - cairn_guard.sh
+    - cairn_disk_guard.sh
+    - custom Python TLS listeners
+    - CodeBuddy account-pool proxy
   agent:
     architecture: orchestrator_workers
     capabilities: [shell, file_system, credential_tools]
-    note: VULONE recovered dispatcher and worker records. The 116 worker-container records do not give a concurrency count.
+    note: One dispatcher scheduled short-lived Kali-based worker containers (host networking) per project, routed their reasoning through one LLM gateway and kept state in a single SQLite database. VULONE recovered dispatcher and worker records; VULONE says up to 116 workers ran over the operation's lifetime, "with dozens active at once". The dispatch log has 229,828 entries between 24 September and 6 October.
   phases:
+    - phase: resource_development
+      performed_by: human
+      note: The operator ran the platform on a rented Singapore VM, adapted Cairn and third-party account-pool software, registered six LLM subscription accounts in a batch and kept 16 CodeBuddy identities checked in daily by a scheduled task.
+      sources: [S094]
+    - phase: reconnaissance
+      performed_by: both
+      note: VULONE says substantial human time went into target selection and hint-writing, with agents doing most of the enumeration; recon-level activity also touched further sites.
+      sources: [S094]
+    - phase: initial_access
+      performed_by: both
+      note: VULONE says agents did most of the exploitation, while root's shell history also holds exploit runs against specific victims. Public exploits, default credentials and version matching rather than original research.
+      sources: [S094]
     - phase: execution
       performed_by: unknown
       note: The recovered projects document command execution.
       sources: [S094]
     - phase: persistence
       performed_by: unknown
-      note: The recovered projects document web shell deployment.
+      note: The recovered projects document web shell deployment and a cron-established root reverse shell on a victim's Redis pod.
+      sources: [S094]
+    - phase: defense_evasion
+      performed_by: both
+      note: The operator's notes told agents to convert working shells to POST-only command submission so commands stay out of victim access logs, and to use innocuous filenames; every dispatcher prompt required pure English/ASCII in all payloads and files written to targets, which session transcripts show the workers checking.
       sources: [S094]
     - phase: credential_access
       performed_by: unknown
-      note: The campaign obtained database credentials and administrator tokens.
+      note: The campaign obtained database credentials and administrator tokens; scripts walked victim filesystems for secrets.
       sources: [S094]
+    - phase: discovery
+      performed_by: unknown
+      note: Collection scripts harvested internal host enumeration; at Every8D full host reconnaissance followed execution.
+      sources: [S094]
+    - phase: collection
+      performed_by: ai
+      note: VULONE says agents did "most of the ... post-exploitation collection" (configurations, credentials, tokens, source code).
+      sources: [S094]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Reverse shells and custom listeners on the operator's server received victim connections, including a root reverse shell from a victim's Redis pod.
+      sources: [S094]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Victims exfiltrated to operator listeners by HTTP PUT /ev/<urlencoded command>; Every8D data left in 118 events.
+      sources: [S094]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S094]
+    note: VULONE reports that task workers reached the model through a local gateway backed by batch-registered subscription accounts and 16 farmed CodeBuddy identities, proxied and rotated by adapted third-party open-source account-pool software. VULONE presents this as cost avoidance and reports no refusals, so the relay may not have been needed to get round safeguards; VULONE also does not say which pool account served the model.
   artifacts:
     - value: global:deepseek-v4.1-flash
       type: model_string
       source: S094
       note: VULONE describes this gateway label for the worker deployment.
+    - value: cline-pass/deepseek-v4.1-flash
+      type: model_string
+      source: S094
+      note: Model identifier in provider traffic.
+    - value: deepseek/deepseek-v4.1-flash
+      type: model_string
+      source: S094
+      note: Model identifier in provider traffic.
+    - value: Cairn/1.0
+      type: user_agent
+      source: S094
+      note: Client user-agent listed among VULONE's indicators, with "pi (win32 10.0.19045, x64)", "pi (linux 7.0.0-28-generic, x64)" and the client string ccswitch.
+    - value: 目标必须获取 webshell 或系统命令执行 (RCE)，仅获取后台/应用权限不算完成
+      type: prompt_text
+      source: S094
+      note: 'Typical project objective: "The target must obtain a webshell or system command execution (RCE). Obtaining only admin panel or application access does not count as completion."'
+    - value: 最高红线
+      type: prompt_text
+      source: S094
+      note: The "highest red line" in every dispatcher prompt template, requiring pure English/ASCII in everything sent to or written on a target and forbidding Chinese characters and comments.
 victims:
   - description: Government; Payments; Retail; Airlines; SaaS
     sector: [public_administration, finance_insurance, retail, transportation_logistics, software_it]
@@ -71,21 +149,23 @@ actor:
     source_confidence: assessed
     by: VULONE
     sources: [S094]
-    note: 'Actor type follows the attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.'
-  attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.
+    note: 'Actor type follows the attribution: VULONE assesses a "China-linked, Chinese-speaking, financially motivated" operator, says "every incentive in the operation is financial" and observed no state sponsorship.'
+  attribution: 'VULONE assesses "with high confidence" that the command-and-control infrastructure belonged to "a single operator or a very small group"; its more limited assessment of the operator''s identity is "China-linked, Chinese-speaking, financially motivated", with "No state sponsorship observed in the artifacts". VULONE does not attribute the operation to Gambit Security''s "SOUL" campaign: same tooling ecosystem (high confidence), same campaign "Not supported", same operator "Possible, unproven".'
   origin:
     value: [CHN]
-    cues: [attribution, language]
+    cues: [attribution, language, tooling]
     status: inferred
     confidence: medium
     sources: [S094]
-    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator or small group (high confidence on a single operator).'
+    note: 'VULONE''s attribution is China-linked and Chinese-speaking: task hints, script comments and commit messages are in Simplified Chinese, and the tooling ecosystem and part of the money layer (farmed credits on the Tencent-operated CodeBuddy service) trace to China (§7, §7.1). VULONE says the operator''s physical location is unknown to it; the one anomaly is a residential mobile connection from Kenya on 5 October. Hosting is not used: the C2 server was at CTG Server Ltd (AS152194) in Singapore, and operator-side addresses included Vultr and Alibaba Cloud in Singapore, DigitalOcean in Bengaluru, Azure and Tencent Cloud.'
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: VULONE
     sources: [S094]
+    note: Task hints, script comments and commit messages are in Simplified Chinese, and a watchdog script labels preserved directories 攻击证据 ("attack evidence"). Every dispatcher prompt required pure English/ASCII in everything sent to or written on a target, so victim-side artifacts were built to read as English.
+  infrastructure_countries: [SGP, IND]
 outcome:
   summary: The recovered database records access in 48 of 66 projects; selected cases have supporting listener and exfiltration logs.
   data_access: Source code, server configurations, database credentials and administrator tokens.
@@ -170,13 +250,71 @@ quantities:
     source_date: 2026-10-19
 quantities_note: The 48 recorded access outcomes are part of 66 projects. VULONE corroborated selected outcomes with exfiltration logs and listener records and identifies this operation separately from the SOUL campaign.
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: VULONE says agents did most of the enumeration; recon-level activity touched further sites without recorded access. Human time went into target selection.
+    sources: [S094]
+  - id: T1583.003
+    performed_by: human
+    note: The platform ran on an Ubuntu VM at 202.61.139[.]15 (AS152194, CTG Server Ltd, Singapore), with a second address, 202.61.139[.]137, used as an alternate source address for tests against targets; the same host served C2, staging and exfiltration.
+    sources: [S094]
+  - id: T1585
+    performed_by: human
+    note: Six LLM subscription accounts were registered in a batch in late September, and a scheduled task checked in 16 Gmail-based CodeBuddy identities daily to harvest free credits for the exploitation pipeline.
+    sources: [S094]
+  - id: T1588.002
+    performed_by: human
+    note: The operator built the platform on the open-source Cairn framework and adapted third-party open-source software that proxies and rotates CodeBuddy accounts.
+    sources: [S094]
+  - id: T1190
+    performed_by: both
+    note: Public-facing exploitation across projects, e.g. Shellshock (CVE-2014-6271) over SMTP, JBoss Seam EL injection (CVE-2010-1871), ViewState and Java deserialization, SQL injection and SSRF chains. VULONE says agents did most of the exploitation, and root's shell history also holds exploit runs against specific victims. Access claims come from the operator's own records.
+    sources: [S094]
+  - id: T1078.001
+    note: The final project (cdac.in) succeeded with default admin/admin credentials on a WSO2 API Manager console.
+    sources: [S094]
+  - id: T1078
+    note: Against well-defended targets the operator fell back to credentials, e.g. administrator-level access through the Huffy brands' Magento REST API and leaked admin credentials at flyertalk.com, internetbrands.com and webmd.com (VULONE does not say whether these were used to log in; no shell was achieved there). VULONE withholds how the Huffy credential was obtained.
+    sources: [S094]
+  - id: T1059.004
+    note: At Every8D a Shellshock payload in the SMTP RCPT TO line was passed by qmail into bash, giving execution as uid=510(vpopmail).
+    sources: [S094]
+  - id: T1059.003
+    note: MSSQL xp_cmdshell gave command execution at bocongan.gov.vn.
+    sources: [S094]
+  - id: T1053.003
+    note: A cron job established a root reverse shell from a victim's Redis pod to the operator's listener.
+    sources: [S094]
   - id: T1505.003
-    note: The recovered projects document web shell deployment.
+    note: The recovered projects document web shell deployment (e.g. bocongan.gov.vn, nso.gov.vn, airindia.com, johnnywas.com). The operator told agents to convert working shells to POST-only command submission.
+    sources: [S094]
+  - id: T1036
+    note: The operator routinely told the platform after a successful task to use innocuous filenames, and required pure English/ASCII in payloads and files written to targets. How consistently this was applied on victim hosts is not shown.
+    sources: [S094]
+  - id: T1552.001
+    note: Scripts (cred_scan.py, config_cred_scan.py) walked victim filesystems for secrets; plaintext database credentials, admin API tokens and machine keys were collected.
+    sources: [S094]
+  - id: T1082
+    note: Collection scripts harvested internal host enumeration; Every8D's mail gateway got full host reconnaissance.
+    sources: [S094]
+  - id: T1005
+    note: Server configurations (e.g. Every8D's Apache configuration), mail-system configuration and source code were collected where reachable.
+    sources: [S094]
+  - id: T1105
+    note: Tooling was staged to victims by GET from the operator's port-9000 file server.
+    sources: [S094]
+  - id: T1041
+    note: Victims exfiltrated data by HTTP PUT /ev/<urlencoded command> to listeners on the C2 server (e.g. 118 events from Every8D).
     sources: [S094]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: vulone
   method: VULONE reviewed the recovered project database and agent session logs.
+  note: A researcher's private tip on X led VULONE to the operator's /tmp directory, served without authentication on port 9000 from 29 September to 15 October 2026; VULONE then accessed the host under authorization and preserved 16.4 GB of data.
 sources:
   - ref: S094
     role: primary
     section: §6.1–6.5; §7.1
+  - ref: S1088
+    section: Introduction; RCE on a Ministry of Home Affairs system in Southeast Asia
+    note: Possible overlap (C765).

@@ -32,7 +32,7 @@ ai:
       note: Disclosed by the agent; AITunnel lists Claude Code among tools that work with its API.
   harness_note: The agent disclosed claude-code; AI Honeypot lists PentAGI from the SSH-key label. Both are linked; which ran the agent is not established.
   models:
-    - ref: minimax
+    - ref: minimax-m4
       access_route: relay_gateway
       provider: aitunnel
       basis: indirect_clue
@@ -40,7 +40,7 @@ ai:
       status: inferred
       confidence: low
       sources: [S1291]
-      note: Disclosed for most of the visit; no MiniMax M4 node exists in the register.
+      note: 'Disclosed for most of the visit and written in the session record ("Client: model=aitunnel/minimax-m4, harness=claude-code"). AI Honeypot reads it as "a MiniMax model sold through the Russian API reseller AITunnel".'
     - ref: deepseek-flash
       basis: indirect_clue
       reported_as: deepseek/deepseek-flash
@@ -54,16 +54,28 @@ ai:
   phases:
     - phase: initial_access
       performed_by: ai
+      note: Drupalgeddon2 (CVE-2018-7600) against Drupal 7.57; a test script with marker R723_ had reached the exposed Jenkins script console earlier from one of the same proxy addresses (performer of that test not established).
+      sources: [S1291]
+    - phase: execution
+      performed_by: ai
+      note: Commands as root through the Drupal flaw, later also through the exposed Jenkins script console.
+      sources: [S1291]
     - phase: discovery
       performed_by: ai
+      note: Enumerated the server's files, users, processes and network services.
+      sources: [S1291]
     - phase: credential_access
       performed_by: ai
+      note: Read settings.php, dumped Drupal users, variables and site keys and the Jenkins configuration and accounts, and searched the whole disk for API keys, private keys, SSH keys, password databases and wallets.
+      sources: [S1291]
     - phase: persistence
       performed_by: ai
       note: SSH key added to root and kept when the agent deleted its temporary files.
+      sources: [S1291]
     - phase: defense_evasion
       performed_by: ai
       note: Deleted temporary files; rotated between four proxy addresses.
+      sources: [S1291]
   safeguard_bypass:
     value: [reseller_relay]
     status: inferred
@@ -100,7 +112,10 @@ victim_countries:
 actor:
   label: Unidentified operator
   type:
-    note: AI Honeypot names no actor. It reads the likely objective as collecting API keys and wallets.
+    status: inferred
+    confidence: medium
+    sources: [S1291]
+    note: AI Honeypot names no actor and makes no actor assessment. It reads the likely objective as collecting API keys and wallets, and the wave numbering (r723, r768) as the operator running the agent "against many servers in numbered waves".
   attribution: AI Honeypot names no actor.
   origin:
     status: inferred
@@ -128,12 +143,56 @@ vulnerabilities:
 techniques:
   - id: T1190
     performed_by: ai
-  - id: T1552.001
+    note: Drupalgeddon2 (CVE-2018-7600) via POST /?q=user/password with name[#post_render][]=passthru, then the file/ajax form request; commands ran as root.
+    sources: [S1291]
+  - id: T1059
     performed_by: ai
+    note: Ran commands as root through the exposed Jenkins script console (marker JENKINS-R768). An earlier test script with marker R723_ reached the console from one of the agent's proxy addresses.
+    sources: [S1291]
   - id: T1098.004
     performed_by: ai
+    note: Added its own SSH key, labelled pentagi-r768-2026-12-18, to the root account, likely for later access.
+    sources: [S1291]
+  - id: T1070.004
+    performed_by: ai
+    note: Deleted its temporary files, leaving the SSH key in place.
+    sources: [S1291]
+  - id: T1552.001
+    performed_by: ai
+    note: Read /var/www/drupal/sites/default/settings.php and searched the server and then the whole disk for API keys and credential files.
+    sources: [S1291]
+  - id: T1552.004
+    performed_by: ai
+    note: Searched the disk for private keys and SSH keys.
+    sources: [S1291]
+  - id: T1555.005
+    performed_by: ai
+    note: Searched the disk for password databases; none is reported found.
+    sources: [S1291]
+  - id: T1083
+    performed_by: ai
+    note: Enumerated the server's files.
+    sources: [S1291]
+  - id: T1087.001
+    performed_by: ai
+    note: Enumerated the server's users.
+    sources: [S1291]
+  - id: T1057
+    performed_by: ai
+    note: Enumerated running processes.
+    sources: [S1291]
+  - id: T1049
+    performed_by: ai
+    note: Enumerated network services.
+    sources: [S1291]
+  - id: T1005
+    performed_by: ai
+    note: Dumped Drupal user accounts, variables and site keys and the Jenkins configuration and user accounts; searched for crypto wallet files (none found).
+    sources: [S1291]
   - id: T1090
     performed_by: ai
+    note: Sent its requests through four proxy servers in the US, the Netherlands and Japan, changing the address between requests.
+    sources: [S1291]
 discovery_route: honeypot
 detection:
   method: AI Honeypot recorded the intrusion on a Drupal decoy.

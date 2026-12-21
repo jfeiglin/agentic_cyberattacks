@@ -2,54 +2,73 @@
 id: C440
 title: 'Accenture: attacker sets semi-autonomous agents on stolen source code to find exploit paths'
 kind: campaign
-summary: Using stolen GitHub tokens the attacker pulled private repositories and had semi-autonomous agents find flaws, including unknown ones, and chain them into exploits.
+summary: Using compromised GitHub personal access tokens the attacker pulled private repositories and had semi-autonomous agents, likely built on the OpenCode coding agent, find flaws, including unknown ones, and chain them into exploits used for initial access to development and production systems.
 dates:
   activity:
     start: 2026-09
-    end: 2026-09
+    note: Ongoing since at least September 2026, and possibly earlier.
   disclosed: 2026-09-25
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: Accenture Cyber Intelligence describes the agent-assisted chain.
-  harness_note: Operator harness is unreported.
+  evidence: Accenture Cyber Intelligence describes an AI-enabled campaign using semi-autonomous AI agents to conduct reconnaissance, discover vulnerabilities and gain initial access, and publishes IP addresses it associates with 33 AI agent workers.
+  harnesses:
+    - ref: opencode
+      status: reported
+      source_confidence: assessed
+      by: Accenture Cyber Intelligence
+      sources: [S484]
+      note: '"The attacker''s workflow likely centers on OpenCode, an open-source AI coding agent, which the threat actor has repurposed to orchestrate autonomous reconnaissance, enumeration, and exploit development, judging from observable evidence."'
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
     https://accenture.github.io/cyber-intelligence/ai-agents-stolen-source-code/
   agent:
-    note: Accenture describes the agents reviewing stolen code as semi-autonomous.
+    note: Accenture describes the agents reviewing stolen code as semi-autonomous. Its indicators comprise 4 C2 servers, 1 relay, 1 pivot or operational box and 33 IP addresses associated with AI agent workers; the number of agents is not given.
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: In most observed cases the attacker first obtained a victim's compromised GitHub personal access token (including classic tokens). How the tokens were obtained is not stated.
+      sources: [S484]
     - phase: collection
       performed_by: unknown
       note: The attacker retrieved private repositories with stolen tokens.
+      sources: [S484]
     - phase: reconnaissance
       performed_by: ai
-      note: Semi-autonomous agents examined source code for vulnerabilities.
+      note: Semi-autonomous agents examined source code for vulnerabilities, including previously unknown ones.
+      sources: [S484]
+    - phase: resource_development
+      performed_by: ai
+      note: Agents chained the vulnerabilities into functional exploit paths.
+      sources: [S484]
+    - phase: initial_access
+      performed_by: ai
+      note: The exploit chains were used to gain initial access to systems in development and production environments; Accenture says the actor leverages agents "to automate initial access at scale".
+      sources: [S484, S485]
 victims:
-  - description: Organizations mostly in Asia-Pacific
+  - description: Organizations mostly in Asia-Pacific whose source code was exposed through compromised developer credentials
     sector: [unknown]
+    role: cohort_member
 victim_countries:
   status: reported
   source_confidence: confirmed
+  by: Accenture Cyber Intelligence
   sources: [S484]
-  note: |-
-    The source names the region only.
-
-    The source identifies the region only; no country is named.
+  note: The source names the region only ("mostly located in the Asia-Pacific region"); no country is named.
   regions: [asia_pacific]
 actor:
-  label: Unidentified attacker
+  label: Unidentified attacker (Chinese-speaking per Accenture)
   type:
-    note: 'Actor type follows the attribution: Accenture names no actor.'
-  attribution: Accenture names no actor.
+    note: 'Actor type follows the attribution: Accenture names no actor and gives no motive.'
+  attribution: '"While the threat actor''s specific identity remains unknown, CI observed linguistic and operational indicators consistent with a Chinese-speaking operator."'
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S484]
-    note: 'Language: Accenture observed linguistic and operational indicators consistent with a Chinese-speaking operator.'
+    note: 'Language: Accenture observed linguistic and operational indicators consistent with a Chinese-speaking operator. The indicator IPs are VPS infrastructure with no stated country.'
   language:
     value: [zh]
     status: reported
@@ -59,15 +78,35 @@ actor:
     note: Operator language from a language cue in the cited source.
 outcome:
   summary: Ongoing campaign; 39 attacker addresses published.
-  data_access: Access to development and production systems.
+  data_access: Private source code repositories; access to development and production systems.
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal, credentials]
-  note: The cited reporting describes internal data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [source_code, internal, credentials]
+  note: The cited reporting describes private source code and access credentials (GitHub tokens) taken, and access to internal systems. System changes are unreported. Service effects are unreported.
+quantities:
+  - value: 39
+    unit: IP addresses
+    description: 39 IP addresses (4 C2 servers, 1 relay, 1 pivot or operational box and 33 AI agent workers)
+    outcome: published as indicators
+    source: S484
+    source_date: 2026-09-25
+initial_access: [exposed_credentials, exploited_vulnerability]
 techniques:
+  - id: T1587.004
+    performed_by: ai
+    note: AI agents analysed the stolen code, identified vulnerabilities including previously unknown ones, and chained them into functional exploit paths.
+    sources: [S484]
+  - id: T1190
+    performed_by: ai
+    note: The exploit chains were used to gain initial access to systems in development and production environments. Accenture does not describe the exposed services; the mapping is editorial.
+    sources: [S484, S485]
+  - id: T1550.001
+    note: The attacker used compromised GitHub personal access tokens to pull private repositories.
+    sources: [S484]
   - id: T1213.003
-    note: The attacker retrieved private repositories with stolen tokens.
+    note: The attacker retrieved private source code repositories with stolen tokens.
+    sources: [S484]
 discovery_route: incident_response
 sources:
   - ref: S484

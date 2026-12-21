@@ -19,47 +19,109 @@ ai:
       sources: [S201]
   models:
     - ref: deepseek-flash
+      reported_as: DeepSeek Flash family models
       status: reported
       source_confidence: confirmed
       by: FBI
       sources: [S201]
+      note: FBI says analysis of attacker-controlled ARTEX instances shows Chinese models are most prevalent, "with DeepSeek Flash family models dominating usage" (citing Zscaler and Check Point). This covers the advisory's sample of instances, not every intrusion in it.
   model_note: |-
     ARTEX lists Claude, GPT, DeepSeek, GLM, Grok and Kimi integrations. That list alone does not show which models ran.
 
     The FBI advisory says attacker instances mostly use Chinese models, with DeepSeek Flash dominant; the other listed integrations are framework capabilities.
 
     https://www.ic3.gov/csa/2026/261113.pdf
+
+    FBI also lists an LLM API reseller domain (xcai[.]pro) for the South Korea financial campaign and asks for evidence of self-hosted LLM gateway or reseller software (CLIProxyAPI, New API), and lists outbound calls to api.anthropic.com, api.deepseek.com, open.bigmodel.cn and api.x.ai as behavioural indicators (from Zscaler). These are framework or campaign indicators, not model use per intrusion.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: FBI lists web-directory fuzzing across 500+ requests, WHOIS asset mapping, active vulnerability scanning and queries to api.db-ip[.]com to geolocate victims.
+      sources: [S201]
+    - phase: discovery
+      performed_by: unknown
+      note: FBI lists sub-second mapping of the effective permissions of Azure credentials (SAS tokens, service principals, Kudu credentials, storage keys) with test blob writes and ARM dry-runs, DryRun tests of compromised IAM users, iterative PowerShell enumeration of domain controllers, over 110,000 Active Directory objects enumerated, and inventory of endpoint-sensor coverage to find Windows machines without CrowdStrike Falcon.
+      sources: [S201]
+    - phase: initial_access
+      performed_by: unknown
+      note: FBI lists exploitation of unsigned SAML assertions, XXE, anonymous file upload, SSRF, command injection, SSTI, SQL injection, IDOR, authentication bypass and missing API authentication; hardcoded administrator passwords in SPA JavaScript bundles; weak administrative credentials; stolen VPN configurations and leaked credentials; abuse of cross-account cloud trust from a partner tenant; and compromised third-party vendor credentials pivoting through B2B federation.
+      sources: [S201]
+    - phase: execution
+      performed_by: unknown
+      note: FBI reports abuse of Kudu administrative APIs to execute arbitrary commands.
+      sources: [S201]
     - phase: persistence
       performed_by: unknown
-      note: The FBI reports web shells, new cloud SSH key pairs and additional OAuth credentials.
+      note: FBI reports JSP and PHP web shells (including via MySQL log poisoning), C2 on internal Windows database servers, open-source RATs (WISP, vshell, AdaptixC2), new cloud SSH key pairs and Elastic IPs, account takeover by password reset, and credentials added to existing OAuth applications.
+      sources: [S201]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: FBI lists launching cloud instances with high-value IAM roles, SQL injection to dump database credentials, accounts created with an is_admin=true flag, resource-based constrained delegation abuse, cloud metadata queries through XXE and an administrator token forged with unrotated authentication keys.
       sources: [S201]
     - phase: credential_access
       performed_by: unknown
-      note: The FBI reported Kerberoasting and DCSync.
+      note: FBI reports Kerberoasting, DCSync of the domain krbtgt key and reading LAPS passwords.
+      sources: [S201]
     - phase: lateral_movement
       performed_by: unknown
-      note: Endpoint protection blocked an attempted pivot using a password hash.
+      note: FBI reports attempted lateral movement to domain controllers with Pass-the-Ticket, WinRM, Kerberos relay and Pass-the-Hash, the last blocked by endpoint protection.
+      sources: [S201]
+    - phase: collection
+      performed_by: unknown
+      note: FBI lists interrogation of backend SQL databases, mass blob reads, custom EC2 boot scripts to harvest data, mailbox reads on a compromised mail server and new 100 GB volumes created to prepare exfiltration.
+      sources: [S201]
+    - phase: command_and_control
+      performed_by: unknown
+      note: FBI reports residential proxies, Tor, SOCKS proxies and compromised relays, tunnelling through Chisel and SoftEther, BLOODALCHEMY beaconing to C2 domains and command output sent to rotating webhook.site endpoints.
+      sources: [S201]
+    - phase: exfiltration
+      performed_by: unknown
+      note: FBI says the South Korea financial campaign exfiltrated personal information on approximately 67,000 individuals.
+      sources: [S201]
+  safeguard_bypass:
+    value: [pretext, reseller_relay]
+    status: reported
+    source_confidence: assessed
+    by: FBI
+    sources: [S201]
+    note: FBI attributes DeepSeek Flash's popularity partly to its "lack of observable guardrails when framed for penetration testing" (ARTEX's pentest framing), and lists xcai[.]pro as an LLM API reseller in the South Korea financial campaign. Not established for every campaign in the advisory.
 victims:
-  - description: Financial services; Government; Technology; Defense; Semiconductor; Energy; Healthcare; Manufacturing; Telecommunications; Legal
+  - description: Organizations globally in financial services, government, technology, defense, semiconductor, energy, healthcare, manufacturing, telecommunications and legal industries
     sector: [finance_insurance, public_administration, software_it, manufacturing, energy_utilities, health_care, telecommunications, professional_services]
+    sector_detail: Financial services; government; technology; defense; semiconductor; energy; healthcare; manufacturing; telecommunications; legal
+    role: cohort_member
+  - description: South Korean financial institutions
+    sector: [finance_insurance]
+    sector_detail: Financial institutions (financially motivated campaign; personal data of about 67,000 people exfiltrated)
+    role: cohort_member
+  - org: connectwise
+    sector: [software_it]
+    sector_detail: ConnectWise Cloud Backup (supply chain compromise)
+    note: FBI describes a supply chain compromise affecting ConnectWise Cloud Backup customers that led to attempted sign-ins to more than 2,250 downstream tenants.
+  - description: ConnectWise Cloud Backup customers' Microsoft 365 tenants
+    sector: [unknown]
+    sector_detail: Downstream tenants with attempted sign-ins
+    role: downstream
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
   sources: [S201]
-  note: FBI names South Korea for the financial campaign and describes other victims as organizations globally.
+  note: FBI names South Korea for the financial campaign and describes other victims only as "organizations globally"; no other country is given.
 actor:
   label: Multiple unnamed malicious cyber actors
   type:
-    note: 'Actor type follows the attribution: FBI names no state or group.'
-  attribution: FBI names no state or group; it references partner tracking (Storm-3358, CrowdStrike's unknown actor).
+    status: inferred
+    confidence: high
+    sources: [S201]
+    note: 'An aggregate mixing actor classes: FBI says "a variety of malicious cyber actors" used ARTEX, calls the South Korean attacks "financially motivated", and cites Microsoft reporting titled as a "nation-state campaign" for the ConnectWise compromise. It assigns no actor type to the activity as a whole.'
+  attribution: FBI names no state or group in its own words. Its indicator table labels WISP C2 nodes, ARTEX servers and a C2 server as from Microsoft's Storm-3358 campaign, and its notes cite Microsoft's "AI-driven, large-scale nation-state campaign using ARTEX" (ConnectWise) and CrowdStrike's "Unknown Threat Actor" report on South Korean finance.
   origin:
     status: inferred
-    note: 'No origin assigned: the FBI references partner tracking (Storm-3358, a Cambodia-based cluster; a likely Chinese-speaking actor) without assigning the activity.'
+    note: 'No origin assigned: the advisory mixes campaigns and FBI gives no location, language or attribution of its own. It only labels indicators by partner tracking (Storm-3358) and cites partner reports, without assigning the activity as a whole.'
 outcome:
   summary: Some intrusions reached privileged access in under three hours from initial targeting. Over 1,600 ARTEX consoles were publicly exposed in early November 2026.
-  data_access: Personal data of approximately 67,000 individuals exfiltrated in the South Korea campaign; about 110,000 Active Directory objects enumerated; over 100 GB of new volumes created for exfiltration staging.
+  data_access: Personal data of approximately 67,000 individuals exfiltrated in the South Korea campaign; about 110,000 Active Directory objects enumerated; new 100 GB volumes created for exfiltration preparation.
   veris:
     confidentiality:
       value: 'yes'
@@ -103,19 +165,134 @@ quantities:
     source: S201
     source_date: 2026-11-13
 quantities_note: 'Advisory-level aggregate overlapping C008, C036 and C055; FBI restates partner reporting, so counts are not additive with those records. FBI PSA I-120526-PSA (5 Dec 2026) updates this product: since at least October 2026, actors have run campaigns with ARTEX and other AI frameworks against organizations worldwide across critical infrastructure sectors, including government and law enforcement; that wider assessment is not limited to ARTEX.'
+initial_access: [exploited_vulnerability, valid_accounts, exposed_credentials, supply_chain]
 techniques:
+  - id: T1595
+    note: Web-directory fuzzing across 500+ requests, WHOIS asset mapping and active vulnerability scanning. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1190
+    note: Exploitation of unsigned SAML assertions, XXE, anonymous file upload, SSRF, command injection, SSTI, SQL injection, IDOR and authentication bypass in internet-facing applications. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1078
+    note: Weak administrative credentials, leaked credentials and compromised third-party vendor credentials. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1133
+    note: Stolen VPN configurations used for access. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1199
+    note: Abuse of cross-account cloud trust from an external partner tenant and pivoting through trusted B2B federation with compromised vendor credentials. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1195
+    note: Supply chain compromise affecting ConnectWise Cloud Backup customers, with attempted sign-ins to more than 2,250 downstream tenants. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1078.004
+    note: FBI maps the foothold/persistence phase to cloud valid accounts; the closest listed actions are account takeover through password resets and use of compromised Kudu credentials. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1059
+    note: Abuse of Kudu administrative APIs to execute arbitrary commands. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1574.001
+    note: FBI maps the foothold phase to DLL hijacking without describing the specific action. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1059.001
+    note: Iterative PowerShell enumeration scripts against domain controllers. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
   - id: T1505.003
-    note: The FBI reports web shells in unexpected locations.
+    note: JSP and PHP web shells, including via MySQL log poisoning; FBI also lists .aspx or .jsp files in unexpected web paths as indicators. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
     sources: [S201]
   - id: T1098.001
-    note: The FBI maps cloud SSH key pair creation to additional cloud credentials.
+    note: Created cloud SSH key pairs and added credentials to existing OAuth applications. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1098.003
+    note: Launched cloud compute instances with high-value IAM roles. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1134.001
+    note: FBI maps privilege escalation to token impersonation without describing the specific action. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1036.005
+    note: FBI maps the foothold phase to masquerading by matching a legitimate name or location without describing the specific action. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1606.002
+    note: Exploitation of unsigned SAML assertions; FBI maps this technique to both initial access and privilege escalation. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1552.001
+    note: Hardcoded administrator passwords found in single-page-application JavaScript bundles. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1552.005
+    note: Queried the cloud metadata service through XXE. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1606
+    note: Forged an administrator token using unrotated authentication keys. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
     sources: [S201]
   - id: T1558.003
-    note: The FBI reported Kerberoasting and DCSync.
+    note: Kerberoasting to harvest service tickets. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
   - id: T1003.006
-    note: The FBI reported Kerberoasting and DCSync.
+    note: DCSync to steal the domain krbtgt key. FBI maps DCSync under other techniques; this sub-technique is an editorial mapping.
+    sources: [S201]
+  - id: T1555
+    note: Read LAPS passwords. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1552.006
+    note: FBI maps internal reconnaissance to Group Policy Preferences credentials without describing the specific action. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1557.001
+    note: Attempted Kerberos relay toward domain controllers; success not stated. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1555.006
+    note: FBI maps collection to cloud secrets management stores without describing the specific action. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1580
+    note: Automated mapping of the effective permissions of Azure credentials (SAS tokens, service principals, Kudu credentials, storage keys) with sub-second capability checks, test blob writes and deletes and ARM deployment dry-runs. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1087.004
+    note: Permission testing of compromised cloud identities, including DryRun tests of compromised IAM users. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1069.003
+    note: Mapping of the effective permissions of compromised cloud credentials. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1526
+    note: Cloud capability checks and ARM deployment validation dry-runs across resource types. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1087.002
+    note: Iterative PowerShell enumeration of domain controllers and over 110,000 Active Directory objects. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1518.001
+    note: Inventoried endpoint-sensor coverage to find Windows machines without CrowdStrike Falcon. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1550.003
+    note: Attempted lateral movement to domain controllers with Pass-the-Ticket; success not stated. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
   - id: T1550.002
-    note: Endpoint protection blocked an attempted pivot using a password hash.
+    note: Attempted lateral movement to domain controllers with Pass-the-Hash, blocked by endpoint protection. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1021.006
+    note: Attempted lateral movement to domain controllers over WinRM; success not stated. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1114.002
+    note: Read mailboxes on a compromised mail server. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1530
+    note: Mass blob reads from cloud storage. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1005
+    note: Interrogated backend SQL databases and deployed custom boot scripts via EC2 instances to harvest data. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1074.002
+    note: Created new 100 GB volumes for exfiltration preparation. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1105
+    note: Installed open-source RATs (WISP, vshell, AdaptixC2). (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1090.003
+    note: Residential proxy services and routing through Tor, SOCKS proxies and compromised relays. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1572
+    note: Tunnelled traffic through Chisel and SoftEther. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
+  - id: T1071.001
+    note: BLOODALCHEMY communicated with C2 domains; command output was sent to rotating webhook.site endpoints. (FBI ATT&CK table; the pairing of technique and action within each phase is editorial.)
+    sources: [S201]
 discovery_route: law_enforcement
 sources:
   - ref: S201

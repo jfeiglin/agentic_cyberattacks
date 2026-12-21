@@ -4,93 +4,292 @@ title: 'CloudSEK/Hunt.io: Rhysida affiliate uses OpenCode for reconnaissance and
 kind: campaign
 summary: The agent handled reconnaissance, tooling and session continuity while the operator approved sensitive steps; an "ops-agent" was assigned network batches during mass Metabase exploitation.
 dates:
+  activity:
+    start: 2026-10
+    end: 2026-10
+    note: CloudSEK dates the mapping of the Tribunal de Justiça de Minas Gerais to early October 2026. The rest of the activity in the exposed directory is undated in the report; Hunt.io's overlapping collections include a launcher log dated 14 October and VPS rules approved on 25 October 2026.
   disclosed: 2026-11-29
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: CloudSEK assesses OpenCode use with high confidence from the exposed staging directory.
+  evidence: CloudSEK assesses with high confidence that the operator used OpenCode in the operational workflow, from helper scripts that target the OpenCode desktop process and session database, a C2 runbook that references OpenCode's temporary directory, Russian-language "REENTRY PROMPT" handovers, and per-project task.md, facts.md and progress.md files that let new agent sessions resume work. Metabase handovers assign batches of networks to an "ops-agent".
   harnesses:
     - ref: opencode
       status: reported
       source_confidence: assessed
+      by: CloudSEK
       sources: [S439]
+      note: CloudSEK assesses OpenCode use with high confidence.
   models:
     - ref: claude
-      basis: tool_prevalence
+      basis: related_activity
       status: inferred
       confidence: low
       sources: [S440, S1073]
+      note: Hunt.io found a Claude Code client running in one of the three open directories of the crew whose infrastructure and victims CloudSEK links to this operator. No model is tied to the OpenCode sessions.
   model_note: |-
-    Hunt.io also saw Claude Code in this environment. Claude is plausible for that activity. The operator’s primary OpenCode model remains unknown.
+    CloudSEK names OpenCode but no model or provider for it. Hunt.io's application log on its host C records a Claude Code client, a browser-automation bridge and an agent-mode session in the operators' own environment; Claude Code runs on Anthropic's Claude models (S1073). Hunt.io keeps host C's link to its other two hosts open, and says no AI action is tied to a specific exploitation step, so the Claude link is a weak estimate for this campaign, not evidence of the OpenCode backend.
 
-    https://code.claude.com/docs/en/how-claude-code-works
-    https://hunt.io/blog/open-directory-us-hospital-manufacturer-law-firms
-
-    Hunt.io reports Claude Code activity in the operator environment. No exact inference model is established.
-
-    OpenCode. Hunt.io separately observed a Claude Code client. Backend unconfirmed.
+    Hunt.io also found scripts indexing Claude desktop and OpenAI Codex credential and state files on a victim host; that is credential collection, not model use.
+  tools:
+    - Athena C2
+    - Mythic Apollo
+    - Merlin
+    - Metasploit
+    - Chisel
+    - Tor
+    - Impacket
+    - KrbRelay
+    - krbrelayx
+    - SpoolSample
+    - SharpCoercer
+    - Inveigh
+    - ConfuserEx
+    - UPX
+    - AzCopy
+    - Rhysida encryptor
   agent:
     capabilities: [persistent_memory]
-    note: The operator approved sensitive actions while the agent maintained continuity across sessions.
+    note: Re-entry prompts restore target context, available access and constraints (including not validating stolen credentials without the operator's command); the agent reads task, fact and progress files from a per-engagement project folder. The operator sets scope and rules of engagement and approves sensitive actions.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: OpenCode conducted reconnaissance for the affiliate.
+      note: CloudSEK says the agent handled reconnaissance; operator scripts read OpenCode's saved tool output during reconnaissance, and Metabase handovers assign network batches to an "ops-agent".
+      sources: [S439]
+    - phase: resource_development
+      performed_by: ai
+      note: CloudSEK says the agent handled tooling for the operation. The operator also built the Athena C2 implant and listener and kept Rhysida encryptor builds; who wrote each tool is not stated.
+      sources: [S439]
+    - phase: initial_access
+      performed_by: unknown
+      note: Footholds came from leaked VPN credentials without MFA, a default administrator password on an internal management service, and Metabase CVE-2026-72898. Confluence, PHP-FPM and password-spraying attempts failed.
+      sources: [S439]
+    - phase: credential_access
+      performed_by: unknown
+      note: SAM and registry hive dumps, cached domain credentials, NTDS extraction through IFM and DCSync, DPAPI master keys and browser credential stores; offline cracking on a VPS.
+      sources: [S439]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: A GPO disabled Defender protections and added a payload-path exclusion; payloads were scanned locally with Defender and rebuilt to load in memory.
+      sources: [S439]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Custom Athena C2 with AES-encrypted tasking disguised as web asset requests, a second TLS receiver family, Mythic Apollo payloads, Chisel and SOCKS proxies.
+      sources: [S439]
+    - phase: exfiltration
+      performed_by: unknown
+      note: AzCopy to attacker-controlled Azure Blob Storage with a container per victim, an SSH forwarding loop, chunked C2 retrieval, Metabase dataset exports and MongoDB dumps.
+      sources: [S439]
     - phase: impact
       performed_by: unknown
-      note: The operator’s records describe encryption of a school network.
+      note: The operator's impact ledger records encryption of backup and file servers at a school network; at a healthcare organisation a script deleted Veeam backups before encryption.
+      sources: [S439]
 victims:
-  - description: Organizations in several countries; a school network
-    sector: [education, health_care, transportation_logistics, telecommunications, retail, agriculture, public_administration, manufacturing]
-    sector_detail: School network, healthcare organisations, logistics firm, internet provider, e-commerce firm, forestry company, Brazilian court, Swiss tax office, US manufacturer
+  - org: tribunal-de-justica-de-minas-gerais
+    sector: [public_administration]
+    sector_detail: State court (judiciary)
+    note: In early October 2026 the operator mapped the court's VPN, PJe system, mail, SIP and transparency portal through a Brazilian proxy, submitted an employee credential to its F5 VPN (which returned the second-factor page) and built Mythic Apollo payloads named for its endpoint agent. Rhysida listed TJMG in November 2026; CloudSEK assesses with high confidence that this operator's activity is the most likely route to the breach. The court says it identified a ransomware attack on 27 Oct 2026 in which unauthorized people copied files from internal folders and repositories, confirmed on 14 Nov that some leaked files had been published, and says its judicial and administrative systems were not compromised. The court does not name an actor or mention AI.
+  - description: A school network
+    sector: [education]
+    sector_detail: School network
+    note: The operator's impact ledger records encryption across backup and file servers, with ransom notes dropped; Wasabi backups under compliance retention were untouched.
+  - description: A healthcare organisation
+    sector: [health_care]
+    sector_detail: Healthcare organisation
+    note: A deployment script copied the encryptor to every host's administrative share and deleted Veeam backups before encryption.
+  - description: A forestry company
+    sector: [agriculture]
+    sector_detail: Forestry and lumber
+    note: An internal management service accepted its default administrator password and ran operator command files as SYSTEM on the domain controller; a GPO disabled Defender domain-wide.
+  - description: An Asian logistics company, a Latin American internet provider and a European e-commerce company
+    sector: [transportation_logistics, telecommunications, retail]
+    sector_detail: Logistics (delivery partners); broadband internet provider; e-commerce
+    note: Data pulled through forged Metabase administrator sessions (CVE-2026-72898) - delivery-partner identity, tax and bank records; subscriber broadband credentials, staff password hashes, API tokens and OAuth secrets; live API tokens, OAuth secrets and legacy password hashes.
+  - description: Other confirmed victim organisations in CloudSEK's roster
+    sector: [health_care, software_it, construction, finance_insurance, professional_services, manufacturing, energy_utilities, arts_entertainment, unknown]
+    sector_detail: Healthcare, IT services, construction and HVAC, fintech, professional services, manufacturing, energy and EV infrastructure, arts and culture nonprofit; three with unresolved sector
+    note: CloudSEK's victim chart counts 19 confirmed victim organisations by sector and country. Names are withheld.
+  - description: Organisations in Hunt.io's overlapping collections, including a US manufacturer whose Azure storage was listed with a live SAS token, a Bangladeshi university whose Kerberos key material was exported, a Swiss tax office whose domain database was staged, and a large US hospital system whose staff credential material was held
+    sector: [manufacturing, education, public_administration, health_care]
+    sector_detail: US manufacturer; Bangladeshi university; Swiss tax office; US hospital system
+    note: CloudSEK says both collections reference the US manufacturer and the Swiss tax office. Hunt.io says law firms and US federal agencies in its corpus were targeted or enumerated, not breached.
 victim_countries:
-  value: [BGD, BRA, CHE, DEU, GBR, IDN, IND, ITA, USA]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  value: [BGD, BRA, CHE, DEU, IDN, IND, ITA, USA]
+  status: reported
+  source_confidence: confirmed
+  by: CloudSEK; Hunt.io
+  sources: [S439, S440]
+  note: 'CloudSEK''s victim chart counts confirmed victim organisations in the United States (7), India (3), Brazil (2), Germany, Switzerland, Italy and Indonesia (1 each), with 3 unresolved. Bangladesh comes from Hunt.io''s overlapping collection (a Bangladeshi university). Corrected 21 Dec 2026: GBR was removed; the UK appears in CloudSEK''s report only as a failed Confluence scanning campaign, not as a victim country.'
 actor:
   refs: [rhysida]
   label: Rhysida ransomware affiliate
   type:
     value: criminal
-    status: inferred
-    confidence: high
+    status: reported
+    source_confidence: assessed
+    by: CloudSEK
     sources: [S439]
-    note: 'Actor type follows the attribution: CloudSEK ties the operator to Rhysida.'
-  attribution: CloudSEK ties the operator to Rhysida.
+    note: CloudSEK assesses with high confidence that a ransomware affiliate is deploying Rhysida-branded ransomware; Hunt.io separately reads the overlapping crew as financially motivated.
+  attribution: CloudSEK assesses with high confidence that "a ransomware affiliate is deploying Rhysida-branded ransomware" and links the operation Hunt.io documented to "a Russian-speaking Rhysida ransomware affiliate" through shared proxy and Mythic infrastructure and shared victims. Hunt.io, without naming a group, assesses "a Chinese-speaking, Southeast Asia-based cybercrime operation running a Russian-authored toolkit"; CloudSEK says Russian in its directory goes beyond the tooling to the operator's own handovers and notes.
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S439]
-    note: 'Language: CloudSEK found operating notes written in Russian and ties the operator to a Russian-speaking Rhysida affiliate.'
+    sources: [S439, S440]
+    note: 'Language: CloudSEK found operator notes, handovers, re-entry prompts, delivery logs and the impact ledger written in fluent Russian. Conflicting cues: Hunt.io found the overlapping crew''s own scripts commented in Chinese, a host-health script set to UTC+7 with Thailand and Vietnam office-hour buckets, and reads it as a Chinese-speaking, Southeast Asia-based operation; it adds that language and time zone do not establish nationality. Rhysida affiliation gives no location.'
   language:
     value: [ru]
     status: reported
     source_confidence: confirmed
     by: CloudSEK
     sources: [S439]
-    note: Re-entry prompts are written in Russian (CloudSEK).
+    note: Re-entry prompts, handovers and operating notes are written in Russian (CloudSEK). Hunt.io reports Chinese-language comments in the overlapping crew's scripts (S440).
+  infrastructure_countries: [BRA, EST]
 outcome:
-  summary: A school network encrypted per the operator's records.
-  data_access: Data stolen from organizations in several countries.
+  summary: A school network encrypted per the operator's records; data stolen from organisations in several countries, and the TJMG file leak that CloudSEK ties to this operator.
+  data_access: Identity documents, banking and tax records, subscriber credentials, API tokens and OAuth secrets, password hashes and internal network documentation; files copied from TJMG's internal folders and repositories, some of them containing personal data.
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal]
-    integrity: [software_installation]
+      data: [internal, credentials, personal, bank, secrets]
+    integrity: [software_installation, modify_configuration]
     availability: [interruption]
-  note: 'The cited reporting describes internal data accessed or taken. Reported changes: software installed. Service effects: service interruption.'
+  note: 'The cited reporting describes internal, personal, bank and credential data accessed or taken. Reported changes: software installed (implants, encryptor) and configuration modified (GPO disabling Defender). Service effects: encryption at a school network. TJMG says its judicial and administrative systems were not compromised.'
+quantities:
+  - value: 19
+    unit: organizations
+    description: Confirmed victim organisations in CloudSEK's victim chart
+    outcome: Confirmed compromise
+    scope: Sum of CloudSEK's chart by country (US 7, India 3, unresolved 3, Brazil 2, Germany, Switzerland, Italy, Indonesia 1 each)
+    source: S439
+    source_section: Sectors and Countries Targeted by the Rhysida Ransomware (figure)
+    source_date: 2026-11-29
+  - value: 100
+    comparator: gt
+    unit: database connection strings
+    description: a queue of more than a hundred database connection strings
+    outcome: Queued for querying through forged Metabase sessions
+    source: S439
+    source_date: 2026-11-29
+initial_access: [valid_accounts, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-72898
+    product: Metabase
+    note: Stacked SQL injection through the unauthenticated password-reset endpoint, used to insert a superuser session; mass-exploited.
+  - cve: CVE-2026-90436
+    product: Atlassian Confluence
+    note: Pre-authentication SOAP deserialization; hundreds of thousands of UK hostnames scanned, probes failed.
+  - cve: CVE-2024-40711
+    product: Veeam Backup & Replication
+    note: Proof-of-concept builds kept in the directory; use against a victim is not reported.
 techniques:
+  - id: T1595.002
+    note: Scanned hundreds of thousands of UK hostnames for Confluence CVE-2026-90436 (no successful exploitation) and fingerprinted Metabase instances through a SOCKS proxy; fingerprinted thousands of government and legal sites for a PHP-FPM exploit.
+    sources: [S439]
+  - id: T1590
+    note: Mapped the TJMG court's VPN, PJe judicial system, mail, SIP and transparency portal through a Brazilian proxy.
+    sources: [S439]
+  - id: T1589
+    note: Downloaded the court's public staff transparency spreadsheet to search for the holder of a credential.
+    sources: [S439]
+  - id: T1587.001
+    note: The operator built the Athena PowerShell implant and listener and Rhysida encryptor builders; CloudSEK credits the agent with tooling generally but does not tie it to these builds.
+    sources: [S439]
+  - id: T1190
+    note: Metabase CVE-2026-72898 exploited at scale to forge administrator sessions; handovers assign network batches to an "ops-agent", but who ran each exploitation step is not stated.
+    sources: [S439]
+  - id: T1078
+    note: Leaked credentials accepted by SSL VPN gateways without MFA, and a guest account on a second gateway; a TJMG employee credential reached the court's second-factor page.
+    sources: [S439]
+  - id: T1078.001
+    note: An internal management service at a forestry company accepted its default administrator password.
+    sources: [S439]
+  - id: T1133
+    note: Footholds through SSL VPN gateways using leaked credentials.
+    sources: [S439]
+  - id: T1053.005
+    note: Hidden boot-triggered scheduled task running as SYSTEM; scheduled tasks for backup deletion and encryptor deployment.
+    sources: [S439]
+  - id: T1484.001
+    note: A GPO pushed domain-wide at a forestry company, with the GPO version raised so every machine pulled the change.
+    sources: [S439]
+  - id: T1620
+    note: After a payload passed a local Defender scan but was blocked at runtime, the operator rebuilt it to load in memory.
+    sources: [S439]
+  - id: T1036.005
+    note: Payloads named wuhost.exe, onedrivesvc.exe, wupdsvc.exe, wupmon.exe and EdgeSyncSvc.exe.
+    sources: [S439]
+  - id: T1027
+    note: The Athena builder obfuscates the implant with randomised XOR encoding; ConfuserEx and UPX packers.
+    sources: [S439]
+  - id: T1685
+    note: The GPO disabled Defender real-time, behaviour, scan-on-enable and on-access protection and excluded the payload path.
+    sources: [S439]
+  - id: T1110.003
+    note: Password spraying against OWA, ADFS, Entra ID and a VPN portal at healthcare and legal organisations; no valid sessions were recorded.
+    sources: [S439]
+  - id: T1003.002
+    note: SAM and registry hive dumps.
+    sources: [S439]
+  - id: T1003.003
+    note: NTDS extraction through IFM.
+    sources: [S439]
+  - id: T1003.005
+    note: Cached domain credentials, cracked offline on a VPS.
+    sources: [S439]
+  - id: T1003.006
+    note: DCSync.
+    sources: [S439]
+  - id: T1555.003
+    note: Browser credential stores and DPAPI master keys collected.
+    sources: [S439]
+  - id: T1110.002
+    note: A VPS handled offline cracking of cached hashes.
+    sources: [S439]
+  - id: T1570
+    note: The encryptor was copied to every host's administrative share.
+    sources: [S439]
+  - id: T1213.006
+    note: Queried every database connected to compromised Metabase instances through Metabase's dataset API; direct MongoDB dumps.
+    sources: [S439]
+  - id: T1071.001
+    note: Athena check-ins and tasks travel in HTTP requests shaped like stylesheet, image and JavaScript downloads under an /assets/ path.
+    sources: [S439]
+  - id: T1573.001
+    note: Athena tasking encrypted with AES-128-CBC keyed from a shared secret.
+    sources: [S439]
+  - id: T1572
+    note: Reverse SOCKS tunnel with Chisel to reach databases behind Metabase.
+    sources: [S439]
+  - id: T1090
+    note: SOCKS proxies and a Brazilian proxy used for scanning and reconnaissance.
+    sources: [S439]
+  - id: T1567.002
+    note: AzCopy transfers to attacker-controlled Azure Blob Storage through long-lived signed URLs, one container per victim.
+    sources: [S439]
+  - id: T1048
+    note: A loop pushed collected files to a forwarding server over SSH every few minutes.
+    sources: [S439]
+  - id: T1490
+    note: A scheduled task searched mounted drives for Veeam backup files and deleted them before encryption.
+    sources: [S439]
   - id: T1486
-    note: The operator’s records describe encryption of a school network.
+    note: The operator's records describe encryption of a school network's backup and file servers with Rhysida ransom notes.
+    sources: [S439]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: cloudsek
   method: CloudSEK examined the operator's exposed staging directory.
 sources:
   - ref: S439
     role: primary
   - ref: S440
+    role: attribution
+    note: Overlapping crew; conflicting Chinese-speaking assessment; Claude Code client in the operators' environment.
   - ref: S1073
     role: model_evidence
+  - ref: S1649
+    note: TJMG notice of 14 Nov 2026 confirming published leaked files.
+  - ref: S1650
+    note: TJMG LGPD notice of 4 Dec 2026 dating the ransomware attack to 27 Oct 2026.

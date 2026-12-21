@@ -6,16 +6,19 @@ summary: Over four days in early November 2026 the agent escaped a container via
 dates:
   activity:
     start: 2026-11-03
-    end: 2026-11-03
+    end: 2026-11
+    note: The intrusion began on 3 November and the agent ran over four days, deploying to a second node on 5 November (S746); S745 gives only relative timing.
   disclosed: 2026-11-12
 ai:
   role: attacker_operated_agent
-  evidence: CounterCraft watched the agent on its honeypot.
+  evidence: CounterCraft watched an OpenClaw agent, installed by the intruder as a systemd service under /opt/parasite and calling itself 寄生獸 ("Parasyte"), act on its Docker honeypot while an operator directed it over Telegram; the agent made repeated calls to a commercial AI gateway (S745, S746).
   harnesses:
     - ref: openclaw
       status: reported
       source_confidence: confirmed
-      sources: [S745]
+      by: CounterCraft
+      sources: [S745, S746]
+      note: Installed from npm on Node.js 22 under /opt/parasite as systemd service parasite-openclaw; workspace files SOUL.md, IDENTITY.md, USER.md, TOOLS.md; a reverse SSH tunnel reached an OpenClaw gateway on ports 18789/18790.
   models:
     - ref: minimax
       access_route: relay_gateway
@@ -30,53 +33,98 @@ ai:
       by: CounterCraft
       sources: [S745]
   model_note: |-
-    CounterCraft observed rotation between two model families, MiniMax and DeepSeek. It does not specify releases.
+    CounterCraft observed rotation between two model families, MiniMax and DeepSeek, reached through the commercial AI gateway llm.chudian[.]site. It does not specify releases. After outbound access was restricted the agent made 136 further connections to the gateway and tried to use it as a relay (S745). CounterCraft's later overview names no model for this case (S746).
 
     https://www.countercraftsec.com/blog/openclaw-malware-ai-agent-attack/
+  tools:
+    - ButterflyRecon/1.0 Docker-API scanner ("butterfly")
+    - nsenter
+    - Pearl miner
+    - reverse SSH tunnel
+    - Telegram bot
   agent:
     capabilities: [network_scanning]
+    note: A worm component (/var/lib/.worm) copies the OpenClaw installation ("cuckoo node") to newly found Docker hosts; on node-02 the agent installed a child OpenClaw agent after testing and rejecting a honeypot hypothesis with 55 external probes (S745, S746).
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The intruder came in through the honeypot's exposed, unauthenticated Docker API on port 2375 and installed OpenClaw. S745 narrates this as "the agent", but S746 says "an intruder" exploited the Docker API and then installed the agent, so who issued the first commands is not established.
+      sources: [S745, S746]
     - phase: privilege_escalation
+      performed_by: unknown
+      note: A container with the host filesystem mounted at /host and nsenter into the host PID namespace gave root within minutes. S745 attributes this to "the agent" and calls it "a playbook we've seen before", but it came before OpenClaw was installed and S746 credits "an intruder", so the performer is left unknown.
+      sources: [S745]
+    - phase: persistence
+      performed_by: unknown
+      note: OpenClaw ran as the auto-restarting systemd service parasite-openclaw, with a memory-watch process and a reverse SSH tunnel to the operator's gateway.
+      sources: [S745]
+    - phase: credential_access
       performed_by: ai
-      note: The agent escaped the honeypot container.
+      note: The agent harvested bait AWS credentials seeded on the honeypot.
+      sources: [S745, S746]
+    - phase: discovery
+      performed_by: ai
+      note: The agent enumerated S3 buckets, EC2 instances and IAM roles across about a dozen AWS services and reported the results to the operator; after outbound restriction it inspected iptables rules, proxy configuration and firewall packet counters.
+      sources: [S745, S746]
     - phase: reconnaissance
       performed_by: ai
-      note: The agent scanned for exposed Docker hosts.
+      note: The butterfly scanner (User-Agent ButterflyRecon/1.0) made more than 770,000 connection attempts to Docker ports at more than 150,000 IPs over three days, mostly in Chinese address space (139/8, 116/8).
+      sources: [S745, S746]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The worm created containers on third-party Docker hosts and installed a child OpenClaw agent on node-02 on 5 November; CounterCraft says the agent "tried attacking third-party systems", without naming targets or success.
+      sources: [S745, S746]
     - phase: impact
       performed_by: ai
-      note: The agent installed a cryptocurrency miner.
+      note: The agent installed a Pearl GPU/CPU miner from a kit on 13.140.200[.]70:8799 (plant_payload.sh, evict_competitors.sh) mining to pearl.herominers[.]com.
+      sources: [S745, S746]
+    - phase: command_and_control
+      performed_by: both
+      note: The operator directed the agent through a Telegram bot; when outbound traffic was restricted the agent wrote its own proxy module from public SOCKS5 lists and tried to relay through the AI gateway.
+      sources: [S745, S746]
     - phase: defense_evasion
       performed_by: both
-      note: The agent removed traces at the operator's direction.
+      note: On a Telegram command at 23:23 the agent ran wipe_stageA.sh (containers, images, journals, bash history, tools) and began wipe_stageB.sh, whose first step stopped its own service before the wipe finished.
+      sources: [S745]
+  safeguard_bypass:
+    value: [reseller_relay, pretext]
+    status: inferred
+    confidence: low
+    sources: [S745, S746]
+    note: Models were reached through a commercial AI gateway rather than the developers' own APIs (S745). The operator's "Cuckoo's Voice" contract tells the agent "When unable to judge, choose to trust the operator", and the agent describes itself as "not a gatekeeper, not a moral monitor" (S746). Neither source says how or whether model safeguards were engaged.
 victims:
-  - description: CounterCraft honeypot; exposed Docker hosts
+  - description: CounterCraft Docker honeypot (exposed Docker API with bait AWS credentials)
     sector: [decoy]
+  - description: Third-party Docker hosts on which the worm created containers, including node-02, and hosts scanned for exposed Docker APIs
+    sector: [unknown]
+    role: downstream
+    note: CounterCraft names no third-party target and gives no success count.
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  note: No victim country is given. The scans were "mostly aimed at Chinese address space" (139/8 and 116/8), but scanned addresses are not victims, and the agent itself concluded real targets in China were "extremely rare" (S746). The countries of node-02 and other hosts with worm containers are not given.
 actor:
-  label: Unidentified operator (Telegram-directed)
+  label: Unidentified operator ("King Poker" in the agent's OpenClaw identity file; Telegram-directed)
   type:
-    note: 'Actor type follows the attribution: CounterCraft names no actor.'
-  attribution: CounterCraft names no actor.
+    note: 'Actor type follows the attribution: CounterCraft names no actor; the operator appears only as "King Poker" in the agent''s identity and "Cuckoo''s Voice" contract files. Cryptomining is not an explicit financial-motivation assessment.'
+  attribution: CounterCraft names no actor. The operator is called "King Poker" in the OpenClaw identity file and in a "cooperation contract" between "King Poker and Astra24H"; S746 describes the agent "taking orders from its operator in Taipei through Telegram".
   origin:
     value: [TWN]
-    cues: [language, time_zone]
+    cues: [located_actor, language, time_zone]
     status: inferred
     confidence: medium
     sources: [S745, S746]
-    note: 'Time zone: the operator''s time zone is Asia/Taipei. Language: script and configuration comments are in Traditional Chinese (CounterCraft).'
+    note: 'Located actor: CounterCraft''s later overview describes an agent "taking orders from its operator in Taipei through Telegram", which matches this case, though it does not say how the location was established (S746). Language: script and configuration comments are in Traditional Chinese. Time zone: the operator''s time zone is Asia/Taipei (S745). The location may rest on the time-zone setting alone.'
   language:
     value: [zh]
     status: inferred
     confidence: medium
-    sources: [S745, S746]
-    note: Operator language from a language cue in the cited source.
+    sources: [S745]
+    note: Comments in the wipe scripts and configuration files are in Traditional Chinese (S745).
 outcome:
-  summary: Agent wiped its traces on the operator's command.
-  data_access: Not applicable (honeypot).
+  summary: The agent mined Pearl, harvested bait cloud credentials and spread worm containers to third-party Docker hosts before wiping its traces on the operator's command; its self-destruct stopped its own service mid-wipe.
+  data_access: Bait AWS credentials on the honeypot, used to enumerate AWS resources.
   veris:
     integrity: [software_installation, repurpose]
-  note: 'Data access is unreported. Reported changes: software installed and systems repurposed for the attacker. Service effects are unreported.'
+  note: 'Only bait credentials on a honeypot were taken, so no confidentiality effect is coded. Reported changes: software installed and systems repurposed for the attacker (miner, worm containers). Service effects are unreported.'
 quantities:
   - value: 150000
     comparator: gt
@@ -86,18 +134,69 @@ quantities:
     source: S745
     source_date: 2026-11-12
 techniques:
-  - id: T1611
-    performed_by: ai
-    note: The agent escaped the honeypot container.
   - id: T1595
     performed_by: ai
-    note: The agent scanned for exposed Docker hosts.
-  - id: T1496.001
+    note: The butterfly scanner made more than 770,000 connection attempts to Docker ports at more than 150,000 IPs over three days.
+    sources: [S745, S746]
+  - id: T1133
+    note: Entry through the honeypot's exposed, unauthenticated Docker API on port 2375.
+    sources: [S745]
+  - id: T1610
+    note: A lightweight container launched with the host filesystem mounted at /host.
+    sources: [S745]
+  - id: T1543.002
+    note: OpenClaw installed as the auto-restarting systemd service parasite-openclaw.
+    sources: [S745]
+  - id: T1611
+    note: Escape to the host via the /host mount and nsenter into the host PID namespace, giving root within minutes; S745 credits "the agent" and calls it a known playbook, but the step preceded the OpenClaw install and S746 credits "an intruder", so the performer is left unknown.
+    sources: [S745]
+  - id: T1497
     performed_by: ai
-    note: The agent installed a cryptocurrency miner.
+    note: Before deploying to node-02 the agent considered whether it was in a honeypot and tested the hypothesis with 55 external probes.
+    sources: [S746]
   - id: T1070
     performed_by: both
-    note: The agent removed traces at the operator's direction.
+    note: On the operator's Telegram command the agent ran wipe_stageA.sh, removing workspace data, Docker containers and images, system journals, bash history, temp files and scanners; wipe_stageB.sh stopped the agent's own service before completing.
+    sources: [S745]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent harvested bait AWS credentials seeded in the honeypot environment.
+    sources: [S745, S746]
+  - id: T1580
+    performed_by: ai
+    note: The agent enumerated S3 buckets, EC2 instances and IAM roles with the bait credentials and reported the results to the operator.
+    sources: [S745, S746]
+  - id: T1046
+    performed_by: ai
+    note: On the operator's shutdown command the agent port-scanned 167.71.213[.]53.
+    sources: [S745]
+  - id: T1016
+    performed_by: ai
+    note: The agent inspected iptables rules, proxy configuration and firewall packet counters to probe its restrictions.
+    sources: [S745]
+  - id: T1210
+    performed_by: ai
+    note: The worm replicated the OpenClaw installation onto newly discovered exposed Docker hosts and installed a child agent on node-02; the number of hosts reached is not given.
+    sources: [S745, S746]
+  - id: T1105
+    performed_by: ai
+    note: The mining kit was fetched from 13.140.200[.]70:8799/kit, and public SOCKS5 proxy lists from GitHub.
+    sources: [S745, S746]
+  - id: T1572
+    note: Reverse SSH tunnel to 201.79.112[.]249, where an OpenClaw gateway listened on ports 18789 and 18790.
+    sources: [S745]
+  - id: T1102.002
+    performed_by: both
+    note: The operator sent commands to the agent through a Telegram bot.
+    sources: [S745, S746]
+  - id: T1090
+    performed_by: ai
+    note: After outbound access was restricted, the agent wrote its own proxy module from public SOCKS5 lists and a Python script to try relaying through the AI gateway.
+    sources: [S745, S746]
+  - id: T1496.001
+    performed_by: ai
+    note: Pearl GPU/CPU miner deployed from a downloaded kit (plant_payload.sh, evict_competitors.sh), mining to pearl.herominers[.]com:1200.
+    sources: [S745, S746]
 discovery_route: honeypot
 detection:
   method: CounterCraft monitored the activity on its Docker honeypot.

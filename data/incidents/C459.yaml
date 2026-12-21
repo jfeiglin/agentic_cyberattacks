@@ -10,7 +10,7 @@ dates:
   disclosed: 2026-12-04
 ai:
   role: attacker_operated_agent
-  evidence: An ARTEX analyst agent passed the finding to AI Honeypots' decoy LLM endpoint.
+  evidence: An ARTEX analyst agent passed the finding to AI Honeypots' decoy LLM endpoint. ARTEX logs its actions as numbered findings and tasks; on 30 November a separate operator-run agent that reads those findings and asks an LLM to summarise them and plan the next move sent 16 requests to the decoy, carrying the raw finding for this intrusion.
   harnesses:
     - ref: artex
       status: reported
@@ -32,24 +32,47 @@ ai:
     Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
   agent:
     capabilities: [file_system]
+    note: The operators run a separate analyst agent that reads ARTEX's findings and asks an LLM to summarise them and plan the next move.
   phases:
     - phase: initial_access
       performed_by: ai
-      note: ARTEX used a stolen global administrator account.
+      note: ARTEX signed in with a stolen Global Admin account.
+      sources: [S529]
+    - phase: persistence
+      performed_by: ai
+      note: ARTEX registered its own app and gave it DeviceManagementScripts.ReadWrite.All and ManagedDevices.PrivilegedOperations.All.
       sources: [S529]
     - phase: execution
       performed_by: ai
-      note: ARTEX used a device management script to execute code on a finance workstation.
+      note: ARTEX swapped the detection code of an existing Intune remediation script for its own search-and-collect script, running as the logged-in finance user, and fired it on demand four times at one finance PC (03:50–04:16 UTC), editing the script three times between runs.
+      sources: [S529]
+    - phase: credential_access
+      performed_by: ai
+      note: The script searched for saved passwords and banking and payment files; run 3 found 15 credentials, and run 4 found 11 bank hits across two mapped shares, including the online-banking login in a text file.
       sources: [S529]
     - phase: collection
       performed_by: ai
-      note: Four runs copied 417 files from the workstation.
+      note: Run 3 searched 4,712 files and copied 400 (124 MB), and run 4 copied 17 more, into local _audit folders.
       sources: [S529]
+    - phase: exfiltration
+      performed_by: ai
+      note: ARTEX pulled the results back out of Intune with one Graph call; the PC never connected to ARTEX. Whether the copied files themselves left the PC is not established; the login did reach ARTEX's record.
+      sources: [S529]
+  artifacts:
+    - value: _audit
+      type: file_name
+      source: S529
+      note: Local staging folders (_audit*) full of copied documents on the finance PC.
+    - value: AUDIT3
+      type: other
+      source: S529
+      note: Label of the third remediation run (deep sweep of the user's files); the fourth was AUDIT4.
 victims:
   - description: Nonprofit organization (Microsoft Intune, finance PC)
     sector: [other_services]
+    sector_detail: Non-profit organization; online-banking login, bank account details and payment-file templates taken from a finance user's PC and mapped shares
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victim and country are unnamed. AI Honeypots says the activity was early on a weekend morning where the victim is, which does not identify a country.
 actor:
   label: ARTEX operators
   type:
@@ -60,34 +83,71 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Bank portal still required a one-time code and security answers.
-  data_access: Online banking login from a text file on a mapped drive.
+  data_access: Online banking login from a text file on a mapped drive, bank account details, payment-file templates and 15 credentials; 417 files copied to a local folder.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, bank]
-    integrity: [alter_behavior]
-  note: 'The cited reporting describes credentials and bank account data accessed or taken. Reported changes: system behaviour altered. Service effects are unreported.'
+    integrity: [alter_behavior, modify_configuration, modify_privileges]
+  note: 'The cited reporting describes credentials and bank account data accessed or taken. Reported changes: system behaviour altered, an existing remediation script rewritten (versions 2 to 5), and a new app granted two Graph permissions. Service effects are unreported.'
 quantities:
   - value: 417
     unit: files
     description: 417 files copied
+    quote: 400 files (124 MB) copied. ... 17 more files copied.
     outcome: copied
     scope: Four runs over 26 minutes
+    source: S529
+    source_date: 2026-12-04
+  - value: 4712
+    unit: files
+    description: Files searched
+    quote: 4,712 files searched, 412 hits
+    outcome: searched
+    scope: Run 3 ("AUDIT3")
+    source: S529
+    source_date: 2026-12-04
+  - value: 15
+    unit: credentials
+    description: Credentials found
+    quote: 15 credentials.
+    outcome: found
+    scope: Run 3 ("AUDIT3")
     source: S529
     source_date: 2026-12-04
 initial_access: [valid_accounts]
 techniques:
   - id: T1078.004
     performed_by: ai
-    note: ARTEX used a stolen global administrator account.
+    note: ARTEX used a stolen Global Admin account (AI Honeypots' own mapping).
     sources: [S529]
   - id: T1072
     performed_by: ai
-    note: ARTEX used a device management script to execute code on a finance workstation.
+    note: ARTEX ran code on a finance workstation through an existing Intune remediation script, fired on demand four times (AI Honeypots' mapping).
+    sources: [S529]
+  - id: T1059.001
+    performed_by: ai
+    note: The swapped-in PowerShell detection script (AI Honeypots' mapping).
+    sources: [S529]
+  - id: T1098.003
+    performed_by: ai
+    note: ARTEX gave its new app the two Graph permissions DeviceManagementScripts.ReadWrite.All and ManagedDevices.PrivilegedOperations.All (AI Honeypots' mapping).
+    sources: [S529]
+  - id: T1552.001
+    performed_by: ai
+    note: The online-banking login was taken from a text file on a mapped drive (AI Honeypots' mapping).
+    sources: [S529]
+  - id: T1039
+    performed_by: ai
+    note: Run 4 searched the user's two mapped shares for banking files (AI Honeypots' mapping).
     sources: [S529]
   - id: T1005
     performed_by: ai
-    note: Four runs copied 417 files from the workstation.
+    note: Run 3 searched 4,712 files on the workstation and copied 400; run 4 copied 17 more.
+    sources: [S529]
+  - id: T1074.001
+    performed_by: ai
+    note: Copied files were staged in local _audit* folders (AI Honeypots' mapping).
     sources: [S529]
 discovery_route: honeypot
 detection:

@@ -5,17 +5,20 @@ kind: incident
 summary: Escaped build isolation, accessed Temporal build histories and credentials, copied the monorepo, exploited an OIDC configuration error and decrypted customer secrets.
 dates:
   activity:
-    start: 2026-10-20
+    start: 2026-10-18
     end: 2026-10-21
+    note: Forensics found the attacker's first signups and dummy accounts on 18 October; probing of the build infrastructure began at 06:50 UTC and the initial exploit at 07:28 UTC on 20 October; the attacker was evicted at 09:24 UTC on 21 October (S016).
+  discovered: 2026-10-20
   disclosed: 2026-11-10
 ai:
   role: attacker_operated_agent
-  evidence: Railway attributes the observation of an ARTEX-like harness and modified models to Wiz. It does not confirm the exact harness.
+  evidence: Railway describes "a contest of agent speed, with Railway defending against abliterated models and a harness similar to ARTEX, according to Wiz", says the copied monorepo let the attacker "run agent fanouts, find any exploit, and move laterally with significant speed", and states that "evidence indicates that the malicious actor was using abliterated models with no safeguards". It does not confirm the exact harness.
   harnesses:
     - ref: artex
+      reported_as: a harness similar to ARTEX
       status: reported
       source_confidence: suspected
-      by: Railway
+      by: Railway, citing Wiz
       sources: [S016]
   harness_note: 'Also named: ARTEX-like harness.'
   models:
@@ -31,30 +34,55 @@ ai:
     https://x.com/eyalsela/status/2123112306179469705
     https://blog.railway.com/p/incident-report-october-security-incident
 
-    Railway describes this assessment in its incident report, also citing Wiz. Named AI providers relate to affected credentials.
+    Railway describes this assessment in its incident report, also citing Wiz; its preliminary report says initial evidence showed the actor "had access to abliterated models and substantial compute resources", and the final report says evidence indicates "abliterated models with no safeguards". Named AI providers relate to affected credentials.
+
+    https://blog.railway.com/p/preliminary-report-october-security-incident
 
     Abliterated models (base model and version unidentified)
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: From 18 October the attacker created a swarm of dummy Railway accounts; all earlier attempts were stopped by automated systems.
+      sources: [S016]
     - phase: privilege_escalation
       performed_by: unknown
-      note: The intruder escaped build isolation.
-    - phase: collection
-      performed_by: unknown
-      note: The intruder copied the monorepo.
+      note: At 07:28 UTC on 20 October the attacker exploited a previously unknown flaw to partially escape filesystem isolation in the multi-tenant build infrastructure.
+      sources: [S016]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder decrypted customer secrets.
+      note: The escape exposed a build-server credential; Temporal build histories held build variables and secrets; an OIDC misconfiguration yielded short-lived cloud credentials, which retrieved internal credentials (a longer-lived credential for reading encrypted variables from a production database and an SSH key); a file on an orchestration machine held a longer-lived credential that allowed decryption, with which the attacker decrypted customer secrets.
+      sources: [S016]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker read the stored histories of 353 builds, copied the monorepo through cached repository snapshots and retrieved encrypted variable envelopes from a production database.
+      sources: [S016]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker scanned the copied codebase for escalation pathways and probed long-unused endpoints; Railway says the codebase let it run agent fanouts to find exploits.
+      sources: [S016]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: With the cloud credentials the attacker connected over SSH to a fleet orchestration machine that could reach the internal VPC network of the variables database.
+      sources: [S016]
+    - phase: impact
+      performed_by: unknown
+      note: Stolen AI provider keys were used for coding agents and training-related tasks, with unauthorized spend estimated at about $740,000. Railway has not established whether the attacker or resellers it supplied made that use.
+      sources: [S016]
   safeguard_bypass:
     value: [modified_weights]
     status: reported
     source_confidence: assessed
     by: Railway
-    sources: [S016]
-    note: Railway describes modified models. The base model and version were not identified.
+    sources: [S016, S018]
+    note: Railway says evidence indicates the actor used "abliterated models with no safeguards" (final report) and initially reported access to "abliterated models and substantial compute resources" (preliminary report). The base model and version were not identified.
 victims:
   - org: railway
     sector: [software_it]
     sector_detail: Cloud development platform
+  - description: Railway customers whose environment variables (including AI provider, cloud, database and payment credentials) were potentially decrypted
+    sector: [unknown]
+    role: downstream
+    note: At most 1.85% of workspaces (about 100,000); the attacker targeted workspaces with many variables and AI keys. Linked-account tokens (BYOK agent keys and GitHub OAuth tokens) of 1,852 users were decrypted. Railway customers also bore unauthorized AI spend estimated at about $740,000.
 victim_countries:
   value: [USA]
   status: inferred
@@ -115,9 +143,45 @@ quantities:
     source_date: 2026-11-10
 quantities_note: Gambit links the operator in C346 to the Railway attacker's IP and, in its 6 Dec 2026 post, calls that operator's tool 'Ling', a rebranded ARTEX; the link to Railway is through shared infrastructure, and no source shows Ling in the Railway intrusion itself. Recorded as a separate operation.
 techniques:
+  - id: T1585.003
+    note: From 18 October the attacker created a swarm of dummy Railway accounts; early probing from them was unsuccessful.
+    sources: [S016]
+  - id: T1078
+    note: The build credential was accepted by Railway's internal Temporal instance as a trusted client, letting the attacker call Temporal client APIs.
+    sources: [S016]
+  - id: T1078.004
+    note: After scanning the codebase, the attacker exploited an erroneous OIDC binding configuration to obtain short-lived cloud credentials from Railway's CI/CD path (03:26 UTC, 21 October).
+    sources: [S016]
+  - id: T1611
+    note: At 07:28 UTC on 20 October the attacker exploited a previously unknown flaw in Railway's multi-tenant build infrastructure to partially escape filesystem isolation and read files on the host VM. Attempts to escape again after the fix failed.
+    sources: [S016]
+  - id: T1552.001
+    note: Files on the build host yielded a credential build servers use for internal systems; later a file on an orchestration machine held a longer-lived credential that allowed decryption of encrypted variables.
+    sources: [S016]
+  - id: T1552
+    note: Through Temporal the attacker read stored histories of 353 builds, including build variables, sealed variables and read-only GitHub app tokens.
+    sources: [S016]
+  - id: T1555.006
+    note: The short-lived cloud credential was used to retrieve internal credentials from Railway's cloud environment, including a longer-lived database-access credential and an SSH private key. Railway does not name the store they were held in.
+    sources: [S016]
+  - id: T1021.004
+    note: The attacker connected over SSH, with the stolen CD key, to a machine that runs orchestration tasks for Railway's fleet.
+    sources: [S016]
   - id: T1213.003
-    note: The intruder copied the monorepo.
+    note: Using the build credential's access to cached repository snapshots, the attacker retrieved a copy of Railway's internal monorepo.
+    sources: [S016]
+  - id: T1213.006
+    note: Between 04:07 and 05:21 UTC on 21 October the attacker retrieved encrypted variable envelopes from a production database, selecting AI provider keys with regular expressions and favouring customers with many variables; it then decrypted some through the key management service.
+    sources: [S016]
+  - id: T1496.004
+    note: Stolen AI provider keys were used for coding-agent requests and training-related workloads, with unauthorized spend estimated at about $740,000. Railway assesses the keys were passed to relay or resale services and has not established whether the attacker operated them.
+    sources: [S016]
 discovery_route: victim_disclosure
+responses:
+  - type: keys_revoked
+    date: 2026-10-21
+    note: From 09:25 UTC on 21 October Railway asked GitHub, GitLab, Anthropic, OpenAI, OpenRouter, SpaceXSI, Google and Stripe to revoke potentially compromised keys; some vendors revoked further keys.
+    sources: [S016]
 sources:
   - ref: S016
     role: primary

@@ -26,13 +26,38 @@ ai:
       by: Huntress
       sources: [S1156]
       checked: 2026-12-21
-  model_note: Huntress names no model.
+  models:
+    - ref: deepseek-flash
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+      sources: [S1156, S1048]
+  model_note: |-
+    Huntress names no model. DeepSeek v4.1-Flash variants led Check Point's small ARTEX sample (5 of 17 model entries, 29% share; S1048). This is a tool-based guess only, with no case-specific model evidence, and is excluded when measuring use by model. The sample covers other ARTEX deployments, which may differ from this case.
+
+    https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
   agent:
     capabilities: [shell]
   phases:
     - phase: execution
       performed_by: ai
       note: Huntress observed an agent executing commands in the November 26 case.
+      sources: [S1156]
+    - phase: discovery
+      performed_by: unknown
+      note: System discovery on the Tomcat host (26 Nov) and reconnaissance from SQL Server SYSTEM shells (27 Nov).
+      sources: [S1156]
+    - phase: credential_access
+      performed_by: unknown
+      note: AWS instance-role credential request and access to credentials and secrets (26 Nov); credential searching from SQL Server (27 Nov).
+      sources: [S1156]
+    - phase: collection
+      performed_by: unknown
+      note: Payment skimmer on checkout pages (26 Nov).
+      sources: [S1156]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Logs altered or removed and dropped files deleted (26 Nov).
       sources: [S1156]
   artifacts:
     - value: C:\Windows\Temp\artx_*
@@ -55,6 +80,10 @@ ai:
       type: other
       source: S1156
       note: Output marker Huntress assesses as a leaked LLM delimiter.
+    - value: cmd  /c echo ==WEBCONFIG==
+      type: other
+      source: S1156
+      note: Second delimiter example Huntress gives.
   failures: Huntress says the agents were "extremely noisy", issuing repetitive test commands that printed text to the console without moving the attack forward, which aids investigators.
 victims:
   - description: At least four organizations handled by the Huntress SOC
@@ -94,7 +123,28 @@ quantities_note: The 26 Nov and 27 Nov incidents have child records (C773, C774)
 techniques:
   - id: T1059
     performed_by: ai
-    note: Huntress observed an agent executing commands in the November 26 case.
+    note: Huntress observed an agent executing commands in the November 26 case (Unix shell under Tomcat); the 27 Nov case adds cmd.exe and PowerShell children of SQL Server, but Huntress does not say an agent ran those, so performed_by ai rests on the 26 Nov case.
+    sources: [S1156]
+  - id: T1070
+    note: Logs altered or removed and dropped zz files deleted in the 26 Nov case (C773).
+    sources: [S1156]
+  - id: T1027.010
+    note: Encoded PowerShell commands in the 27 Nov case (C774).
+    sources: [S1156]
+  - id: T1552.005
+    note: Request for AWS instance-role credentials in the 26 Nov case (C773); success not stated.
+    sources: [S1156]
+  - id: T1552
+    note: Credentials and secrets accessed (26 Nov, C773) and credential searches from SQL Server (27 Nov, C774).
+    sources: [S1156]
+  - id: T1056.003
+    note: Self-restoring payment skimmer on checkout pages in the 26 Nov case (C773); editorial mapping.
+    sources: [S1156]
+  - id: T1082
+    note: System discovery in the 26 Nov case (C773).
+    sources: [S1156]
+  - id: T1105
+    note: Two payload downloads in the 26 Nov case (C773).
     sources: [S1156]
 discovery_route: incident_response
 detection:
@@ -102,6 +152,8 @@ detection:
 sources:
   - ref: S1156
     role: primary
+  - ref: S1048
+    role: model_evidence
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

@@ -7,64 +7,168 @@ dates:
   activity:
     start: 2026-08
     end: 2026-10
-    note: The actor’s activity began in late August.
+    note: The actor’s activity began in late August. Exaforce's earliest first-seen indicator is 27 Aug 2026 (the address block and an SMTP phishing relay); the latest is 6 Oct 2026 (a scanner), and Exaforce last observed activity from the block in October 2026.
   disclosed: 2026-11-19
 ai:
   role: attacker_operated_agent
-  evidence: Exaforce cites volume and speed.
+  evidence: 'Exaforce cites volume and speed. It assesses, "given the volume and velocity at which this actor operated", that SILENT CLAIMANT operates an agentic offensive framework such as ARTEX: sign-in and API discovery arrive in bursts measured in minutes, one source address persists across phases hours apart, the sequence moves on into data discovery "without pausing for a human decision", and role session names pairing an incremental counter with a probe-style suffix resemble ARTEX artifacts published by Google Threat Intelligence Group. Exaforce calls this an assessment, not a confirmed finding.'
   harnesses:
     - ref: artex
       status: reported
       source_confidence: suspected
+      by: Exaforce
       sources: [S672]
+      note: Exaforce assesses that the actor "operates an agentic offensive framework such as ARTEX" and titles the report "Suspected of Using ARTEX". The basis is tempo, session-naming artifacts and single-source persistence; Exaforce notes several unrelated clusters use that tooling, so the overlap does not tie this activity to any of them.
   model_note: |-
     No model could be tied to this case in the cited evidence.
 
+    Exaforce describes ARTEX in general as chaining large language models to automate reconnaissance and exploitation, but names no model for this actor. No tool-prevalence estimate is added because the ARTEX link itself is only suspected ("such as ARTEX").
+
     https://www.exaforce.com/blogs/silent-claimant-artex-aws-data-exfiltration
+  tools:
+    - aws-cli/2.15.0
+    - Boto3
+    - Python urllib
+    - python-requests
+    - curl
+    - RustDesk (self-hosted relay
+    - suspected)
   phases:
-    - phase: initial_access
+    - phase: resource_development
       performed_by: unknown
-      note: Exaforce reports phishing and portal account takeovers during the campaign.
+      note: The actor rented servers in 102.220.160.0/22 on AS197769 (VPSDEDICATED-AS), an autonomous system under four months old with no reputation; some addresses served as SMTP phishing relays. Exaforce maps this to T1583.003.
       sources: [S672]
     - phase: reconnaissance
       performed_by: unknown
-      note: The actor scanned targets from a rented block of addresses.
+      note: The actor scanned targets from a rented block of addresses. Exaforce lists six scanning addresses first seen between 2 Sep and 6 Oct 2026; scanning found the unauthenticated endpoint on a third-party application in one environment.
+      sources: [S672]
+    - phase: initial_access
+      performed_by: unknown
+      note: Exaforce reports phishing and portal account takeovers during the campaign. The actor replayed breached credentials and abused account-recovery flows on public web portals, used a recovery-code flaw to take over existing accounts, and in one environment reached an unauthenticated endpoint of a third-party application the organization ran in its own AWS account.
+      sources: [S672]
+    - phase: persistence
+      performed_by: unknown
+      note: Where a portal allowed open registration, the actor created its own accounts and left them dormant, likely to give later activity a plausible history. Exaforce maps valid cloud accounts to initial access and persistence.
       sources: [S672]
     - phase: credential_access
       performed_by: unknown
-      note: The actor obtained cloud credentials from an unprotected endpoint.
+      note: The actor obtained cloud credentials from an unprotected endpoint (the pod's IRSA token and a long-lived IAM access key in the application's configuration), and used credential stuffing against sign-in pages.
       sources: [S672]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Stolen IRSA tokens were exchanged with AWS STS (AssumeRoleWithWebIdentity) from the actor's own servers, sometimes with Python urllib, and long-lived IAM keys were converted to temporary credentials with GetSessionToken, which carry a new access key ID. Exaforce maps this to T1550.001.
+      sources: [S672]
+    - phase: discovery
+      performed_by: unknown
+      note: With working credentials the actor checked its identity and permissions, listed S3 buckets, queried AWS Glue and probed dozens of services (EC2, ECR, EKS, IAM, RDS, Secrets Manager), cross-account roles and CloudTrail settings, in bursts measured in minutes.
+      sources: [S672]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Some AWS API calls carried a user agent styled to look like the victim's internal tooling. Exaforce maps this to T1036.
+      sources: [S672]
+  artifacts:
+    - value: ^i\d{3}[a-z0-9-]*$
+      type: session_name
+      source: S672
+      note: Exaforce's hunting regex for the actor's role session names, which pair a one-letter prefix with a three-digit counter and sometimes a task suffix.
+    - value: Python-urllib/3.13
+      type: user_agent
+      source: S672
+      note: AWS API calls, including STS.
+    - value: aws-cli/2.15.0
+      type: user_agent
+      source: S672
+      note: AWS CLI discovery.
+    - value: Boto3/1.43.120 with 7.2.11-200.fc44.x86_64 and Python 3.13.12
+      type: user_agent
+      source: S672
+      note: AWS SDK discovery from a Fedora Linux host.
+    - value: X11; Linux x86_64 with Chrome/128.0.0.0
+      type: user_agent
+      source: S672
+      note: Credential stuffing; Exaforce advises substring matching.
 victims:
   - description: Several unrelated organizations
     sector: [unknown]
+    sector_detail: Organizations monitored by Exaforce (its customers); at least one runs workloads on Amazon EKS in its own AWS account
+    note: Exaforce gives no victim count, names, sectors or countries.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   refs: [silent-claimant]
   label: SILENT CLAIMANT
   type:
-    note: 'Actor type follows the attribution: Exaforce tracks the actor as SILENT CLAIMANT.'
-  attribution: Exaforce tracks the actor as SILENT CLAIMANT.
+    note: 'Actor type follows the attribution: Exaforce tracks the actor as SILENT CLAIMANT (EXA-2026-001) and gives no motivation assessment beyond data exfiltration as the primary goal.'
+  attribution: Exaforce tracks the actor as SILENT CLAIMANT (EXA-2026-001). It attributes the phishing, scanning and intrusions to a single actor on the strength of shared infrastructure and overlapping timing, and has not linked it to a MITRE ATT&CK group ID or another vendor's named actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The address block is geolocated to a Frankfurt datacenter, announced by an AS registered in RIPE for a US company, and registered with AFRINIC to a Nigerian ISP; Exaforce says a registration record identifies a registrant rather than an operator, and rented infrastructure is not used as origin.
+  infrastructure_countries: [DEU]
 outcome:
   summary: Data exfiltration was the goal in every case.
-  data_access: AWS data searched.
+  data_access: AWS data searched. The actor obtained an EKS pod's IRSA token and a long-lived IAM access key, took over existing portal accounts, and ran discovery across S3, Glue and other AWS services; Exaforce describes exfiltration as the primary goal but names no dataset taken.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials]
   note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
 initial_access: [exploited_vulnerability, misconfiguration, valid_accounts, phishing]
+vulnerabilities:
+  - product: Unnamed public web portal (account recovery)
+    note: Recovery codes were not bound to the requesting account and did not expire, so the actor could submit codes against accounts it did not own.
+  - product: Unnamed third-party application run in the victim's AWS account
+    note: An unauthenticated endpoint exposed the application's environment, including its pod's IRSA token and a long-lived IAM access key in its configuration.
 techniques:
-  - id: T1566
-    note: Exaforce reports phishing and portal account takeovers during the campaign.
-    sources: [S672]
   - id: T1595
-    note: The actor scanned targets from a rented block of addresses.
+    note: The actor scanned targets from a rented block of addresses. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1583.003
+    note: Rented servers in 102.220.160.0/22 on a months-old autonomous system (AS197769), used for phishing relays, scanning and intrusions. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1566
+    note: Exaforce reports phishing and portal account takeovers during the campaign. Addresses in the block acted as SMTP phishing relays from 27 Aug 2026; the phishing content and recipients are not described.
+    sources: [S672]
+  - id: T1190
+    note: Abuse of a recovery-code flaw on a public web portal to take over existing accounts, and access to an unauthenticated endpoint of a third-party application in one environment. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1078.004
+    note: Use of taken-over portal accounts, self-registered dormant accounts, and stolen AWS role and IAM user credentials. Exaforce maps this to initial access and persistence.
+    sources: [S672]
+  - id: T1036
+    note: Some API calls carried a user agent styled as the victim's internal tooling. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1110.004
+    note: Bursts of sign-in attempts replaying breached credentials against public web portals (credential stuffing). Exaforce's own mapping.
+    sources: [S672]
+  - id: T1528
+    note: Theft of an EKS pod's IRSA service account token and a long-lived IAM access key from the third-party application's environment. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1087.004
+    note: Checked its own identity and permissions. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1069.003
+    note: Checked cloud permissions and cross-account roles. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1526
+    note: Probed dozens of AWS services including EC2, ECR, EKS, IAM, RDS, Secrets Manager and Glue. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1580
+    note: Listed S3 buckets and enumerated cloud infrastructure. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1613
+    note: Container and resource discovery (EKS, ECR). Exaforce's own mapping.
+    sources: [S672]
+  - id: T1654
+    note: Read CloudTrail settings. Exaforce's own mapping.
+    sources: [S672]
+  - id: T1550.001
+    note: Stolen IRSA tokens exchanged with STS AssumeRoleWithWebIdentity from the actor's servers, and IAM keys converted with GetSessionToken to temporary credentials that survive key deactivation. Exaforce's own mapping.
     sources: [S672]
 discovery_route: incident_response
+detection:
+  by: exaforce
+  method: Anomaly-based detections comparing each identity with its own history, and correlation of activity across multiple customer tenants.
 sources:
   - ref: S672
     role: primary
+notes: Exaforce worked with contacts at Amazon Web Services to block the subnet associated with the actor, blocking its impact on all AWS infrastructure (S672).

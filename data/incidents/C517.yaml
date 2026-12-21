@@ -10,12 +10,14 @@ dates:
   disclosed: 2026-11-20
 ai:
   role: attacker_operated_agent
-  evidence: Successful sign-ins came from a server exposing the AntiFox console; another AntiFox server targeted two more organizations.
+  evidence: Every successful sign-in to the created accounts came from a host that had just exposed an AntiFox (ARTEX fork) console; other hosts in the activity showed the same AntiFox console page or an ARTEX console and shared a TLS client fingerprint. Abnormal "assesses with moderate confidence that the activity is linked to ARTEX and AntiFox tooling" but says the evidence "does not establish that either framework executed the attack" (S650).
   harnesses:
     - ref: antifox
       status: reported
       source_confidence: assessed
+      by: Abnormal
       sources: [S650]
+      note: Moderate-confidence assessment resting on infrastructure association (console presence, shared console template, TLS client fingerprint), "not proven framework execution".
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -31,17 +33,23 @@ ai:
 
     The case reporting identifies AntiFox as a tool or framework but ties no model to the reported activity.
   phases:
-    - phase: persistence
-      performed_by: unknown
-      note: The attacker created three cloud accounts through an Entra application.
-      sources: [S650]
     - phase: privilege_escalation
       performed_by: unknown
-      note: The attacker gained a role granting access to every mailbox.
+      note: The audit trail records the Exchange Online application role full_access_as_app (access to every mailbox) assigned to the application shortly after its first directory action and before the account creations. Abnormal does not say who made the assignment; no mailbox access is shown.
+      sources: [S650]
+    - phase: persistence
+      performed_by: unknown
+      note: Acting as the application's service principal, the operator created three cloud accounts with passwords set at creation, disabled each after about five minutes and briefly re-enabled one; later password-recovery attempts came from the same host.
+      sources: [S650]
+    - phase: credential_access
+      performed_by: unknown
+      note: Each created account signed in within six to nine seconds through the resource owner password credentials grant and obtained a token for an internal business API. Other hosts made failed sign-ins against an integration service account (the earliest with a correct password) and an executive account.
       sources: [S650]
 victims:
-  - description: US financial-services firm (Microsoft Entra)
+  - description: US financial-services firm (Microsoft Entra tenant)
     sector: [finance_insurance]
+    sector_detail: Financial services
+    note: Abnormal anonymizes the organization and the abused application. One source host (186.240.201.168) was also seen targeting two other organizations within days; they are not described.
 victim_countries:
   value: [USA]
   status: reported
@@ -52,10 +60,10 @@ actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: Abnormal names no actor.'
-  attribution: Abnormal names no actor.
+  attribution: Abnormal names no actor. It "assesses with moderate confidence that the activity is linked to ARTEX and AntiFox tooling" and "assesses the activity as the work of an operator using this tooling"; the link "runs through infrastructure, not through the frameworks themselves", and the evidence does not establish how the operator first came to control the application (S650).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Abnormal lists five source IP addresses but gives no hosting countries or origin assessment.
 outcome:
   summary: Accounts disabled after about five minutes.
   data_access: Tokens for an internal business API; organization-wide mailbox access granted.
@@ -66,8 +74,17 @@ outcome:
     integrity: [created_account, modify_configuration]
   note: 'Internal data exposed to the attacker; reading or taking it is unconfirmed. Reported changes: accounts created and configuration changed. Service effects are unreported.'
 techniques:
+  - id: T1078.004
+    note: The operator acted as an existing tenant-registered Entra application (application-only access, no signed-in user); how it gained control of the application is unknown. The created accounts signed in within six to nine seconds using the resource owner password credentials grant, succeeding through the Microsoft Graph Command Line Tools and Teams clients after several other clients failed, and each obtained a token for an internal business API. What was done with the tokens is unknown. Other hosts made failed sign-ins against an integration service account (earliest attempt with a correct password) and an executive account.
+    sources: [S650]
+  - id: T1098.003
+    note: The Exchange Online role full_access_as_app, granting access to any mailbox, was assigned to the application shortly after its first directory action. Abnormal does not say who assigned it; no mailbox access is shown.
+    sources: [S650]
   - id: T1136.003
-    note: The attacker created three cloud accounts through an Entra application.
+    note: The attacker created three cloud accounts through the Entra application, after a failed attempt to add a user that already existed.
+    sources: [S650]
+  - id: T1098
+    note: Passwords were set on each account at creation (Update PasswordProfile); the application disabled each account about five minutes later and briefly re-enabled one to obtain another token. Later password-recovery attempts came from the same host.
     sources: [S650]
 discovery_route: incident_response
 sources:

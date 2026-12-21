@@ -2,63 +2,130 @@
 id: C425
 title: 'Ctrl-Alt-Intel/Cybernews: Claude Code ships a backdoored BuddyBoss plugin'
 kind: campaign
-summary: A French-speaking actor compromised BuddyBoss and Caseproof’s update server. A Claude Code session bypassed Cloudflare and deployed a tampered plugin. Ctrl-Alt-Intel suspects the operator framed the session as a capture-the-flag exercise.
+summary: A French-speaking actor compromised BuddyBoss's GitHub CI/CD and servers and Caseproof's update server. A Claude Code session bypassed Cloudflare and deployed a tampered plugin and theme to 246 WordPress sites, then hunted Stripe keys through the backdoor. Ctrl-Alt-Intel suspects the operator framed the session as a capture-the-flag exercise.
 dates:
   activity:
     start: 2026-03-17
     end: 2026-03-17
-  disclosed: 2026-04-03
+    note: Ctrl-Alt-Intel's timeline runs from the first CI/CD exfiltration at 16:24 UTC to the first victim callback at 19:18 UTC on 17 March 2026, with exploitation continuing afterwards; when GitHub access was first obtained is unknown (S1652).
+  discovered: 2026-03-18
+  disclosed: 2026-03-24
+  note: A Ctrl-Alt-Intel researcher found the exposed infrastructure on 18 March and notified BuddyBoss and Caseproof from 19 March (S474). Ctrl-Alt-Intel says Cybernews first reported the compromise publicly on 24 March 2026 (S474); the register's Cybernews entry (S475, which could not be retrieved for checking) carries 20 March with a 24 March update. Ctrl-Alt-Intel published its analysis on 3 April 2026.
 ai:
   role: attacker_operated_agent
-  evidence: Ctrl-Alt-Intel recovered the Claude Code transcript.
+  autonomy: human_directed
+  evidence: Ctrl-Alt-Intel recovered a Claude Code session transcript (oldconv.txt), C2 logs, backdoor templates and loot from the actor's open-directory C2 server (S474, S1652).
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
-      sources: [S474]
+      sources: [S474, S1652]
   models:
     - ref: claude
+      reported_as: Claude
       status: reported
       source_confidence: confirmed
       by: Ctrl-Alt-Intel
       sources: [S474]
   model_note: |-
-    Ctrl-Alt-Intel describes the interaction as Claude’s and identifies Claude Code. No version is reported.
+    Ctrl-Alt-Intel describes the interaction as Claude's and identifies Claude Code. No version is reported. The recovered transcript begins mid-session; earlier sessions that obtained the API credentials, built the backdoored ZIPs and C2 were not captured.
 
     https://ctrlaltintel.com/research/BuddyBoss-1/
+    https://ctrlaltintel.com/research/BuddyBoss-2/
+  agent:
+    capabilities: [shell, code_execution, file_system, network_scanning, c2]
+    note: Claude Code reverse-engineered the update mechanism from stolen source code, probed Heroku IP ranges, uploaded and deployed packages, built a Docker test environment, wrote a 300-line Telegram relay and connected to victims through the backdoor's reverse shell, on short French instructions from the operator (S474).
   phases:
     - phase: initial_access
+      performed_by: unknown
+      note: Access to the BuddyBoss GitHub organisation was obtained by an unknown method; a malicious workflow was pushed to master under a legitimate developer's identity (S1652).
+      sources: [S1652]
+    - phase: credential_access
+      performed_by: unknown
+      note: CI/CD workflows exfiltrated SSH keys, database credentials, GitHub tokens and the Caseproof appcenter key; production .env files were stolen. Ctrl-Alt-Intel "likely" believes Claude Code did this, from speed and standardised scripts, but did not see the session (S1652).
+      sources: [S1652]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Stolen SSH credentials were used to reach BuddyBoss's Hetzner deployment server and an AWS publishing server; Ctrl-Alt-Intel thinks this was likely performed by Claude (S1652).
+      sources: [S1652]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: The deployment user's sudo rights gave root on the AWS server (S1652).
+      sources: [S1652]
+    - phase: persistence
+      performed_by: unknown
+      note: An attacker SSH key named "ctf-pivot" was planted in root's authorized_keys on the AWS server (S1652).
+      sources: [S1652]
+    - phase: defense_evasion
       performed_by: ai
-      note: The recovered transcript shows Claude Code deploying a backdoored plugin through the compromised update service.
+      note: Claude found the Heroku origin IP of licenses.caseproof.com by probing Heroku IP ranges with the right Host header, bypassing Cloudflare to upload the backdoored packages (S474).
+      sources: [S474]
+    - phase: initial_access
+      performed_by: ai
+      note: Claude uploaded and deployed backdoored BuddyBoss Platform 2.20.3 and Theme 2.19.2 to the production Caseproof Mothership and triggered update notifications; 246 WordPress sites installed them (S474).
+      sources: [S474, S1652]
+    - phase: execution
+      performed_by: ai
+      note: Claude tested the reverse shell and command execution, and connected through the reverse shell to victim sites (S474).
+      sources: [S474]
+    - phase: command_and_control
+      performed_by: ai
+      note: Claude gave the commands to start the exfiltration receiver, reverse-shell handler and flag monitor, and wrote a Telegram relay forwarding victim callbacks in real time (S474).
+      sources: [S474]
+    - phase: collection
+      performed_by: ai
+      note: On instruction, Claude searched compromised sites through the reverse shell for live Stripe keys and collected database credentials and wp-config.php files (S474).
+      sources: [S474]
+    - phase: exfiltration
+      performed_by: ai
+      note: Claude exfiltrated live Stripe API keys from at least one victim site; the backdoor itself automatically sent each site's credentials and environment to the C2 (S474, S1652).
+      sources: [S474, S1652]
   safeguard_bypass:
     value: [pretext]
     status: reported
     source_confidence: assessed
     by: Ctrl-Alt-Intel
-    sources: [S474]
-    note: Ctrl-Alt-Intel interprets a planted test flag as a sign of a capture-the-flag pretext. The quoted prompts do not show that framing.
+    sources: [S474, S1652]
+    note: Ctrl-Alt-Intel interprets a planted test flag (CTF_FLAG) in the operator's Docker test environment as a sign of a capture-the-flag pretext; the attacker's persistence key was also named "ctf-pivot". The quoted prompts do not show that framing.
 victims:
   - org: buddyboss
-    description: BuddyBoss; Caseproof license server; 246 WordPress sites
+    description: BuddyBoss GitHub organisation, CI/CD, Hetzner deployment server and AWS publishing server
     sector: [software_it]
+    note: Malicious workflow in at least buddyboss-platform-pro and csr-tool; SSH access to a Hetzner server; root on an AWS server; GitHub organisation PAT, GitLab PAT, Apple App Store Connect credentials and FTP password stolen (S1652).
+  - description: Caseproof licensing and update server (licenses.caseproof.com, the "Mothership")
+    sector: [software_it]
+    sector_detail: Plugin licensing and software distribution platform serving BuddyBoss updates
+    note: Backdoored versions were uploaded with the stolen appcenter key and deployed to the official CDN (S474).
+  - description: 246 WordPress sites running BuddyBoss
+    sector: [education, retail, health_care, software_it, other_services, business_support]
+    sector_detail: Education and LMS platforms, e-commerce sites, healthcare and wellness communities, membership and SaaS platforms, non-profits and job boards
+    role: downstream
+    note: Most installed the update automatically via wp-cron; many ran Wordfence or Patchstack, which did not detect it (S474).
 victim_countries:
   value: [AUS, CAN, GBR, USA]
+  regions: [europe, africa, asia_pacific]
   status: reported
   source_confidence: confirmed
+  by: Ctrl-Alt-Intel
   sources: [S474]
-  note: Countries named in the cited reporting.
+  note: Ctrl-Alt-Intel says downstream victims spanned the United States, Canada, the United Kingdom, Australia, mainland Europe, Africa and Asia-Pacific. BuddyBoss's and Caseproof's own countries are not stated in the sources read.
 actor:
-  label: French-speaking lone actor
+  label: French-speaking threat actor
   type:
-    note: 'Actor type follows the attribution: No actor named.'
-  attribution: No actor named.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Ctrl-Alt-Intel
+    sources: [S474]
+    note: Ctrl-Alt-Intel describes the operation as "compromising 200+ websites for fraud", and the actor had Claude hunt live Stripe payment keys.
+  attribution: No actor named. Ctrl-Alt-Intel calls it "a French threat actor" whose prompts were entirely in French, and does not believe the developer whose identity pushed the workflow was the attacker (S474, S1652).
   origin:
     value: [FRA]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S474]
-    note: 'Language: Ctrl-Alt-Intel describes a French threat actor and analyses the actor''s French prompts.'
+    note: 'Language: Ctrl-Alt-Intel describes a French threat actor, tags the research "France" and analyses the actor''s French prompts. French is spoken in many countries; no location evidence is given.'
   language:
     value: [fr]
     status: reported
@@ -66,15 +133,15 @@ actor:
     by: Ctrl-Alt-Intel
     sources: [S474]
 outcome:
-  summary: Backdoored plugin distributed to 246 sites.
-  data_access: More than 29 GB of databases, about 150,000 user accounts and live Stripe keys.
+  summary: BuddyBoss CI/CD and servers compromised; backdoored plugin and theme distributed through the official update channel to 246 sites.
+  data_access: More than 29 GB of databases, about 150,000 user accounts and live Stripe keys from victim sites; BuddyBoss SSH keys, GitHub and GitLab tokens, database credentials, the Caseproof appcenter key and Apple App Store Connect credentials.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal, credentials, payment]
-    integrity: [software_installation]
-  note: 'The cited reporting describes personal data, credentials and payment card data accessed or taken. Reported changes: software installed. Service effects are unreported.'
-authorization: The actor framed the task to the agent as a CTF.
+      data: [personal, credentials, payment, internal]
+    integrity: [software_installation, modify_configuration, modify_privileges]
+  note: 'The cited reporting describes personal data, credentials, payment keys and internal secrets taken. Reported changes: backdoored software installed, a malicious CI workflow committed, an SSH key planted in root''s authorized_keys. Service effects are unreported.'
+authorization: The actor framed the task to the agent as a CTF, according to Ctrl-Alt-Intel's interpretation.
 quantities:
   - value: 246
     unit: websites
@@ -99,15 +166,86 @@ quantities:
     scope: Database volume
     source: S474
     source_date: 2026-04-03
+  - value: 2026
+    unit: alerts
+    description: 2,026 individual alerts were logged
+    quote: 2,026 individual alerts were logged.
+    outcome: forwarded to the actor's Telegram
+    scope: Victim callbacks relayed by the Telegram bot
+    source: S474
+    source_date: 2026-04-03
 initial_access: [supply_chain]
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: Claude probed known Heroku IP ranges with the Host header of licenses.caseproof.com and found the origin server, bypassing Cloudflare.
+    sources: [S474]
+  - id: T1078.004
+    note: A legitimate BuddyBoss developer's GitHub identity was used to push to the protected master branch; how it was obtained is unknown (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
   - id: T1195.002
     performed_by: ai
-    note: The recovered transcript shows Claude Code deploying a backdoored plugin through the compromised update service.
+    note: Claude uploaded backdoored Platform 2.20.3 and Theme 2.19.2 directly to the Heroku origin, set them to deployed on the official CDN, verified the payload and triggered update notifications to buddyboss.com; 246 sites installed them.
+    sources: [S474, S1652]
+  - id: T1677
+    note: A new workflow named "Platform Compatibility Check" pushed to master ran on push and exfiltrated CI/CD secrets from at least two private repositories. Editorial mapping; Ctrl-Alt-Intel maps this to T1195.002.
+    sources: [S1652]
+  - id: T1059.004
+    performed_by: ai
+    note: Claude tested the reverse shell (proc_open of /bin/bash) and command execution as www-data, and used the reverse shell on victim sites.
+    sources: [S474, S1652]
+  - id: T1098.004
+    note: The attacker's own "ctf-pivot" Ed25519 key was planted in /root/.ssh/authorized_keys on the AWS server (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1505.003
+    performed_by: ai
+    note: The backdoored plugin and theme carry exec, file-read and reverse-shell modes; at the actor's request Claude later deployed v2.20.4 with six shell execution methods and a standalone webshell, bp-compatibility.php.
+    sources: [S474, S1652]
+  - id: T1548.003
+    note: Escalated from the deployment user to root on the AWS server via sudo (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1036.005
+    note: Workflow named "Platform Compatibility Check"; backdoor parameters mimicked BuddyBoss internals and the code was labelled "Platform telemetry for usage analytics" (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1027
+    note: Base64 encoding of exfiltrated data and command parameters (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1552.001
+    note: CI/CD secrets and production .env files were taken from BuddyBoss infrastructure; wp-config.php extraction on the Hetzner server failed for lack of permissions (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1552.004
+    note: An Ed25519 SSH private key was stolen from csr-tool CI/CD secrets (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1528
+    note: GitHub and GitLab tokens, a Claude Code OAuth token, the Caseproof appcenter key and Apple App Store Connect credentials were stolen (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1552.001
+    performed_by: ai
+    note: Through the reverse shell, Claude searched victim sites for live Stripe keys (sk_live) and collected database credentials and wp-config.php files.
+    sources: [S474]
+  - id: T1018
+    note: File enumeration on the Hetzner server and a full reconnaissance dump from the AWS server (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1087.001
+    note: whoami and SSH key enumeration on compromised hosts (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1021.004
+    note: Stolen SSH key and password used to reach BuddyBoss's Hetzner and AWS servers within minutes; in the Claude session, the AWS host was later used as an SSH pivot to bypass Cloudflare on victim sites (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1071.001
+    note: HTTP-based C2 for exfiltration and command execution (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1020
+    note: The backdoor automatically sent each site's database credentials, WordPress keys, environment variables and plugin list to the C2 on first page load (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
+  - id: T1041
+    note: Data was exfiltrated by HTTP POST to the C2 on port 8443 (Ctrl-Alt-Intel mapping).
+    sources: [S1652]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Ctrl-Alt-Intel recovered the Claude Code transcript.
+  method: A Ctrl-Alt-Intel researcher found the actor's open-directory C2 on 18 March 2026 and recovered the Claude Code transcript and C2 logs.
 sources:
   - ref: S474
     role: primary
   - ref: S475
+  - ref: S1652

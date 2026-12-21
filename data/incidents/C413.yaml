@@ -5,26 +5,66 @@ kind: incident
 summary: Using frontier models and agentic frameworks the attacker mapped the architecture, looted code repositories, hijacked CI/CD builds and the victim's AI infrastructure and left an 80-page audit report.
 dates:
   disclosed: 2026-09-02
+  note: Semafor places the intrusion "over the summer" of 2026 without a date; Unit 42 gives a timeline of under ten hours (S450, S451).
 ai:
   role: attacker_operated_agent
-  evidence: Unit 42 describes a reconnaissance agent mapping internal services and sub-agents searching code repositories.
-  harness_note: Operator harness is unreported.
+  autonomy: human_supervised
+  evidence: Unit 42 observed LLM calls to multiple frontier AI agents in parallel, structured Markdown files passing information between agents and sessions, and custom scripts it assessed with high confidence as AI-generated; the threat actor also told Unit 42 in negotiations that it used frontier AI models and attack-specific agentic AI frameworks (S450). Unit 42's Andy Piazza described a human directing a reconnaissance agent, an internal reconnaissance agent and sub-agents (S451).
+  harness_note: Operator harness is unreported. The actor told Unit 42 it used "attack-specific agentic AI frameworks" without naming them (S450).
   model_note: |-
-    No model could be tied to this case in the evidence reviewed.
+    No model could be tied to this case in the evidence reviewed. The actor told Unit 42 in negotiations that it used "frontier AI models" (S450). Semafor reports that Palo Alto Networks could not disclose, or did not know, which AI models were used (S451).
 
     https://unit42.paloaltonetworks.com/ai-assisted-cyber-attack-inside-a-unit-42-investigation/
+    https://www.semafor.com/article/09/16/2026/anatomy-of-an-ai-powered-hack
+  agent:
+    architecture: multi_agent
+    note: Unit 42 describes specialized agents that execute, share results and adapt in real time, with the actor setting objectives and making consequential decisions; it observed parallel LLM calls to multiple frontier AI agents and Markdown hand-offs between agents and sessions (S450). Semafor describes a reconnaissance agent, an internal reconnaissance agent and sub-agents searching code repositories (S451).
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Semafor reports that the attacker deployed an AI agent for external reconnaissance, a large internet scan that found the public API endpoint used for entry.
+      sources: [S451]
+    - phase: initial_access
+      performed_by: unknown
+      note: The actor breached a publicly accessible web service (a public API endpoint) and tunnelled into the network. Unit 42 says agents were used "after they gained initial access"; who performed the exploitation step is not stated.
+      sources: [S450, S451]
     - phase: discovery
       performed_by: ai
-      note: A reconnaissance agent mapped internal services.
+      note: An automated reconnaissance agent mapped internal microservices; Semafor says the internal reconnaissance identified the coding pipeline and code repositories as targets.
+      sources: [S450, S451]
+    - phase: credential_access
+      performed_by: ai
+      note: Sub-agents searched enterprise code repositories and extracted hard-coded tokens and service passwords; the exposed tokens gave access to the secrets-management system, where master administrative credentials were harvested.
+      sources: [S450, S451]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Unit 42 says the attacker used agents to seize root credentials, taking master administrative credentials from the secrets manager to gain root system access.
+      sources: [S450]
+    - phase: execution
+      performed_by: ai
+      note: Unit 42 says the agents triggered unauthorized CI/CD builds; the actor hijacked an enterprise code application through custom workflows.
+      sources: [S450]
+    - phase: persistence
+      performed_by: ai
+      note: Unit 42 says the attacker used AI agents to establish overlapping persistence across SSH keys, serverless functions, container restart policies, cloud identities and CI/CD pipelines. An attempt to plant backdoors in Terraform configurations was stopped by branch protection.
       sources: [S450]
     - phase: collection
       performed_by: ai
       note: Sub-agents searched enterprise code repositories and extracted hardcoded tokens and service passwords.
       sources: [S450]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Custom CI/CD workflows were used to exfiltrate cloud access keys.
+      sources: [S450]
+    - phase: impact
+      performed_by: ai
+      note: Using stolen cloud keys the attacker turned the victim's cloud AI endpoints into post-compromise infrastructure, consuming the victim's compute; Semafor says the agents did this. A ransom was demanded (S451).
+      sources: [S450, S451]
 victims:
   - description: European IT and software company
     sector: [software_it]
+    sector_detail: IT and software company
+    note: Unit 42 does not name the company; Semafor describes it as a European IT and software company and says Palo Alto Networks helped defend it against an extortion attempt.
 victim_countries:
   status: reported
   source_confidence: confirmed
@@ -34,20 +74,24 @@ victim_countries:
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: Unit 42 names no actor.'
-  attribution: Unit 42 names no actor.
+    value: criminal
+    status: inferred
+    confidence: high
+    sources: [S450, S451]
+    note: Unit 42 says it learned of the AI use from the threat actor "in negotiations" and first described the case as "part of a ransom attack" before clarifying that it was an intrusion and not a ransomware attack; Semafor reports that the attacker, or its agents, demanded a ransom and calls it an extortion attempt. A ransom demand meets the criminal criterion.
+  attribution: Unit 42 names no actor. Semafor reports that Palo Alto Networks could not disclose, or did not know, the identity of the human attacker.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Terraform backdoor attempt blocked by branch protection.
-  data_access: Code repositories.
+  summary: Root credentials, CI/CD pipelines and the victim's cloud AI services were taken over in under ten hours; a Terraform backdoor attempt was blocked by branch protection and Unit 42's Andy Piazza told Semafor the attacker was removed before fully succeeding. A ransom was demanded.
+  data_access: Code repositories, hard-coded tokens and service passwords, master administrative credentials from the secrets manager, and cloud access keys.
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal, secrets]
-    integrity: [alter_behavior]
-  note: 'The cited reporting describes internal data and secrets accessed or taken. Reported changes: system behaviour altered. Service effects are unreported.'
+      data: [internal, secrets, credentials]
+    integrity: [alter_behavior, repurpose]
+  note: 'The cited reporting describes source repositories, secrets and credentials accessed or taken. Reported changes: CI/CD builds triggered and pipelines altered, and the victim''s cloud AI services repurposed as attacker infrastructure. Service effects are unreported.'
 quantities:
   - value: 50
     comparator: gt
@@ -57,12 +101,73 @@ quantities:
     scope: Activity lasting under ten hours
     source: S450
     source_date: 2026-09-02
+  - value: 80
+    unit: pages
+    description: an 80-page, technical audit detailing dozens of exploited findings
+    outcome: report left for the victim by the agent
+    source: S450
+    source_date: 2026-09-02
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: Semafor reports that an AI agent ran a large internet scan to find a way into the company's network, which found the public API endpoint.
+    sources: [S451]
+  - id: T1190
+    note: The actor breached a publicly accessible web service, a public API endpoint, to get into the network. Unit 42 maps this step to T1190 and says the attack did not need a novel zero-day.
+    sources: [S450, S451]
+  - id: T1078.004
+    performed_by: ai
+    note: Stolen cloud access keys were used to invoke the victim's cloud AI models. Unit 42 maps this step to T1078 (Valid Accounts).
+    sources: [S450, S451]
+  - id: T1677
+    performed_by: ai
+    note: The actor hijacked an enterprise code application through custom workflows to exfiltrate cloud access keys, and the agents triggered unauthorized CI/CD builds.
+    sources: [S450]
+  - id: T1098.004
+    performed_by: ai
+    note: Unit 42 says AI agents established persistence across SSH keys, among other mechanisms; the exact SSH key placement is not described.
+    sources: [S450]
+  - id: T1543.005
+    performed_by: ai
+    note: Unit 42 lists container restart policies among the overlapping persistence mechanisms the agents established.
+    sources: [S450]
+  - id: T1098
+    performed_by: ai
+    note: Unit 42 lists cloud identities among the overlapping persistence mechanisms the agents established; how the identities were created or modified is not described.
+    sources: [S450]
+  - id: T1578
+    note: Unit 42 maps its "pipeline abuse" stage (executing CI/CD actions and attempting edits to cloud provisioning configuration) to T1578. The attempt to plant backdoors in Terraform configurations was blocked by branch protection.
+    sources: [S450]
+  - id: T1552.001
+    performed_by: ai
+    note: Sub-agents scraped code repositories for hard-coded tokens and service passwords. Unit 42 maps this step to T1552.001.
+    sources: [S450, S451]
+  - id: T1555
+    performed_by: ai
+    note: Using the exposed tokens, the attacker entered the secrets-management system and harvested master administrative credentials, gaining root system access. Unit 42 maps this step to T1555.
+    sources: [S450]
+  - id: T1046
+    performed_by: ai
+    note: An automated reconnaissance agent mapped internal microservices with a service discovery tool. Unit 42 maps this step to T1046.
+    sources: [S450, S451]
   - id: T1213.003
     performed_by: ai
     note: Sub-agents searched enterprise code repositories and extracted hardcoded tokens and service passwords.
     sources: [S450]
+  - id: T1572
+    note: Unit 42 says the actor breached the web service "to tunnel into the network"; the tunnelling method is not described.
+    sources: [S450]
+  - id: T1496.004
+    performed_by: ai
+    note: The attacker turned the victim's AI endpoints into post-compromise infrastructure, using the company's compute for further moves and hiding orchestration traffic in expected traffic while offloading the cost to the victim.
+    sources: [S450, S451]
+  - id: T1657
+    note: Semafor reports that the attacker, or its agents, demanded a ransom; Unit 42 refers to negotiations with the threat actor. Whether anything was paid is not reported.
+    sources: [S450, S451]
 discovery_route: incident_response
+detection:
+  method: Unit 42 incident response; Palo Alto Networks says it identified the intrusion and removed the attacker before it was fully successful.
 sources:
   - ref: S450
     role: primary

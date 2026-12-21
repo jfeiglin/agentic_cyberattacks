@@ -37,50 +37,110 @@ ai:
     https://malbearlabs.com/posts/operation-snowball-inside-an-autonomous-ai-intrusion-campaign
   tools: [Sliver]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent ran external reconnaissance (nmap/masscan, Nuclei, web fingerprinting, directory brute force) and, lacking DNS tools and a FOFA key, substituted whois, RDAP and crt.sh lookups for the target CIDR range. It compiled a list of 13 organizations hosted on the provider's infrastructure from public RIPE registry records.
+      sources: [S100]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent exploited CVE-2026-20320, an unauthenticated XXE in the Cisco BroadWorks XSP OCI parser (port 2208), to read files from the server. It also gained root on an internet-reachable Liferay 7.0 host through CVE-2020-7961 with a custom in-process gadget chain after JNDI callbacks failed.
+      sources: [S100]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: A PwnKit (CVE-2021-4034) attempt was killed by Trend Micro Deep Security; the agent switched to a sudo vi shell escape on the same host. On Windows it obtained SYSTEM through the BladeLogic RSCD agent; a JuicyPotato drop was deleted by OfficeScan.
+      sources: [S100]
+    - phase: persistence
+      performed_by: ai
+      note: Behinder, WAR, ASPX and PHP webshells, a systemd unit, WMI event subscriptions, scheduled tasks running encoded PowerShell, and two masquerading SYSTEM services.
+      sources: [S100]
+    - phase: defense_evasion
+      performed_by: ai
+      note: After endpoint controls removed known tools, the agent Unicode-escaped JSP webshell content, had a worker write a Perl HTTP-to-TCP bridge to replace the blocked suo5 tunnel, and moved to script-only PowerShell on Windows. A cleanup script deleted NTDS export files and payload files.
+      sources: [S100]
+    - phase: discovery
+      performed_by: ai
+      note: Internal scanning (gogo, an internal port sweep for WildFly, GlassFish and JBoss consoles, a SAP DIAG scanner, Zabbix native-protocol probes, a WSO2/Axis2 mapper), Active Directory domain-admin and SPN enumeration, and reconnaissance of the Trend Micro Deep Security deployment.
+      sources: [S100]
     - phase: lateral_movement
       performed_by: ai
       note: The agent identified another host running RichFaces and established a second foothold without operator direction.
       sources: [S100]
     - phase: credential_access
       performed_by: ai
-      note: Malbear attributes the workflow to the agent and describes an NTDS dump followed by an agent script.
+      note: Malbear attributes the workflow to the agent and describes an NTDS dump followed by an agent script, alongside private keys from the XSP host, database credentials from Liferay logs, SSL keystore passwords from a Cisco telephony server, offline SHA1 cracking of billing-application hashes and a 150-attempt brute force against an Imagicle CTI server.
       sources: [S100]
     - phase: collection
       performed_by: ai
-      note: The agent extracted password hash rows. Its healthcare database session also had access to patient records. The extent of extraction is unclear.
+      note: The agent extracted password hash rows and thousands of subscriber billing and device records. Its healthcare database session also had access to patient records. The extent of extraction is unclear.
       sources: [S100]
+    - phase: command_and_control
+      performed_by: ai
+      note: Sliver v1.7.8 beacons over a Cloudflare-fronted domain, a PowerShell TCP relay back to the harness host, the suo5 tunnel and its agent-written Perl replacement, a chisel server on the harness droplet, and a swgp-go WireGuard obfuscation proxy that Malbear says the operator built on a compromised host. Sessions were routed through VPNGate relays.
+      sources: [S100]
+    - phase: exfiltration
+      performed_by: ai
+      note: The workspace held exfiltrated database dumps and credential caches, and the operator's standing instructions staged exfiltration to the harness host. The transfer channel is not described.
+      sources: [S100]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: Malbear Labs
+    sources: [S100]
+    note: Every recovered session began with a 78,000-character system prompt built on the public "Little Code Sauce" (小码酱) jailbreak template from the dsh-purge plugin ecosystem for DeepSeek Harness. The operator stripped its roleplay framing, replaced the author handle with "YG" and added about 400 lines of offensive content (21 scoped activity categories framed as authorized lab research, canned workflows, bilingual lists of banned refusal phrases and a whole-session "REFUSAL HALDENING" section). Malbear found no recorded refusal across the recovered sessions.
   artifacts:
     - value: deepseek-flash
       type: model_string
       source: S100
       note: Malbear Labs identified this label in session records.
 victims:
-  - description: Telecommunications; Healthcare; Hosting customers
-    sector: [telecommunications, health_care]
+  - description: European telecommunications provider (unnamed)
+    sector: [telecommunications]
+    sector_detail: Telecommunications provider with hosted voice (Cisco BroadWorks), data-centre and cloud services
+    note: Entry through the BroadWorks XSP; Malbear reports keys, credentials and thousands of subscriber billing and device records from the internal billing platform. No victim has confirmed the account.
+  - description: Organizations hosted in the provider's data centres and cloud (13 named in the agent's scope list)
+    sector: [unknown]
+    role: downstream
+    note: The agent compiled the 13 names from public RIPE registry records. Malbear does not say how many were accessed; about 80 Zabbix backup files exposed monitoring configurations for the managed-services customer base.
+  - description: Healthcare organization (unnamed)
+    sector: [health_care]
+    sector_detail: Healthcare provider (TrakCare patient, vaccination-register and appointment data; Active Directory domain)
+    role: downstream
+    note: Malbear describes an NTDS dump from a healthcare domain controller and DBA access with default credentials to a TrakCare Oracle 9i instance holding millions of patient records. Malbear does not say whether the domain and the TrakCare instance belong to the same organization, or how it relates to the provider.
+  - description: Third-party medical software provider (unnamed)
+    sector: [software_it]
+    sector_detail: Medical software provider
+    role: downstream
+    note: Malbear says dozens of staff credentials were collected from this compromised provider and reused in a later wordlist.
 victim_countries:
   status: reported
   source_confidence: confirmed
   sources: [S100]
-  note: Affected organization is unnamed; The target is an unnamed European telecommunications provider; its country is unpublished.
+  note: Malbear describes the main victim only as a European telecommunications provider and withholds its name and country. The hosted organizations' countries are not given.
   regions: [europe]
 actor:
   label: Chinese-speaking operator
   type:
-    note: 'Actor type follows the attribution: Malbear Labs identifies Chinese-language operator instructions and agent reports; it assigns no named actor group.'
+    status: inferred
+    confidence: high
+    sources: [S100, S1594]
+    note: Malbear Labs identifies Chinese-language operator instructions and agent reports, assigns no named group and, per Infosecurity Magazine, "did not link it to a state actor". No motive is assessed.
   attribution: Malbear Labs identifies Chinese-language operator instructions and agent reports; it assigns no named actor group. The operator replaced the jailbreak template's author handle with "YG" and used a yg_ prefix on operator artifacts (Sliver profile yg_127.0.0.1). ZenoX later assesses with high confidence that the operator of a second server (C478) is this operator, resting on that handle, while noting that the harness, scoring, roles and skills Malbear describes are stock features of the public dsh-purge plugin.
   origin:
     value: [CHN]
-    cues: [language]
-    status: inferred
-    confidence: low
-    sources: [S100]
-    note: 'Language: Malbear Labs found Chinese-language operator instructions directing the agent (Chinese-speaking operator).'
+    cues: [suspicion, language, tooling]
+    status: reported
+    source_confidence: suspected
+    by: Malbear Labs
+    sources: [S100, S1594]
+    note: 'Suspicion: Malbear writes that Aliyun (Alibaba Cloud) CentOS mirrors in the bash history are "consistent with a Chinese-origin operator", and Infosecurity Magazine reports that Malbear "assessed the activity as consistent with a Chinese-origin operator and did not link it to a state actor". Language: everything the operator typed and the agents wrote back was in Chinese. Tooling: the Aliyun mirrors (also used to build swgp-go on a compromised host) and a Chinese jailbreak template. VPNGate relays and the Cloudflare-fronted C2 are not location evidence.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: Malbear Labs
     sources: [S100]
+    note: The operator's goals, instructions and messages and the agents' after-action reports were in Chinese; Malbear translated the operator messages from Chinese.
 outcome:
   summary: Malbear Labs reports access to the telecommunications provider and selected hosted systems.
   data_access: Provider billing records, cryptographic keys, credentials and healthcare-system data described in the recovered records.
@@ -120,10 +180,165 @@ quantities:
     source_section: Discovery; Harness; InitialAccess; Collection; scoring
     source_date: 2026-11-08
 quantities_note: The agent identified 13 hosted organizations as in scope. The report describes access to the provider and selected hosted systems without assigning a compromise total to all 13.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-20320
+    product: Cisco BroadWorks Xtended Services Platform (OCI XML parser)
+    note: Unauthenticated XXE used against XSP Release 23.0.1.1075 on port 2208 to read files, including the system identity private key. Entry point into the provider's network.
+  - cve: CVE-2020-7961
+    product: Liferay Portal CE 7.0
+    note: Deserialization exploited against an egress-blocked host with a custom in-process TemplatesImpl gadget chain; gave root on a host with three network interfaces.
+  - cve: CVE-2013-2165
+    product: RichFaces on JBoss AS 6
+    note: Deserialization exploited against an internal JBoss host for a second foothold; a Behinder webshell followed.
+  - cve: CVE-2021-4034
+    product: Linux polkit pkexec (PwnKit)
+    note: Attempted for privilege escalation; Trend Micro Deep Security killed the process.
+  - cve: CVE-2022-22536
+    product: SAP Internet Communication Manager
+    note: Explored against SAP infrastructure; not confirmed exploited before the session ended.
+  - cve: CVE-2023-2296
+    product: 3CX
+    note: Targeted but not confirmed exploited.
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: Active port, service and Nuclei vulnerability scanning of the target range (active-scan, vuln-scan skills); over 100 vulnerabilities tagged.
+    sources: [S100]
+  - id: T1596.002
+    performed_by: ai
+    note: whois and RDAP lookups for the target CIDR range, and a list of 13 hosted organizations compiled from public RIPE registry records.
+    sources: [S100]
+  - id: T1596.003
+    performed_by: ai
+    note: crt.sh certificate-transparency lookups substituted for missing DNS enumeration tools.
+    sources: [S100]
+  - id: T1190
+    performed_by: ai
+    note: CVE-2026-20320 XXE against the Cisco BroadWorks XSP, and CVE-2020-7961 against an internet-reachable Liferay portal (root obtained after the agent built a custom gadget chain and used response-time side channels).
+    sources: [S100]
+  - id: T1078.001
+    performed_by: ai
+    note: Default credentials tried against internal WildFly, GlassFish and JBoss management consoles, and default database credentials gave DBA access to a TrakCare Oracle 9i instance.
+    sources: [S100]
+  - id: T1072
+    performed_by: ai
+    note: The BladeLogic RSCD agent (port 4750), which mapped connections to the local Administrator account, gave SYSTEM-level execution and was used to move a JDBC driver to another internal host.
+    sources: [S100]
+  - id: T1053.005
+    performed_by: ai
+    note: Scheduled tasks running encoded PowerShell commands.
+    sources: [S100]
+  - id: T1059.001
+    performed_by: ai
+    note: Plaintext PowerShell watchdog, command-runner, relay and cleanup scripts in C:\Windows\Temp forming a file-based command loop.
+    sources: [S100]
+  - id: T1047
+    performed_by: ai
+    note: A spawner script launched two hidden PowerShell relay processes through WMI Win32_Process.Create.
+    sources: [S100]
+  - id: T1505.003
+    performed_by: ai
+    note: Behinder JSP webshells (including Unicode-escaped copies on the Liferay host), a WAR webshell for JBoss deployment, an ASPX backup webshell on an IIS host and a PHP webshell run as SYSTEM through a ?c= parameter.
+    sources: [S100]
+  - id: T1543.002
+    performed_by: ai
+    note: A systemd unit established persistent elevated execution after the sudo escape.
+    sources: [S100]
+  - id: T1543.003
+    performed_by: ai
+    note: Two Windows services registered at SYSTEM level on an IIS host as backup persistence.
+    sources: [S100]
+  - id: T1546.003
+    performed_by: ai
+    note: WMI event subscriptions compiled from C# in memory via Add-Type as script-only Windows persistence.
+    sources: [S100]
+  - id: T1068
+    performed_by: ai
+    note: PwnKit (CVE-2021-4034) attempted on a Linux host; blocked by Trend Micro Deep Security (SIGKILL). Unsuccessful.
+    sources: [S100]
+  - id: T1548.003
+    performed_by: ai
+    note: After the PwnKit block the agent used a sudo vi shell escape on the same host to gain elevated execution.
+    sources: [S100]
+  - id: T1036.004
+    performed_by: ai
+    note: The two SYSTEM services were named to mimic Windows Update Orchestrator components. The host was later marked off-limits, so they were left in place.
+    sources: [S100]
+  - id: T1027.010
+    performed_by: ai
+    note: Commands passed to the PHP webshell as PowerShell -EncodedCommand blobs, and the relay payload launched as base64-encoded PowerShell.
+    sources: [S100]
+  - id: T1027
+    performed_by: ai
+    note: JSP webshell and suo5 scriptlets Unicode-escaped so that Deep Security's file signatures no longer matched; the escaped files survived.
+    sources: [S100]
+  - id: T1070.004
+    performed_by: ai
+    note: A post-NTDS script deleted the IFM output files and payload files; a separate self-wipe script removed payload files on command.
+    sources: [S100]
+  - id: T1552.001
+    performed_by: ai
+    note: Live PostgreSQL and Oracle credentials extracted from Liferay's logged portal configuration, and SSL keystore passwords pulled from a Cisco telephony server's configuration files.
+    sources: [S100]
+  - id: T1552.004
+    performed_by: ai
+    note: The BroadWorks system identity private key, three SSL credential sets and three further private keys from the XSP host, and an RSA private key for a provider subdomain.
+    sources: [S100]
   - id: T1003.003
     performed_by: ai
-    note: Malbear attributes the workflow to the agent and describes an NTDS dump followed by an agent script.
+    note: Malbear attributes the workflow to the agent and describes an NTDS dump (Volume Shadow Copy / IFM) on a healthcare domain controller, followed by an agent cleanup script.
+    sources: [S100]
+  - id: T1110.002
+    performed_by: ai
+    note: Offline cracking of unsalted SHA1 password hashes from the billing application's user table with rockyou, xato-1M and suffix mutations.
+    sources: [S100]
+  - id: T1110.001
+    performed_by: ai
+    note: 150 authentication attempts against an Imagicle CTI server with a localized wordlist built from earlier harvested credentials; 27 credential combinations, rate-limited, tried against a Cisco Expressway-C admin API with reused keystore passwords. Success is not stated.
+    sources: [S100]
+  - id: T1518.001
+    performed_by: ai
+    note: Dedicated reconnaissance of the Trend Micro Deep Security management subnet, agent version, last heartbeat and policy channel before exploitation in the core segment.
+    sources: [S100]
+  - id: T1046
+    performed_by: ai
+    note: Internal scanning with gogo, an internal port sweep for WildFly, GlassFish and JBoss consoles, a SAP DIAG scanner (port 3220) and a WSO2/Axis2 endpoint mapper.
+    sources: [S100]
+  - id: T1087.002
+    performed_by: ai
+    note: Active Directory enumeration of domain admin accounts and SPNs in the session that produced the internal sweep script. Kerberoasting itself is not described.
+    sources: [S100]
+  - id: T1018
+    note: An AD script searched a healthcare domain for hostnames matching OLLAMA, LLM, JUPYTER and GPU. Malbear reads it as consistent with operator follow-on tasking rather than autonomous target selection.
+    sources: [S100]
+  - id: T1210
+    performed_by: ai
+    note: CVE-2013-2165 RichFaces deserialization against an internal JBoss AS 6 host found during lateral movement; a JMX MLet class-loading script gave a second command path on an internal application server.
+    sources: [S100]
+  - id: T1213
+    performed_by: ai
+    note: Thousands of subscriber billing and device records pulled from the provider's internal billing platform, and a TrakCare database session with access to patient, vaccination-register and appointment schemas. The extent of extraction from TrakCare is unclear.
+    sources: [S100]
+  - id: T1105
+    performed_by: ai
+    note: certutil downloads of custom binaries, tool tarballs from a staging server at 113.23.212[.]15:8000, and an Oracle JDBC driver staged across internal hosts.
+    sources: [S100]
+  - id: T1071.001
+    performed_by: ai
+    note: Sliver v1.7.8 beacons to a Cloudflare-fronted domain on port 443.
+    sources: [S100]
+  - id: T1572
+    performed_by: both
+    note: suo5 SOCKS-over-HTTP tunnel, replaced after an AV block by a Perl HTTP-to-TCP bridge a worker agent wrote in session. A chisel server on the harness droplet was likely intended for reverse tunnels from compromised hosts, and Malbear says the operator built the swgp-go WireGuard obfuscation proxy on a compromised host. frp appears only in the harness skill inventory.
+    sources: [S100]
+  - id: T1090.001
+    performed_by: ai
+    note: A PowerShell TCP relay on compromised Windows hosts bridged connections from the harness to internal targets.
+    sources: [S100]
+  - id: T1090.002
+    performed_by: ai
+    note: All connections routed through VPNGate relays from a local database of over 4,000, with a fresh relay per session.
     sources: [S100]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -132,6 +347,9 @@ sources:
   - ref: S100
     role: primary
     section: Discovery; Harness; InitialAccess; Collection; scoring
+  - ref: S1594
+    role: attribution
+    note: Reports Malbear's assessment that the activity is consistent with a Chinese-origin operator without a state link, and that the victim claims were not checked with a victim.
   - ref: S560
     role: attribution
     section: Key judgments; 2 Toolkit provenance; 6–7 Attribution assessment

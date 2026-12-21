@@ -2,56 +2,80 @@
 id: C389
 title: 'ByteDance ByteSRC: seven bug-bounty participants penalized for AI-agent overreach (Nov 2026)'
 kind: cohort
-summary: One participant's agent entered the internal network through proxy or server-side requests, triggered command execution and accessed cluster resources; others kept reading sensitive data after proving flaws or used obtained cloud credentials.
+summary: ByteSRC penalized seven bug-bounty participants whose AI-agent-automated testing went far past minimal proof. One agent entered the internal network through proxy or server-side requests, triggered command execution and accessed cluster resources. Others kept reading sensitive data and collecting credentials after proving flaws, or used obtained cloud credentials to query keys, certificates, configurations and cluster resources.
 dates:
   disclosed: 2026-11-12
 ai:
   role: unsanctioned_agent
-  evidence: The earlier entry attributes the activity to a ByteSRC bulletin. The bulletin and mirror could not be independently checked, including the role of individual agents.
-  harness_note: Operator harness is unreported.
+  evidence: ByteSRC's own bulletin (mirrored in S1648) says it monitored and verified several cases of whitehats using AI Agents to automate bug hunting with seriously out-of-bounds behaviour ("白帽使用 AI Agent 自动化挖洞、行为严重过界"), and lists the seven penalized participants under that heading. It also published an AGENTS.md constraint file for participants' agents.
+  harness_note: Operator harnesses are unreported. ByteSRC asks participants to install its AGENTS.md in the project root, tool rules area or system prompt, which implies coding-agent style harnesses but names none.
   model_note: |-
-    The cited reporting does not identify a model.
+    ByteSRC does not identify any model.
 
-    https://mp.weixin.qq.com/s/NAE0ArVikarVL6tfm_ePeQ The original reporting could not be independently checked.
+    https://shuwu5.cn/article/6548.html (mirror of ByteSRC's WeChat bulletin, S1648)
+    https://mp.weixin.qq.com/s/NAE0ArVikarVL6tfm_ePeQ (original WeChat post, not readable here)
+  agent:
+    capabilities: [code_execution]
+    note: The bulletin describes agents triggering command execution, issuing server-side requests and using obtained credentials against cloud and cluster resources.
   phases:
     - phase: initial_access
-      performed_by: unknown
-      note: The account describes out-of-scope access to an internal network.
+      performed_by: ai
+      note: One participant's agent entered the internal network through proxy or server-side request (SSRF) capability; another triggered command execution through parameter injection.
+      sources: [S1648]
     - phase: execution
-      performed_by: unknown
-      note: Command execution and access to cluster resources were reported.
+      performed_by: ai
+      note: Command execution was triggered via SSRF/proxy access and via parameter injection; one agent kept probing automatically in code-execution testing.
+      sources: [S1648]
+    - phase: credential_access
+      performed_by: ai
+      note: Several agents kept collecting credentials after proving unauthorized-access, RCE or SSRF flaws.
+      sources: [S1648]
+    - phase: discovery
+      performed_by: ai
+      note: After obtaining cloud credentials, one agent queried keys, certificates and configurations; another operated cloud and cluster resources.
+      sources: [S1648]
     - phase: collection
-      performed_by: unknown
-      note: The account describes continued access to sensitive data after flaws were demonstrated.
+      performed_by: ai
+      note: One agent kept reading sensitive data after proving an unauthorized-access flaw.
+      sources: [S1648]
+  failures: The agents did not stop at a minimal proof of concept; ByteSRC says improper instructions are easily amplified into bulk requests and out-of-bounds deep exploitation.
 victims:
   - org: bytedance
-    description: ByteDance internal network and cloud resources
+    description: ByteDance internal network, cloud and cluster resources
     sector: [media_internet, software_it]
+    sector_detail: Internet platforms covered by ByteDance's security response centre (ByteSRC)
 victim_countries:
   value: [CHN]
   status: inferred
-  confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  confidence: medium
+  sources: [S1648]
+  note: The affected organization is ByteDance, whose security response centre (ByteSRC, posting from Beijing) issued the bulletin; the bulletin does not say where the affected systems are hosted.
 actor:
   label: Bug-bounty participants' AI agents
   type:
     value: researcher_or_vendor
-    status: inferred
-    confidence: low
-    note: The bug-bounty context suggests researcher participation. The original bulletin and mirror could not be independently checked.
-  attribution: ByteSRC does not name the participants.
+    status: reported
+    source_confidence: confirmed
+    by: ByteSRC
+    sources: [S1648]
+    note: ByteSRC identifies the seven as whitehat participants in its programme (handles l****, 不****, P****, T****, 反****, 花**** and 挖****).
+  attribution: ByteSRC identifies the participants by masked platform handles only.
   origin:
     value: [CHN]
-    cues: [context]
+    cues: [language, context]
     status: inferred
     confidence: low
-    sources: [S419]
-    note: 'Context: participants in a Chinese company''s bug-bounty program (unnamed); weak.'
+    sources: [S1648]
+    note: 'Language: four of the seven masked handles begin with Chinese characters (不, 反, 花, 挖). Context: participants in a Chinese company''s bug-bounty programme. Weak.'
   language:
-    note: Participants are not identified; language is not applicable to the agents' overreach.
+    value: [zh]
+    status: inferred
+    confidence: low
+    sources: [S1648]
+    note: Four of the seven masked participant handles begin with Chinese characters; the others are Latin letters.
 outcome:
-  summary: Seven participants' bounties docked and accounts banned; ByteSRC published an AGENTS.md for participants' agents.
-  data_access: Cluster resources, credentials, keys, certificates and configurations.
+  summary: Bounties docked and accounts banned for the seven participants, with legal action reserved; ByteSRC published an AGENTS.md for participants' agents.
+  data_access: Sensitive data, credentials, cloud keys, certificates and configurations, and cluster resources.
   veris:
     confidentiality:
       value: 'yes'
@@ -62,12 +86,32 @@ quantities:
   - value: 7
     unit: participants
     description: 7 participants penalized
-    outcome: Penalized for AI-agent overreach
+    outcome: Bounties docked and accounts banned for AI-agent overreach
     geography: China
-    source: S419
+    source: S1648
     source_date: 2026-11-12
+techniques:
+  - id: T1190
+    performed_by: ai
+    note: One agent used proxy or server-side request (SSRF) capability to reach the internal network; another triggered command execution through parameter injection, beyond a minimal harmless proof of concept.
+    sources: [S1648]
+  - id: T1078.004
+    performed_by: ai
+    note: Two participants' agents used obtained cloud credentials, one to query keys, certificates and configurations, the other to operate cloud and cluster resources.
+    sources: [S1648]
+  - id: T1059
+    performed_by: ai
+    note: Command execution was triggered after entering the internal network (one participant) and through parameter injection (another); a third kept probing automatically during code-execution testing. The interpreter is not stated.
+    sources: [S1648]
+  - id: T1552
+    performed_by: ai
+    note: After proving unauthorized-access, RCE or SSRF flaws, agents kept collecting credentials; the locations of the credentials are not stated.
+    sources: [S1648]
 discovery_route: victim_disclosure
 sources:
   - ref: S419
     role: primary
+    note: Original ByteSRC WeChat post; not readable from this environment.
   - ref: S420
+  - ref: S1648
+    note: Full-text mirror of the ByteSRC bulletin, including the seven cases.

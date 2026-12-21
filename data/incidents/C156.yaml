@@ -3,16 +3,17 @@ id: C156
 title: Internet Brands properties
 kind: cohort
 parent: C127
-summary: Recovered records show administrator credentials and internal SSRF access across Internet Brands properties.
+summary: Pre-deletion artifacts in the operator's exposed directory show leaked administrator credentials and an internal SSRF channel that bypassed Cloudflare to reach a vBulletin origin, across flyertalk.com, internetbrands.com and webmd.com. No shell was achieved.
 dates:
   activity:
     start: 2026-09-24
     end: 2026-10-14
-    note: 24 September–14 October 2026; exposed server observed 29 September–15 October
+    note: 24 September–14 October 2026 (campaign window); exposed server observed 29 September–15 October. VULONE describes this as pre-deletion work; it appears in artifacts in the exposed directory but is absent from the project database, and no date is given, so it may fall outside the database's 24 September–14 October span.
   disclosed: 2026-10-18
 ai:
   role: attacker_operated_agent
-  evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs.
+  autonomy: human_supervised
+  evidence: VULONE recovered the operator's project database, dispatcher records, 116 worker-container records and 11,180 AI session logs. This work survives only as artifacts in the exposed directory (pre-deletion projects, §6.3).
   harnesses:
     - ref: cairn
       status: reported
@@ -29,17 +30,41 @@ ai:
       by: VULONE
       sources: [S094]
   model_note: |-
-    VULONE reports that all task workers in this deployment used a single model through a local gateway, global:deepseek-v4.1-flash. This is a deployment-wide assignment.
+    VULONE reports that all task workers in this deployment used a single model through a local gateway, global:deepseek-v4.1-flash. This is a deployment-wide assignment; VULONE does not tie a model to individual projects. The same model appeared in provider traffic as cline-pass/deepseek-v4.1-flash and deepseek/deepseek-v4.1-flash. The gateway drew on six subscription accounts, 16 farmed CodeBuddy identities (a Tencent-operated service) and credentials for at least two other LLM services used as fallbacks; VULONE does not name those services or their models.
 
     https://vulone.com/blog/a-china-linked-operator-used-ai-agents-to-attack-governments-across-asia
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [shell]
+    note: One dispatcher scheduled short-lived Kali-based Cairn worker containers per project; VULONE describes a human setting objectives, writing hints and reviewing results while agents did most of the enumeration, exploitation and post-exploitation collection.
   phases:
     - phase: credential_access
       performed_by: unknown
-      note: The recovered records included administrator credentials.
+      note: The artifacts include leaked administrator credentials. How they were obtained, and whether they were used, is not described.
+      sources: [S094]
+    - phase: initial_access
+      performed_by: unknown
+      note: The operator built an internal SSRF channel that bypassed Cloudflare to reach a vBulletin origin server. No shell was achieved.
+      sources: [S094]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S094]
+    note: Workers reached the model through a local gateway fed by an adapted open-source proxy that rotates farmed CodeBuddy accounts, plus subscription accounts. VULONE presents this as cost avoidance and does not say whether any provider safeguard had to be overcome or how the agents were prompted.
 victims:
-  - description: flyertalk.com; internetbrands.com; webmd.com
+  - org: flyertalk
+    description: flyertalk.com
     sector: [media_internet]
-    sector_detail: Online media properties, including a travel forum and a health information site
+    sector_detail: Frequent-flyer travel forum
+  - org: internet-brands
+    description: internetbrands.com
+    sector: [media_internet]
+    sector_detail: Online media company (corporate site)
+  - org: webmd
+    description: webmd.com
+    sector: [media_internet]
+    sector_detail: Online health information publisher
 victim_countries:
   value: [USA]
   status: inferred
@@ -59,36 +84,49 @@ actor:
     source_confidence: assessed
     by: VULONE
     sources: [S094]
-    note: 'Actor type follows the attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.'
-  attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.
+    note: VULONE assesses the operator as financially motivated ("every incentive in the operation is financial") and found no evidence of state sponsorship in the artifacts it examined.
+  attribution: VULONE assesses the operator as "China-linked, Chinese-speaking, financially motivated" and found "no evidence of state sponsorship". It assesses with high confidence that the command-and-control infrastructure belonged to a single operator or a very small group, and does not attribute the operation to the reported "SOUL" campaign, which shares the Cairn engine and model assignment.
   origin:
     value: [CHN]
-    cues: [attribution, language]
+    cues: [attribution, language, tooling, context]
     status: inferred
     confidence: medium
     sources: [S094]
-    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator or small group (high confidence on a single operator).'
+    note: VULONE assesses a China-linked, Chinese-speaking operator. Task hints, script comments and commit messages are in Simplified Chinese; the tooling ecosystem and part of the money layer (a Tencent-operated LLM service farmed for free credits) also trace to China. VULONE says the operator's physical location is unknown; operator sessions came from Singapore, Azure, Tencent Cloud and other hosts and from residential and mobile connections, including a Kenyan mobile connection on 5 October. The operator required English/ASCII-only payloads, so victim-side language is not a cue.
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: VULONE
     sources: [S094]
+    note: Task hints, script comments and commit messages are in Simplified Chinese; payloads sent to targets were forced into English/ASCII by the operator's "highest red line" rule.
+  infrastructure_countries: [SGP]
 outcome:
+  summary: Leaked administrator credentials and an internal SSRF channel to a vBulletin origin; no shell.
   data_access: Administrator credentials and an internal SSRF channel.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, system]
-  note: Administrator credentials were recovered and an internal SSRF channel established. No specific write is stated.
-quantities_note: Included in VULONE Cairn campaign totals. Included in the VULONE Cairn campaign totals.
+  note: VULONE lists leaked administrator credentials and an internal SSRF channel that bypassed Cloudflare to reach a vBulletin origin; no shell was achieved. VULONE does not say which of the three properties each finding applies to, and no specific write is stated.
+quantities_note: Included in the VULONE Cairn campaign totals (C127) only as pre-deletion work; the three properties are absent from the recovered project database.
+techniques:
+  - id: T1589.001
+    note: The artifacts hold leaked administrator credentials. VULONE does not say where they leaked from or whether they were used to log in.
+    sources: [S094]
+  - id: T1190
+    note: A server-side request forgery (SSRF) channel reached a vBulletin origin server behind Cloudflare, bypassing the CDN. The vulnerable component is not named, and no shell was achieved.
+    sources: [S094]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: VULONE reviewed the recovered project database and agent session logs.
 sources:
   - ref: S094
     role: primary
-    section: §6.3–6.5
+    section: §5.2; §5.3; §6.3 Industry (pre-deletion projects); §7.1; §8
   - ref: S191
+    role: location_basis
   - ref: S192
+    role: location_basis
   - ref: S193
+    role: location_basis

@@ -2,35 +2,52 @@
 id: C350
 title: 'Flooring Protocol: architect suspects AI helped drain NFT pools'
 kind: incident
-summary: An attacker exploited an internal-accounting flaw to mint a near-unlimited supply of tokens redeemable for deposited NFTs.
+relationships:
+  - type: distinct_from
+    record: C351
+    note: Separate exploits of related NFT-token contract designs (Flooring Protocol/BitmapPunks on BT404-style accounting; Asterix on DN404) on 7-8 Jun 2026. SlowMist's founder calls the attacks similar and says attackers are looking for common vulnerabilities; no shared attacker is established.
+    sources: [S356]
+summary: An attacker used a maliciously crafted high-bit token id to break Flooring Protocol's bit-packed ownership accounting, triggering unchecked underflows that turned a dust amount of WETH into a near-infinite fpToken balance; it redeemed all NFTs held by the FloorProtocol V2 contract, dumped the tokens into the pools and used the same vector against BitmapPunks.
 dates:
   activity:
     end: 2026-06-08
-    note: By 8 Jun 2026 (the team's thread on the exploit was posted on 8 Jun); reported 8 Jun 2026
+    note: By 02:03 UTC on 8 Jun 2026, when 0xQuit described the exploit as having happened "today"; the architect's thread followed at 04:19 UTC.
   disclosed: 2026-06-08
 ai:
   role: ai_use_stated_unspecified
-  evidence: The architect bases the suspicion on how hard the flaw was to exploit.
+  evidence: 'The contracts'' architect wrote: "Given the complexity required to exploit it, we strongly suspect the attacker used advanced AI tooling to assist the attack." The suspicion rests only on the difficulty of the bit-level flaw, which had passed multiple security reviews.'
   harness_note: Operator harness is unreported.
-  model_note: |-
-    No model could be tied to this case in the evidence reviewed.
-
-    https://x.com/0xFreeLunch/status/2063838387640082589
+  model_note: No model or tool is named; the architect's statement is a suspicion based on the flaw's complexity (S352).
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker acquired enough fpTokens for a position, then passed a high-bit variant of a real token id so ownership checks aliased to the real NFT while bookkeeping diverged ("ghost ownership"), then hit unchecked decrements in transfer and burn/unwrap.
+      sources: [S353]
     - phase: impact
       performed_by: unknown
-      note: The attacker redeemed NFTs from the pools.
+      note: With an effectively unbounded fpToken balance the attacker redeemed all NFTs held by the FloorProtocol contract and dumped the price, extracting the pools' liquidity; the same vector drained BitmapPunks' team-supplied liquidity pools. A follow-up opportunist then bought cheap tokens and exchanged them for NFTs.
+      sources: [S352, S353]
 victims:
   - org: flooring-protocol
-    description: Flooring Protocol (NFT protocol); BitmapPunks
+    description: Flooring Protocol (FloorProtocol V2), an NFT-to-fungible-token protocol in sunset mode
     sector: [finance_insurance]
+    sector_detail: NFT liquidity protocol (Ethereum)
+  - description: BitmapPunks, which shares Flooring's core contract structure; its team-supplied liquidity pools were drained by the same vector
+    sector: [finance_insurance]
+    sector_detail: NFT project liquidity pools
+    note: Named in the architect's thread (S352).
+  - description: Users and liquidity providers with NFTs deposited in Flooring pools, including the architect's own NFTs
+    sector: [individuals]
+    sector_detail: NFT holders
+    role: downstream
+    note: The architect says his NFTs left on the platform "became a primary target"; Yuga Labs and 0xQuit rescued 68 NFTs from still-exposed pools, and the exploiters still hold others (S352, S353, S354).
 victim_countries:
   note: Victims span multiple countries; the source gives no country breakdown. No legal-entity page naming the operator's country was found.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: No actor named.'
-  attribution: No actor named.
+  attribution: No actor named. The architect says he is working with security teams and exchanges to trace the extracted funds and assets; 0xQuit separates the original exploiter from a follow-up opportunist.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -46,11 +63,16 @@ outcome:
 authorization: Owner side reports a theft.
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    note: Exploitation of the publicly callable Flooring contract's packed ownership/indexing logic with a crafted high-bit token id, causing unchecked underflows in transfer and burn/unwrap (editorial mapping of an on-chain contract as a public-facing application).
+    sources: [S353]
   - id: T1657
-    note: The attacker redeemed NFTs from the pools.
+    note: The attacker redeemed all NFTs held by the FloorProtocol contract and drained pool liquidity at Flooring and BitmapPunks.
+    sources: [S352, S353]
 discovery_route: victim_disclosure
 sources:
   - ref: S352
     role: primary
   - ref: S353
   - ref: S354
+  - ref: S356

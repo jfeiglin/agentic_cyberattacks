@@ -6,16 +6,21 @@ summary: An attacker used a valid cloud key issued to a vendor and never retired
 dates:
   activity:
     start: 2026-11-01
-    end: 2026-11-01
-  disclosed: 2026-11-11
+    end: 2026-11-02
+    note: First call with the key at 04:33 UTC on 1 Nov 2026; last recorded activity 23:31 UTC on 2 Nov (S753).
+  discovered: 2026-11-04
+  disclosed: 2026-11-10
+  contained: 2026-11-04
+  note: A Barracuda engineer noticed unusual activity on their own account on 4 Nov, and the vendor contacted Barracuda about its own incident the same day; the container was removed that evening (Pacific time) and credential rotation followed. The vendor's development environment had been compromised in October. Barracuda's Trust Center advisory appeared on 10 Nov and the technical analysis on 11 Nov (S753, S754).
 ai:
   role: attacker_operated_agent
-  evidence: CISO Arve Kjoelen cites indicators, step order and built-in credential and wallet hunting routines.
+  evidence: Barracuda CISO Arve Kjoelen assesses that the attacker used ARTEX, matching probe names, resource naming ("i" plus digits), the order of work and its built-in credential- and wallet-hunting routines; he notes that many groups use ARTEX, so the match describes tradecraft, not identity (S753, S754).
   harnesses:
     - ref: artex
       status: reported
       source_confidence: assessed
-      sources: [S753]
+      by: Barracuda
+      sources: [S753, S754]
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -33,23 +38,50 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker used a valid cloud key issued to a vendor and never retired. Barracuda believes the key came from the vendor’s compromised development environment.
+      note: The attacker used a valid cloud access key that Barracuda had issued to a third-party AI vendor for a previous project and never retired. The key sat in a configuration file in the vendor's GitHub repository, exposed when the vendor's development environment was compromised in October.
+      sources: [S753, S754]
+    - phase: discovery
+      performed_by: unknown
+      note: From 04:33 UTC on 1 Nov the attacker mapped what the key could reach.
       sources: [S753]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder read stored secrets.
+      note: The intruder read secret stores (AWS access keys, Azure service principal secrets), decrypted infrastructure-as-code state files, and pulled credentials from instance metadata services and Kubernetes service accounts; build secrets were printed, encoded to bypass log masking, from a CI workflow.
+      sources: [S753, S754]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Each secret was used to reach the next system, from cloud accounts to a data analytics system, a source-code access token and Kubernetes clusters, about 10 cloud accounts in roughly 44 hours.
+      sources: [S753, S754]
+    - phase: execution
+      performed_by: unknown
+      note: The attacker deployed a Kubernetes container that mounted the host server's file system read-only to harvest its credentials, and pushed short-lived branches (i19ghci-, i19ci2-) to trigger build workflows.
+      sources: [S753, S754]
     - phase: persistence
       performed_by: unknown
-      note: The intruder established a container backdoor.
+      note: An attempt to create a new administrative cloud identity was blocked.
+      sources: [S753]
+    - phase: collection
+      performed_by: unknown
+      note: On servers with shell access the attacker searched for cryptocurrency wallet material (WALLET, MNEMONIC, SEED, PRIV environment variables, Ethereum keystores, extended private keys, seed phrases, wallet-named Kubernetes secrets); none was present.
+      sources: [S753, S754]
 victims:
   - org: barracuda
-    description: Barracuda Networks cloud
+    description: Barracuda Networks internal cloud environment (cloud accounts, data analytics system, source repositories, Kubernetes clusters)
     sector: [software_it]
+    sector_detail: Cybersecurity vendor
+  - description: Barracuda Managed XDR Cloud and Monitored Endpoint customers whose API integration credentials (for systems such as Microsoft 365, Google Workspace and endpoint platforms) were in the attacker's reach
+    sector: [unknown]
+    role: downstream
+    note: Barracuda found no direct evidence the credentials were accessed but treated them as compromised and notified customers; its threat hunt found no related activity in customer environments as of 24 Nov 2026.
+  - description: Unnamed third-party AI vendor whose development environment was compromised, exposing the Barracuda key
+    sector: [software_it]
+    sector_detail: AI vendor
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  sources: [S753]
+  note: Barracuda is a US company; the vendor's and the notified customers' countries are not given.
 actor:
   label: Unidentified attacker
   type:
@@ -59,19 +91,19 @@ actor:
     by: Barracuda
     sources: [S753]
     note: 'Actor type follows the attribution: Barracuda names no actor; it judges the activity consistent with a financially motivated attacker seeking cryptocurrency assets and reusable credentials.'
-  attribution: Barracuda names no actor; it judges the activity consistent with a financially motivated attacker seeking cryptocurrency assets and reusable credentials.
+  attribution: Barracuda names no actor; it judges the activity "consistent with a financially motivated attacker seeking cryptocurrency assets and reusable credentials", and says it would be naive to rule out a third motive, AI-service credentials in the attacker's reach, and the computing power behind them. It stresses that ARTEX is used by many criminal and state-aligned groups, so the tool match is not an identity.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Barracuda lists IP indicators (180.178.56.10, 52.128.238.126, 221.146.68.107 and an IPv6 address) without locating them or reading them as the attacker's location (S754). ARTEX's Chinese developer is a tooling fact, not an origin cue for this attacker.
 outcome:
-  summary: Container backdoor set up.
-  data_access: Stored secrets.
+  summary: About 10 cloud accounts reached and secrets read in roughly 44 hours; an attempt to create an admin cloud identity was blocked and no wallet material was found. Barracuda rotated credentials and notified Managed XDR customers whose integration credentials were in scope.
+  data_access: Stored secrets including AWS access keys, Azure service principal secrets, infrastructure-as-code state credentials, a source-code access token, and build secrets. Credentials for AI services and customer XDR integration credentials were within the attacker's reach, but access to them is not evidenced.
   veris:
     confidentiality:
       value: 'yes'
       data: [secrets]
-    integrity: [software_installation]
-  note: 'The cited reporting describes secrets accessed or taken. Reported changes: software installed. Service effects are unreported.'
+    integrity: [software_installation, modify_configuration]
+  note: 'The cited reporting describes secrets accessed or taken. Reported changes: an attacker container deployed in Kubernetes and short-lived branches pushed to repositories to trigger build workflows. Service effects are unreported.'
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 10
@@ -85,9 +117,46 @@ quantities:
 initial_access: [valid_accounts]
 techniques:
   - id: T1078.004
-    note: The attacker used a valid cloud key issued to a vendor and never retired. Barracuda believes the key came from the vendor’s compromised development environment.
+    note: The attacker used a valid cloud key issued to a vendor and never retired. Barracuda believes the key came from the vendor's compromised development environment, where it sat in a configuration file in a GitHub repository.
+    sources: [S753, S754]
+  - id: T1610
+    note: A container deployed in Kubernetes that mounted the host's file system read-only to harvest its credentials.
     sources: [S753]
+  - id: T1677
+    note: Short-lived branches pushed to several repositories over just under four hours to trigger a build workflow (i19ghci.yml, i19ci2.yml) that printed build secrets to the job log, encoded to bypass log masking.
+    sources: [S753, S754]
+  - id: T1136.003
+    note: Attempt to create a new administrative cloud identity, which was blocked.
+    sources: [S753]
+  - id: T1555.006
+    note: Reading of cloud secret stores, including AWS access keys and Azure service principal secrets.
+    sources: [S753]
+  - id: T1552.001
+    note: Decryption of infrastructure-as-code state files containing credentials.
+    sources: [S753]
+  - id: T1552.005
+    note: Credentials pulled from server metadata services.
+    sources: [S753]
+  - id: T1528
+    note: Kubernetes service-account tokens and a source-code access token taken and reused.
+    sources: [S753]
+  - id: T1580
+    note: Mapping of the resources the cloud key could reach.
+    sources: [S753]
+  - id: T1083
+    note: Searches on servers for cryptocurrency wallet material (environment variables, Ethereum keystores, extended private keys, seed phrase files, wallet-named Kubernetes secrets); none was present.
+    sources: [S753, S754]
+  - id: T1550.001
+    note: Stolen tokens and keys used to move to the next system across about 10 cloud accounts.
+    sources: [S753, S754]
 discovery_route: victim_disclosure
+detection:
+  method: A Barracuda engineer noticed unusual activity on their own account and reported it on 4 Nov 2026; the same day the vendor contacted Barracuda about its own incident, which helped connect the activity.
+responses:
+  - type: keys_revoked
+    by: barracuda
+    note: Barracuda removed the container, disabled the attacker's access, rotated credentials and secrets, and retired two automation servers; it asked notified Managed XDR customers to revoke and recreate integration credentials.
+    sources: [S753, S754]
 sources:
   - ref: S753
     role: primary

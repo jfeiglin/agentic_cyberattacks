@@ -2,57 +2,94 @@
 id: C653
 title: 'Vercel: CEO strongly suspects AI accelerated the Context.ai-based breach'
 kind: incident
-summary: Via a compromised third-party AI tool connected to an employee's Google Workspace, the attacker took over the account, entered Vercel systems and read customers' non-sensitive-marked environment variables.
+summary: The attack began with a compromise of Context.ai, a third-party AI tool whose Google Workspace OAuth app was "the subject of a broader compromise". Through it the attacker took over a Vercel employee's Google Workspace account and Vercel account, pivoted into a Vercel environment and enumerated and decrypted customers' non-sensitive environment variables. CEO Guillermo Rauch said he strongly suspects the group was "significantly accelerated by AI". Data said to come from the breach was offered on BreachForums for USD 2 million under the ShinyHunters name, which the group denies.
 dates:
-  disclosed: 2026-04-21
+  activity:
+    end: 2026-04
+    note: Hudson Rock, via The Register, points to a February 2026 infostealer infection as the likely starting point; Vercel disclosed on 19 April 2026. The intrusion dates are not given.
+  disclosed: 2026-04-19
 ai:
   role: ai_use_stated_unspecified
-  evidence: CEO Guillermo Rauch wrote the group was significantly accelerated by AI.
+  evidence: 'Vercel CEO Guillermo Rauch: "We believe the attacking group to be highly sophisticated and, I strongly suspect, significantly accelerated by AI. They moved with surprising velocity and in-depth understanding of Vercel" (The Register). Vercel''s bulletin cites only "operational velocity and in-depth understanding of Vercel''s product API surface" and describes no attacker AI use.'
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Context.ai, the initial vector, is a third-party AI tool used by the victim's employee, not the attacker's AI.
 
     https://www.theregister.com/security/2026/04/21/ai-pwned-vercel-breach-traced-to-stolen-employee-creds/5221254
   phases:
+    - phase: credential_access
+      performed_by: unknown
+      note: Hudson Rock, via The Register, points to a February 2026 Lumma infostealer infection that lifted corporate credentials from an employee's machine as the likely starting point; Vercel does not confirm this.
+      sources: [S946]
     - phase: initial_access
       performed_by: unknown
-      note: The attacker took over a Google Workspace account through a linked third-party tool.
+      note: Through the compromised Context.ai Google Workspace OAuth app, the attacker took over a Vercel employee's Google Workspace account, which gave access to the employee's Vercel account.
+      sources: [S948, S946]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The attacker pivoted into a Vercel environment and "maneuvered through systems".
+      sources: [S948]
     - phase: collection
       performed_by: unknown
-      note: The attacker read customer environment variables.
+      note: The attacker enumerated and decrypted customers' non-sensitive environment variables.
+      sources: [S948, S946]
 victims:
   - org: vercel
-    description: Vercel and customers (environment variables)
+    description: Vercel (internal systems and an employee's Google Workspace and Vercel accounts)
     sector: [software_it]
+    sector_detail: Cloud hosting and frontend deployment platform
+  - org: context-ai
+    description: Third-party AI tool whose Google Workspace OAuth app was compromised, potentially affecting hundreds of its users across many organizations
+    sector: [software_it]
+  - description: A limited subset of Vercel customers whose non-sensitive environment variables were compromised, plus a small number of additional accounts
+    sector: [unknown]
+    role: downstream
 victim_countries:
   value: [USA]
-  status: reported
-  source_confidence: confirmed
-  note: Country named in the cited reporting.
+  status: inferred
+  confidence: medium
+  sources: [S1713]
+  note: 'Vercel''s terms name Vercel Inc. with California law and San Francisco courts. Corrected 21 Dec 2026: previously coded as named in the cited reporting, which does not state a country. Context.ai''s country and customers'' countries are not given and stay unallocated.'
 actor:
-  label: Unidentified attacker
+  label: Unidentified "highly sophisticated" attacking group (Vercel)
   type:
-    note: 'Actor type follows the attribution: Vercel describes a highly sophisticated group.'
-  attribution: Vercel describes a highly sophisticated group.
+    value: criminal
+    status: inferred
+    confidence: low
+    sources: [S946]
+    note: Data said to be from the breach, including API keys, deployment credentials, GitHub and npm tokens and internal database records, was offered for sale on BreachForums for USD 2 million (OX Security via The Register). The link between the seller and the intruders is not established.
+  attribution: Vercel names no actor and calls the attacker "highly sophisticated". A BreachForums listing carried the "ShinyHunters" name, but the group says it was not involved, leaving "the usual uncertainty about who's actually behind the listing" (The Register).
   origin:
     status: inferred
     note: 'No origin cue: a BreachForums listing carried the ShinyHunters name, but the group says it was not involved (The Register).'
 outcome:
-  summary: Disclosed 19 Apr 2026.
-  data_access: Customer environment variables.
+  summary: Disclosed 19 Apr 2026; affected customers notified, npm packages confirmed untampered, incident closed 16 Oct 2026. Vercel worked with Google Mandiant and notified law enforcement.
+  data_access: Customers' non-sensitive environment variables (decrypting to plaintext); a sale listing also claims API keys, deployment credentials, GitHub and npm tokens, internal database records and details of hundreds of Vercel employees.
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets]
-  note: The cited reporting describes secrets accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [secrets, credentials]
+  note: The cited reporting describes secrets and credentials accessed or taken; the wider data in the sale listing is unverified. System changes are unreported. Service effects are unreported.
 authorization: Owner reports unauthorized access.
-initial_access: [valid_accounts]
+initial_access: [supply_chain, valid_accounts]
 techniques:
+  - id: T1199
+    note: The intrusion originated with a compromise of Context.ai, a third-party AI tool used by a Vercel employee, whose Google Workspace OAuth app (client ID 110671459871-30f1spbu0hptbs60cb4vsmv79i7bbvqj) was the subject of a broader compromise.
+    sources: [S948]
   - id: T1078.004
-    note: The attacker took over a Google Workspace account through a linked third-party tool.
+    note: The attacker took over the employee's Google Workspace account and, through it, the employee's Vercel account.
+    sources: [S948, S946]
+  - id: T1555.006
+    note: The attacker enumerated and decrypted non-sensitive environment variables that Vercel stores for customers, which decrypt to plaintext.
+    sources: [S948]
+  - id: T1550.001
+    note: Access through the compromised Context.ai OAuth app was used to take over the employee's Google Workspace account.
+    sources: [S948]
 discovery_route: victim_disclosure
 sources:
   - ref: S946
     role: primary
   - ref: S947
   - ref: S948
+  - ref: S1713
+    role: location_basis

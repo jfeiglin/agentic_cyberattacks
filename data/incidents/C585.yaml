@@ -2,12 +2,12 @@
 id: C585
 title: 'ThreatMon: ARTEX operator tests JNDI injection on a third-party Java app'
 kind: incident
-summary: The operator built custom tooling including an LDAP server and ran several rounds of JNDI injection tests with control requests.
+summary: An exposed ARTEX operator workspace on 64.176.34[.]176 (godliketrenchan[.]com) showed three scripted rounds of JNDI injection testing against an external Java application, using a hand-written LDAP server, an RMI registry, an HTTP server for Exploit.class and a TCP callback listener, with negative controls and SOCKS5 reachability checks. No CLASSLOADED marker reached the listener. The platform labelled 78 separate findings "confirmed", none verified.
 dates:
   disclosed: 2026-10-24
 ai:
   role: attacker_operated_agent
-  evidence: ThreatMon assesses ARTEX use with high confidence from the working directory.
+  evidence: ThreatMon assesses with high confidence that the operator used ARTEX, an LLM-driven autonomous penetration-testing platform, to run the JNDI testing; the ARTEX console, workspace and callback services ran on one operator-controlled host. The recovered workspace shows the operator running successive rounds, inspecting responses and adjusting the approach between rounds.
   harnesses:
     - ref: artex
       status: reported
@@ -30,33 +30,75 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The operator conducted repeated injection tests with controls.
+      note: The ARTEX platform produced 78 findings on authentication, access-control, API and credential-exposure issues, separate from the JNDI retest.
       sources: [S803]
+    - phase: resource_development
+      performed_by: unknown
+      note: The operator set up a domain, an LDAP server on TCP/11389, an RMI registry on TCP/11099, an HTTP server on TCP/8000 serving Exploit.class (compiled with javac --release 8) and a callback listener on TCP/18080, with DNS-based callback logging.
+      sources: [S803]
+    - phase: initial_access
+      performed_by: unknown
+      note: Three scripted rounds of JNDI injection against an external Java application cycled class names, object positions and encodings, with control and calibration requests and a deliberately nonexistent class. Code execution was not observed.
+      sources: [S803]
+  artifacts:
+    - value: godliketrenchan[.]com
+      type: domain
+      source: S803
+      note: Apex and www resolved to the ARTEX console and workspace host 64.176.34[.]176.
+    - value: TLS certificate CN bf4119-beacon (SHA-256 07654e9c10b01c9274639a45a2ad1d163edad8405add3dc264b0f52bbaab57e3)
+      type: other
+      source: S803
+      note: Self-issued certificate served on TCP/443 with or without SNI.
+    - value: round1_calib.py, round2_matrix.py, round3_positions.py, ldap_srv.py, RmiRefServer.java, Exploit.class, SUMMARY.md
+      type: file_name
+      source: S803
+      note: Test-round scripts, JNDI reference servers, execution-check class and operator notes in the exposed workspace.
+  failures: The platform labelled all 78 findings "confirmed" (38 high or critical) although none was independently validated, all carried traffic_count = 0, and its own JNDI retest logs show no code execution; the workspace sat in an open directory on the console host.
 victims:
   - description: External Java application
     sector: [unknown]
+    note: ThreatMon withholds the target's identity; the LDAP log recorded external search requests and DNS resolution activity that cannot be tied to the target's Java process.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: ThreatMon names no actor.'
-  attribution: ThreatMon names no actor.
+  attribution: ThreatMon names no actor and links no other ARTEX server to this workspace.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The ARTEX console's Chinese-language interface is a tool interface language and is not used as an origin cue.
 outcome:
-  summary: No code execution on the target in the logs.
-  data_access: None.
+  summary: No code execution on the target in the logs (ThreatMon, moderate confidence); an attempt that succeeded without reaching the callback listener cannot be ruled out.
+  data_access: None reported.
   veris:
     confidentiality:
       value: 'no'
     integrity: [none_observed]
     availability: [none_observed]
-  note: The cited reporting states that no data was accessed. The reporting describes no system changes. The reporting describes no service effects.
+  note: ThreatMon found no sign of code execution on the target; it does not report data access, system changes or service effects.
+quantities:
+  - value: 78
+    unit: findings
+    description: Platform findings labelled "confirmed" (5 critical, 33 high, 31 medium, 9 low)
+    outcome: none independently validated
+    source: S803
+    source_date: 2026-10-24
 techniques:
   - id: T1595.002
-    note: The operator conducted repeated injection tests with controls.
+    note: 'ThreatMon''s mapping: 78 platform-generated findings across authentication, access-control and API issues. Corrected 21 Dec 2026: the earlier note tied this technique to the JNDI tests.'
+    sources: [S803]
+  - id: T1583.001
+    note: 'ThreatMon''s mapping: godliketrenchan[.]com resolved to the workspace host.'
+    sources: [S803]
+  - id: T1587.004
+    note: 'ThreatMon''s mapping: Exploit.java compiled to Exploit.class as an execution check, plus a hand-written BER LDAP server and RMI reference server.'
+    sources: [S803]
+  - id: T1608.001
+    note: 'ThreatMon''s mapping: Exploit.class served over HTTP on TCP/8000.'
+    sources: [S803]
+  - id: T1190
+    note: 'ThreatMon''s mapping, marked attempted: JNDI injection retest against the external Java application; no code execution observed.'
     sources: [S803]
 discovery_route: exposed_operator_infrastructure
 sources:

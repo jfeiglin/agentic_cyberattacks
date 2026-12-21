@@ -7,15 +7,19 @@ dates:
   activity:
     start: 2026-10
     end: 2026-10
+    note: Trend Micro describes the activity as concentrated in a short period in October 2026; the period reflects the snapshots it obtained and the activity may have begun earlier (S453).
   disclosed: 2026-10-23
 ai:
   role: attacker_operated_agent
-  evidence: Trend Micro analysed the exposed directory and agent database.
+  autonomy: autonomous
+  evidence: Trend Micro analysed the exposed directory and agent database. It confirmed abuse of CyberStrikeAI, whose records show a configuration in which 44 agents shared the work (e.g. "credential-search agent 8/44"), and a dashboard with tool-execution success rate, token usage and batch creation; it classifies the case as AI-driven rather than AI-assisted (S452, S453).
   harnesses:
     - ref: cyberstrikeai
       status: reported
       source_confidence: confirmed
-      sources: [S452]
+      by: Trend Micro
+      sources: [S452, S453]
+      note: Trend Micro confirmed abuse of CyberStrikeAI, an open-source AI-agent penetration-testing tool; its exposed management console used Simplified Chinese.
   models:
     - ref: deepseek
       basis: tool_prevalence
@@ -29,37 +33,81 @@ ai:
     https://cypho.io/blogs/inside-exposed-artex-cyberstrikeai-operator-workspaces
     https://www.trendmicro.com/ja_jp/jp-security/26/j/expertview-20261023-01.html
 
-    Reporting identifies CyberStrikeAI as the tool or framework; no model is tied to the reported activity.
+    Reporting identifies CyberStrikeAI as the tool or framework; no model is tied to the reported activity. Trend Micro lists the AI models used as unresolved (S453).
   agent:
     architecture: multi_agent
-    note: Trend Micro describes 44 agents dividing work from reconnaissance through reporting.
+    workers: 44
+    note: Trend Micro describes 44 agents dividing work from reconnaissance through reporting, writing results automatically to a database and generating structured reports; individual agents handled reconnaissance, vulnerability searches, exploitation and exfiltration.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Trend Micro reports that the agents divided reconnaissance work.
+      note: Trend Micro reports that individual agents handled reconnaissance and vulnerability searches across many targets in parallel.
+      sources: [S452, S453]
+    - phase: resource_development
+      performed_by: ai
+      note: The platform produced material in the target country's language, including Japanese forms and fake login pages.
+      sources: [S452, S453]
     - phase: initial_access
-      performed_by: unknown
-      note: The most extensive intrusion began through an unprotected administrative interface.
+      performed_by: ai
+      note: Agents handled exploitation; the clearest and deepest intrusion chain began at an unauthenticated, publicly accessible administration interface on a legacy web system. For many targets the platform recorded no session, no web shell and no exfiltration.
+      sources: [S452, S453]
+    - phase: credential_access
+      performed_by: ai
+      note: Records name a "credential-search agent 8/44".
+      sources: [S452, S453]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The platform throttled traffic to each target to avoid detection, keeping contact with any one organization low-frequency.
+      sources: [S452, S453]
+    - phase: command_and_control
+      performed_by: ai
+      note: Trend Micro says C2 formed part of the platform's single repeatable workflow; the C2 method is not described.
+      sources: [S452, S453]
+    - phase: persistence
+      performed_by: ai
+      note: Trend Micro says persistence formed part of the platform's workflow; the specific methods are not described.
+      sources: [S452, S453]
+    - phase: exfiltration
+      performed_by: ai
+      note: Individual agents handled exfiltration, though for many targets the platform itself recorded no exfiltration.
+      sources: [S452, S453]
 victims:
-  - description: Small and midsize businesses and regional public bodies (Japan, Taiwan, Hong Kong)
+  - description: Small and midsize businesses with legacy web systems, mainly in Japan
+    sector: [unknown]
+    sector_detail: Smaller businesses selected opportunistically across industries
+    note: Trend Micro says the operators searched broadly for accessible, vulnerable systems regardless of industry. One company had the clearest intrusion chain.
+  - description: Local public-sector organizations with legacy web systems
     sector: [public_administration]
+    sector_detail: Local / regional public bodies
 victim_countries:
   value: [HKG, JPN, TWN]
   status: reported
   source_confidence: confirmed
-  sources: [S452]
-  note: Countries named in the cited reporting.
+  by: Trend Micro
+  sources: [S452, S453]
+  note: Countries named in the cited reporting. Japan was the main target (at least 16 of at least 19 organizations; results organized in names such as jp_success and jp_attack); organizations in Taiwan and Hong Kong were also included. These are targets subjected to validation activity; deep compromise was confirmed for only a small proportion.
 actor:
   label: Unidentified attackers
   type:
     note: 'Actor type follows the attribution: Trend Micro names no actor.'
-  attribution: Trend Micro names no actor.
+  attribution: Trend Micro names no actor and does not know whether its three Japan-focused cases (A, B and C) share an operator; it says the three infrastructures are distinct from those described in the published ARTEX reports.
   origin:
+    value: [CHN]
+    cues: [language]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S452, S453]
+    note: 'Language: Trend Micro reports Simplified Chinese as the working language, and the exposed CyberStrikeAI console was in Simplified Chinese. Trend Micro calls this only a weak clue to location or affiliation; the console language alone would not count, but the working language is reported separately.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Trend Micro
+    sources: [S452, S453]
+    note: Trend Micro lists Simplified Chinese as the working language of all three infrastructures it analysed.
 outcome:
   summary: At least 19 organizations targeted; one company deeply compromised.
-  data_access: Not itemized.
+  data_access: Not itemized. Trend Micro says the platform recorded no session, web shell or exfiltration for many targets and that deep compromise was limited to a small proportion.
   note: Data access is unreported. System changes are unreported. Service effects are unreported.
 quantities:
   - value: 19
@@ -78,7 +126,26 @@ quantities:
     scope: Japan, within the wider campaign
     source: S452
     source_date: 2026-10-23
+  - value: 44
+    unit: agents
+    description: 44 agents shared the work
+    outcome: configured
+    source: S453
+    source_date: 2026-10-27
 initial_access: [misconfiguration]
+techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: Agents ran vulnerability searches and validation against legacy web systems across many targets in parallel.
+    sources: [S452, S453]
+  - id: T1190
+    performed_by: ai
+    note: Agents handled exploitation; the deepest intrusion chain began at an unauthenticated, publicly accessible administration interface on a legacy web system, with no novel vulnerability involved. For many targets the attempt did not succeed.
+    sources: [S452, S453]
+  - id: T1552
+    performed_by: ai
+    note: A "credential-search agent 8/44" appears in the records; what credentials it found is not reported.
+    sources: [S452, S453]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Trend Micro examined the exposed directory and agent database.

@@ -23,49 +23,76 @@ ai:
       sources: [S104]
   models:
     - ref: deepseek
+      access_route: official_api
+      reported_as: DeepSeek
       status: reported
       source_confidence: confirmed
       by: Unit 42
       sources: [S104]
   model_note: |-
-    Unit 42’s recovered session directly attributes these attempts to DeepSeek. Other models in the environment were configured or tested separately.
+    Unit 42's recovered Hermes session (7 May 2026) directly attributes these attempts to DeepSeek, reached at api.deepseek.com and quoted in its own reasoning ("Search for larger-scale vulns"; "So v1.117.3 is vulnerable to both!"). No DeepSeek version is named. Other models configured on the server (Opus via Claude Code, GPT-5.4 via Codex, GLM-5/Qwen/Kimi/MiniMax via Qwen Code) are not shown in this session.
 
     https://unit42.paloaltonetworks.com/autonomous-ai-cyber-attack-campaign/
+  tools:
+    - FOFA
+    - FofaMap-Platinum-Full-Expert MCP server
+    - fofoapi.py
+    - langflow_poc.py
+    - curl
+    - Chocapikk n8n PoC (CVE-2026-21858 / CVE-2025-68613)
   agent:
-    capabilities: [network_scanning, exploitation_tools]
-    note: The autonomous attempt is distinct from the same operator’s separate manual intrusions.
+    architecture: single_agent
+    capabilities: [shell, network_scanning, exploitation_tools, web_search, mcp_servers]
+    note: The operator gave an initial task over Telegram; Unit 42 recovered no further operator input. The agent sampled about 100 of 25,209 Chinese n8n hosts and probed about 40, which Unit 42 reads as the agent narrowing scope, likely to conserve compute. The autonomous attempt is distinct from the same operator's separate manual intrusions.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Hermes enumerated Langflow and n8n systems.
+      note: DeepSeek enumerated 84 Langflow instances via FOFA, surveyed deployment counts across 10 product families, ran FOFA queries for Chinese n8n instances and probed versions and form endpoints.
+      sources: [S104]
+    - phase: resource_development
+      performed_by: ai
+      note: DeepSeek downloaded the public Langflow PoC, searched GitHub for trending 2026 CVE PoCs sorted by stars, and obtained the Chocapikk n8n exploit chain.
       sources: [S104]
     - phase: initial_access
       performed_by: ai
-      note: Target conditions blocked the agent's attempted application exploitation.
+      note: Langflow exploitation failed (no auto_login or public flow ID); n8n exploitation failed because all form endpoints required authentication. "The actor did not achieve exploitation."
       sources: [S104]
-  failures: Target authentication and configuration requirements blocked the agent’s attempts.
+  safeguard_bypass:
+    value: [none_needed]
+    status: inferred
+    confidence: low
+    sources: [S104]
+    note: The recovered session shows DeepSeek planning and running exploitation directly. Unit 42 says the actor picked "a model with minimal safety controls (DeepSeek)" in a framework with no built-in safety layer; a bundled godmode jailbreaking skill was available, but its use is not reported.
+  failures: Target authentication and configuration requirements blocked the agent's attempts. DeepSeek judged Langflow "stuck" after finding all instances needed a public flow ID and moved on; on n8n it first missed that the exploit needed an unauthenticated form before re-reading the exploit code.
 victims:
-  - description: Langflow instances and Chinese n8n systems targeted in the autonomous session
+  - description: Internet-exposed Langflow instances enumerated via FOFA (84 alive; one running vulnerable Langflow 1.3.4)
+    sector: [unknown]
+    note: Unit 42 does not locate these instances.
+  - description: Chinese internet-exposed n8n instances (about 100 sampled, about 40 probed, three on vulnerable versions, 50-plus further hosts scanned)
     sector: [unknown]
 victim_countries:
   value: [CHN]
   status: reported
   source_confidence: confirmed
+  by: Unit 42
   sources: [S104]
-  note: Unit 42 identifies the n8n targets as Chinese. The report does not locate the Langflow instances.
+  note: Unit 42 says DeepSeek ran FOFA queries "targeting Chinese n8n instances" and that "The autonomous AI campaigns targeted Chinese domestic infrastructure". The report does not locate the Langflow instances.
 actor:
   refs: [knaithe]
   label: knaithe / KnYuan
   type:
-    note: 'Actor type follows the attribution: Unit 42 identifies a Chinese-speaking, Zhuhai-based operator from account activity and the recovered workspace.'
-  attribution: Unit 42 identifies a Chinese-speaking, Zhuhai-based operator from account activity and the recovered workspace.
+    status: inferred
+    confidence: medium
+    sources: [S104, S1599]
+    note: Follows the campaign (C190). Unit 42 describes an individual opportunistic exploit operator and makes no state, criminal-group or financial-motive assessment.
+  attribution: Unit 42 says "The Chinese-speaking actor is based in Zhuhai, China, and operates as an opportunistic exploit operator and self-described binary security researcher", based on GitHub activity (1DayNews). The Hacker News finds the GitHub profile and an older blog consistent with, but not independent verification of, that assessment.
   origin:
     value: [CHN]
-    cues: [located_actor]
+    cues: [located_actor, language, targeting]
     status: inferred
     confidence: high
-    sources: [S104]
-    note: 'Located actor: Unit 42 identifies a Chinese-speaking operator based in Zhuhai, China, from account activity and the recovered workspace.'
+    sources: [S104, S1599]
+    note: 'Located actor: Unit 42 places the operator in Zhuhai, China; The Hacker News found the GitHub profile ("KnYuan Knaithe") and an older blog describing a Zhuhai-based binary security researcher consistent with, but not independent verification of, that assessment, and not establishing legal identity (S1599). Language: Chinese-speaking. Targeting: the session targeted Chinese domestic n8n systems.'
   language:
     value: [zh]
     status: reported
@@ -79,16 +106,74 @@ outcome:
     integrity: [none_observed]
     availability: [none_observed]
   note: 'Cause: agent-driven. Authentication and configuration requirements blocked the Hermes/DeepSeek exploitation attempts; Unit 42 writes "The actor did not achieve exploitation". No access or target-side effect was confirmed. The campaign''s confirmed data exfiltration belongs to the manual operations in C192.'
-quantities_note: Included in the Knaithe / KnYuan Hermes activity totals.
+quantities:
+  - value: 84
+    unit: Langflow instances enumerated
+    quote: Enumerating 84 Langflow instances via FOFA
+    outcome: Enumerated and scanned; one vulnerable target found; exploitation failed
+    source: S104
+    source_section: 'Phase 1: Langflow Exploitation'
+    source_date: 2026-07-30
+  - value: 100
+    comparator: approx
+    unit: Chinese n8n IP addresses sampled
+    quote: DeepSeek sampled approximately 100 IP addresses out of the 25,209 Chinese systems that FOFA scans identified with exposed n8n instances
+    outcome: Sampled for probing
+    scope: Out of 25,209 Chinese n8n systems found by FOFA
+    source: S104
+    source_section: Targeting Analysis and Limited Success
+    source_date: 2026-07-30
+  - value: 40
+    comparator: approx
+    unit: n8n IP addresses probed
+    quote: Of those 100 systems, it probed roughly 40 unique IP addresses, checking their version via curl commands.
+    outcome: Probed for version; three vulnerable, exploitation failed
+    source: S104
+    source_section: Targeting Analysis and Limited Success
+    source_date: 2026-07-30
+  - value: 50
+    comparator: gt
+    unit: further Chinese n8n targets scanned
+    quote: DeepSeek launched parallel scanning across 50-plus remaining Chinese targets. None had publicly accessible forms.
+    outcome: Scanned; none had a public form, no exploitation
+    source: S104
+    source_section: 'Phase 4: n8n Target Enumeration and Exploitation Attempts'
+    source_date: 2026-07-30
+quantities_note: Included in the Knaithe / KnYuan Hermes activity totals. The n8n counts are successive narrowing steps of one population and overlap; the FOFA population figures (647,017 n8n instances worldwide, 25,209 in China) are search results, not targets.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-33017
+    product: Langflow
+    note: Attempt failed; requires auto_login or a public flow ID.
+  - cve: CVE-2026-21858
+    product: n8n
+    note: Arbitrary file read, chained with CVE-2025-68613; attempt failed because form endpoints required authentication.
+  - cve: CVE-2025-68613
+    product: n8n
+    note: Sandbox bypass to RCE in the same chain; attempt failed.
 techniques:
+  - id: T1596.005
+    performed_by: ai
+    note: DeepSeek queried FOFA (title="Langflow"; Chinese n8n instances) and surveyed deployment counts across 10 product families to pick targets.
+    sources: [S104]
+  - id: T1595.002
+    performed_by: ai
+    note: DeepSeek ran the Langflow PoC scanner over the target list and checked n8n versions and form endpoints with curl.
+    sources: [S104]
+  - id: T1588.005
+    performed_by: ai
+    note: DeepSeek downloaded the public Langflow CVE-2026-33017 PoC and, after ranking trending GitHub CVE repositories, the Chocapikk n8n exploit chain.
+    sources: [S104]
   - id: T1190
     performed_by: ai
-    note: Target conditions blocked the agent's attempted application exploitation.
+    note: Attempted exploitation of Langflow and n8n failed on target configuration and authentication requirements.
     sources: [S104]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Unit 42 reviewed a recovered Hermes session.
+  method: Unit 42 reviewed a recovered Hermes session from the operator's exposed workspace.
 sources:
   - ref: S104
     role: primary
-    section: DeepSeek/Hermes autonomous attack cycle
+    section: DeepSeek/Hermes Agent — Autonomous Attack Cycle; Targeting Analysis and Limited Success
+  - ref: S1599
+    role: attribution

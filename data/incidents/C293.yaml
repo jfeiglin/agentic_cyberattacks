@@ -5,6 +5,7 @@ kind: incident
 summary: Used an existing web shell on an IIS server to compile an EfsPotato variant with the victim's own compiler, gained SYSTEM, added a second web shell and a boot-time scheduled task, in about ten minutes.
 dates:
   disclosed: 2026-11-20
+  note: GIL issued a private victim notification on 15 Nov 2026 and published the redacted public edition on 20 Nov 2026. The report gives only relative days; the main session lasted about ten minutes (19:21 to 19:32 UTC on Day 1).
 ai:
   role: attacker_operated_agent
   evidence: The working folder sat on an attacker server running ARTEX.
@@ -27,26 +28,52 @@ ai:
     https://gil.consulting/intel/reports/GIL-TR-2026-003-P
 
     Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
+  tools:
+    - EfsPotato variant
+    - csc.exe
   phases:
+    - phase: execution
+      performed_by: unknown
+      note: Commands ran through a web shell on a non-standard IIS port, running as the application pool; GIL says it was already in place from an earlier task and how it was planted is unknown.
+      sources: [S307]
+    - phase: discovery
+      performed_by: unknown
+      note: Process list, listening ports, IIS sites, web.config files and data and backup folders were enumerated.
+      sources: [S307]
     - phase: privilege_escalation
       performed_by: unknown
-      note: The intruder exploited a local privilege vulnerability to obtain SYSTEM.
+      note: An EfsPotato (MS-EFSR) variant was fetched as C# source, compiled with the server's own csc.exe into C:\ProgramData and used to obtain NT AUTHORITY\SYSTEM. Antivirus did not stop it.
+      sources: [S307]
     - phase: persistence
       performed_by: unknown
-      note: The intruder added a web shell and a startup task.
+      note: A second web shell running as SYSTEM and a boot-time SYSTEM scheduled task disguised under the Windows AppID task folder (\Microsoft\Windows\AppID\PolicyConverter2).
+      sources: [S307]
+    - phase: credential_access
+      performed_by: unknown
+      note: web.config connection strings and an API password were harvested and written up in the operator's notes.
+      sources: [S307]
+    - phase: collection
+      performed_by: unknown
+      note: Inventories of databases, backups and tracker device (IMEI) data folders were compiled.
+      sources: [S307]
 victims:
   - description: Vehicle-tracking provider
     sector: [software_it]
-    sector_detail: Vehicle tracking
+    sector_detail: Vehicle-tracking application (GIL index sector "Logistics technology")
+    note: GIL's index lists one organisation, reported to the national CERT. The organisation is not named.
 victim_countries:
   status: reported
   source_confidence: confirmed
+  by: GIL
   sources: [S305]
   note: GIL’s index gives the region in entry GIL-TR-2026-003-P. The public case report withholds the victim’s country.
   regions: [south_asia]
 actor:
   label: Unidentified attacker
   type:
+    status: inferred
+    confidence: high
+    sources: [S307]
     note: 'Actor type follows the attribution: GIL names no actor; details come from the operator''s exposed files.'
   attribution: GIL names no actor; details come from the operator's exposed files.
   origin:
@@ -63,14 +90,42 @@ outcome:
   note: 'The cited reporting describes credentials and internal data accessed or taken. Reported changes: software installed and configuration changed. Service effects are unreported.'
 quantities_note: 'May overlap C407 (Cypho: Pakistani vehicle-tracking group, SYSTEM through EfsPotato); the sources do not name the victims, so the records are kept separate.'
 techniques:
-  - id: T1068
-    note: The intruder exploited a local privilege vulnerability to obtain SYSTEM.
-  - id: T1505.003
-    note: The intruder added a web shell and a startup task.
   - id: T1053.005
-    note: The intruder added a web shell and a startup task.
+    note: A scheduled task (\Microsoft\Windows\AppID\PolicyConverter2) was created and run; it runs on start as SYSTEM.
+    sources: [S307]
+  - id: T1505.003
+    note: An existing web shell on a non-standard IIS port ran commands as the application pool (how it was planted is unknown); after escalation a second web shell running as SYSTEM was deployed.
+    sources: [S307]
+  - id: T1068
+    note: An EfsPotato / MS-EFSR variant was run to obtain NT AUTHORITY\SYSTEM. GIL recommends removing SeImpersonatePrivilege abuse paths and patching MS-EFSR exposure; no CVE is named.
+    sources: [S307]
+  - id: T1134.001
+    note: EfsPotato abuses the application pool's SeImpersonatePrivilege to impersonate a SYSTEM token; GIL's recommendation names SeImpersonatePrivilege abuse paths.
+    sources: [S307]
+  - id: T1027.004
+    note: The privilege-escalation tool was compiled on the victim host with the server's own csc.exe (wctl.cs to wctl.exe in C:\ProgramData); antivirus did not stop it.
+    sources: [S307]
+  - id: T1036.004
+    note: GIL says the scheduled task was disguised under the Windows AppID task folder.
+    sources: [S307]
+  - id: T1552.001
+    note: Connection strings in web.config files and an API password were harvested.
+    sources: [S307]
+  - id: T1057
+    note: The process list was captured through the web shell.
+    sources: [S307]
+  - id: T1049
+    note: Listening ports were captured through the web shell.
+    sources: [S307]
+  - id: T1083
+    note: IIS sites, web.config files and data and backup folders were enumerated.
+    sources: [S307]
+  - id: T1105
+    note: The EfsPotato-variant C# source was fetched to the server from attacker infrastructure.
+    sources: [S307]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: global-intelligence-laboratory
   method: GIL reviewed the attacker’s files, scripts and notes on exposed infrastructure.
 sources:
   - ref: S307

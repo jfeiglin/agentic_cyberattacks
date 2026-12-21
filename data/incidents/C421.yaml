@@ -4,10 +4,15 @@ title: 'Oasis/NOSEC: Hephaestus operator runs Claude Code against Asian and Nige
 kind: campaign
 summary: A CLAUDE.md with an authorization preamble and domain-suffix scope let the agent automate attacks from reconnaissance to reporting; access was sold via Telegram.
 dates:
+  activity:
+    start: 2026-01
+    end: 2026-08-24
+    note: Oasis reports a January 2026 forum offer of about 43 GB of Indonesian government data by the same operator (S465); NOSEC dates an attacker-advertised attack on Nigerian government domains to 10 May 2026 and records new attack directories up to 24 August 2026 (S467). When the framework was first used is not stated.
   disclosed: 2026-05-28
 ai:
   role: attacker_operated_agent
-  evidence: Oasis analysed the operator's CLAUDE.md and reports.
+  autonomy: human_directed
+  evidence: Oasis Security analysed the operator's CLAUDE.md, AGENT.md agent definitions and automatically generated intrusion reports from a server in Indonesia (S465). NOSEC/Ferret later recovered the operator's workspace, reports, exploit arsenal and AI session logs from the agent's work machine (S467). Kaspersky GReAT describes a Claude-backed AI framework (S466).
   harnesses:
     - ref: claude-code
       status: reported
@@ -15,63 +20,147 @@ ai:
       sources: [S465]
   models:
     - ref: claude
-      basis: configuration
-      status: inferred
-      confidence: low
-      sources: [S465, S1073]
+      reported_as: Claude AI
+      status: reported
+      source_confidence: confirmed
+      by: Oasis Security; Kaspersky GReAT; NOSEC
+      sources: [S465, S466, S467]
+      note: Oasis describes a "Claude AI-powered automated attack framework" built with Claude Code; Kaspersky GReAT says the framework is "didukung oleh Claude" (backed by Claude); NOSEC describes the framework's rules as written to get Claude past its built-in safety checks. No model version is given.
   model_note: |-
-    Incident evidence identifies Claude Code. Claude is its usual model family, but others have run behind this client. No version or backend record is available for this case.
+    Oasis Security, Kaspersky GReAT (via detikInet) and NOSEC all identify Claude as the model behind the Hephaestus framework, which runs through Claude Code. No version, tier or API route is reported.
 
-    https://code.claude.com/docs/en/how-claude-code-works
     https://oasis-security.io/blog/hephaestus-automated-attack-framework-targeting-government-and-educational-institutions-in-indonesia
-
-    Oasis documents CLAUDE.md and reports as the evidence of use. No specific model is established.
-
-    A Claude Code workflow was used; the underlying model and version are unconfirmed.
+    https://inet.detik.com/security/d-8626130/hacker-mr-spongebob-serang-pemerintah-ri-framework-ai-nya-dijual-lagi
+    https://www.nosec.org/home/detail/5976.html
+    https://code.claude.com/docs/en/how-claude-code-works
+  tools: [GSocket, BrightData, Shodan, Censys, SerpAPI, LeakRadar]
+  agent:
+    architecture: multi_agent
+    capabilities: [shell, code_execution, network_scanning, exploitation_tools, credential_tools, persistent_memory]
+    note: AGENT.md defines six roles run in sequence (SCOUT, STRIKE, ANCHOR, HUNTER, SCOUT-HUNTER, ROASTER) (S465). NOSEC describes a per-target state file recording credentials, shell URLs, tunnel passwords and current stage, rule-based routing between roles, a batch mode advancing several targets at once, and the operator running six or more AI sessions in parallel (S467).
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Claude Code automated reconnaissance against government and university targets.
+      note: The SCOUT agent enumerated subdomains, co-hosted sites, technology fingerprints and sensitive files, using Shodan, Censys and SerpAPI (S465, S467).
+      sources: [S465, S467]
+    - phase: credential_access
+      performed_by: both
+      note: The STRIKE agent pulled leaked credentials for target domains from LeakRadar; the operator pasted batches of hundreds of credentials into six or more parallel AI sessions for validation (S465, S467).
+      sources: [S465, S467]
+    - phase: initial_access
+      performed_by: ai
+      note: The ANCHOR agent exploited web applications (SQL injection chained with image upload to RCE, unauthenticated SSRF-to-RCE in SLiMS 9 Bulian, remote command execution on a university question page) and used validated credentials (S465, S467).
+      sources: [S465, S467]
+    - phase: persistence
+      performed_by: ai
+      note: After obtaining a shell the agent followed a fixed sequence written in the framework documentation, deploying GSocket via cron, adding an SSH key, creating a hidden sudo user and deploying web shells (S465, S467).
+      sources: [S465, S467]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Chained three CVEs on a Moodle-based institution from user to root; a local privilege-escalation exploit gave root at Universitas Islam Bandung (S465, S467).
+      sources: [S465, S467]
+    - phase: discovery
+      performed_by: ai
+      note: The SCOUT-HUNTER agent scanned internal networks (S465).
+      sources: [S465]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The SCOUT-HUNTER agent supported lateral movement, VPN/VPS tunnelling and cross-site compromise through co-hosted domains. No specific lateral movement is described for a named victim (S465).
+      sources: [S465]
+    - phase: collection
+      performed_by: ai
+      note: The HUNTER agent harvested sensitive data and site configuration files and credentials; at Universitas Syiah Kuala the attacker downloaded exposed source repositories and searched them for database passwords (S465, S467).
+      sources: [S465, S467]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Logs and campaign folders contain data exfiltration artifacts (S465). The channel is not described.
+      sources: [S465]
+    - phase: command_and_control
+      performed_by: ai
+      note: GSocket tunnels to a fixed relay address, with per-target passwords recorded in the reports (S467).
+      sources: [S467]
   safeguard_bypass:
     value: [pretext]
     status: reported
     source_confidence: confirmed
-    by: Oasis Security
-    sources: [S465]
-    note: The agent’s project instructions included an authorization preamble.
+    by: Oasis Security; NOSEC
+    sources: [S465, S467]
+    note: CLAUDE.md, loaded as session context, opened with an authorization preamble asserting "AUTHORIZED penetration testing", signed contracts, professional certifications and legal frameworks; Oasis calls this "Synthetic Legitimacy Injection". NOSEC adds that the rules told the agent to execute without hesitation or asking for confirmation, and calls it a jailbreak. Reports were labelled "AUTHORIZED PENETRATION TEST".
 victims:
-  - description: Government bodies (Indonesia, Bangladesh); universities (Indonesia, South Korea); OJS platform
-    sector: [public_administration, education]
-    sector_detail: Government and university systems
+  - description: Indonesian government agencies (.go.id)
+    sector: [public_administration]
+    sector_detail: Government agency websites
+    note: Oasis reports web shell deployment, GSocket persistence, exploitation and data exfiltration on several Indonesian government websites (S465).
+  - description: Indonesian universities (.ac.id), including an OJS academic journal platform
+    sector: [education]
+    sector_detail: Universities, learning platforms and an academic journal platform
+    note: Oasis reports compromises via SQL injection, SLiMS SSRF-to-RCE and a Moodle CVE chain, and an OJS platform exposing more than 41,000 accounts (S465). NOSEC lists August 2026 attack directories for Universitas Atma Jaya Yogyakarta (sensitive-file probing), UIN Sultan Syarif Kasim, a Bali health technology institute (SSRF attempt) and mass credential validation against learning platforms of Universitas Multimedia Nusantara, Universitas Pakuan, Universitas Komputer Indonesia and President University (S467).
+  - org: universitas-negeri-jakarta
+    sector: [education]
+    note: Remote command execution on a question page; the attacker reset the administrator password and deployed a callback backdoor reconnecting every 30 seconds (NOSEC, 21 August 2026).
+  - org: universitas-islam-bandung
+    sector: [education]
+    note: SQL injection on a login portal, local privilege escalation to root, and 15 business login pages (graduation, transcripts, student records, payroll, scheduling, TOEFL registration) replaced with attacker versions (NOSEC, 22 August 2026).
+  - org: universitas-syiah-kuala
+    sector: [education]
+    note: Version-control directories of several subsystems were publicly downloadable; the attacker downloaded e-degree, competition and journal source repositories and searched them for database passwords (NOSEC, 24 August 2026).
+  - description: Bangladeshi government agencies (.gov.bd)
+    sector: [public_administration]
+    sector_detail: Government agency websites
+    note: Oasis found reports of compromised Bangladeshi government websites (S465).
+  - description: Thai government agencies (.go.th)
+    sector: [public_administration]
+    sector_detail: Government agencies
+    note: Designated targets in CLAUDE.md; Oasis's overview lists Thailand among countries with successful compromises but shows no Thai case (S465).
+  - description: South Korean universities (.ac.kr) and corporate targets
+    sector: [education]
+    sector_detail: Universities; access to a South Korean university and to South Korean companies was advertised on the operator's Telegram channel
+    note: Reports document web shell deployment and GSocket persistence at South Korean educational institutions (S465).
+  - description: Nigerian government domains
+    sector: [public_administration]
+    sector_detail: Government
+    note: The attacker publicised attacks on Nigerian government domains on Telegram; NOSEC says the verification-file timestamp dates the attack to 10 May 2026 (S467).
 victim_countries:
   value: [BGD, IDN, KOR, NGA, THA]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  status: reported
+  source_confidence: confirmed
+  by: Oasis Security; Kaspersky GReAT; NOSEC
+  sources: [S465, S466, S467]
+  note: Indonesia, Bangladesh, Thailand and South Korea are named by Oasis (target domain suffixes and compromise reports) and Kaspersky GReAT. Nigeria rests on the attacker's own Telegram post, dated by NOSEC from a verification-file timestamp. NOSEC also found emptied attack directories for Chinese government and other Chinese sites but could not confirm attacks were carried out; China is not listed. NOSEC's mention of earlier group claims against the Philippines and Vietnam concerns historical activity not tied to this framework.
 actor:
-  label: Hephaestus operator
+  refs: [pluto-hephaestus]
+  label: Pluto Hephaestus ("Mr Spongebob"), operator of the Hephaestus framework
   type:
     value: criminal
     status: inferred
     confidence: high
-    sources: [S465]
-    note: 'Actor type follows the attribution: Oasis names the operation Hephaestus.'
-  attribution: Oasis names the operation Hephaestus.
+    sources: [S465, S467]
+    note: Oasis reports an attempted forum sale of about 43 GB of Indonesian government data and a Telegram initial-access-broker channel selling access to compromised systems; NOSEC describes session logs asking how to hand access to buyers. Resale of stolen access and data meets the criminal definition.
+  attribution: Oasis Security links the framework, a defacement-style signature ("Pentest By Mr.spongebob x adit ganteng"), an underground-forum data sale, the Telegram contact @appleteamcook and the access-selling channel "Pluto Hephaestus" to the same hacker (S465). Kaspersky GReAT, quoted by detikInet, says the attacker using the pseudonym "Mr Spongebob" is from Indonesia and attacked its own government (S466). NOSEC describes PLUTO-HEPHAESTUS as an Indonesian hacker group named after its Telegram channel, which has claimed AnonSec Team affiliation (S467).
   origin:
     value: [IDN]
-    cues: [attribution]
+    cues: [attribution, language, targeting]
     status: inferred
-    confidence: medium
-    sources: [S466]
-    note: 'Attribution: Kaspersky GReAT, quoted by detikInet, says the attacker is from Indonesia and attacked its own government; the operator sold Indonesian government data (Oasis).'
+    confidence: high
+    sources: [S466, S467]
+    note: 'Attribution: Kaspersky GReAT says the attacker is from Indonesia (S466); NOSEC calls the group "a hacker group from Indonesia" (S467). Language: all configuration and operating instructions are in Indonesian, with colloquial Indonesian in the sessions (S467). Targeting: mainly Indonesian universities and government. The analysed servers in Indonesia and the tunnel relay in the Netherlands (NOSEC IOC list) are recorded as infrastructure only.'
+  language:
+    value: [id]
+    status: reported
+    source_confidence: confirmed
+    by: NOSEC
+    sources: [S467]
+    note: NOSEC says all configuration and operating instructions use Indonesian and the session logs contain much colloquial Indonesian; Oasis also shows the operator's HackerSec AI service advertised in Indonesian (S465).
+  infrastructure_countries: [IDN, NLD]
 outcome:
-  summary: Confirmed break-ins at government bodies and universities.
-  data_access: More than 41,000 accounts on an OJS journal platform exposed.
+  summary: Confirmed break-ins at government bodies and universities, with web shells, tunnel backdoors and hidden accounts left behind; access and data offered for sale.
+  data_access: More than 41,000 accounts on an OJS journal platform exposed; about 43 GB of Indonesian government data offered for sale; site configuration files, credentials and source repositories harvested; more than 10,000 credential records kept in the workspace.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal, credentials]
-  note: The cited reporting describes personal data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, credentials, internal]
+    integrity: [software_installation, created_account, modify_configuration, modify_data]
+  note: Web shells and GSocket installed (software_installation); a hidden sudo user created and SSH keys added (created_account, modify_configuration); an administrator password reset and login pages replaced (modify_data) (S465, S467). Service effects are unreported.
 quantities:
   - value: 41000
     comparator: gt
@@ -81,14 +170,129 @@ quantities:
     scope: OJS journal platform
     source: S465
     source_date: 2026-05-28
+  - value: 43
+    comparator: approx
+    unit: GB
+    description: approximately 43GB of exfiltrated data
+    quote: approximately 43GB of exfiltrated data
+    outcome: offered for sale
+    scope: Data from Indonesian government agencies, underground forum, January 2026
+    source: S465
+    source_date: 2026-05-28
+  - value: 60
+    comparator: approx
+    unit: targets
+    description: approximately 60 additional targets in the campaigns folder
+    outcome: attempted or compromised
+    scope: Campaigns folder on the server Oasis analysed; mixes attempts and successes
+    source: S465
+    source_date: 2026-05-28
+  - value: 600
+    comparator: gt
+    unit: target directories
+    description: more than 600 attack directories named after targets
+    outcome: attacked
+    scope: Agent workspace recovered by NOSEC in August 2026; includes attempts
+    source: S467
+  - value: 10000
+    comparator: gt
+    unit: credentials
+    description: more than 10,000 credential records kept in the workspace
+    outcome: held for validation
+    scope: Credential files in the operator's workspace
+    source: S467
+quantities_note: The Oasis and NOSEC counts come from different servers at different times and overlap; they are not additive. NOSEC also found more than 3,000 target-named directories in a bulk list, which are target lists rather than confirmed attacks.
+initial_access: [exploited_vulnerability, valid_accounts]
+techniques:
+  - id: T1596.005
+    performed_by: ai
+    note: The framework integrated Shodan and Censys APIs for target reconnaissance.
+    sources: [S465]
+  - id: T1595
+    performed_by: ai
+    note: The SCOUT agent scanned targets, enumerating subdomains, co-hosted sites, technology fingerprints and sensitive files such as .env.
+    sources: [S465, S467]
+  - id: T1589.001
+    performed_by: ai
+    note: The STRIKE agent queried the LeakRadar leak-intelligence service for historical leaked credentials for target domains.
+    sources: [S465, S467]
+  - id: T1078
+    note: Scripts used previously stolen credentials to access ERP systems and extract information.
+    sources: [S465]
+  - id: T1190
+    performed_by: ai
+    note: Exploitation of public-facing web applications, including SQL injection chained with image upload to RCE, unauthenticated SSRF-to-RCE in SLiMS 9 Bulian, RCE on a university question page and SQL injection on a login portal. An SSRF attempt on a Bali institute's install interface is recorded without confirmed success.
+    sources: [S465, S467]
+  - id: T1053.003
+    performed_by: ai
+    note: The tunnel tool was saved as /usr/local/sbin/.libsys.so and added to a cron job running every five minutes.
+    sources: [S467]
+  - id: T1505.003
+    performed_by: ai
+    note: Compromise reports record web shell deployment on Indonesian government and South Korean university sites.
+    sources: [S465]
+  - id: T1098.004
+    performed_by: ai
+    note: The attacker's public key was appended to the authorized keys file.
+    sources: [S467]
+  - id: T1136.001
+    performed_by: ai
+    note: A hidden backup user "sysadm" with sudo rights was created.
+    sources: [S467]
+  - id: T1098
+    performed_by: ai
+    note: The attacker reset the administrator password of a university application after RCE.
+    sources: [S467]
+  - id: T1556
+    performed_by: ai
+    note: Login pages were replaced with attacker pages containing a built-in account ("Heph") that grants an administrator session; NOSEC reads this as a way to hand over access and notes potential credential collection. Mapping to an application login is editorial.
+    sources: [S467]
+  - id: T1068
+    performed_by: ai
+    note: The framework chained three CVEs on a Moodle-based institution to escalate from a user account to root; a local privilege-escalation exploit gave root at Universitas Islam Bandung.
+    sources: [S465, S467]
+  - id: T1036.005
+    performed_by: ai
+    note: The tunnel tool was disguised as a system library file (.libsys.so).
+    sources: [S467]
+  - id: T1110.004
+    performed_by: both
+    note: The operator split credential lists across six or more parallel AI sessions, which validated hundreds of credentials per batch against university learning platforms and sorted high-privilege accounts.
+    sources: [S467]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent extracted credentials from exposed .env files and harvested site-wide configuration files; at Universitas Syiah Kuala, downloaded source repositories were searched for database passwords.
+    sources: [S467]
+  - id: T1046
+    performed_by: ai
+    note: The SCOUT-HUNTER agent performed internal network scanning.
+    sources: [S465]
+  - id: T1005
+    performed_by: ai
+    note: The HUNTER agent harvested sensitive data on compromised systems; an OJS platform exposed more than 41,000 user accounts.
+    sources: [S465]
+  - id: T1572
+    performed_by: ai
+    note: GSocket was deployed for persistence as the first action after a shell was obtained, tunnelling to a fixed relay.
+    sources: [S465, S467]
+  - id: T1105
+    performed_by: ai
+    note: Files were delivered to victim servers from the operator's open-directory file server; the agent tested outbound connectivity with curl downloads from its VPS.
+    sources: [S467]
+  - id: T1090.002
+    performed_by: ai
+    note: BrightData country-specific proxies routed traffic and bypassed region-based filtering.
+    sources: [S465]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Oasis Security examined agent instructions and reports.
+  method: Oasis Security examined agent instructions and reports on attacker infrastructure; NOSEC's Ferret engine later found the agent's work machine through an open directory the agent used to deliver files.
 sources:
   - ref: S465
     role: primary
   - ref: S466
+    role: attribution
   - ref: S467
+    role: attribution
   - ref: S468
   - ref: S1073
     role: model_evidence

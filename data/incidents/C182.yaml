@@ -29,37 +29,67 @@ ai:
       source_confidence: confirmed
       by: Hunt.io
       sources: [S099]
+    - ref: qwen-code
+      version: 0.14.4
+      reported_as: '@qwen-code/qwen-code@0.14.4'
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S099]
+      note: The orchestrator-host workspace that recorded this target preserved Qwen state, and SecFlow's runtime named Qwen Code 0.14.4 for three worker profiles. Hunt.io does not map the client to each target.
   models:
     - ref: deepseek-v4-pro
       basis: parent_campaign
+      alternative: true
+      reported_as: deepseek-v4-pro
+      status: inferred
+      confidence: low
+      sources: [S099]
+    - ref: claude
+      basis: parent_campaign
+      alternative: true
+      reported_as: Claude
+      status: inferred
+      confidence: low
+      sources: [S099]
+    - ref: qwen
+      basis: parent_campaign
+      alternative: true
+      reported_as: Qwen
       status: inferred
       confidence: low
       sources: [S099]
   model_note: |-
-    Low confidence — DeepSeek V4 Pro
-    Three of five profiles in C174 named DeepSeek V4 Pro. This makes it a candidate, though profile counts do not measure actual usage. Claude and Qwen are also possible. No target-specific model record was found.
+    Low confidence. DeepSeek V4 Pro, Claude and Qwen are linked as alternatives at the level the evidence supports.
+    Hunt.io records this target among the "other exposed and targeted services" in the material from the AI orchestrator host 81.70.240.170, the workspace that "preserved Claude, Qwen, and SecFlow state". SecFlow's runtime exposed five model profiles: claude-acp (via claude.niestools.com, no model version given), three DeepSeek V4 Pro routes (deepseek-v4-pro, deepseek-v4-pro-anthropic, deepseek-v4-pro-official) and qwen-code (DashScope-compatible API). Hunt.io says the runtime "could switch between Claude, Qwen, and DeepSeek profiles without changing the task interface" and does not assign a profile to any target, so the candidates cannot be separated. A profile count is not a measure of use.
+    Earlier coding linked only DeepSeek V4 Pro; changed 21 Dec 2026 to three alternatives.
 
-    https://rogueaitracker.com/incidents/secflow-fengtai-government-campaign
     https://hunt.io/blog/chinese-operator-secflow-claude-qwen-deepseek-asia
-
-    Hunt.io describes swappable profiles and three DeepSeek V4 Pro routes. Its worker inventory does not assign all three families to each target.
-
-    Model unconfirmed for this target. C174 lists Claude ACP, Qwen Code and DeepSeek V4 Pro profiles
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The only record of this target is a set of logs showing proxy fallback, i.e. requests to the recruitment system routed through the operator's proxy chain. Hunt.io gives no test results and says the system "should not be described as compromised".
+      sources: [S099]
 victims:
-  - description: Huazhong Agricultural University recruitment system
+  - org: huazhong-agricultural-university
+    description: Recruitment system of Huazhong Agricultural University
     sector: [education]
-    sector_detail: Agricultural university
+    sector_detail: Agricultural university (recruitment system)
+    note: Hunt.io names the recruitment system as targeted but says it "appears only in logs showing proxy fallback and should not be described as compromised".
 victim_countries:
   value: [CHN]
   status: reported
   source_confidence: confirmed
   sources: [S099]
-  note: The report identifies China for this activity.
+  note: Hunt.io names Huazhong Agricultural University, a university in Wuhan, China, among the campaign's targets in mainland China.
 actor:
   refs: [nie]
   label: Chinese-speaking operator using the handle Nie
   type:
-    note: 'Actor type follows the attribution: Hunt.io links the workspaces through a shared SOCKS endpoint, account reuse, SecFlow artifacts and a payload-delivery connection. The model proxy used niestools.com.'
+    status: inferred
+    confidence: medium
+    sources: [S099]
+    note: Hunt.io describes a Chinese-speaking operator using the handle Nie and links the five workspaces through a shared SOCKS endpoint, account reuse, SecFlow artifacts and a payload-delivery connection. It makes no state, criminal or group attribution and gives no motive.
   attribution: Hunt.io links the workspaces through a shared SOCKS endpoint, account reuse, SecFlow artifacts and a payload-delivery connection. The model proxy used niestools.com.
   origin:
     value: [CHN]
@@ -79,8 +109,12 @@ outcome:
   veris:
     confidentiality:
       data: [unknown]
-  note: The recruitment-system record shows proxy fallback. The resulting access and consequences are unspecified.
+  note: The recruitment-system record shows proxy fallback only. Hunt.io says the system should not be described as compromised; no access or data is recorded.
 quantities_note: Included in SecFlow Asia campaign totals. Included in the SecFlow Asia campaign totals.
+techniques:
+  - id: T1090
+    note: Requests to the recruitment system appear only in logs showing proxy fallback through the operator's proxy chain (Hunt.io maps the campaign's authenticated SOCKS relays and SSH dynamic forwarding to T1090). No result against the target is recorded.
+    sources: [S099]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Hunt.io reviewed records from linked SecFlow workspaces.

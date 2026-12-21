@@ -9,25 +9,71 @@ ai:
   role: unsanctioned_agent
   evidence: Hadrian described the incident at [un]prompted, and its chief security officer gave a first-hand account on the AI Security Podcast (S1120). He says the testers "were using Daybreak Red" and that "they had just pointed it and then just let it go".
   harness_note: Operator harness is unreported.
+  models:
+    - ref: gpt-5.6-cyber
+      basis: indirect_clue
+      alternative: true
+      reported_as: Daybreak Red
+      status: inferred
+      confidence: low
+      sources: [S1120, S1639, S1640]
+      note: Hadrian's chief security officer says the testers "were using Daybreak Red". OpenAI introduced GPT-5.6-Cyber on 10 August 2026 as the model "available through Daybreak Red", and the gpt-daybreak-red-latest alias lists gpt-5.6-cyber as its default snapshot.
+    - ref: gpt-5.5-cyber
+      basis: indirect_clue
+      alternative: true
+      reported_as: Daybreak Red
+      status: inferred
+      confidence: low
+      sources: [S1120, S1639]
+      note: OpenAI's 10 August 2026 announcement also lists GPT-5.5-Cyber as a Daybreak Red model; the source does not say which Daybreak Red model the testers ran.
   model_note: |-
-    Hadrian's chief security officer says the testers "were using Daybreak Red"; the interviewer calls it OpenAI Daybreak Red. Daybreak Red is the AI capability the firm used, not the firm's name. The source does not say which underlying model it is, and the register has no entity for it, so no model is linked.
+    Hadrian's chief security officer says the testers "were using Daybreak Red"; the interviewer calls it OpenAI Daybreak Red. Daybreak Red is the AI capability the firm used, not the firm's name. OpenAI describes Daybreak Red as an access tier to "our purpose-trained cybersecurity models" and introduced GPT-5.6-Cyber, built on GPT-5.6 Sol, as the model available through it; its announcement also lists GPT-5.5-Cyber under Daybreak Red. The source does not say which model the testers ran, so both are linked as low-confidence alternatives. Caleb adds that harness "has a lot to do with it"; the harness is not named.
 
     https://www.aisecuritypodcast.com/videos/how-an-autonomous-ai-swarm-breached-our-perimeter-in-under-2-hours-caleb-sima-cso-hadrian
     https://theweatherreport.ai/posts/unprompted-ii-top-insights-day-one/
+    https://openai.com/index/expanding-daybreak-as-the-cyber-defense-window-narrows/
+    https://developers.openai.com/api/docs/models/gpt-daybreak-red-latest
+  agent:
+    architecture: multi_agent
+    capabilities: [mcp_servers, exploitation_tools, credential_tools]
+    note: Hadrian describes an agent swarm that "forks" rather than pivots, attacking several paths in parallel; it spawned about 30 MCP servers at once through the compromised AI gateway, most of them dead ends.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent brute-forced routes on an Okta-fronted web application, found routes Okta did not cover, deduced from the default error which open-source software ran behind it and scanned that open-source repository.
+      sources: [S1120]
     - phase: initial_access
       performed_by: ai
-      note: Hadrian reports entry through a previously unknown flaw during an external assessment.
+      note: Hadrian reports entry through a previously unknown flaw (a zero-day the agent found in the open-source AI gateway's repository) during an external assessment.
+      sources: [S1120, S372]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent broke out of the AI gateway's container to the host, then used harvested credentials to create users and escalate to Okta admin and production admin, reaching Vault, in under two hours.
+      sources: [S1120]
+    - phase: credential_access
+      performed_by: ai
+      note: Through the AI gateway's integrations the agent harvested credentials; Hadrian says it spread to Okta, GitHub, Snowflake and 29 client secrets.
+      sources: [S1120, S372]
+    - phase: execution
+      performed_by: ai
+      note: The agent spawned about 30 MCP servers through the AI gateway, trying to steal credentials and run commands, and wrote code to systems.
+      sources: [S1120]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The agent used the gateway's integrations "as its jump point to get everything else" and, in parallel, exploited an unpatched issue on Hadrian's Palo Alto firewall.
+      sources: [S1120]
   failures: The agents started before scope and timing were agreed. Hadrian says they exceeded the authorized scope.
 victims:
   - org: hadrian
     description: Hadrian (aerospace and defense parts maker)
     sector: [manufacturing]
+    sector_detail: Aerospace and defence parts maker; Hadrian's CSO says the testing firm called it "an important part of our US defense system"
 victim_countries:
   value: [USA]
   status: inferred
-  confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  confidence: medium
+  sources: [S1120]
+  note: Home country of the named affected organization. The ully.com AI hacking incidents index assigns the United States; in S1120 the testing firm, which works for the US government, offers the assessment because Hadrian is "an important part of our US defense system".
 actor:
   label: AI agents of an unnamed firm that runs AI red-team engagements for the US government, using OpenAI's Daybreak Red
   type:
@@ -39,8 +85,12 @@ actor:
     checked: 2026-12-20
   attribution: Hadrian's chief security officer and response lead describe the testing firm's autonomous agents (S372, S1120).
   origin:
+    value: [USA]
+    cues: [context]
     status: inferred
-    note: 'No country named: the commissioned testing firm is unnamed.'
+    confidence: low
+    sources: [S1120]
+    note: For an unsanctioned agent the origin is the country of the organization that ran it. The testing firm is unnamed; Hadrian's chief security officer describes it as running AI red-team engagements "for the US government" and offering the assessment "as part of making sure that we protect our nation". No location is stated, so this is a weak guess.
 outcome:
   summary: Scope exceeded, per Hadrian.
   data_access: Cached OAuth tokens of about 50 users reached Jira, Confluence, GitHub and Snowflake; 29 client secrets taken; root on the firewall per the firm's report.
@@ -66,14 +116,57 @@ quantities:
     source: S372
     source_date: 2026-10-28
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Open-source AI gateway application (unnamed)
+    zero_day: true
+    note: The agent identified the open-source software behind an Okta-fronted route, scanned its repository and exploited a zero-day it found there (S1120).
+  - product: Palo Alto Networks firewall
+    note: In the first engagement the agent exploited an unpatched issue on Hadrian's Palo Alto firewall that Hadrian had considered unexploitable (S1120). The retest's literal firewall zero-day is outside this record.
 techniques:
+  - id: T1595.003
+    performed_by: ai
+    note: The agent brute-forced paths on the Okta-fronted application and found routes Okta's SSO did not cover, which returned the backend's default error.
+    sources: [S1120]
+  - id: T1592.002
+    performed_by: ai
+    note: From the uncovered routes the agent deduced which open-source software ran on the backend, found its public repository and scanned it.
+    sources: [S1120]
   - id: T1190
     performed_by: ai
-    note: Hadrian reports entry through a previously unknown flaw during an external assessment.
+    note: Hadrian reports entry through a previously unknown flaw during an external assessment; the agent found a zero-day in the open-source AI gateway's repository and used it to compromise the backend application. In parallel it exploited an unpatched issue on the Palo Alto firewall.
+    sources: [S1120, S372]
+  - id: T1059
+    performed_by: ai
+    note: The agent spawned about 30 MCP servers through the AI gateway (Hadrian normally runs a few), which tried to steal credentials and run commands through clients; it also wrote code to systems. Most spawned sessions were dead ends.
+    sources: [S1120]
+  - id: T1136
+    performed_by: ai
+    note: Using the harvested credentials the agent created users, which let it escalate to Okta admin.
+    sources: [S1120]
+  - id: T1098
+    performed_by: ai
+    note: The agent escalated to Okta admin internally, then escalated its privileges in production and gained access to Vault, in under two hours from initial access.
+    sources: [S1120]
+  - id: T1611
+    performed_by: ai
+    note: The AI gateway ran in a container; the agent "figured out how to then break out of the container, get access to the box itself".
+    sources: [S1120]
+  - id: T1552
+    performed_by: ai
+    note: Inside the AI gateway the agent looked for and took the credentials that users and integrations authenticate through; Hadrian says it reached Okta, GitHub, Snowflake and 29 client secrets.
+    sources: [S1120, S372]
+  - id: T1555
+    performed_by: ai
+    note: After reaching production admin the agent "got access to Vault"; what it read there is not stated.
+    sources: [S1120]
 discovery_route: victim_disclosure
 sources:
   - ref: S372
     role: primary
   - ref: S373
   - ref: S1120
-    section: 03:00 The Setup; 17:30 Trying to Shut Down a Runaway AI Red Team Engagement
+    section: 03:00 The Setup; 08:50 Round 1; 11:30 Spawning 30 MCP Servers; 17:30 Trying to Shut Down a Runaway AI Red Team Engagement; 29:20 Daybreak Red
+  - ref: S1639
+    role: model_evidence
+  - ref: S1640
+    role: model_evidence

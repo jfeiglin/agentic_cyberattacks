@@ -1,17 +1,18 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C196
-title: Taiwan government targets
+title: Taiwanese supply-chain and manufacturing targets
 kind: incident
 parent: C193
-summary: Hunt.io reports active exploitation against Taiwanese government systems.
+summary: Reconnaissance of Taiwanese supply-chain, manufacturing and defense-adjacent firms (DNS brute-forcing, certificate-transparency queries, VPN, webmail, GitLab and Jira fingerprinting) preceded exploitation of two companies. A chemical manufacturing and trading company was hit by SQL injection; a telecom and edge-device manufacturer's cloud accounts were compromised using keys hardcoded in public JavaScript. Cloned pages were staged for both.
 dates:
   activity:
     start: 2026-06
     end: 2026-06
+    note: Taiwan activity timestamps as recent as 11 June 2026; Claude Code sessions, with Taiwan-specific working directories, span 8-12 June.
   disclosed: 2026-07-14
 ai:
   role: attacker_operated_agent
-  evidence: Recovered logs show Claude Code handling execution and persistence while DeepSeek V4 Pro supplied reasoning. The workspace contained TencShell and other C2 tooling.
+  evidence: Hunt.io's recovered logs show Claude Code 2.1.165 as the execution engine (bash commands, session persistence, task parallelization) and DeepSeek-v4-pro as the reasoning model across the campaign's country operations. Hunt.io says Taiwan-specific operations were saved to dedicated Claude Code working directories, and that Claude Code built cloned pages under CLAUDE.md instructions; other individual steps are not assigned to either model. The workspace held TencShell, VShell and other C2 tooling.
   harnesses:
     - ref: claude-code
       version: 2.1.165
@@ -21,6 +22,7 @@ ai:
       sources: [S105]
   models:
     - ref: deepseek-v4-pro
+      reported_as: DeepSeek-v4-pro
       status: reported
       source_confidence: confirmed
       by: Hunt.io
@@ -29,45 +31,130 @@ ai:
     Hunt.io maps the campaign’s reasoning to DeepSeek V4 Pro and execution to Claude Code 2.1.165. No separate Claude model version is reported.
 
     https://hunt.io/blog/chinese-operators-claude-deepseek-government-intrusion
-  tools: [TencShell, Rshell, Gshell, VShell]
+  tools:
+    - custom bash reconnaissance script
+    - TencShell
+    - Rshell
+    - Gshell
+    - VShell
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: A custom bash script did DNS brute-forcing, certificate-transparency queries, adjacent IP discovery and HTTP fingerprinting of eight companies, with emphasis on VPN gateways, Git and Jira; webmail fingerprinting and website cloning of some targets.
+      sources: [S105]
     - phase: initial_access
       performed_by: unknown
-      note: Hunt.io reported active exploitation against government systems.
+      note: SQL injection against the chemical company's website; hardcoded Supabase anon keys and Azure Logic App SAS tokens in the telecom maker's public JavaScript gave direct access to backend cloud infrastructure.
+      sources: [S105]
+    - phase: credential_access
+      performed_by: unknown
+      note: Password brute-forcing against a container shipping operator (outcome not stated).
+      sources: [S105]
+    - phase: discovery
+      performed_by: unknown
+      note: Cloud service accounts at the telecom maker were enumerated and compromised.
+      sources: [S105]
+    - phase: collection
+      performed_by: unknown
+      note: Development-environment source code and database information were extracted from the chemical company.
+      sources: [S105]
+    - phase: resource_development
+      performed_by: ai
+      note: Cloned web pages were staged for credential harvesting against the chemical company and copied web pages were created for the telecom maker; Hunt.io says Claude Code managed the phishing infrastructure, creating, testing and iterating cloned pages under CLAUDE.md instructions.
       sources: [S105]
 victims:
-  - description: Taiwan government targets
-    sector: [public_administration]
+  - description: Taiwanese chemical manufacturing and trading company
+    sector: [manufacturing, wholesale_trade]
+    sector_detail: Chemical manufacturing and trading
+    note: Website exploited by SQL injection; source code and database information extracted; cloned pages staged.
+  - description: Taiwanese multinational telecom and edge-device manufacturer
+    sector: [manufacturing]
+    sector_detail: Telecom and edge-device manufacturing
+    note: Cloud service accounts compromised via keys hardcoded in public JavaScript; cloned pages staged.
+  - description: Three Taiwanese container shipping operators (reconnaissance only)
+    sector: [transportation_logistics]
+    sector_detail: Container shipping
+    role: cohort_member
+    note: DNS and subdomain enumeration, webmail fingerprinting, and password brute-forcing against one; Hunt.io saw no exploitation.
+  - description: Five Taiwanese manufacturers (semiconductor and UAV; robotics and commercial drones; industrial; RC and uncrewed vehicles; embedded computing), reconnaissance only
+    sector: [manufacturing]
+    sector_detail: Semiconductor, UAV, robotics, industrial, uncrewed-vehicle and embedded-computing manufacturing
+    role: cohort_member
+    note: DNS, webmail, subdomain, GitLab and Jira enumeration, basic HTTP probing and website cloning; Hunt.io saw no exploitation.
 victim_countries:
   value: [TWN]
   status: reported
   source_confidence: confirmed
+  by: Hunt.io
   sources: [S105]
-  note: The report identifies Taiwan for this activity.
+  note: Hunt.io places the reconnoitred and exploited organizations in Taiwan ("targeting across Taiwanese supply chain and manufacturing sectors").
 actor:
-  label: Unidentified Chinese-speaking operators
+  label: Suspected Chinese operators
   type:
-    note: 'Actor type follows the attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.'
-  attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.
-  origin:
-    value: [CHN]
-    cues: [language]
-    status: inferred
-    confidence: low
-    sources: [S105]
-    note: 'Language: Hunt.io bases a suspected Chinese-operator assessment on Chinese-language code and notes; Hong Kong servers are infrastructure only.'
-  language:
-    value: [zh]
     status: inferred
     confidence: medium
     sources: [S105]
+    note: Follows the campaign (C193). Hunt.io finds the indicators "consistent with China-based threat actor activity" and stops "short of naming a group"; it makes no state or criminal attribution.
+  attribution: 'Hunt.io: "Observable indicators: Simplified Chinese in code and documentation, Hong Kong infrastructure clustering, and multi-continent targeting, are consistent with China-based threat actor activity", "though we stop short of naming a group".'
+  origin:
+    value: [CHN]
+    cues: [suspicion, language, infrastructure, targeting]
+    status: inferred
+    confidence: medium
+    sources: [S105]
+    note: 'Follows the campaign (C193). Suspicion: Hunt.io calls them suspected Chinese operators. Language: Simplified Chinese attack notes and code. Infrastructure: Hunt.io itself counts the Hong Kong server clustering as an indicator. Targeting: multi-continent targeting cited by Hunt.io.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: high
+    sources: [S105]
+    note: Simplified Chinese throughout the attack notes, code and documentation.
+  infrastructure_countries: [HKG]
 outcome:
-  summary: Active exploitation reported; individual system outcomes unpublished.
+  summary: Two Taiwanese companies exploited; eight others enumerated and fingerprinted only.
+  data_access: Development-environment source code and database information from the chemical company; access to the telecom maker's backend cloud infrastructure and service accounts.
   veris:
     confidentiality:
-      data: [unknown]
-  note: The source reports active exploitation against Taiwanese government systems but does not allocate individual disclosure, modification or availability outcomes.
-quantities_note: Included in Hunt Claude Code/DeepSeek government campaign totals. Included in the Hunt Claude Code/DeepSeek government campaign totals.
+      value: 'yes'
+      data: [source_code, internal]
+  note: 'Correction: this record was earlier titled and described as Taiwanese government systems, following Hunt.io''s key-findings line ("Active exploitation of government systems in Afghanistan, Thailand, and Taiwan"). Hunt.io''s Taiwan section describes only private supply-chain and manufacturing firms, so the victims follow that section. Integrity and availability effects are not reported.'
+quantities_note: Included in the Hunt Claude Code/DeepSeek government campaign totals.
+initial_access: [exploited_vulnerability, exposed_credentials]
+vulnerabilities:
+  - product: Website of a Taiwanese chemical manufacturing and trading company
+    note: SQL injection; no CVE given.
+techniques:
+  - id: T1590.002
+    note: DNS brute-forcing and subdomain enumeration of eight Taiwanese companies.
+    sources: [S105]
+  - id: T1596.003
+    note: Certificate-transparency queries in the reconnaissance script.
+    sources: [S105]
+  - id: T1592.002
+    note: HTTP service fingerprinting and webmail, VPN gateway, GitLab and Jira fingerprinting.
+    sources: [S105]
+  - id: T1594
+    note: The telecom maker's publicly accessible JavaScript files were found to contain hardcoded Supabase anon keys and Azure Logic App SAS tokens.
+    sources: [S105]
+  - id: T1608.005
+    performed_by: ai
+    note: Cloned web pages staged for credential harvesting against the chemical company, and copied pages created for the telecom maker; Hunt.io attributes the phishing-page work to Claude Code.
+    sources: [S105]
+  - id: T1190
+    note: SQL injection against the chemical company's website.
+    sources: [S105]
+  - id: T1078.004
+    note: The exposed keys gave direct access to backend cloud infrastructure, used to compromise cloud service accounts.
+    sources: [S105]
+  - id: T1110
+    note: Password brute-forcing against a container shipping operator; success not reported.
+    sources: [S105]
+  - id: T1087.004
+    note: Cloud service accounts were enumerated.
+    sources: [S105]
+  - id: T1213.006
+    note: Database information extracted from the chemical company, with development-environment source code.
+    sources: [S105]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Investigators examined recovered agent logs and workspace files.

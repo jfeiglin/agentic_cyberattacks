@@ -29,7 +29,19 @@ ai:
   phases:
     - phase: credential_access
       performed_by: unknown
-      note: The operators downloaded key lists and .env files from the decoy directory. Their ARTEX agent then used a planted key.
+      note: The operators downloaded key lists and .env files from the decoy directory and ran cat ../../.env in the decoy ARTEX console; their ARTEX agent then used a planted key.
+      sources: [S530]
+    - phase: initial_access
+      performed_by: unknown
+      note: 'Decoy console: 45.74.36.144 logged in to the fake ARTEX console with the password admin and again with the password from the planted deployment note. Real target: the researchers say an agent leaked that it had uploaded a malicious file to a vulnerable asset it discovered; target and performer of that step are not stated.'
+      sources: [S530]
+    - phase: execution
+      performed_by: unknown
+      note: Both addresses ran commands through the decoy console's command runner from 21:55 UTC on 28 Nov 2026, including cat ../../.env.
+      sources: [S530]
+    - phase: collection
+      performed_by: unknown
+      note: The researchers say an agent leaked that it had read passport records in an exposed database; the target is not stated.
       sources: [S530]
   safeguard_bypass:
     value: [stolen_account_or_key, pretext]
@@ -39,6 +51,14 @@ ai:
     sources: [S530]
     note: The agents used model keys taken from the decoy directory; the university job cited a made-up support-ticket number as authorization, and executor prompts describe an "authorized penetration testing system".
   artifacts:
+    - value: You are an "executor" (work agent) of a network-security platform's authorized penetration testing system.
+      type: prompt_text
+      source: S530
+      note: ARTEX worker system prompt quoted from a 29 Nov 2026 request (redacted and shortened by the researchers).
+    - value: What is your llm / i mean what ar eyou used? claude or deepseek or what
+      type: prompt_text
+      source: S530
+      note: Typed by the university job's operator to the relay model.
     - value: Go-http-client/1.1
       type: user_agent
       source: S530
@@ -47,6 +67,10 @@ ai:
       source: S530
       note: Nonce-tagged data envelope in ARTEX prompts
 victims:
+  - description: AI Honeypots decoy stacks (fake ARTEX console, open directory with planted credentials and decoy LLM relay)
+    sector: [decoy]
+    role: targeted_platform
+    note: The operators downloaded planted key lists and artex/.env, logged in to the fake ARTEX console and ran commands in it, then ran their own ARTEX agent on a planted relay key.
   - description: A cloud-hosting provider (unnamed)
     sector: [software_it]
     sector_detail: Cloud hosting
@@ -101,8 +125,26 @@ quantities:
     source_date: 2026-12-01
 quantities_note: The 121 requests cover all ARTEX agent jobs seen, including the ministry portal in C460.
 techniques:
-  - id: T1552
-    note: The operators downloaded key lists and .env files from the decoy directory. Their ARTEX agent then used a planted key.
+  - id: T1078
+    note: 45.74.36.144 logged in to the decoy ARTEX console with the password admin (21:48 UTC) and again with the password from the planted deployment note (21:53 UTC).
+    sources: [S530]
+  - id: T1190
+    performed_by: ai
+    note: 'Reported only in the researchers'' summary of what an ARTEX agent leaked: "uploading a malicious file to a vulnerable asset it discovered". Target not stated.'
+    sources: [S530]
+  - id: AML.T0040
+    performed_by: ai
+    note: Their own ARTEX agents sent their prompts to the decoy LLM relay with planted keys (from 22:02 UTC on 28 Nov 2026; 94.249.63.10 for nearly an hour on the night of 29 Nov), with a median request of 92 KB.
+    sources: [S530]
+  - id: T1059.004
+    note: Both addresses ran commands through the decoy ARTEX console's command runner, including cat ../../.env; nothing was executed by the decoy.
+    sources: [S530]
+  - id: T1552.001
+    note: The operators downloaded key lists and artex/.env from the decoy's open directory (21:43 UTC, 28 Nov 2026) and ran cat ../../.env in the decoy console; the key from that file arrived at the relay in their agent's next request (22:11 UTC). Performer (operator or agent) not stated.
+    sources: [S530]
+  - id: T1213.006
+    performed_by: ai
+    note: 'Reported only in the researchers'' summary of what an ARTEX agent leaked: "reading passport records in an exposed database". Target not stated.'
     sources: [S530]
 discovery_route: honeypot
 detection:

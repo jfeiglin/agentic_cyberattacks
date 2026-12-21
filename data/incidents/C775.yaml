@@ -24,6 +24,27 @@ ai:
   model_note: Elastic names no model.
   agent:
     capabilities: [shell, credential_tools, network_scanning]
+  phases:
+    - phase: execution
+      performed_by: unknown
+      note: Web-server child shells (PHP-FPM, IIS), encoded PowerShell, Base64-staged shell scripts and certutil decoding. Elastic suspects agentic execution but does not establish which steps a framework ran.
+      sources: [S1157]
+    - phase: discovery
+      performed_by: unknown
+      note: Echo-bannered system, container, network, filesystem and tool-inventory discovery; virtual-host, address and port sweeps with curl and PowerShell.
+      sources: [S1157]
+    - phase: credential_access
+      performed_by: unknown
+      note: SAM, SECURITY and SYSTEM hive export; LSASS dump; DCSync attempt against krbtgt; SYSVOL password search; wp-config.php database credentials.
+      sources: [S1157]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Hive export repeated on a second host over WMI; one-time SYSTEM scheduled tasks launched from WinRM and from the WMI host with the Administrator account.
+      sources: [S1157]
+    - phase: collection
+      performed_by: unknown
+      note: PHP script querying WordPress email logs from the Linux web server; an outbound TCP connection on port 3306 suggests possible exfiltration, which Elastic does not confirm.
+      sources: [S1157]
   artifacts:
     - value: i39350_secrets
       type: file_name
@@ -41,6 +62,14 @@ ai:
       type: other
       source: S1157
       note: Prefix of a password used against an SMB IPC$ share.
+    - value: C:\Windows\Temp\i44184\DSInternals\DSInternals.psd1
+      type: file_name
+      source: S1157
+      note: DSInternals copy loaded by the encoded PowerShell that attempted the krbtgt DCSync on the SQL host.
+    - value: C:\Windows\Temp\i2012\lsass.dmp
+      type: file_name
+      source: S1157
+      note: LSASS dump written with comsvcs.dll MiniDump, two hours after the hive export.
 victims:
   - description: Organizations whose Elastic Defend-monitored hosts (IIS application servers, PHP/WordPress sites, SQL Server instances, a database container, Windows hosts) alerted in the sessions
     sector: [unknown]
@@ -97,6 +126,79 @@ quantities:
     source: S1157
     source_date: 2026-12-11
 quantities_note: Hosts and sessions are not organizations; Elastic does not give an organization count. Elastic links a separate CloudTrail analysis of an AI-run AWS intrusion as "the cloud half of this story"; this record does not cover it.
+techniques:
+  - id: T1078
+    note: Credentials of a directory-sync account (DCSync) and the Administrator account (remote task execution) were used.
+    sources: [S1157]
+  - id: T1047
+    note: The hive export was repeated on a second host via WMI, and scheduled tasks were launched from the WMI host.
+    sources: [S1157]
+  - id: T1053.005
+    note: schtasks /create with task names equal to intent IDs (i2113pl, i43345sys), run once as SYSTEM to launch a staged PowerShell script.
+    sources: [S1157]
+  - id: T1059.001
+    note: Encoded PowerShell launchers, including one that reassembled eight Base64 chunks, gunzipped them and ran the result with iex.
+    sources: [S1157]
+  - id: T1059.003
+    note: cmd for-loops driving curl.exe sweeps and SYSTEM cmd shells.
+    sources: [S1157]
+  - id: T1059.004
+    note: PHP-FPM-spawned bash shells and Linux shell commands with echo section banners.
+    sources: [S1157]
+  - id: T1134.003
+    note: The DCSync script called LogonUser with logon type 9 (new credentials) as the directory-sync account and impersonated the token for the replication request.
+    sources: [S1157]
+  - id: T1140
+    note: Payloads staged with base64 -d (for example /var/tmp/i10770g1.sh, i1278probe.php) and certutil -decode (i4952c.b64).
+    sources: [S1157]
+  - id: T1027.010
+    note: Next-stage code kept off the command line in encoded PowerShell and chunked Base64 files.
+    sources: [S1157]
+  - id: T1003.002
+    note: reg save of HKLM\SAM, SECURITY and SYSTEM into an intent directory (C:\Windows\Temp\i1863\), repeated on a second host eleven minutes later over WMI.
+    sources: [S1157]
+  - id: T1003.004
+    note: SECURITY hive saved with reg save. Elastic's isolation-workflow screenshot of a live match also shows reg export HKLM\SECURITY\Policy\Secrets, but Elastic does not tie that match to the four sessions.
+    sources: [S1157]
+  - id: T1003.001
+    note: LSASS dumped with rundll32 comsvcs.dll MiniDump to C:\Windows\Temp\i2012\lsass.dmp, two hours after the hive export.
+    sources: [S1157]
+  - id: T1003.006
+    note: Attempted DCSync of krbtgt from the SQL host with DSInternals Get-ADReplAccount; Elastic does not say whether it succeeded.
+    sources: [S1157]
+  - id: T1552.006
+    note: The IIS identity searched SYSVOL Group Policy files for cpassword, password and secret strings after the hive export.
+    sources: [S1157]
+  - id: T1552.001
+    note: PHP read the DB_* defines from the site's wp-config.php and opened a MySQL connection as that user.
+    sources: [S1157]
+  - id: T1046
+    note: PowerShell TCP port sweep from the IIS host (21, 22, 53, 80, 139, 443, 445, 3389, 5985, 8443, then 88, 135, 389, 636, 3268, 3269).
+    sources: [S1157]
+  - id: T1018
+    note: curl --resolve sweeps across internal virtual-host names and across addresses in a subnet.
+    sources: [S1157]
+  - id: T1016
+    note: ip route and ip neigh under ===ROUTE=== and ===NEIGH=== banners.
+    sources: [S1157]
+  - id: T1613
+    note: In a Linux database container, /proc/1/cgroup and Docker socket checks under ===CGROUP=== and ===DOCKERSOCK=== banners.
+    sources: [S1157]
+  - id: T1083
+    note: ls -laZ and stat collected SELinux contexts, ownership and permissions for database backups, scripts and directories.
+    sources: [S1157]
+  - id: T1082
+    note: Tool inventory, identity and OS information under "=== which ===", "=== id ===" and "=== os ===" banners.
+    sources: [S1157]
+  - id: T1135
+    note: A SYSTEM shell in a Tomcat working directory used curl against an SMB IPC$ share with an Art3x-prefixed password; Elastic says authentication success is unconfirmed.
+    sources: [S1157]
+  - id: T1021.006
+    note: A one-time SYSTEM scheduled task (i43345sys) was created from WinRM on one host.
+    sources: [S1157]
+  - id: T1213
+    note: A dropped PHP script queried WordPress email logs, with output bounded by line length and count.
+    sources: [S1157]
 discovery_route: vendor_telemetry
 detection:
   method: Elastic Defend behaviour alerts, correlated by task identifiers and echo banners; Elastic published an ES|QL rule and a host-isolation workflow.
@@ -110,4 +212,4 @@ provenance:
   added: 2026-12-21
   last_verified: 2026-12-21
   verification: source_checked
-notes: Elastic does not say how the footholds (IIS, PHP/WordPress, SQL Server, a database container) were first reached.
+notes: Techniques added 2026-12-21 from Elastic's command-line examples; performers are unknown because Elastic suspects but does not establish agentic execution for individual steps. Elastic does not say how the footholds (IIS, PHP/WordPress, SQL Server, a database container) were first reached.

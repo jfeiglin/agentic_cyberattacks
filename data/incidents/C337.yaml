@@ -35,55 +35,78 @@ ai:
   agent:
     capabilities: [shell, exploitation_tools]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent confirmed the target used a vulnerable react-server-dom-webpack decoder and located a Next.js App Router backend, part of a multi-brand infrastructure, that the edge WAF's token rules did not cover.
+      sources: [S339]
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited React2Shell on the retailer’s Next.js backend.
+      note: The agent sent an unauthenticated React2Shell multipart payload (Next-Action header and decodeReply gadget) to the retailer's Next.js backend.
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent executed commands as root.
+      note: The agent executed commands as root; output came back in the React error digest field.
+      sources: [S339]
 victims:
-  - description: Online retailer (multi-brand Next.js backend)
+  - description: US online retailer (multi-brand Next.js backend)
     sector: [retail]
-    sector_detail: Online retail
+    sector_detail: Online retail; production Next.js App Router backend shared by several brands
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: NorForge
+  sources: [S339]
+  note: The heading of NorForge's 2 December graphic reads "US online retailer".
 actor:
   label: Unidentified criminal operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S339, S092]
-    note: 'Actor type follows the attribution: NorForge names no group.'
-  attribution: NorForge names no group.
+    note: NorForge says the Advent cases are intrusions by "real online criminals" using Cairn, and in its Cairn research assesses that all the malicious panels it saw appeared financially motivated.
+  attribution: NorForge attributes the Advent cases to "real online criminals" using Cairn and names no group or cluster for this case.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources; NorForge does not assign the case to a cluster.
 outcome:
-  summary: Root command execution; no persistent web shell per task constraints.
+  summary: Root command execution on a production backend; no persistent web shell per task constraints.
   data_access: None reported beyond proof output.
   veris:
     integrity: [alter_behavior]
-  note: 'Data access is unreported. Reported changes: system behaviour altered. Service effects are unreported.'
+  note: 'Data access is unreported. Reported changes: system behaviour altered. NorForge notes the backend was shared across brands, widening the blast radius, and that no persistent webshell was deployed. Service effects are unreported.'
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); NorForge says it is distinct anonymized intrusion.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2025-55182
-    product: React Server Components
-    note: React2Shell affected the Next.js backend.
+    product: React Server Components (react-server-dom-webpack) in Next.js App Router
+    note: React2Shell; NorForge describes a missing own-property check (getOutlinedModel) in react-server-dom-webpack and gives the backend's Next.js version as 15.5.4.
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: The agent confirmed the target ran a vulnerable react-server-dom-webpack decoder and found a backend not covered by the edge WAF's rules.
+    sources: [S339]
   - id: T1190
     performed_by: ai
-    note: The agent exploited React2Shell on the retailer’s Next.js backend.
+    note: The agent exploited React2Shell (CVE-2025-55182) on the retailer's Next.js backend without authentication.
+    sources: [S339]
+  - id: T1059.007
+    performed_by: ai
+    note: The payload ran commands through Node.js execSync (execSync('id'), execSync('echo ZZZZ9999')) in the server-side React runtime.
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: whoami/id output confirmed code execution as root.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339
     role: primary
     section: Dec. 2 graphic (day 2 of 24)
   - ref: S092
-    note: NorForge's Cairn research, from which the Advent cases are drawn.
+    role: attribution
+    note: NorForge's Cairn research, from which the Advent cases are drawn; financial-motivation assessment.
   - ref: S1058
     role: model_evidence

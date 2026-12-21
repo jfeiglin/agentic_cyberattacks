@@ -7,10 +7,11 @@ dates:
   activity:
     start: 2026-11
     end: 2026-11
+    note: Kennedy said on 19 Nov 2026 that he had started working on the incident that morning; the attack date itself is not given.
   disclosed: 2026-11-19
 ai:
   role: attacker_operated_agent
-  evidence: David Kennedy described the case on CNN and clarified on X.
+  evidence: David Kennedy described the case on CNN and clarified on X. He said the attackers "were able to launch what we call an agent swarm" and that TrustedSec "saw over 30 different types of agents probing their infrastructure at the exact same time"; the whole chain took 14 minutes. He has not published the evidence, citing an active investigation and an NDA.
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
@@ -22,16 +23,24 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Agents probed the customer’s systems in parallel.
+      note: Agents probed the customer’s systems in parallel ("over 30 different types of agents probing their infrastructure at the exact same time").
+      sources: [S674]
     - phase: initial_access
       performed_by: ai
-      note: The agents used customer credentials and bypassed a misconfigured authentication factor.
+      note: The agents used customer credentials and bypassed a misconfigured authentication factor. Kennedy said they "logged in with their usernames and passwords" and found "a flaw in their application" in how it used two-factor authentication; on X he clarified that this customer "had an issue that allowed them to gain access without MFA" and that it was a configuration flaw, not a flaw in MFA itself. How the credentials were obtained is not stated.
+      sources: [S674, S675]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The attackers "exfiltrated a substantial amount of data"; the method is not described.
+      sources: [S674]
     - phase: impact
       performed_by: unknown
-      note: The entire file system was encrypted.
+      note: The entire file system was encrypted. The system kept running until it errored out and restarted; the customer noticed the outage about 4.5 hours later.
+      sources: [S674]
 victims:
   - description: TrustedSec customer
     sector: [unknown]
+    sector_detail: Not one of the customers TrustedSec monitors 24/7; the customer allowed discussion only if its name was not used
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -42,7 +51,7 @@ actor:
     confidence: high
     sources: [S673, S674]
     note: 'Actor type follows the attribution: TrustedSec names no actor; the intrusion ended in ransomware deployment.'
-  attribution: TrustedSec names no actor; the intrusion ended in ransomware deployment.
+  attribution: TrustedSec names no actor; the intrusion ended in ransomware deployment. Kennedy framed the case against ransomware groups in general but did not attribute it to any group.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -56,16 +65,36 @@ outcome:
     integrity: [software_installation]
     availability: [obscuration]
   note: 'The cited reporting describes internal data accessed or taken. Reported changes: software installed. Service effects: data encrypted or made unreadable.'
+quantities:
+  - value: 30
+    comparator: gt
+    qualifier: over
+    unit: agent types
+    description: over 30 different types of agents
+    quote: we saw over 30 different types of agents probing their infrastructure at the exact same time
+    outcome: probed the customer's infrastructure simultaneously
+    source: S674
+    source_date: 2026-11-19
+  - value: 14
+    unit: minutes
+    description: 14 minutes
+    quote: And this all took 14 minutes, 14 minutes.
+    outcome: duration from probing to encryption
+    source: S674
+    source_date: 2026-11-19
 initial_access: [valid_accounts, misconfiguration]
 techniques:
   - id: T1595
     performed_by: ai
     note: Agents probed the customer’s systems in parallel.
+    sources: [S674]
   - id: T1078
     performed_by: ai
-    note: The agents used customer credentials and bypassed a misconfigured authentication factor.
+    note: The agents used customer credentials and bypassed a misconfigured authentication factor (a configuration flaw in how the customer's application applied 2FA, per Kennedy's clarification on X). The origin of the credentials is not stated.
+    sources: [S674, S675]
   - id: T1486
     note: The entire file system was encrypted.
+    sources: [S674]
 discovery_route: incident_response
 sources:
   - ref: S673

@@ -19,20 +19,41 @@ ai:
 
     https://status.pipedream.com/incidents/b0z0nrj3gdk9
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: On 2 Dec the attacker exploited a vulnerability to reach Pipedream's development environment; on 3 Dec it exploited a separate vulnerability in the Workspace Invitation system to join a limited number of workspaces. Pipedream says the incident is consistent with attacks using multi-agent frameworks "to obtain initial access and quickly move laterally"; it does not say which steps, if any, an agent performed.
+      sources: [S534]
+    - phase: collection
+      performed_by: unknown
+      note: From the development environment the attacker gained access to a copy of some of Pipedream's code.
+      sources: [S534]
     - phase: credential_access
       performed_by: unknown
-      note: The incident involved compromised customer API keys.
+      note: The attacker exfiltrated some static API keys from the workspaces it joined; Perplexity says a small number of its customers' Slack API keys were accessed.
+      sources: [S534, S535, S536]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The attacker used its access to make calls on behalf of some end users to third-party systems; Perplexity detected malicious activity from static API keys stored on Pipedream.
+      sources: [S534, S535]
 victims:
   - org: pipedream
-    description: Pipedream (integration platform); Perplexity and other customers
+    description: Pipedream (integration platform); development environment, a copy of some code and a limited number of workspaces
     sector: [software_it]
+    sector_detail: Integration platform for AI agents (Connect, Workflows)
   - org: perplexity
     sector: [software_it]
+    role: downstream
+    note: Pipedream customer; disabled its Pipedream-powered connectors and its Slack integration after detecting malicious activity from static API keys stored on Pipedream.
+  - description: End users of a subset of Pipedream's customers whose API keys were compromised, including a small number of Perplexity customers whose Slack API keys were accessed
+    sector: [unknown]
+    role: downstream
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  sources: [S1664]
+  note: Pipedream's terms of service name Pipedream, LLC, a Delaware limited liability company based in San Francisco; Perplexity is also a US company (organization entity). Customers and end users in other countries are unallocated. The earlier note said the country was named in the incident reporting, which it is not.
+  checked: 2026-12-21
 actor:
   label: Unidentified attacker
   type:
@@ -43,15 +64,28 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Service taken offline as a precaution.
-  data_access: API keys of a subset of customers' end users; attackers reached Slack API keys via Perplexity's connectors.
+  data_access: A copy of some of Pipedream's code from its development environment; static API keys of a subset of customers' end users, used to make calls to third-party systems on their behalf; attackers reached Slack API keys via Perplexity's connectors.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
+      data: [credentials, source_code]
     availability: [interruption]
-  note: 'The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects: service interruption.'
+  note: 'The cited reporting describes credentials and a copy of source code accessed or taken. System changes are unreported. Service effects: service interruption (Pipedream took its service offline from 4 Dec; Connect returned on 10 Dec, and Workflows was deprecated on 18 Dec; Perplexity disabled its Pipedream connectors and Slack integration).'
 authorization: Owner reports unauthorized access.
 initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    note: The attacker exploited a vulnerability to reach Pipedream's development environment (2 Dec) and a separate vulnerability in the Workspace Invitation system to join a limited number of workspaces (3 Dec). Neither vulnerability is described further.
+    sources: [S534]
+  - id: T1528
+    note: The attacker exfiltrated some static API keys from the workspaces it joined, including a small number of Perplexity customers' Slack API keys.
+    sources: [S534, S536]
+  - id: T1550.001
+    note: The attacker used its access to make calls on behalf of some end users to third-party systems; Perplexity detected malicious activity from static API keys stored on Pipedream.
+    sources: [S534, S535]
+  - id: T1213
+    note: From the development environment the attacker gained access to a copy of some of Pipedream's code.
+    sources: [S534]
 discovery_route: victim_disclosure
 detection:
   by: perplexity
@@ -61,3 +95,5 @@ sources:
     role: primary
   - ref: S535
   - ref: S536
+  - ref: S1664
+    role: location_basis

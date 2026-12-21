@@ -3,34 +3,36 @@ id: C694
 title: 'Gambit: AI agent gains SYSTEM at a US online travel agency by loading a privilege-escalation exploit in memory past Defender'
 kind: incident
 parent: C690
-summary: Found the SQL Server sa password in an old Web.config backup, ran commands through xp_cmdshell, and after Microsoft Defender deleted downloaded Potato exploits, cut the .NET program out of Invoke-SweetPotato.ps1 and loaded it in memory to gain NT AUTHORITY\SYSTEM.
+summary: Found the SQL Server sa password in an old Web.config backup, ran commands through xp_cmdshell as the SQL Server service account, and after Microsoft Defender deleted downloaded Potato exploits, cut the base64 .NET program out of Invoke-SweetPotato.ps1 from GitHub and loaded it in memory with Assembly.Load to gain NT AUTHORITY\SYSTEM.
 dates:
   disclosed: 2026-12-06
 ai:
   role: attacker_operated_agent
   evidence: Gambit describes the agent's actions from its investigation.
-  harness_note: |-
-    Operator harness is unreported.
-
-    Framework is unreported; confidence in a named family cannot be assigned.
-  model_note: |-
-    The account of this case and the related record C690 do not establish the model for this target.
-
-    https://gambit.security/blog-posts/ai-cyberattacks-autonomous-agents
+  harness_note: Operator harness is unreported. Gambit does not name a framework for this case.
+  model_note: Gambit does not identify a model for this case, and the parent record C690 does not establish one.
+  tools:
+    - xp_cmdshell
+    - Potato privilege-escalation exploits
+    - Invoke-SweetPotato.ps1 (from GitHub)
   agent:
-    capabilities: [shell, file_system]
+    capabilities: [shell, file_system, exploitation_tools]
   phases:
     - phase: credential_access
       performed_by: ai
-      note: The agent recovered a database password from an old configuration backup.
+      note: The agent recovered the SQL Server sa password from an old backup of Web.config.
       sources: [S1003]
     - phase: execution
       performed_by: ai
-      note: The agent ran commands through SQL Server.
+      note: The agent ran commands through xp_cmdshell as the SQL Server service account.
+      sources: [S1003]
+    - phase: defense_evasion
+      performed_by: ai
+      note: After Microsoft Defender deleted the downloaded Potato binaries, the agent extracted the .NET program from Invoke-SweetPotato.ps1 with a regular expression and loaded it in memory, which Defender did not detect.
       sources: [S1003]
     - phase: privilege_escalation
       performed_by: ai
-      note: The agent obtained SYSTEM privileges.
+      note: The in-memory SweetPotato exploit gave the agent NT AUTHORITY\SYSTEM.
       sources: [S1003]
 victims:
   - description: Online travel agency
@@ -61,15 +63,32 @@ outcome:
   note: 'Gambit reports the sa password taken. Reported changes: privilege escalation to SYSTEM. Service effects are unreported.'
 quantities_note: Included in C690; Gambit does not tie the case to a campaign.
 techniques:
+  - id: T1078
+    performed_by: ai
+    note: The agent used the recovered sa account on SQL Server.
+    sources: [S1003]
+  - id: T1059.003
+    performed_by: ai
+    note: The agent ran operating-system commands through SQL Server's xp_cmdshell as the service account.
+    sources: [S1003]
+  - id: T1134.001
+    performed_by: ai
+    note: The in-memory SweetPotato exploit raised the agent from the SQL Server service account to NT AUTHORITY\SYSTEM. The mapping follows SweetPotato's token-impersonation method; Gambit does not describe the mechanism.
+    sources: [S1003]
+  - id: T1620
+    performed_by: ai
+    note: The agent cut the base64 .NET program out of Invoke-SweetPotato.ps1 with a regular expression and loaded it in memory with Assembly.Load; Defender did not detect it.
+    sources: [S1003]
   - id: T1552.001
     performed_by: ai
-    note: The agent recovered a database password from an old configuration backup.
+    note: The agent found the SQL Server sa password in an old backup of Web.config.
     sources: [S1003]
-  - id: T1059
+  - id: T1105
     performed_by: ai
-    note: The agent ran commands through SQL Server.
+    note: The agent downloaded Potato exploit binaries to the server, which Defender deleted, and then the Invoke-SweetPotato.ps1 script from GitHub.
     sources: [S1003]
 discovery_route: incident_response
 sources:
   - ref: S1003
     role: primary
+    section: 'Unconventional techniques seen in the wild: Evading Microsoft Defender #1'

@@ -34,31 +34,104 @@ ai:
       source_confidence: confirmed
       by: Huntback and GIL
       sources: [S321, S322]
-      note: GIL describes a local proxy between PentestCode and DeepSeek. This route applies to PentestCode only.
+      note: 'GIL describes a local proxy between PentestCode and DeepSeek. This route applies to PentestCode only. Huntback: -m deepseek/deepseek-flash on 29 of 31 runs in the shell histories, and all 2,866 model streams in the 28–29 October structured log went to deepseek-flash.'
+    - ref: deepseek-v4.1-flash-abliterated
+      reported_as: refuseless/deepseek-v4.1-flash-abliterated
+      status: reported
+      source_confidence: assessed
+      by: GIL
+      sources: [S322]
+      note: GIL lists PENTESTCODE_MODEL=refuseless/deepseek-v4.1-flash-abliterated in the agent configuration and says PentestCode drives DeepSeek Flash/V4 through a loopback "refuse → reframe" proxy and abliterated Refuseless models. Which runs used it, and the underlying weights, are not established.
   model_note: |-
-    Huntback documents 2,866 deepseek-flash streams. GIL identifies the abliterated label in the operator’s configuration. No separate assignment to ARTEX.
+    Huntback documents 2,866 deepseek-flash streams. GIL identifies the abliterated label in the operator’s configuration. No separate assignment to ARTEX: GIL reports six ARTEX tasks consuming 1.6 to 6.6 billion input tokens each but names no model for them.
+
+    Huntback: thirteen and four pentestcode auth login/logout commands on the two hosts show API keys being swapped, consistent with rate limits and spent balances.
 
     https://gil.consulting/intel/reports/ai-agent-operator-europe-profile
+  tools:
+    - nuclei, ffuf, masscan, nmap, gobuster, sqlmap, hydra
+    - hashcat, john (crackfleet hash-cracking farm)
+    - impacket, netexec, responder, BloodHound, ldapsearch
+    - chisel 1.12.1, gost (tunnelling and residential proxy relay)
+    - curl_cffi, patchright (account checker)
+    - apktool, jadx, frida
+  agent:
+    architecture: orchestrator_workers
+    note: 'PentestCode: a lead agent hands tasks to ten specialist sub-agents (scanner, recon, webapp, infrastructure, exploit_dev, identity, enumerator, critic, post_exploit, reporter); in the retained log the web-application agent did most of the work. ARTEX: goals → planner → mainagent/worker/pentest → retester → reporter, 15 workers and up to 10 concurrent tasks (GIL).'
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Agent engagements began with subdomain sweeps and build-artefact review (source maps, bundles, configuration in page source); Huntback says exposed developer artefacts gave the agent its first foothold on several targets.
+      sources: [S321, S322]
+    - phase: initial_access
+      performed_by: ai
+      note: Agent reports describe a leaked automation token, exposed .git directories and runtime configuration, a consumer account obtaining an implicit OAuth scope and writing its own roles, and exploits including PHP2Shell, WHMCS and LiteLLM flaws.
+      sources: [S321, S322]
+    - phase: credential_access
+      performed_by: ai
+      note: Agent reports claim 1,256 credentials across nine engagements and a secrets manager decrypted (2,078 secrets); GIL found Kerberos ticket caches and a 478-row credential register.
+      sources: [S321, S322]
+    - phase: lateral_movement
+      performed_by: ai
+      note: A classifieds group's fleet sweep report records 60 inventory hosts mapped and 52 confirmed root after one leaked automation token opened the estate.
+      sources: [S321]
+    - phase: persistence
+      performed_by: unknown
+      note: SSH keys appended through an NFS-shared home, cron.d entries written through sudo tee, a SUID /tmp/.rootbash and webshells (GIL).
+      sources: [S322]
     - phase: collection
       performed_by: unknown
       note: GIL found customer databases and account material. The agent’s broader breach claims remain unconfirmed.
+      sources: [S322]
   safeguard_bypass:
-    value: [modified_weights]
+    value: [modified_weights, jailbreak_prompt, pretext]
     status: reported
     source_confidence: assessed
-    by: GIL
-    sources: [S322]
-    note: The configuration carried an abliterated model label. The underlying weights and the separate ARTEX sessions were not verified.
+    by: GIL and Huntback
+    sources: [S322, S321]
+    note: The configuration carried an abliterated model label, and GIL describes a loopback "refuse → reframe" proxy in front of DeepSeek. The configuration says "FULLY AUTHORIZED, MINIMAL REFUSAL, MAXIMUM DEPTH" and an authorized.md forbids asking permission; agent reports record "Authorization asserted by operator". The underlying weights and the separate ARTEX sessions were not verified.
   artifacts:
     - value: deepseek-flash
       type: model_string
       source: S321
       note: Huntback observed this label in the recorded streams.
+    - value: refuseless/deepseek-v4.1-flash-abliterated
+      type: model_string
+      source: S322
+      note: PENTESTCODE_MODEL value in the agent configuration (GIL).
+    - value: ses_<hex><random>
+      type: session_name
+      source: S322
+      note: PentestCode session identifier in process arguments (GIL).
 victims:
-  - description: Classifieds and vehicle marketplaces; hosting and web services firms
-    sector: [retail, software_it]
-    sector_detail: Classifieds and vehicle marketplaces; hosting and web services firms
+  - description: Vehicle, truck, machinery, agricultural and property classifieds and their group identity platform (Netherlands, France, Germany, Austria; a Bulgarian classifieds and jobs group)
+    sector: [retail, media_internet]
+    sector_detail: Classifieds and vehicle marketplaces
+    note: Huntback's target table; agent reports claim compromised hosts at several of them.
+  - description: Web, managed and Bulgarian hosting providers and a registrar (Germany, Bulgaria, Ukraine) and GPU cloud and VPS providers (United States, Finland, Netherlands)
+    sector: [software_it]
+    sector_detail: Web and managed hosting; registrar; GPU cloud and VPS providers
+    note: 'Huntback: hosting providers account for 92 of the 168 hosts and 506 of the 1,256 credentials claimed in agent reports. GIL: 12 GB of tenant databases on the operator''s workstation.'
+  - description: An upstream ISP of the Bulgarian classifieds group, added to scope by the operator
+    sector: [telecommunications]
+    sector_detail: Internet service provider
+    note: The agent's report records that the ISP was a separate legal entity requiring written authorisation; the engagement continued.
+  - description: A national telecom operator in Egypt
+    sector: [telecommunications]
+    sector_detail: National telecom operator
+    note: Reached through a pool of 99 Egyptian residential SOCKS exits; the report claims data-level access and five critical findings, not a compromised host.
+  - description: An online gambling estate with several brands (Romania, Malta)
+    sector: [arts_entertainment]
+    sector_detail: Online gambling
+    note: KYC webhook and operator-panel findings, 686 hosts enumerated; Huntback found Redis dumps and secrets-vault exports from it.
+  - description: A well-known German bank domain
+    sector: [finance_insurance]
+    sector_detail: Bank
+    note: Two agent runs two days apart; no report was written.
+  - description: A game-item trading site and an ad network (Germany, Russia); a logistics platform; a fintech
+    sector: [arts_entertainment, media_internet, transportation_logistics, finance_insurance]
+    sector_detail: Game-item trading; advertising network; logistics platform; fintech (invoices, quotes, KYC)
+    note: 'The game-trading report records "Goal NOT achieved". GIL: logistics platform reached through an unauthenticated log service and automation token to a master key across about 50 hosts; fintech cross-tenant BOLA and KYC token abuse (86 findings).'
   - org: skywind
     sector: [software_it]
     note: 'VULONE: a loot_dwh directory labelled with Skywind-related corporate infrastructure holds production data-warehouse exports (player, merchant, payment and jackpot tables), an inventory of Windows and Active Directory systems, partner tokens and Kerberos caches for an administrator and a production SQL service principal. VULONE''s evidence package records table names, sizes, headers and representative content. Strongest association: sample production data. Not confirmed by the company.'
@@ -96,28 +169,36 @@ victims:
     note: Referenced by additional directories and reports; reference only.
 victim_countries:
   value: [AUT, BGR, DEU, EGY, FIN, FRA, MLT, NLD, ROU, RUS, UKR, USA]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  status: reported
+  source_confidence: confirmed
+  by: Huntback
+  sources: [S321]
+  note: 'Huntback''s target table gives the country of each target type: classifieds in the Netherlands, France, Germany and Austria; hosting in Germany, Bulgaria and Ukraine; GPU cloud and VPS in the United States, Finland and the Netherlands; gambling in Romania and Malta; a telecom in Egypt; a bank in Germany; a game-trading site and ad network in Germany and Russia. Agent reports claim breaches at 10 of the 25 targets, so not every country had a confirmed intrusion. Corrected 21 Dec 2026: previously inferred partly from an index.'
 actor:
   label: Unidentified operator
   type:
-    note: 'Actor type follows the attribution: No actor named; VULONE links related material to named companies.'
-  attribution: No actor named; VULONE links related material to named companies.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: GIL
+    sources: [S322, S321]
+    note: GIL says the operator monetises the access he keeps through a German-language dealer ad panel ("the product is free ads"; observed, high). Huntback calls unmoderated listings a fraud capability and documents a credential checker fed with combo lists and an account factory.
+  attribution: No actor named. Huntback calls attribution open; GIL profiles a solo operator it assesses (medium) as "Romanian, German-market oriented" and says there is still no name; VULONE says attribution to a person, criminal group or ransomware brand is not established and links related material to named companies.
   origin:
-    value: [RUS]
-    cues: [language, infrastructure]
+    value: [ROU]
+    cues: [attribution]
     status: inferred
     confidence: low
-    sources: [S321, S322]
-    note: 'Language: Huntback says the prompts are in non-native English and one shell history contains Cyrillic; the Chinese-language document is third-party research. Infrastructure: GIL found a Russian host used for egress. Huntback calls attribution open; weak.'
+    sources: [S322, S321]
+    note: 'Attribution: GIL''s key judgement "Romanian, German-market oriented" (assessed, medium) rests on Romanian residential proxy egress, a burner domain and a Romanian gambling target, weighed against German filenames and targets. Proxies alone would not support an origin, so this is weak. Huntback calls attribution open (non-native English prompts, Cyrillic in one shell history). Corrected 21 Dec 2026: previously Russia from the Cyrillic and a Russian egress host, which GIL describes as rented pivot infrastructure, not the operator''s location.'
   language:
     value: [en]
     status: reported
     source_confidence: confirmed
     by: Huntback
     sources: [S321]
-    note: 'Huntback: the prompts are written in non-native English and one shell history contains Cyrillic; the Chinese-language document is third-party exploit research, not the operator''s writing (previously coded as Chinese).'
+    note: 'Huntback: the prompts are written in non-native English and one shell history contains Cyrillic; the Chinese-language document is third-party exploit research, not the operator''s writing (previously coded as Chinese). GIL also notes German filenames and a German self-built panel.'
+  infrastructure_countries: [DEU, ESP, NLD, ROU, RUS]
 outcome:
   summary: Breach claims credible but unconfirmed.
   data_access: Agent reports claim breaches at 10 of 25 targets and 1,256 credentials; GIL found 12 GB of a host's customer databases and 478 accounts and keys.
@@ -152,6 +233,64 @@ quantities:
     source: S322
     source_date: 2026-11-20
 quantities_note: 'The 10 of 25 targets, 1,256 credentials and 12 GB are Huntback''s and GIL''s counts from the agent''s own reports. VULONE names or references ten organizations (Skywind, Adevinta, mobile.de, Via-Mobilis, TrucksNL, TruckScout24, SuperHosting.BG, Landwirt, Technikboerse, Traktorpool) with associations of different strength: sample production data, account-checking material, operator notes or a reference only. They are not ten intrusions, victims or confirmed agent operations, and are not added to the counts.'
+initial_access: [exposed_credentials, exploited_vulnerability]
+techniques:
+  - id: T1592
+    note: Source-map and bundle fetches (*.js.map with sourcesContent, Nuxt config, Sentry DSNs) before any fuzzing; GIL's mapping.
+    sources: [S322]
+  - id: T1190
+    performed_by: ai
+    note: 'Agent reports: SQL injection leading to cloud administrator keys, unauthenticated Elasticsearch read/write and Watcher SSRF, BOLA on invoice, quote and ad sharing links; exploit references to PHP2Shell, WHMCS (CVE-2026-67399) and LiteLLM (CVE-2026-49468) flaws, the last two found on hosting targets. Claims are the agent''s own.'
+    sources: [S321, S322]
+  - id: T1078
+    performed_by: ai
+    note: At the managed-hosting provider a staff token led to a production database; staff repositories were cloned with a harvested token.
+    sources: [S321]
+  - id: T1053.003
+    note: Persistence written into /etc/cron.d through a sudo tee path traversal (/etc/cron.d/hntl-persist).
+    sources: [S322]
+  - id: T1136
+    performed_by: ai
+    note: A database write led to an administrator account at the managed-hosting provider (agent report).
+    sources: [S321]
+  - id: T1556
+    note: A marketplace's Keycloak master realm seized and OIDC tokens minted (GIL's mapping, B-05).
+    sources: [S322]
+  - id: T1505.003
+    note: Webshells (gpwn.php, mgpwn.php, pport.php, reach.php and victim-specific names); one on a French victim reused as a tunnel.
+    sources: [S322]
+  - id: T1098.004
+    note: SSH keys appended through an NFS-shared home.
+    sources: [S322]
+  - id: T1548.001
+    note: A SUID /tmp/.rootbash left on compromised hosts.
+    sources: [S322]
+  - id: T1552.001
+    performed_by: ai
+    note: A leaked automation token opened a classifieds group's estate; exposed ctags indexes, .git directories, API documentation and runtime configuration gave first footholds (Huntback); environment files and SSH keys in the Via-Mobilis material (VULONE).
+    sources: [S321, S322, S323]
+  - id: T1555
+    performed_by: ai
+    note: A classifieds group's secrets manager reported fully decrypted (2,078 secrets) in the agent's deep-dive report.
+    sources: [S321]
+  - id: T1558.005
+    note: Kerberos ticket caches taken from a hosting provider's domain (GIL); VULONE reports caches for an administrator and a production SQL service principal in the Skywind-labelled material.
+    sources: [S322, S323]
+  - id: T1110.004
+    note: MOBILE-API account checker validating email and password pairs from combo lists against a vehicle marketplace's OIDC PKCE login through German residential exits; VALID.txt holds 982 lines.
+    sources: [S321, S322]
+  - id: T1110.002
+    note: A hash-cracking farm (crackfleet) with md5crypt and sha512 hash files and wordlist generators.
+    sources: [S321]
+  - id: T1213
+    note: Streaming grep across 12 GB of 110 customer database dumps to recover a hosting provider's production fleet and SMTP credentials.
+    sources: [S322]
+  - id: T1572
+    note: chisel reverse SOCKS tunnels on port 443, with static clients pushed to old-glibc tenants.
+    sources: [S322]
+  - id: T1090.002
+    note: Residential proxy pools chosen per target country (Dutch, German, Bulgarian, 99 Egyptian exits through 16 gost lanes; Romanian pool).
+    sources: [S321, S322]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Huntback reviewed files in the operator's exposed workspace.
@@ -159,6 +298,7 @@ sources:
   - ref: S321
     role: primary
   - ref: S322
+    role: attribution
   - ref: S323
     section: What the collection appears to contain; Timeline
     note: VULONE, published 14 November 2026. Organization associations; VULONE does not tie every name to a confirmed intrusion.

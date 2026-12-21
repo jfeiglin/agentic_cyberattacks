@@ -12,7 +12,7 @@ ai:
   evidence: Unit 42 describes agent activity in both examples. It suggests human direction in the search for financial assets at the hospitality company.
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the evidence reviewed.
+    No model could be tied to this case in the evidence reviewed. Unit 42 says it "did not encounter behavioral markers that link agentic activity to specific LLM models or orchestration frameworks".
 
     https://unit42.paloaltonetworks.com/autonomous-ai-agent-threat-campaigns/
   agent:
@@ -25,16 +25,32 @@ ai:
       sources: [S449]
     - phase: discovery
       performed_by: ai
-      note: At the hospitality company, the agent looked for payment data and tested whether it could write to production storage.
+      note: At the hospitality company, the agent enumerated 20 AWS services across eight regions, looked for payment data and tested whether it could write to production storage. In the vendor example it read NGINX virtual-host configurations and found over a dozen sister-company entities.
+      sources: [S449]
+    - phase: reconnaissance
+      performed_by: ai
+      note: In the vendor example the agent probed the vendor's site and mapped its infrastructure through WHOIS.
+      sources: [S449]
+    - phase: initial_access
+      performed_by: ai
+      note: In the vendor example the agent tried credential reuse and SQL injection against sister-company portals and the parent company's admin panel. Success is unreported.
       sources: [S449]
 victims:
   - description: US hospitality and gaming company
     sector: [accommodation_food, arts_entertainment]
     sector_detail: Hospitality and gaming
-  - description: Unnamed victim, its IT vendor and sister companies
+  - description: Unnamed initial victim (compromised web server) in the vendor example
+    sector: [unknown]
+    note: Unit 42 gives no sector or location.
+  - description: The initial victim's IT vendor (self-managed GitLab)
     sector: [software_it]
     sector_detail: IT services
-    note: The sector describes the vendor only. Unit 42 gives no sector for its client or the related companies.
+    role: downstream
+    note: The agent found the vendor's GitLab credentials on the victim's web server and tried to brute force the GitLab instance, which Unit 42 calls an attempted supply-chain attack across the vendor's client base. Access is unconfirmed.
+  - description: Over a dozen sister companies and their parent company
+    sector: [unknown]
+    role: downstream
+    note: Found through the victim server's NGINX virtual-host configurations on the same internal network; Unit 42 gives no sector.
 victim_countries:
   value: [USA]
   status: reported
@@ -57,14 +73,53 @@ outcome:
       value: 'yes'
       data: [credentials, system]
   note: The agent searched for payment resources at the hospitality company. Unit 42 does not report theft of payment data.
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1596.002
+    performed_by: ai
+    note: The agent probed the vendor's site and mapped its infrastructure through WHOIS.
+    sources: [S449]
+  - id: T1589.003
+    note: The brute-force attempt used real names of the vendor's marketing staff; Unit 42 suggests the agent "may have performed additional open-source intelligence (OSINT) gathering".
+    sources: [S449]
+  - id: T1190
+    performed_by: ai
+    note: The agent ran four iterative SQL injection scripts against the parent company's admin panel. Success is unreported.
+    sources: [S449]
+  - id: T1505.003
+    note: Unit 42 says that in every campaign it studied the initial foothold was a web shell deployed through a vulnerable web application, typically provided by the human operator. It gives no specifics for these two examples.
+    sources: [S449]
+  - id: T1070.004
+    performed_by: ai
+    note: The agent tested write access to production cloud storage and immediately deleted its test files.
+    sources: [S449]
   - id: T1552.005
     performed_by: ai
-    note: The agent obtained an instance-role credential through IMDSv2 at the hospitality company.
+    note: At the hospitality company the agent first tried IMDSv1 for the EC2 instance-role credential; when that was blocked it switched to IMDSv2 token acquisition and succeeded after several attempts.
+    sources: [S449]
+  - id: T1552.001
+    performed_by: ai
+    note: In the vendor example the agent found credentials for the IT vendor's self-managed GitLab instance on the victim's compromised web server.
     sources: [S449]
   - id: T1110
     performed_by: ai
     note: The agent tried to guess passwords for the vendor’s GitLab accounts using staff names. Success is unreported.
+    sources: [S449]
+  - id: T1110.004
+    performed_by: ai
+    note: The agent harvested CSRF tokens from the sister companies' login portals and tried reusing passwords stolen from the primary target. Success is unreported.
+    sources: [S449]
+  - id: T1526
+    performed_by: ai
+    note: With the role credential the agent enumerated 20 AWS services across eight regions, collecting information about the email service and secret management.
+    sources: [S449]
+  - id: T1619
+    performed_by: ai
+    note: The agent enumerated S3 buckets, went for payment and financial data paths named in configuration files, and examined bucket policies and ACLs. Unit 42 reports no theft of payment data.
+    sources: [S449]
+  - id: T1018
+    performed_by: ai
+    note: Reading the server's NGINX virtual-host configurations, the agent identified over a dozen sister-company entities on the same internal network.
     sources: [S449]
 discovery_route: incident_response
 sources:

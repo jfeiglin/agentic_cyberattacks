@@ -6,8 +6,9 @@ summary: Used leaked internal credentials, read shared-cluster secrets and datab
 dates:
   activity:
     start: 2026-10-12
-    end: 2026-10-12
-    note: Probing at 2026-10-12T12:52Z; credential abuse and intrusion on October 14–15; last recorded activity 2026-10-15T21:05Z.
+    end: 2026-10-15
+    note: Probing from 23.106.46.239 at 2026-10-12T12:52Z (Zeabur hypothesizes this was reconnaissance by the same attacker), then failed SSH attempts on 13 October. Credential use began 2026-10-14T01:36Z; last recorded activity was 2026-10-15T21:05Z. Corrected 21 Dec 2026, when the end date was changed from 12 to 15 October. Root-password sign-ins from an unknown source on 1–5 September and a user's OpenAI key abused on 16 October are not shown to be the same activity.
+  discovered: 2026-10-15
   disclosed: 2026-10-19
 ai:
   role: attacker_operated_agent
@@ -35,21 +36,42 @@ ai:
 
     https://zeabur.com/blogs/october-2026-security-incident
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: 'Zeabur hypothesizes that earlier probing was reconnaissance by the same attacker, noting that the addresses may be shared proxies: 103.237.102.191 browsed Zeabur on 10 October, and 23.106.46.239 made many unauthenticated API attempts from 12 October and failed SSH sign-ins on 13 October.'
+      sources: [S085]
     - phase: initial_access
       performed_by: unknown
-      note: The intruder used leaked internal credentials.
+      note: The attacker used Zeabur's internal AWS keys and non-expiring shared-cluster admin tokens, stored in plaintext in a private configuration repository, against an admin interface open to the internet. It also used an old GCP service-account key. How the credentials were obtained is unconfirmed.
+      sources: [S085]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder read shared-cluster and production secrets.
+      note: The intruder read secrets of all services on the shared cluster (14 October), root passwords from GCP server initialization settings (assessed), a key in an old cluster backup (assessed), about 53 production secrets from the secrets management service (15 October, confirmed) and the login-signing key. It also searched the obtained data for API keys.
+      sources: [S085]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker listed user database backups and source-code uploads in AWS storage, and read account and project lists through the API as impersonated accounts.
+      sources: [S085]
+    - phase: execution
+      performed_by: unknown
+      note: The attacker ran read commands inside 865 user database containers on the shared cluster (14 October); not every command succeeded.
+      sources: [S085]
     - phase: persistence
       performed_by: unknown
-      note: The intruder added SSH keys.
+      note: The attacker added its own SSH public keys (comment *@zeabur-pentest) to 50 GCP Dedicated Servers and re-added them with a second GCP key after the first was disabled.
+      sources: [S085]
     - phase: lateral_movement
       performed_by: unknown
-      note: The intruder reached the platform database through an internal node.
+      note: The attacker signed in as root to 101 GCP Dedicated Servers. From one of them it used internal-network admin credentials to add a node to the Tailscale network and reach the platform database.
+      sources: [S085]
     - phase: collection
       performed_by: unknown
-      note: Zeabur confirmed database reads involving environment variables.
+      note: Zeabur confirms platform-database reads (3,218,965 environment-variable records, 321,810 accounts). It assesses from the recorded commands, whose output was not logged, that data was read inside n8n, PostgreSQL, new-api/one-api, Redis, MongoDB and MariaDB containers. A customer database backup was obtained through a presigned download URL (confirmed on a compromised host).
+      sources: [S085]
+    - phase: impact
+      performed_by: unknown
+      note: The attacker tried to call Amazon Bedrock with Zeabur's AWS keys; every attempt failed and no charges were incurred.
+      sources: [S085]
 victims:
   - org: zeabur
     sector: [software_it]
@@ -63,15 +85,24 @@ victim_countries:
 actor:
   label: Unidentified
   type:
-    note: 'Actor type follows the attribution: Zeabur names no actor.'
-  attribution: Zeabur names no actor.
+    status: inferred
+    confidence: high
+    sources: [S085, S086]
+    note: Zeabur names no actor. Wiz ties one of Zeabur's attacker addresses (23.106.46.239) to an LLM-resale operator calling themselves "momo" but does not attribute the Zeabur intrusion to that operator. The attempted Bedrock calls and harvesting of AI-service keys suggest an interest in usable API keys, which Zeabur calls "only an observation of the attacker's intent", not an assessment of financial motive.
+  attribution: Zeabur names no actor and says the attacker "made heavy use of rotating proxy servers", so matching IPs alone "cannot confirm it was the same person". Wiz says 23.106.46.239 is centred on an actor who "appears to refer to themselves as momo", tied to an LLM resale site. On 8 October a subdomain there (artex.nhhh.de) served a page titled "ARTEX — 自主渗透测试控制台" ("ARTEX — autonomous penetration testing console"), four days before Zeabur's timeline. Wiz says it "cannot definitively tie this operation" to the abuse it documents, although "the operator did have access to the stolen keys". Wiz also lists 31.57.201.201 among addresses that used stolen keys (18–25 October), while saying it has no evidence linking its listed addresses directly to the "Black October" attacks. Zeabur names the same address for the early-September root-password sign-ins, whose link to this incident it cannot confirm.
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S085, S086]
-    note: 'Language: Zeabur lists 23.106.46.239 among the attacker''s addresses (cluster access, cloud APIs, SSH sign-ins). Wiz ties that address to an actor calling themselves "momo", whose LLM-resale sites carry Chinese titles, and says it cannot link these resale actors directly to the platform breaches. Weak.'
+    note: 'Language: Zeabur lists 23.106.46.239 among the attacker''s addresses (cluster access, cloud APIs, SSH sign-ins). Wiz ties that address to an actor calling themselves "momo", whose sites on it carried simplified-Chinese titles ("Moの自建网盘", "ChatGPT Team 席位兑换", "ChatGPT 号池管理"). Weak: Zeabur warns that the attacker used rotating proxies and that addresses may be shared, and Wiz does not attribute the intrusion to momo. The ARTEX console''s Chinese title is a tool interface language and is not used as a cue.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: low
+    sources: [S085, S086]
+    note: Same weak evidence as the origin. The Chinese-titled resale sites hosted on 23.106.46.239 (Wiz) were attributed to an operator who may not be the Zeabur intruder.
 outcome:
   summary: Platform and customer-service data exposure; tokens/credentials revoked or rotated and access paths removed. Source distinguishes confirmed reads, assessed exposures and individual command results.
   data_access: Zeabur confirms platform database reads involving 3,218,965 environment-variable records and 321,810 accounts. It records commands in 865 database services, with command success varying, and about 53 production secrets read.
@@ -152,19 +183,73 @@ quantities:
     source_date: 2026-10-19
 initial_access: [exposed_credentials]
 techniques:
+  - id: T1595
+    note: 'Hypothesis (Zeabur): 23.106.46.239 made many unauthenticated attempts against the Zeabur API from 12:52 UTC on 12 October, and 103.237.102.191 browsed Zeabur on 10 October. Zeabur cautions that the addresses may be shared proxies.'
+    sources: [S085]
   - id: T1078
-    note: The intruder used leaked internal credentials.
+    note: From 01:40 UTC on 14 October the intruder used non-expiring shared-cluster admin tokens, stored in plaintext in a private configuration repository, to access the shared cluster's internet-exposed admin interface in 9 regions. How the tokens were obtained is unconfirmed; Zeabur hypothesizes the GitHub App private key leaked in its August incident.
+    sources: [S085]
+  - id: T1078.004
+    note: From 01:36 UTC on 14 October the intruder used internal AWS keys, plus an old GCP service-account key and later a production GCP key taken from the secrets manager. Boto3 user agent.
+    sources: [S085]
+  - id: T1133
+    note: At 15:30 UTC on 15 October, on a compromised GCP server, the attacker used internal-network admin credentials to add a node to Zeabur's Tailscale network, whose rules allowed connections to the platform database.
+    sources: [S085]
+  - id: T1609
+    note: From 13:40 to 17:04 UTC on 14 October the intruder ran read commands inside 865 user database containers (n8n at scale from 15:41, PostgreSQL table by table from 16:50); not every command succeeded.
+    sources: [S085]
   - id: T1098.004
-    note: The intruder added SSH keys.
+    note: From 14:26 UTC on 15 October the intruder used the old GCP key to modify server settings and add its own SSH public key (comment *@zeabur-pentest) on 50 servers. After that key was disabled at 17:17, it re-added the SSH key at 17:28 with a production GCP key.
+    sources: [S085]
+  - id: T1578.002
+    note: The attacker created 5 virtual machines in Zeabur's GCP project.
+    sources: [S085]
+  - id: T1578.001
+    note: The attacker attached 16 copies of customer server disks to the virtual machines it created.
+    sources: [S085]
+  - id: T1552.007
+    note: From 01:51 UTC on 14 October the intruder read system secrets on the shared cluster, widening from 12:39 to the settings and secrets of all services, including environment variables (confirmed where read logs exist).
+    sources: [S085]
+  - id: T1552
+    note: Zeabur assesses that the attacker used an old GCP key to read root passwords stored in plaintext in the GCP Dedicated Servers' initialization settings.
+    sources: [S085]
+  - id: T1555.006
+    note: From 14:52 to 16:51 UTC on 15 October the attacker read about 53 production secrets (confirmed). They included the internal network's admin credentials, a platform database account, the GitHub App private key and a production GCP key.
+    sources: [S085]
+  - id: T1552.001
+    note: From 16:06 to 18:13 UTC on 15 October the attacker searched environment variables and config files in the obtained data for API keys and private keys, especially keys for AI services.
+    sources: [S085]
+  - id: T1606
+    note: Zeabur assesses that the attacker used the stolen login-signing key to forge login credentials. From 16:12 to 17:19 on 15 October it called the Zeabur API as two accounts, one belonging to an employee, and read account and project lists without modifying resources.
+    sources: [S085]
+  - id: T1619
+    note: Using several AWS keys (most requests denied), the attacker listed user database backups in two regions and the contents of source-code uploads.
+    sources: [S085]
+  - id: T1021.004
+    note: From 13:40 UTC on 14 October the attacker signed in as root over SSH to 101 Zeabur-managed GCP Dedicated Servers, with a second wave from 19:50 to 20:36 on 15 October.
+    sources: [S085]
+  - id: T1530
+    note: An over-privileged key read an old cluster backup containing a secrets-manager key (assessed). The backup access key was read at 15:04 UTC on 15 October and a replacement key captured by a later backup was used at 20:30. A customer database backup was obtained through a presigned download URL at 15:42 (confirmed on a compromised host).
+    sources: [S085]
   - id: T1213.006
-    note: Zeabur confirmed database reads involving environment variables.
+    note: 'From 16:10 to 16:47 UTC on 15 October the attacker read the platform database through an internal read-only account (confirmed: 29 connections, 8,903 operation records). The data included 3,218,965 environment-variable records and 321,810 accounts.'
+    sources: [S085]
+  - id: T1496.004
+    note: The attacker tried to call Amazon Bedrock with Zeabur's AWS keys; every attempt failed (attempt). Separately, Zeabur hypothesizes that a user's OpenAI key leaked in this incident was used for about 1,107 image-generation requests on 16 October.
+    sources: [S085]
 discovery_route: victim_disclosure
+detection:
+  by: zeabur
+  method: User report
+  note: More than 16 hours of attacker activity on 14 October triggered no alerts. Zeabur started investigating at 13:56 UTC on 15 October after a user report and removed the attacker's internal-network node about 4 hours later.
 sources:
   - ref: S085
     role: primary
     section: lines 11–39, 72–91 and timeline
   - ref: S086
+    role: attribution
   - ref: S087
+    role: location_basis
   - ref: S1047
     role: model_evidence
   - ref: S1048

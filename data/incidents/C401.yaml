@@ -7,11 +7,13 @@ dates:
   disclosed: 2026-11-02
 ai:
   role: attacker_operated_agent
-  evidence: GTIG and Mandiant describe the deployed Manus container.
+  evidence: GTIG and Mandiant describe a containerized backdoor using the Manus agent framework, deployed to the compromised cloud, that queried an upstream LLM to reason through instructions and executed the resulting commands locally.
   harnesses:
     - ref: manus
+      reported_as: Manus agent framework
       status: reported
       source_confidence: confirmed
+      by: GTIG/Mandiant
       sources: [S444]
   models:
     - ref: claude
@@ -32,21 +34,32 @@ ai:
     https://venturebeat.com/ai/what-you-need-to-know-about-manus-the-new-ai-agentic-system-from-china-hailed-as-a-second-deepseek-moment
     https://cloud.google.com/blog/topics/threat-intelligence/llmjacking-monetizing-compromised-cloud-models/
 
-    Reporting identifies Manus agent framework as the tool or framework; no model is tied to the reported activity.
+    GTIG says only that the Manus container "queried an upstream LLM"; it does not say whether that was one of the hijacked frontier models the actor exposed through its reverse proxies. No model is tied to the reported activity.
+  tools:
+    - SearXNG
+    - agent-infra/sandbox
+    - LiteLLM
+    - custom Node.js proxy bundles
   agent:
-    capabilities: [shell]
+    capabilities: [shell, code_execution, web_search]
+    note: The containerized Manus backdoor queried an upstream LLM to reason through instructions and executed the resulting commands locally, supported by SearXNG metasearch and agent-infra/sandbox execution environments.
   phases:
     - phase: execution
       performed_by: ai
       note: The Manus container executed model-directed commands locally.
       sources: [S444]
+    - phase: persistence
+      performed_by: unknown
+      note: GTIG describes the Manus container deployed to the compromised cloud as a backdoor.
+      sources: [S444]
     - phase: impact
       performed_by: unknown
-      note: The attacker repurposed the victim’s cloud resources for model services.
+      note: The attacker enabled AI agents in the victim cloud, exposed frontier-model endpoints rebranded as D1337-KAIROS through public reverse proxies and custom Node.js proxy bundles, provisioned GPU instances, attempted high-end hardware in multiple regions and requested quota increases.
       sources: [S444]
 victims:
   - description: Unnamed compromised cloud environment
     sector: [unknown]
+    note: GTIG's LLMjacking incidents span organizations in North America, South America and Asia Pacific in financial services, retail, technology and transportation, but the post does not say which applies to this environment.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -63,19 +76,34 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: LLMjacking with an agent backdoor.
-  data_access: Cloud compute and model access hijacked; GPU instances provisioned and quotas raised.
+  data_access: Cloud compute and model access hijacked; GPU instances provisioned and quota increases requested.
   veris:
     integrity: [software_installation, repurpose]
   note: 'Data access is unreported. Reported changes: software installed and systems repurposed for the attacker. Service effects are unreported.'
 techniques:
+  - id: T1583
+    note: Hosted LiteLLM gateways on external servers to manage and route API traffic.
+    sources: [S444]
   - id: T1059
     performed_by: ai
     note: The Manus container executed model-directed commands locally.
     sources: [S444]
+  - id: T1610
+    note: Deployed a containerized backdoor running the Manus agent framework, with SearXNG and agent-infra/sandbox, to the compromised cloud environment.
+    sources: [S444]
+  - id: T1578.002
+    note: Provisioned compute instances with powerful GPUs and attempted to spin up high-end hardware across multiple regions; requested quota increases through the cloud provider's API.
+    sources: [S444]
   - id: T1496.004
-    note: The attacker repurposed the victim’s cloud resources for model services.
+    note: The attacker enabled AI agents and managed model services in the victim cloud and exposed endpoints compatible with multiple frontier LLMs, rebranded as D1337-KAIROS, through publicly accessible reverse proxies and custom Node.js proxy bundles.
+    sources: [S444]
+  - id: T1496.001
+    note: The GPU instances were provisioned in the victim's cloud to scale the actor's compute.
     sources: [S444]
 discovery_route: incident_response
+detection:
+  by: google
+  method: Mandiant incident response to LLMjacking intrusions; GTIG analysed the downstream monetization infrastructure.
 sources:
   - ref: S444
     role: primary

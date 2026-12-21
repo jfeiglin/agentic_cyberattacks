@@ -20,16 +20,31 @@ ai:
 
     https://trigger.dev/blog/security-incident-report-nov-2026
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Trigger.dev says it "blocked the exploit used in this attack" and mitigated the attack vector, but withholds the vector to protect its investigation.
+      sources: [S117, S118]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder acquired customer root API keys.
+      note: The intruder obtained Trigger.dev customer root API keys for some customer environments; a root key gives full access to the environment's settings, including its environment variables.
+      sources: [S117]
+    - phase: collection
+      performed_by: unknown
+      note: The intruder gained unauthorized access to environment variables of the affected organizations.
+      sources: [S117, S118]
     - phase: discovery
       performed_by: unknown
-      note: The intruder listed runs, deployments and schedules.
+      note: In some environments the intruder listed recent runs, deployments and schedules, returning IDs, task names, idempotency keys, status, tags, deployment metadata and errors, schedule external IDs and run metadata.
+      sources: [S117]
 victims:
-  - description: Trigger.dev customer-root-key incident; AI / developer platform
+  - org: trigger-dev
+    description: Trigger.dev customer-root-key incident; AI / developer platform
     sector: [software_it]
-    sector_detail: AI and developer platforms
+    sector_detail: Background-task and AI agent workflow platform
+  - description: Trigger.dev customers (0.66%) whose environments' root API keys and environment variables were accessed
+    sector: [unknown]
+    role: downstream
+    note: Trigger.dev found no evidence of access to other customer data, production databases or dashboard accounts; self-hosted deployments were not affected (S117).
 victim_countries:
   value: [GBR]
   status: inferred
@@ -42,7 +57,7 @@ actor:
   label: Unidentified
   type:
     note: 'Actor type follows the attribution: Trigger.dev names no actor. Wiz has not linked the October AI-platform breaches to a single actor.'
-  attribution: Trigger.dev names no actor. Wiz has not linked the October AI-platform breaches to a single actor.
+  attribution: Trigger.dev names no actor; it says it notified law enforcement and engaged incident-response experts. Wiz has not linked the October AI-platform breaches to a single actor.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -67,7 +82,20 @@ quantities:
     source_section: What happened; impact; response
     source_date: 2026-11-06
 quantities_note: One platform incident record. Account/user percentages retain their source denominator. Downstream records and repeated attacks are linked; record count is not a unique-victim total.
+techniques:
+  - id: T1078.004
+    note: Customer root API keys obtained by the intruder gave full access to those environments' settings through the Trigger.dev API.
+    sources: [S117]
+  - id: T1555.006
+    note: Environment variables stored encrypted by the platform were accessed in the affected environments.
+    sources: [S117, S118]
+  - id: T1526
+    note: The intruder listed recent runs, deployments and schedules in some customer environments.
+    sources: [S117]
 discovery_route: victim_disclosure
+detection:
+  method: Infrastructure alerts triggered by anomalous activity
+  note: Trigger.dev says it received the alerts on 1 Nov, identified the activity as malicious and blocked the attacker (S117).
 responses:
   - type: keys_revoked
     note: Trigger.dev revoked the affected keys.

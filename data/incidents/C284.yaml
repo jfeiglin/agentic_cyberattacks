@@ -2,61 +2,117 @@
 id: C284
 title: 'GIL: Hermes-agent operator — code execution on a cloud-hosted application in China'
 kind: incident
-summary: Gained code execution on an application server, which fetched a reconnaissance script; aimed self-built SSRF and DNS-rebinding tools at a European host's internal addresses; probed large Chinese platforms.
+summary: A solo, agent-assisted Chinese operator running the Hermes agent on Xiaomi's mimo-v2.5-pro built his own DNSLog, DNS-rebinding and out-of-band tooling. On 17 November 2026 a self-written bash beacon impersonating nginx delivered a curl-pipe reconnaissance script that a cloud-hosted (likely Spring Boot) application host in China fetched and ran. In parallel he aimed DNS rebinding at a European hosting provider's internal addresses, including an XXL-JOB scheduler, held cracked credentials for five of its hosts, and probed large Chinese consumer platforms.
 dates:
   activity:
-    start: 2026-11-17
+    start: 2026-04-01
     end: 2026-11-17
-  disclosed: 2026-11-30
+    note: GIL dates the operator's first artefact to 1 April 2026, rebinding against an internal address to 4 July, GitHub OSINT to 1 November and the beacon build and victim execution to 17 November 2026 at 19:39 UTC ("7.5 mo campaign span, Apr → Nov"). Work against the European hosting provider and the Chinese platforms is not dated more precisely.
+  disclosed: 2026-11-17
 ai:
   role: attacker_operated_agent
-  evidence: GIL read the agent's configuration and shell history on the operator's server; the history barely grew because the agent did most of the typing.
+  autonomy: human_supervised
+  evidence: GIL read the agent's configuration (.hermes/config.yaml) and shell history on the operator's server. It judges the operator "agent-assisted" and says "the agent now carries most of the typing, so the history has not grown with the beacon work"; task IDs run from i010 to i6779.
   harnesses:
     - ref: hermes-agent
       status: reported
       source_confidence: confirmed
+      by: GIL
       sources: [S296]
+      note: GIL found .hermes/config.yaml and the install commands in shell history (hermes-agent.org install script, then a China-hosted mirror); its toolchain lists "Hermes + mimo-v2.5-pro, hermes-cli, 150-turn cap".
   models:
     - ref: mimo-v2.5-pro
+      access_route: official_api
       reported_as: mimo-v2.5-pro
       status: reported
       source_confidence: confirmed
       by: GIL
       sources: [S296]
   model_note: |-
-    GIL names Xiaomi mimo-v2.5-pro.
+    GIL names Xiaomi mimo-v2.5-pro, configured in .hermes/config.yaml with provider xiaomi and the China endpoint. GIL's indicator table rates "Hermes agent · mimo-v2.5-pro" medium confidence as an indicator; its key judgement marks the configuration as observed.
 
     https://gil.consulting/intel/reports/ai-agent-ssrf-dns-rebinding-operator-profile
+  tools:
+    - BBScan-3.0
+    - nmap
+    - John the Ripper
+    - dnslog-api.py (own DNSLog)
+    - dns_rebind_full.py and rebind_market.py (DNS rebinding)
+    - beacon.py and s.sh (bash beacon)
+    - fake_mysql.py and evil_mysql.py
+    - JRMP and LDAP listeners
+    - enhanced_oidc_mock.py
+    - exsso_signer.py
+    - gh.sh (GitHub OSINT)
   phases:
-    - phase: execution
+    - phase: resource_development
       performed_by: unknown
-      note: The intruder gained code execution on an application server.
+      note: The operator provisioned a US-hosted server and built his own DNSLog API, authoritative DNS, rebinding harness, HTTP catchers and rogue protocol servers; payload maps for cloud-metadata and loopback addresses were prepared in advance.
       sources: [S296]
     - phase: reconnaissance
       performed_by: unknown
-      note: GIL reported probes of major platforms.
+      note: GitHub OSINT (gh.sh), BBScan, nmap matrices and an IPv6 virtual-host and SNI matrix against the European hosting provider; resolver steering, mobile H5 bridge capture and port probes against large Chinese consumer platforms.
+      sources: [S296]
+    - phase: initial_access
+      performed_by: unknown
+      note: DNS rebinding at TTL 0 towards the European hosting provider's internal addresses (status "Active"). How the Chinese application host came to run the script is not described.
+      sources: [S296]
+    - phase: execution
+      performed_by: both
+      note: Task i6779 delivered a curl-pipe recon script from a beacon built at 19:39 UTC on 17 November; a host in China fetched and ran it 12 seconds later. GIL says the agent carried most of the typing for the beacon work, under the operator's direction.
+      sources: [S296]
+    - phase: discovery
+      performed_by: both
+      note: The script inventories the container, Java process tree, /opt/app, cron, environment and Spring configuration files. Only nine bytes ("localtest") had come back when GIL collected.
+      sources: [S296]
+    - phase: credential_access
+      performed_by: unknown
+      note: The operator holds cracked credentials for five hosts of the European hosting provider (.john, brute.py and password TSVs on the server).
+      sources: [S296]
+    - phase: command_and_control
+      performed_by: both
+      note: The beacon serves the script and a staged payload shelf over HTTP(S) on 443 and 18443 with a self-signed certificate and a spoofed nginx/1.20.1 banner.
+      sources: [S296]
+    - phase: exfiltration
+      performed_by: both
+      note: The script's output is POSTed to /out on the beacon and appended to out.log.
       sources: [S296]
 victims:
-  - description: Cloud-hosted application; European hosting provider; Chinese consumer platforms
+  - description: A cloud-hosted application in China (unnamed), running in a container with a Java service that GIL judges "almost certainly Spring Boot"
+    sector: [unknown]
+    sector_detail: Cloud-hosted Java application
+    note: Confirmed runner of the recon script on 17 November 2026; GIL does not say what the application does.
+  - description: A European hosting provider (unnamed), including an XXL-JOB job scheduler behind it
     sector: [software_it]
+    sector_detail: Hosting provider
+    note: Target lists of the provider's web properties and address ranges, DNS rebinding towards an internal address and an IPv6 virtual-host / SNI matrix; status "Active · creds held".
+  - description: Large consumer platforms in China (unnamed)
+    sector: [media_internet]
+    sector_detail: Large consumer platforms
+    note: 'Status "Tested / recon": resolver steering, mobile H5 bridge capture, port probes and an SSO request signer built with an extracted key.'
 victim_countries:
   value: [CHN]
+  regions: [europe]
   status: reported
   source_confidence: confirmed
+  by: GIL
   sources: [S296]
-  note: Country named in the cited reporting.
+  note: GIL says "a host in China fetched and ran" the script and names "large consumer platforms in China"; the hosting provider is described only as European.
 actor:
-  label: Unidentified operator
+  label: Unidentified Hermes-agent operator ("the SSRF harness builder", GIL)
   type:
-    note: 'Actor type follows the attribution: GIL names no actor; details come from the operator''s exposed files.'
-  attribution: GIL names no actor; details come from the operator's exposed files.
+    status: inferred
+    confidence: medium
+    sources: [S296]
+    note: GIL names no actor and gives no motive assessment; it judges the operator a solo actor, separate from another Hermes operator and a Cobalt Strike operator it tracks.
+  attribution: 'GIL: "One operator, Chinese, agent-assisted", based on a QQ-mailbox SSH key comment, Hermes configured for mimo-v2.5-pro via the China endpoint, and Chinese orchestration strings in one-liners. GIL names no group.'
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [attribution, language]
     status: inferred
-    confidence: low
+    confidence: medium
     sources: [S296]
-    note: 'Language: GIL infers a Chinese operator from a QQ mailbox, Chinese command strings and model access through a Chinese endpoint.'
+    note: 'Attribution: GIL''s key judgement calls the operator "Chinese" (QQ-mailbox SSH key comment; Chinese orchestration strings it reads as "Native CN"). Language: Chinese command strings. GIL reads its timeline in China Standard Time (03:39 local is "his late-night working band"), but that reading assumes the location, so it is not used as a time-zone cue. The China model endpoint and China-hosted install mirror are not used; the server itself is US-hosted.'
   language:
     value: [zh]
     status: reported
@@ -64,14 +120,15 @@ actor:
     by: GIL
     sources: [S296]
     note: GIL infers a Chinese operator from a QQ mailbox, Chinese command strings and model access through a Chinese endpoint.
+  infrastructure_countries: [USA]
 outcome:
-  summary: Code execution on one server; other targets probed.
-  data_access: Cracked credentials for five servers of the European hosting provider; first reply from the reconnaissance script.
+  summary: Code execution on one cloud-hosted application host in China; cracked credentials held for five hosts of a European hosting provider; other targets probed.
+  data_access: Cracked credentials for five servers of the European hosting provider; a nine-byte first reply ("localtest") from the reconnaissance script on the Chinese host.
   veris:
     confidentiality:
-      value: potentially
+      value: 'yes'
       data: [credentials]
-  note: Credentials exposed to the attacker; reading or taking it is unconfirmed. System changes are unreported. Service effects are unreported.
+  note: GIL says the operator "holds cracked credentials for five of its hosts", so credentials are coded as obtained. The script ran on the Chinese host, but its fuller output had not arrived when GIL collected. System changes and service effects are unreported. GIL never contacted victim systems.
 quantities:
   - value: 1
     unit: servers
@@ -79,17 +136,86 @@ quantities:
     outcome: Code execution on a cloud-hosted application server
     geography: China
     source: S296
-    source_date: 2026-11-30
+    source_date: 2026-11-17
   - value: 5
     unit: servers
     description: 5 servers with cracked credentials
+    quote: he holds cracked credentials for five of its hosts
     outcome: Cracked credentials held for a European hosting provider
-    geography: China
+    geography: Europe
     source: S296
-    source_date: 2026-11-30
+    source_date: 2026-11-17
+techniques:
+  - id: T1593.003
+    note: GitHub OSINT with gh.sh (1 November 2026 on GIL's timeline).
+    sources: [S296]
+  - id: T1595
+    note: BBScan-3.0 and nmap matrices, an IPv6 virtual-host / SNI matrix against the European provider, and port probes of large Chinese consumer platforms.
+    sources: [S296]
+  - id: T1583.003
+    note: The operator's single US-hosted server holds the DNS lab, HTTP callbacks, beacon, payload shelf, target index and agent workstation.
+    sources: [S296]
+  - id: T1587.001
+    performed_by: both
+    note: Self-written beacon.py and s.sh, built at 19:39 UTC on 17 November and used within seconds; GIL says the agent carried most of the typing for the beacon work. Who built the earlier DNSLog, rebinding and rogue-protocol tools is not established.
+    sources: [S296]
+  - id: T1608.001
+    performed_by: both
+    note: The beacon serves /s.sh and any file from a serve/ "staged payload shelf" at /f/<name>.
+    sources: [S296]
+  - id: T1190
+    note: 'SSRF work against the European hosting provider: DNS rebinding at TTL 0 alternating the operator''s address with an internal one (including an XXL-JOB scheduler), resolver-dependent answers, and payload maps for 169.254.169.254 metadata and loopback endpoints. GIL marks the work "Active"; whether internal requests succeeded is not stated.'
+    sources: [S296]
+  - id: T1059.004
+    performed_by: both
+    note: The recon script is a curl-pipe bash one-liner that the Chinese host ran. How it came to run it is not described.
+    sources: [S296]
+  - id: T1036
+    performed_by: both
+    note: The beacon spoofs an nginx/1.20.1 server banner and names nothing after a tool.
+    sources: [S296]
+  - id: T1110.002
+    note: The operator holds cracked credentials for five of the European provider's hosts; John the Ripper (.john), brute.py and password TSVs sit on the server.
+    sources: [S296]
+  - id: T1606
+    note: An SSO request signer (exsso_signer.py, HMAC-MD5) built with a key extracted from a large Chinese consumer platform; GIL rates that target "Tested / recon", so use is unconfirmed.
+    sources: [S296]
+  - id: T1613
+    performed_by: both
+    note: The script checks /.dockerenv and cgroups to see whether it runs in a container.
+    sources: [S296]
+  - id: T1082
+    performed_by: both
+    note: The script collects id, uname, os-release, mounts, disk use and environment variables.
+    sources: [S296]
+  - id: T1016
+    performed_by: both
+    note: The script collects ip addr, ip route and resolv.conf.
+    sources: [S296]
+  - id: T1057
+    performed_by: both
+    note: The script lists processes and the Java process line.
+    sources: [S296]
+  - id: T1083
+    performed_by: both
+    note: The script lists /opt/app, cron and home directories and finds application*.properties|yml, bootstrap*.yml, .env, docker-compose and shell files under /opt, /srv, /data, /home, /root and /etc.
+    sources: [S296]
+  - id: T1105
+    performed_by: both
+    note: The Chinese host fetched s.sh from the beacon with curl (UA curl/8.7.1).
+    sources: [S296]
+  - id: T1071.001
+    performed_by: both
+    note: The beacon is a single HTTP(S) conversation on 443 and 18443 with a self-signed certificate.
+    sources: [S296]
+  - id: T1041
+    performed_by: both
+    note: Script output is POSTed to /out on the beacon; only nine bytes had arrived when GIL collected.
+    sources: [S296]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: GIL inspected configuration and shell history on the operator's server.
+  by: global-intelligence-laboratory
+  method: GIL found the operator's server and collected from it passively and read-only, inspecting configuration, shell history, task directories and beacon logs.
 sources:
   - ref: S296
     role: primary

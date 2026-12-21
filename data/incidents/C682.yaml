@@ -8,7 +8,8 @@ dates:
   activity:
     note: Emails reported to CERT-UA on 10 Jul 2025; GTIG first identified the malware against Ukraine in June 2025
   discovered: 2025-06
-  disclosed: 2025-07-10
+  disclosed: 2025-07-17
+  note: CERT-UA received the report on 10 Jul 2025 and published its advisory (CERT-UA#16039) on 17 Jul 2025; disclosed date corrected on 21 Dec 2026 from the reporting date to the publication date.
 ai:
   role: runtime_model_malware
   evidence: 'CERT-UA: LAMEHUG uses Qwen 2.5-Coder-32B-Instruct through the huggingface.co API to turn fixed text descriptions into commands that it then runs on the computer.'
@@ -22,6 +23,7 @@ ai:
     - ref: qwen2.5-coder-32b-instruct
       access_route: hugging_face_api
       provider: hugging-face
+      reported_as: Qwen 2.5-Coder-32B-Instruct
       status: reported
       source_confidence: confirmed
       by: CERT-UA
@@ -31,19 +33,43 @@ ai:
 
     https://cert.gov.ua/article/6284730
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: The emails were sent from a compromised email account (boroda70@meta[.]ua) via a LeVPN address, and command and control ran on legitimate but compromised resources.
+      sources: [S1007]
     - phase: initial_access
       performed_by: unknown
-      note: A phishing email delivered the executable in an archive.
+      note: Emails purporting to come from a ministry representative carried "Додаток.pdf.zip" containing a PyInstaller-built "Додаток.pif".
+      sources: [S1007]
+    - phase: execution
+      performed_by: ai
+      note: LAMEHUG sent statically defined text descriptions to Qwen 2.5-Coder-32B-Instruct through the huggingface.co API and executed the commands it returned.
+      sources: [S1007, S391]
     - phase: discovery
-      performed_by: unknown
-      note: The malware gathered system, process and network details using model-generated commands.
+      performed_by: ai
+      note: The model-generated cmd.exe line ran systeminfo, wmic, tasklist, net start, ipconfig, whoami and dsquery to collect hardware, process, service, network and Active Directory information.
+      sources: [S1007, S391]
     - phase: collection
+      performed_by: ai
+      note: Model-generated commands recursively searched Documents, Downloads and Desktop for Office, PDF and TXT files and copied them to %PROGRAMDATA%\info.
+      sources: [S1007, S391]
+    - phase: exfiltration
       performed_by: unknown
-      note: The malware copied and staged local documents.
+      note: Depending on the version, data was exfiltrated over SFTP (144.126.202[.]227:22) or HTTP POST to a compromised website.
+      sources: [S1007]
+  safeguard_bypass:
+    value: [stolen_account_or_key]
+    status: reported
+    source_confidence: assessed
+    by: GTIG
+    sources: [S391]
+    note: GTIG says PROMPTSTEAL "likely uses stolen API tokens to query the Hugging Face API"; CERT-UA does not discuss how the API was accessed.
 victims:
-  - description: Executive authorities; security and defence sector
+  - description: Ukrainian executive authorities; security and defence sector
     sector: [public_administration]
     sector_detail: Executive authorities, security and defense
+    role: cohort_member
+    note: CERT-UA reports distribution of the emails among executive authorities and titles its advisory as attacks on the security and defence sector; no victim count or named body.
 victim_countries:
   value: [UKR]
   status: reported
@@ -60,14 +86,14 @@ actor:
     by: CERT-UA
     sources: [S1007, S391]
     note: 'Actor type follows the attribution: CERT-UA associates the activity with UAC-0001 (APT28) with moderate confidence.'
-  attribution: CERT-UA associates the activity with UAC-0001 (APT28) with moderate confidence.
+  attribution: 'CERT-UA: "З помірним рівнем впевненості активність асоційовано з діяльністю UAC-0001 (APT28)" (with a moderate level of confidence the activity is associated with UAC-0001 (APT28)). GTIG says it identified the Russian government-backed actor APT28 (FROZENLAKE) using the malware, which it tracks as PROMPTSTEAL, against Ukraine in June 2025.'
   origin:
     value: [RUS]
     cues: [attribution]
     status: inferred
     confidence: medium
     sources: [S1007, S391]
-    note: 'Attribution: CERT-UA links LAMEHUG to UAC-0001 (APT28) with moderate confidence; GTIG calls APT28 a Russian government-backed actor; CSIRT GOV presents the Polish campaign as APT28.'
+    note: 'Attribution: CERT-UA links LAMEHUG to UAC-0001 (APT28) with moderate confidence; GTIG attributes PROMPTSTEAL use against Ukraine to APT28 and calls APT28 a Russian government-backed actor. The LeVPN address used to send the emails is a VPN and is not used.'
 outcome:
   summary: CERT-UA investigated the incident and published indicators; it gives no victim count.
   data_access: System information and documents staged for exfiltration by SFTP or HTTP POST.
@@ -80,18 +106,64 @@ outcome:
 quantities_note: Part of C681; Poland's evidence is recorded in C683.
 initial_access: [phishing]
 techniques:
+  - id: T1586.002
+    note: CERT-UA says a compromised email account was used to send the emails.
+    sources: [S1007]
+  - id: T1584
+    note: Command-and-control infrastructure ran on legitimate but compromised resources (a website used for HTTP POST uploads and a probably compromised server at 144.126.202[.]227).
+    sources: [S1007]
   - id: T1566.001
-    note: A phishing email delivered the executable in an archive.
+    note: A phishing email purporting to come from a ministry representative delivered the executable in a ZIP attachment.
+    sources: [S1007]
+  - id: T1204.002
+    note: The recipient had to run the .pif executable.
+    sources: [S1007]
+  - id: T1059.003
+    performed_by: ai
+    note: The model-generated one-line command ran through cmd.exe /c.
+    sources: [S1007, S391]
+  - id: T1036.007
+    note: The attachment "Додаток.pdf.zip" contained a .pif executable named like the document, with a decoy "Додаток.pdf" written to %PROGRAMDATA%.
+    sources: [S1007]
   - id: T1082
-    note: The malware gathered system, process and network details using model-generated commands.
+    performed_by: ai
+    note: Model-generated systeminfo and wmic commands collected computer, CPU, memory and disk information.
+    sources: [S1007, S391]
   - id: T1057
-    note: The malware gathered system, process and network details using model-generated commands.
+    performed_by: ai
+    note: Model-generated tasklist command listed processes.
+    sources: [S1007, S391]
+  - id: T1007
+    performed_by: ai
+    note: Model-generated net start command listed services.
+    sources: [S1007]
   - id: T1016
-    note: The malware gathered system, process and network details using model-generated commands.
+    performed_by: ai
+    note: Model-generated ipconfig /all, wmic nic and net config workstation commands collected network configuration.
+    sources: [S1007, S391]
+  - id: T1033
+    performed_by: ai
+    note: Model-generated whoami /user and whoami /groups commands identified the user.
+    sources: [S1007]
+  - id: T1087.002
+    performed_by: ai
+    note: Model-generated dsquery commands enumerated the user, computer, groups, OUs, sites, subnets, servers and domain.
+    sources: [S1007, S391]
+  - id: T1083
+    performed_by: ai
+    note: Model-generated commands recursively searched Documents, Downloads and Desktop for Office, PDF and TXT documents.
+    sources: [S1007, S391]
   - id: T1005
-    note: The malware copied and staged local documents.
+    performed_by: ai
+    note: Model-generated commands copied the documents.
+    sources: [S1007, S391]
   - id: T1074.001
-    note: The malware copied and staged local documents.
+    performed_by: ai
+    note: System information and documents were staged in %PROGRAMDATA%\info.
+    sources: [S1007, S391]
+  - id: T1048
+    note: Depending on the version, the data was exfiltrated over SFTP to 144.126.202[.]227:22 or by HTTP POST to a compromised website.
+    sources: [S1007]
 discovery_route: incident_response
 detection:
   method: The emails were reported to CERT-UA on 10 July, after Google's threat intelligence team had first identified the malware in June.

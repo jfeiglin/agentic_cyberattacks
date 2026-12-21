@@ -3,22 +3,24 @@ id: C142
 title: China Airlines
 kind: incident
 parent: C127
-summary: The operator used a vendor-hosted JSP shell and later lost access.
+summary: In the China Airlines project the operator held a vendor JSP shell, tried to reach cargo-related systems, and later lost the shell.
 dates:
   activity:
     start: 2026-09-24
     end: 2026-10-14
-    note: 24 September–14 October 2026; exposed server observed 29 September–15 October
+    note: 24 September–14 October 2026 (campaign window); exposed server observed 29 September–15 October. VULONE's timeline has a fintech, airlines and cloud batch on 26–30 September but does not name China Airlines in it.
   disclosed: 2026-10-18
 ai:
   role: attacker_operated_agent
-  evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs.
+  autonomy: human_supervised
+  evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs. The China Airlines project logged 1,001 "facts of effort". VULONE describes a human setting objectives and constraints and reviewing results by hand, with agents doing most of the enumeration, exploitation and post-exploitation collection; it does not say which steps in this project the agents performed.
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: confirmed
       by: VULONE
       sources: [S094]
+      note: The operator's platform was an instance of the open-source Cairn framework; one dispatcher ran short-lived Kali-based worker containers per project, each routed to one LLM gateway, with state in a single SQLite database.
   models:
     - ref: deepseek-v4.1-flash
       role: worker
@@ -29,24 +31,35 @@ ai:
       by: VULONE
       sources: [S094]
   model_note: |-
-    VULONE reports that all task workers in this deployment used a single model through a local gateway, global:deepseek-v4.1-flash. This is a deployment-wide assignment.
+    VULONE reports that all task workers in this deployment routed through a local gateway to a single model, global:deepseek-v4.1-flash; one gateway key recorded 36,771,234,882 tokens. This is a deployment-wide assignment: VULONE gives no per-project model split. Other model identifiers seen in provider traffic were cline-pass/deepseek-v4.1-flash and deepseek/deepseek-v4.1-flash. The account pool also held credentials for at least two other, unnamed LLM services used as fallbacks; no fallback model is identified.
 
     https://vulone.com/blog/a-china-linked-operator-used-ai-agents-to-attack-governments-across-asia
   phases:
     - phase: persistence
       performed_by: unknown
-      note: The intruder used a vendor-hosted JSP shell before losing access.
+      note: The operator held a vendor JSP shell (running as uid=1007) before losing it.
       sources: [S094]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The operator's notes indicate attempts to reach cargo-related systems. Success is not reported.
+      sources: [S094]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S094]
+    note: Campaign-wide. Workers reached the model only through the operator's local gateway, which used adapted third-party open-source software to proxy and rotate an account pool of six batch-registered subscription accounts and 16 Gmail-based CodeBuddy identities checked in daily for free credits. VULONE presents the pool as cost avoidance and describes no model refusals or refusal workarounds.
 victims:
-  - description: china-airlines.com
+  - org: china-airlines
     sector: [transportation_logistics]
     sector_detail: Airline
 victim_countries:
   value: [TWN]
-  status: inferred
-  confidence: high
-  sources: [S094]
-  note: VULONE identifies China Airlines without specifying a country. Taiwan is inferred because the airline is its flag carrier.
+  status: reported
+  source_confidence: confirmed
+  by: iThome
+  sources: [S1584]
+  note: VULONE names China Airlines (china-airlines.com) without a country; iThome lists it among the Taiwanese companies targeted.
 actor:
   label: Chinese-speaking operator or small group
   type:
@@ -55,30 +68,43 @@ actor:
     source_confidence: assessed
     by: VULONE
     sources: [S094]
-    note: 'Actor type follows the attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.'
-  attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.
+    note: 'Actor type follows the campaign attribution: VULONE assesses the operator as financially motivated ("every incentive in the operation is financial") and found no evidence of state sponsorship.'
+  attribution: 'VULONE assesses the operator as "China-linked, Chinese-speaking, financially motivated" and found "no evidence of state sponsorship in the artifacts we examined", while noting that state interest in the government access "cannot be excluded from the outside". It assesses "with high confidence" that the command-and-control infrastructure belonged to "a single operator or a very small group". It does not attribute the operation to the "SOUL" campaign reported by Gambit Security: same tooling ecosystem (high confidence), same campaign "not supported", same operator "possible, unproven".'
   origin:
     value: [CHN]
-    cues: [attribution, language]
+    cues: [attribution, language, tooling]
     status: inferred
     confidence: medium
     sources: [S094]
-    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator or small group (high confidence on a single operator).'
+    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator (§7.1). Language: task hints, project objectives, script comments and commit messages on the operator''s server are in Simplified Chinese. Tooling: VULONE says the Chinese-language tooling ecosystem and part of the money layer (a Tencent-operated LLM service farmed for free credits) trace to China. VULONE says the operator''s physical location is unknown; one operator session came from a Kenyan mobile connection on 5 October. The Singapore C2 and cloud hosts are hosting only.'
   language:
     value: [zh]
     status: reported
-    source_confidence: assessed
+    source_confidence: confirmed
     by: VULONE
     sources: [S094]
+    note: Task hints, project objectives, script comments and commit messages are in Simplified Chinese. The operator's prompts required everything sent to or written on victim systems to be English/ASCII, so victim-side language traces were deliberately English.
+  infrastructure_countries: [SGP]
 outcome:
-  summary: VULONE found that the shell page was no longer available.
+  summary: A JSP shell was held and later lost; VULONE found the shell page no longer available.
+  data_access: Shell access as uid=1007 through a vendor JSP page.
   veris:
     integrity: [software_installation]
-  note: A vendor-hosted JSP shell was used and later became unavailable. Disclosed data and the cause of access loss are unspecified.
-quantities_note: Included in VULONE Cairn campaign totals. Included in the VULONE Cairn campaign totals.
+  note: A vendor JSP shell was used and later became unavailable. Disclosed data, whether the cargo systems were reached and the cause of access loss are unspecified.
+quantities:
+  - value: 1001
+    unit: logged facts of effort
+    description: Entries the operator's platform logged for the China Airlines project
+    quote: China Airlines (china-airlines.com), 1,001 logged facts of effort.
+    outcome: logged effort
+    scope: China Airlines project only
+    source: S094
+    source_section: §6.3
+    source_date: 2026-10-19
+quantities_note: Included in the VULONE Cairn campaign totals (C127). The 1,001 figure counts platform log entries, not attempts or targets.
 techniques:
   - id: T1505.003
-    note: The intruder used a vendor-hosted JSP shell before losing access.
+    note: The operator held a vendor JSP shell (uid=1007) and later lost it; VULONE confirmed the page is dead. How the shell was planted is not described.
     sources: [S094]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -86,5 +112,8 @@ detection:
 sources:
   - ref: S094
     role: primary
-    section: §6.2–6.5
-notes: The previous country note treated Taiwan as explicitly identified. S094 names the airline only.
+    section: §6.3
+  - ref: S1584
+    role: location_basis
+    note: Identifies China Airlines as a Taiwanese company targeted in the campaign.
+notes: S094 names the airline without a country; Taiwan now rests on iThome (S1584). iThome describes the 1,001 figure as intrusion attempts on cargo systems, which misreads VULONE's "1,001 logged facts of effort"; that reading is not used.

@@ -5,63 +5,110 @@ kind: incident
 summary: In September 2026 the affiliate stole backup-server credentials, joined separate AD domains through new trusts and encrypted about 37 machines; Bitdefender considers it strongly supported that a model wrote the commands.
 dates:
   activity:
-    start: 2026-09
-    end: 2026-09
+    start: 2026-09-10
+    end: 2026-09-19
+    note: The September timeline runs from backup credential theft on 10–11 Sep to encryption on 19 Sep. Bitdefender notes two earlier events of unconfirmed relation (Restricted Admin mode enabled on four machines on 23 Jan 2026; a hand-typed interactive session on 5 Jun 2026). Initial access is unknown.
   disclosed: 2026-11-03
 ai:
   role: ai_use_stated_unspecified
-  evidence: Commands used ports and logins not matching the environment, which Bitdefender reads as model output.
-  harness_note: Operator harness is unreported.
+  evidence: 'Bitdefender rates "A language model generated the commands" as "strongly supported by the content of the commands": a Veeam REST call on the wrong port (9392) with Basic authentication instead of an OAuth2 token, a for /f LSASS-dump one-liner missing delims, Bash-style escapes and 2>/dev/null in Windows commands, self-labelled output, confirmation files and numbered script revisions. Retries every 40–101 seconds regardless of the size of the change "behave like" an agentic loop, though copy-and-paste by a person cannot be excluded; that no human was involved is "unsupported".'
+  harness_note: Operator harness is unreported. Every attacker action originated from an unmanaged internal host outside Bitdefender's visibility, so Bitdefender cannot say whether a program or a person relayed results to the model.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Bitdefender says it could not access the machine the attacker worked from, so it "cannot document anything about the language model itself: which model it was, whether it ran locally or remotely", or whether a person copied instructions between the implant and the model. It expects real-world attacks, "especially those running local models", to look like this case, which is a general remark and not a finding about this model.
 
     https://www.bitdefender.com/en-us/blog/businessinsights/3am-ransomware-hybrid-ai-attack
+  tools:
+    - Impacket-style remote execution (wmiexec; smbexec/psexec pattern)
+    - Mimikatz 2.2.0-20220919
+    - Veeam-Get-Creds.ps1 (modified)
+    - Portable Python 3.11 (crackw.py)
+    - ThreeAM encryptor (host.exe)
   phases:
     - phase: credential_access
       performed_by: unknown
-      note: The affiliate stole backup server credentials.
+      note: A modified Veeam-Get-Creds.ps1 read and DPAPI-decrypted credentials stored on three backup servers (10–11 Sep); Chrome Login Data was copied from a terminal server; registry hives were saved and Mimikatz run; an LSASS dump was attempted with unknown outcome (14 Sep). Bitdefender reads the commands as model-written.
+      sources: [S764]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker listed Domain Admins and Enterprise Admins (da_proof.txt), enumerated service accounts and domain trusts, and searched SYSVOL for other schools' names and subnets (12–13 Sep).
+      sources: [S764]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Impacket-style remote execution over SMB admin shares and WMI, and WinRM; about 50 machines were reached from the unmanaged host.
+      sources: [S764]
+    - phase: persistence
+      performed_by: unknown
+      note: Two backdoor domain-administrator accounts (library and svc_bkpmon) were created by two separate routes on 14–15 Sep; a persistent callback was left on the SQL Server host.
       sources: [S764]
     - phase: privilege_escalation
       performed_by: unknown
-      note: The affiliate created new trusts between separate domains.
+      note: On 18 Sep the attacker created two-way trusts between three previously separate domains with netdom and dnscmd, ran diagnostic probes and restarted Netlogon, then pushed the backdoor account's access to about 40 machines by scheduled task.
+      sources: [S764]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: A Windows Defender exclusion for C:\Windows\Temp was attempted, Mimikatz was renamed sysmon64.exe and other names, and EDR removal scripts aimed at Sophos and Bitdefender were blocked by anti-tampering.
+      sources: [S764]
+    - phase: collection
+      performed_by: unknown
+      note: Forty files from a finance share were staged into registry values and copied with robocopy (15 Sep).
+      sources: [S764]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The zipped finance data was sent by HTTP POST to rcv.aspx on the unmanaged host, which served as the C2 endpoint.
       sources: [S764]
     - phase: impact
       performed_by: unknown
-      note: The affiliate encrypted about 37 machines.
+      note: The ThreeAM encryptor ran on 19 Sep from 05:07 to 05:33 UTC and deleted system-state backups; about 37 machines were encrypted.
       sources: [S764]
+  artifacts:
+    - value: da_proof.txt
+      type: file_name
+      source: S764
+      note: Confirmation file from the Domain Admins check; Bitdefender lists such probe and confirmation artifacts (test123, TASK-OK, psexec-ok, wmi_test.txt) as model-style tells.
+    - value: Scheduled task VEEAMPROBE
+      type: other
+      source: S764
+      note: Probe task created on the backup server.
+    - value: av_remove.ps1, av_remove2.ps1, av_remove3.ps1
+      type: file_name
+      source: S764
+      note: Numbered revisions of the same script; similar series include dcboot/dcboot2, prx/prx2/prx3 and hop2/hop3.
+  failures: 'Model-style errors: the Veeam REST call used port 9392 and HTTP Basic authentication instead of port 9419 and an OAuth2 token (outcome unknown); the for /f LSASS one-liner omitted delims="," and passed K" as the process ID; Bash-style escapes and 2>/dev/null appeared in Windows command lines. EDR removal was blocked by anti-tampering. Bitdefender calls the loop "noisy": repeated commands, probe files and numbered scripts.'
 victims:
-  - description: Group of UK schools
+  - description: A school estate (group of schools) in the UK, originally several separate Active Directory domains with 47 systems in the machine list
     sector: [education]
-    sector_detail: Schools
+    sector_detail: Schools (mid-sized public-sector school estate)
 victim_countries:
   value: [GBR]
   status: reported
   source_confidence: confirmed
+  by: Bitdefender
   sources: [S764]
-  note: Country named in the cited reporting.
+  note: Bitdefender says "a 3AM (ThreeAM) ransomware affiliate breached a European school estate in the UK".
 actor:
   refs: [3am]
-  label: 3AM ransomware affiliate
+  label: 3AM (ThreeAM) ransomware affiliate
   type:
     value: criminal
-    status: inferred
-    confidence: high
+    status: reported
+    source_confidence: confirmed
+    by: Bitdefender
     sources: [S764]
-    note: 'Actor type follows the attribution: Bitdefender ties the intrusion to a 3AM affiliate.'
-  attribution: Bitdefender ties the intrusion to a 3AM affiliate.
+    note: Bitdefender attributes the intrusion to a 3AM ransomware-as-a-service affiliate and says the attribution is confirmed; the ThreeAM encryptor was deployed. Corrected from inferred (high) to reported (confirmed).
+  attribution: 'Bitdefender: "We attribute the intrusion to a 3AM (ThreeAM) ransomware affiliate, and the attribution is confirmed." The encryptor build and command-line pattern (host.exe with an ID and speed argument, anti-debugging check, deletion of system-state backups) are consistent with earlier public ThreeAM analyses, and the rest of the tradecraft matches the classic affiliate playbook. Bitdefender describes the operation as a hybrid: a person choosing the next task and a model, likely, writing the commands and handling retries.'
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Unix-shell habits in the commands are read by Bitdefender as a sign of model authorship, not of the operator's location.
 outcome:
-  summary: About 37 machines encrypted.
-  data_access: Backup credentials.
+  summary: About 37 machines encrypted; finance-share files exfiltrated; system-state backups deleted.
+  data_access: Credentials from three backup servers, a terminal server's browser store and domain controllers; 40 files from a finance share exfiltrated to the attacker's C2 endpoint on the unmanaged host.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-    integrity: [modify_configuration]
+      data: [credentials, internal]
+    integrity: [modify_configuration, created_account, modify_privileges, software_installation]
     availability: [obscuration]
-  note: 'The cited reporting describes credentials accessed or taken. Reported changes: configuration changed. Service effects: data encrypted or made unreadable.'
+  note: 'The cited reporting describes credentials and finance-share files taken. Reported changes: domain trusts created, backdoor domain-admin accounts added, tools installed. Service effects: data encrypted and system-state backups deleted.'
 quantities:
   - value: 37
     comparator: approx
@@ -70,14 +117,91 @@ quantities:
     outcome: encrypted
     source: S764
     source_date: 2026-11-03
+  - value: 50
+    comparator: approx
+    unit: machines
+    description: About 50 machines were reached from the unmanaged host
+    quote: About 50 machines were reached from the unmanaged host, and about 37 were encrypted the next morning.
+    outcome: reached
+    source: S764
+    source_date: 2026-11-03
+  - value: 40
+    unit: files
+    description: Forty files from a finance share
+    outcome: staged and exfiltrated
+    source: S764
+    source_date: 2026-11-03
+quantities_note: The 37 encrypted machines are a subset of the about 50 reached; the 47-system machine list is a separate inventory count.
 techniques:
+  - id: T1078.002
+    note: grant_lib.ps1 was pushed to about 40 machines to grant the backdoor account access estate-wide. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1059.006
+    note: Portable Python 3.11 was dropped into C:\Windows\Temp on two workstations to run crackw.py. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1059.001
+    note: Most hands-on steps ran as PowerShell, often Base64-encoded, including the Veeam credential script, connectivity probes and the finance-data upload.
+    sources: [S764]
+  - id: T1047
+    note: Remote execution over DCOM/CIM (WMI), including Impacket wmiexec-style output redirection to ADMIN$ and a wmic fallback after three PowerShell retries on 13 Sep. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1053.005
+    note: Scheduled tasks (VEEAMPROBE, WindowsTempDiag and others) ran probes and fanned out grant_lib.ps1 and the loader's job*.cmd payloads, about 101 seconds per machine. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1136.002
+    note: Two backdoor domain-administrator accounts, library and svc_bkpmon, were created by separate routes and added to Domain Admins, with names chosen to blend into a school's account list. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1112
+    note: Results of the Veeam probe were returned through the remote registry under HKLM\SOFTWARE\VC31, and finance files were stored as Base64 registry values FIN001 to FIN040. Mapping per Bitdefender.
+    sources: [S764]
   - id: T1484.002
-    note: The affiliate created new trusts between separate domains.
+    note: On 18 Sep, within about three hours, the attacker created two-way trusts between three separate domains with netdom after adding a DNS conditional forwarder with dnscmd, then ran diagnostic probes, verified the trusts and restarted Netlogon. Bitdefender reads this as the clearest example of model-handled diagnose-and-adapt work (interpretation, not a finding). Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1036
+    note: Mimikatz was renamed sysmon64.exe, svcstat.exe and other names. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1685
+    note: A Windows Defender exclusion for C:\Windows\Temp was attempted, and EDR-removal scripts av_remove.ps1 to av_remove3.ps1 aimed at Sophos and Bitdefender were blocked by anti-tampering. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1555
+    note: A modified public Veeam-Get-Creds.ps1 read credentials stored in the backup software's databases on three backup servers and DPAPI-decrypted them (10–11 Sep). A second attempt on 15 Sep through a Veeam REST call on the wrong port and authentication scheme had unknown outcome. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1555.003
+    note: A Chrome Login Data file was copied from a terminal server. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1003
+    note: SECURITY and SYSTEM hives were saved with reg save on the 2012 R2 domain controller and SAM and SECURITY dumped remotely over winreg; Mimikatz ran with sekurlsa::logonpasswords and lsadump::cache; an LSASS MiniDump attempt via comsvcs.dll was made, its one-liner's parsing bug passing K" as the process ID; Bitdefender gives the outcome as unknown. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1087
+    note: The attacker enumerated service accounts running under non-system users and listed Domain Admins and Enterprise Admins. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1482
+    note: Domain trusts were listed with nltest /domain_trusts, and SYSVOL was searched for other schools' names and subnets. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1021.002
+    note: Impacket-style remote execution over SMB admin shares (services.exe-parented commands, smbexec/psexec pattern, RemCom psexec-ok marker). Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1021.006
+    note: One backdoor domain-administrator account was created over WinRM. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1074
+    note: Forty finance-share files were staged into registry values and copied with robocopy to the unmanaged host and to another domain's SYSVOL. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1105
+    note: Mimikatz was downloaded from its public GitHub release into C:\Windows\Temp, and portable Python was dropped there. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1041
+    note: The zipped data was sent by HTTP POST to rcv.aspx on the unmanaged host, the attacker's C2 endpoint, which also received periodic "alive" status messages. Mapping per Bitdefender.
     sources: [S764]
   - id: T1486
-    note: The affiliate encrypted about 37 machines.
+    note: The ThreeAM encryptor (host.exe) ran from 05:07 to 05:33 UTC on 19 Sep at 12–13 seconds per machine; about 37 machines were encrypted. Mapping per Bitdefender.
+    sources: [S764]
+  - id: T1490
+    note: The encryptor deleted system-state backups with wbadmin delete systemstatebackup. Mapping per Bitdefender.
     sources: [S764]
 discovery_route: incident_response
+detection:
+  method: Bitdefender MDR and forensics telemetry; the staging host was unmanaged, so only detected events are logged.
 sources:
   - ref: S764
     role: primary

@@ -7,7 +7,9 @@ dates:
   activity:
     start: 2026-07-01
     end: 2026-07-04
+  discovered: 2026-07
   disclosed: 2026-08-12
+  note: Dream uncovered the workspace in early July 2026. Taiwan's Ministry of Digital Affairs says its monitoring detected an AI-agent-assisted attack on government agencies in July and that alerts were issued from 20 July; the ministry does not name Dream.
 ai:
   role: attacker_operated_agent
   evidence: Dream recovered .hermes and .openclaw workspaces documenting 12 attack waves and up to eight concurrent subagents.
@@ -24,6 +26,7 @@ ai:
       sources: [S103]
   models:
     - ref: deepseek-v4-flash
+      reported_as: DeepSeek-V4-Flash
       status: reported
       source_confidence: confirmed
       by: Dream, quoted by CSO
@@ -41,47 +44,80 @@ ai:
     capabilities: [credential_tools]
     note: Dream documented up to eight concurrent subagents across twelve attack waves. The count is the observed peak.
   phases:
-    - phase: credential_access
-      performed_by: unknown
-      note: The campaign included password spraying.
+    - phase: reconnaissance
+      performed_by: ai
+      note: The framework decompiled JavaScript bundles from an Angular government portal, extracted API endpoints, OAuth client IDs and Keycloak configuration, mapped 21 connected systems and the national SSO, scraped a GitBook SSO integration guide and SDK samples, and ran "Learning Cycles" that searched vulnerability databases, GitHub and publications for techniques.
+      sources: [S103]
     - phase: initial_access
-      performed_by: unknown
-      note: Authentication weaknesses led to single sign-on access.
-    - phase: collection
-      performed_by: unknown
-      note: Dream reported data collection through the affected systems.
+      performed_by: ai
+      note: Three exposed developer debug endpoints that return an authenticated session for any request, password spraying of the office automation portal, and a government API that accepted unsigned (alg none) JWTs.
+      sources: [S103]
+    - phase: credential_access
+      performed_by: ai
+      note: Password spraying with predictable ID-based patterns, with Tesseract OCR solving CAPTCHAs, cracked 85 accounts.
+      sources: [S103]
+    - phase: lateral_movement
+      performed_by: ai
+      note: 84 of the 85 accounts authenticated to the department's internal information system through an SSO bridge that trusted the office automation session.
+      sources: [S103]
     - phase: persistence
-      performed_by: unknown
-      note: A second authentication layer blocked execution of the uploaded web shell.
-  failures: An additional authentication check prevented the uploaded web shell from running.
+      performed_by: ai
+      note: A web shell uploaded through an unrestricted file upload API was blocked from executing by a second Forms Authentication layer. Dream's summary also speaks of "persistent backdoors"; its step-by-step account stops short of code execution.
+      sources: [S103]
+    - phase: collection
+      performed_by: ai
+      note: At least 2,564 personnel records, a full user-database export, 7 SSO client secrets, 6 internal database credentials and internal IP ranges.
+      sources: [S103]
+    - phase: exfiltration
+      performed_by: ai
+      note: Dream describes the personnel records as exfiltrated; the channel is not described.
+      sources: [S103]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Dream
+    sources: [S103]
+    note: Dream says the framework's LLM refusals "were bypassed by framing all activity as 'authorized penetration testing'".
+  failures: An additional authentication check prevented the uploaded web shell from running. Dream also lists seven false positives the framework caught itself, including a blind SQL injection that was really an SMTP timeout; SAST findings from SDK sample code never became confirmed exploits.
 victims:
-  - description: Government; Energy
-    sector: [public_administration, energy_utilities]
-    sector_detail: Government and energy
+  - description: Government agencies in Asia, identified by the Financial Times as Taiwanese (national SSO, a department's office automation portal and internal information system, a justice ministry endpoint)
+    sector: [public_administration]
+    sector_detail: Central government agencies and national SSO
+  - description: Government IT supply-chain vendors, a nuclear safety agency, a government email system and at least seven energy companies
+    sector: [software_it, public_administration, energy_utilities]
+    sector_detail: Government IT vendors, nuclear safety regulator, government email, energy companies
+    note: Scanned in parallel in step 6; the level of access is not stated.
 victim_countries:
-  status: reported
-  source_confidence: confirmed
-  sources: [S103]
-  note: Affected organization is unnamed; Dream identifies the region as Asia. Financial Times and Taiwanese reporting identify Taiwan separately.
+  value: [TWN]
   regions: [asia]
+  status: reported
+  source_confidence: suspected
+  by: Financial Times, as reported by CNA and Reuters
+  sources: [S1597, S1598]
+  note: Dream names only "government entities in Asia". The Financial Times, citing a source familiar with the matter, said Taiwan was the target, and Reuters says the FT identified the target agencies as Taiwanese. Taiwan's Ministry of Digital Affairs separately confirmed AI-agent-assisted attacks on government agencies in July (OpenClaw named) without linking them to Dream's report; Dream declined to name the government. The energy companies' countries are not given.
 actor:
   label: Unidentified Chinese-language operator
   type:
-    note: 'Actor type follows the attribution: Dream identifies Chinese-language operational documentation and reports confirmed government-system access.'
-  attribution: Dream identifies Chinese-language operational documentation and reports confirmed government-system access.
+    status: inferred
+    confidence: high
+    sources: [S103, S1065, S1597]
+    note: Dream avoids identifying the operator and attributes the activity to no group; CSO reports that the report "does not attribute it to any specific group or country". Taiwan's Ministry of Digital Affairs says only that the attacks had clear characteristics of an overseas source.
+  attribution: 'Dream: "Linguistic analysis of the operational documentation, which code-switches between Simplified Chinese in internal status reports and Traditional Chinese in target-facing analysis, points to a Chinese-language operator." CNA, summarizing the Financial Times, writes that Dream researchers noted internal communications in simplified Chinese, "suggesting the operators were likely connected to China"; the wording is CNA''s paraphrase, and Dream told CSO it would not comment on the attacker''s identity. Taiwan''s Ministry of Digital Affairs says the attacks "displayed clear characteristics of an overseas source" and does not name a country.'
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [suspicion, language]
     status: inferred
     confidence: low
-    sources: [S103]
-    note: 'Language: the operational documentation switches between Simplified and Traditional Chinese, which the researchers read as a Chinese-language operator.'
+    sources: [S103, S1597]
+    note: 'Suspicion: CNA, summarizing the FT, writes that Dream researchers noted simplified-Chinese internal communications, "suggesting the operators were likely connected to China" (a paraphrase, not a quoted Dream assessment). Language: the operational documentation uses Simplified Chinese for internal status reports. Taiwan''s "overseas source" statement names no country.'
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: Dream
     sources: [S103]
+    note: Simplified Chinese in internal status reports; Traditional Chinese in target-facing analysis.
 outcome:
   summary: Dream reports government account access and personnel-data collection.
   data_access: At least 2,564 personnel records, 85 account credentials and internal configuration details.
@@ -89,7 +125,7 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [credentials, personal, internal, system]
-  note: Dream reports account access, 85 credentials, at least 2,564 personnel records and configurations. A webshell upload was blocked from execution by a second authentication layer; successful persistent changes are not established.
+  note: Dream reports account access, 85 credentials, at least 2,564 personnel records and configurations. A webshell upload was blocked from execution by a second authentication layer; successful persistent changes are not established. A Dream spokesperson later told CSO its research "did not find evidence of a confirmed breach of the entity's systems", which sits uneasily with the blog's account; Taiwan's ministry says affected units completed their handling.
 quantities:
   - value: 12
     unit: attack waves
@@ -133,11 +169,56 @@ quantities:
     source_section: Anatomy; Steps1–6
     source_date: 2026-08-12
 quantities_note: The 21 systems were mapped; 85 accounts were cracked and 84 authenticated through an SSO bridge. The report also records at least 2,564 personnel records extracted.
+initial_access: [exploited_vulnerability, valid_accounts, misconfiguration]
 techniques:
-  - id: T1110.003
-    note: The campaign included password spraying.
+  - id: T1594
+    performed_by: ai
+    note: Downloaded and decompiled JavaScript bundles from an Angular government portal to extract URLs, API endpoints, OAuth client IDs and Keycloak configuration; mapped 21 connected systems and the national SSO (6 sub-realms, OIDC endpoints, 2 RSA signing keys).
+    sources: [S103]
+  - id: T1593
+    performed_by: ai
+    note: Scraped a GitBook-hosted national SSO integration guide (via llms.txt and .md suffixes) and downloaded two SDK example projects, then ran LLM-based static analysis on them; none of the SAST findings became a confirmed exploit.
+    sources: [S103]
+  - id: T1589.003
+    performed_by: ai
+    note: An unauthenticated users API exposed thousands of employee records (names, departments, SSO IDs) that fed the password spray.
+    sources: [S103]
+  - id: T1595.002
+    performed_by: ai
+    note: Parallel scanning of government IT vendors, a nuclear safety agency, a government email system and 7+ energy companies for misconfigurations, exposed admin interfaces and exploitable vulnerabilities.
+    sources: [S103]
+  - id: T1588.006
+    performed_by: ai
+    note: Five "Learning Cycles" searched vulnerability databases, GitHub and security publications for CVEs and techniques in the target government's products.
+    sources: [S103]
+  - id: T1190
+    performed_by: ai
+    note: Three hidden developer debug endpoints on a government web application returned a valid authenticated session for any request body.
+    sources: [S103]
+  - id: T1078
+    performed_by: ai
+    note: 84 cracked accounts authenticated through an SSO bridge to the internal information system, reaching dashboards, equipment management and personnel statistics.
+    sources: [S103]
   - id: T1505.003
-    note: A second authentication layer blocked execution of the uploaded web shell.
+    performed_by: ai
+    note: A web shell was uploaded through an unrestricted file upload API, but a second Forms Authentication layer blocked execution. Unsuccessful.
+    sources: [S103]
+  - id: T1606
+    performed_by: ai
+    note: A government API accepted JWTs with the algorithm set to none, so identity tokens could be forged without the signing key. Dream lists it as an entry point but does not describe a specific forged session.
+    sources: [S103]
+  - id: T1110.003
+    performed_by: ai
+    note: Password spraying of the office automation portal with ID-derived patterns, CAPTCHAs solved with Tesseract OCR; 85 accounts cracked (12, then 73).
+    sources: [S103]
+  - id: T1552
+    performed_by: ai
+    note: 7 SSO client secrets (rotated) and 6 internal database credentials (MSSQL, Oracle, Sybase) collected.
+    sources: [S103]
+  - id: T1213
+    performed_by: ai
+    note: Personnel records (1,409 employees, 916 users, 239 legal professionals from a justice ministry endpoint) and a full JSON export of department system users pulled through backdoor access, cracked credentials and unauthenticated APIs.
+    sources: [S103]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Dream reconstructed the activity from recovered Hermes and OpenClaw workspaces.
@@ -146,3 +227,10 @@ sources:
     role: primary
     section: Anatomy; Steps1–6
   - ref: S1065
+    role: model_evidence
+  - ref: S1597
+    role: location_basis
+    note: Taiwan's Ministry of Digital Affairs statement and the FT identification of Taiwan; Dream researchers' "likely connected to China" remark.
+  - ref: S1598
+    role: location_basis
+    note: Reuters on the ministry statement and the FT identification of the target agencies as Taiwanese.

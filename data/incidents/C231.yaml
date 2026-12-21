@@ -32,27 +32,38 @@ ai:
 
     Arctic Wolf links the incident to AntiFox infrastructure. The project’s supported model choices do not establish the active configuration.
 
-    The linked page was unavailable when checked; this assessment relies on the evidence summarized above.
+    The AntiFox README (S136) says exploration requires configuring an LLM through an Anthropic or OpenAI API key or the UI's LLM settings page; this shows supported providers, not the model this operator configured (register re-read 21 Dec 2026).
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intruders used IAM and assumed-role credentials.
+      note: The intruders used valid IAM users and, in some instances, an assumed EC2 role. S1345 says the AWS keys were recovered from a compromised IIS application hosted in EC2 (see C230) and used from residential proxy infrastructure.
+      sources: [S135, S1345]
     - phase: discovery
       performed_by: unknown
-      note: The intruders enumerated 18 cloud services.
+      note: GetCallerIdentity, GetUser, ListUsers, ListRoles, ListPolicies and ListKeys established identities and permissions; List, Get and Describe calls enumerated 18 services including IAM, EC2, S3, Lambda, Secrets Manager, KMS, RDS, ECS, EKS, Redshift, Athena, Glue, Systems Manager, API Gateway, CloudWatch, CloudFormation, DynamoDB and Bedrock (Bedrock models, agents, action groups and knowledge bases). Hundreds of cross-service requests ran in about 30 minutes; most were denied.
+      sources: [S135, S1345]
+    - phase: credential_access
+      performed_by: unknown
+      note: Secrets Manager enumeration progressed to a successful GetSecretValue request for a production secret; an Amazon ECR GetAuthorizationToken request was attempted.
+      sources: [S135, S1345]
+    - phase: impact
+      performed_by: unknown
+      note: A production application secret was retrieved and then modified 16 times (PutSecretValue), including five successful modifications in one sequence after a switch to an EC2 instance-role identity.
+      sources: [S1345]
 victims:
-  - description: Cloud infrastructure
+  - description: An unnamed organization's AWS environment, reached with valid IAM and EC2 instance-role credentials
     sector: [unknown]
+    sector_detail: AWS customer (line of business unpublished)
 victim_countries:
-  note: The affected organization is unnamed; victim countries are unpublished.
+  note: The affected organization is unnamed and its country is unpublished in S135 and S1345.
 actor:
   label: Unidentified threat actors
   type:
     note: 'Actor type follows the attribution: Arctic Wolf links malicious source infrastructure to AntiFox consoles.'
-  attribution: Arctic Wolf links malicious source infrastructure to AntiFox consoles.
+  attribution: Arctic Wolf links malicious source infrastructure to AntiFox consoles hosted on Alibaba Cloud; it names no actor (S135, S1345).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No usable origin cue. Arctic Wolf describes AntiFox as a Chinese-language platform hosted on Alibaba Cloud infrastructure, and S1345 says the AWS credentials were used from residential proxy infrastructure; under the methodology a tool's interface language, rented servers and proxies are not origin cues on their own.
 outcome:
   summary: Arctic Wolf reports a successful production-secret read among successful and denied API calls, and its 2 Dec 2026 blog (S1345) adds that a production application secret was then modified 16 times.
   data_access: A production Secrets Manager secret was retrieved with GetSecretValue; stored secrets, application configuration, policies, storage and operational data were examined (S1345).
@@ -100,9 +111,32 @@ quantities_note: Activity path within a shared response cohort. The three paths 
 initial_access: [valid_accounts]
 techniques:
   - id: T1078.004
-    note: The intruders used IAM and assumed-role credentials.
+    note: The intruders used valid IAM users and an assumed EC2 instance role; six IAM users were validated within four seconds (S1345).
+    sources: [S135, S1345]
+  - id: T1555.006
+    note: Secrets Manager ListSecrets progressed to a successful GetSecretValue request for a production secret.
+    sources: [S135, S1345]
+  - id: T1528
+    note: An Amazon ECR GetAuthorizationToken request was attempted; Arctic Wolf does not say it succeeded.
+    sources: [S135]
+  - id: T1087.004
+    note: GetCallerIdentity, GetUser, ListUsers and ListRoles established the accounts and principals.
+    sources: [S135, S1345]
+  - id: T1069.003
+    note: ListPolicies and related calls enumerated the permissions available to the identities.
+    sources: [S135, S1345]
   - id: T1526
-    note: The intruders enumerated 18 cloud services.
+    note: List, Get and Describe calls enumerated 18 AWS services, including Amazon Bedrock models, agents, action groups and knowledge bases.
+    sources: [S135, S1345]
+  - id: T1580
+    note: EC2, S3, Lambda, ECS, EKS and other infrastructure resources were enumerated.
+    sources: [S135]
+  - id: T1090
+    note: Arctic Wolf says the recovered AWS credentials were used from residential proxy infrastructure.
+    sources: [S1345]
+  - id: T1565.001
+    note: A production application secret was modified 16 times with PutSecretValue, five times successfully in one sequence.
+    sources: [S1345]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S135
@@ -110,6 +144,9 @@ sources:
   - ref: S1345
     section: Pivoting From Compromised Applications to AWS Access
     note: Arctic Wolf Labs blog of 2 Dec 2026 describing an AntiFox-associated IIS-to-AWS intrusion (register sweep, 21 Dec 2026).
+  - ref: S136
+    role: model_evidence
+    note: AntiFox README; supported LLM providers only.
   - ref: S1048
     role: model_evidence
   - ref: S1062

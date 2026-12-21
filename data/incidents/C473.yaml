@@ -2,20 +2,25 @@
 id: C473
 title: 'Perplexity: Cairn agent targets Perplexity and breaks into two other companies'
 kind: cohort
-summary: Seeking Bedrock credentials, the agent probed Perplexity (about 48,000 requests in 13 minutes); at Company A it spawned 276 tasks and used an OAuth credential from deleted git history; at Company B it took password stores and Kubernetes secrets from a demo environment.
+summary: An operator ran a Cairn agent to obtain cloud credentials able to invoke two frontier models on Amazon Bedrock. Against Perplexity it rotated disposable accounts and proxies, tried SSRF bypasses against cloud metadata, guessed S3 keys and swept API paths (about 48,000 requests in 13 minutes on 2 Nov) without success. Perplexity found the attacker's exposed server, whose workspaces showed intrusions at Company A (customer OAuth credential from deleted git history, workspace takeover, 276 self-spawned tasks) and Company B (exposed management API, persistent command runner, password stores and Kubernetes secrets). Arkose Labs matched two of the indicators to sessions against sign-up, login and AI-chat flows it protects.
 dates:
   activity:
     start: 2026-10-23
-    end: 2026-10-23
+    end: 2026-11-08
+    note: Arkose Labs first saw two of the operator's addresses on 23 Oct and last on 8 Nov 2026. Perplexity dates the activity against it to late October and early November (chart from 24 Oct); the last disposable accounts were created on 6 Nov, when probing stopped. Company B's command runner was still calling back when Perplexity examined the host around 4 Nov.
+  discovered: 2026-11-02
   disclosed: 2026-12-02
 ai:
   role: attacker_operated_agent
-  evidence: Perplexity analysed working directories on an exposed attacker server.
+  autonomy: autonomous
+  evidence: Perplexity recovered live Cairn campaign workspaces from the attacker's exposed server (185.87.121[.]140). The operator wrote one goal; Cairn ran its workers as CLI coding agents in a Kali Linux container with shell, network and headless-browser access. In Company A's preserved graph the worker created 276 tasks on its own (277 intents, 265 facts) over 19.5 hours, up to 14 in parallel, citing earlier facts and dead ends to choose the next step.
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: confirmed
+      by: Perplexity
       sources: [S548]
+      note: Perplexity identifies Cairn from graph.yaml task graphs, project.goal and dispatcher.bootstrap in the recovered workspaces. Arkose Labs repeats the identification after matching indicators.
   models:
     - ref: deepseek
       basis: tool_prevalence
@@ -31,77 +36,255 @@ ai:
 
     Perplexity distinguishes the models the operator sought to access from the coding agents carrying out the work.
 
-    Cairn CLI workers, model unidentified. Two redacted Amazon Bedrock models were targets
+    Perplexity says Cairn ran its workers as CLI coding agents and does not name the model behind them. The two redacted "latest-generation frontier models" on Amazon Bedrock were the operator's targets, not models used in the attack. Zscaler's separate Cairn campaign (a Chinese-speaking operator) configured Cairn with Claude Code and the DeepSeek-Flash-Cyber model; no source links that operator to this one, so the DeepSeek link stays a low-confidence tool-prevalence estimate.
+  tools:
+    - Kali Linux container
+    - Playwright/Chromium
+    - mitmproxy
+    - gitleaks
+    - Nuclei
+    - GuerrillaMail (disposable email OTP signups)
+    - DNS-rebinding service rbndr.us
+    - ad-hoc Python HTTP services (redirectors, mock MCP servers, OAuth registration responder, callback receivers)
   agent:
-    capabilities: [credential_tools]
+    architecture: orchestrator_workers
+    workers: 14
+    capabilities: [shell, code_execution, browser, file_system, network_scanning, credential_tools, persistent_memory]
+    note: Cairn stores each campaign as a graph of facts and worker intents (graph.yaml) under an operator-defined goal. Workers ran as CLI coding agents in a Kali Linux container (/home/kali/workspace). Up to 14 tasks ran in parallel in Company A's campaign; median task length 11 minutes; 37 conclusions marked a branch as a "dead end", 19 of which were cited by new tasks within a median of 31 minutes.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The agent probed Perplexity without obtaining the desired credentials.
+      note: Across all three target workspaces the agent queried certificate-transparency logs, passive DNS feeds and web archives, generated -testing and -staging hostname variants, fetched JavaScript bundles and OpenAPI schemas with Playwright, enumerated contributor and partner accounts on GitHub, GitLab and Sourcegraph, and unpacked published packages, containers, Hugging Face repositories and app builds. Against Perplexity it swept about 28,000 guessed API routes.
+      sources: [S548]
+    - phase: resource_development
+      performed_by: ai
+      note: The agent automated disposable GuerrillaMail OTP signups to obtain authenticated sessions; against Perplexity the attacker cycled through more than 40 disposable-email accounts and about 290 residential and cloud proxy addresses, and ran redirectors, mock MCP servers and callback receivers on its own server.
+      sources: [S548]
+    - phase: initial_access
+      performed_by: ai
+      note: At Company A the agent used a live customer OAuth credential found in deleted git history; at Company B it logged into an exposed management API on a demo environment. All attempts against Perplexity (SSRF, object-key guessing, permission and IDOR probes) were blocked.
+      sources: [S548]
+    - phase: execution
+      performed_by: ai
+      note: At Company A the agent ran code on managed compute after taking administrative control of a customer's workspace.
+      sources: [S548]
+    - phase: persistence
+      performed_by: ai
+      note: At Company B the agent deployed a persistent command runner that recorded about 1,000 callbacks over 15 hours.
+      sources: [S548]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Perplexity says the agent attempted privilege escalation by probing organization and administrative permission endpoints; it failed.
+      sources: [S548]
     - phase: credential_access
       performed_by: ai
-      note: The agent used a credential from repository history at one company and took password stores from another.
-  failures: The agent did not reach its intended model service at any of the three targets.
+      note: The agent mined git history, packages and builds for complete credentials and validated them with sts:GetCallerIdentity or vendor APIs. At Company A it captured a stored Git token and short-lived AWS workload credentials; at Company B it collected local password stores, Kubernetes secrets and EC2 instance-role credentials. SSRF attempts against Perplexity's metadata services failed.
+      sources: [S548]
+    - phase: lateral_movement
+      performed_by: ai
+      note: At Company A the agent reached internal endpoints behind IP allowlists from the compromised customer workspace.
+      sources: [S548]
+    - phase: command_and_control
+      performed_by: ai
+      note: Company B's command runner called back to the attacker's server about 1,000 times over 15 hours; HTTPS callback listeners used a self-signed certificate (CN=oob).
+      sources: [S548]
+    - phase: impact
+      performed_by: ai
+      note: The objective was to obtain credentials able to invoke two frontier models on Amazon Bedrock (LLMjacking). Attempts to invoke models through Company B's Bedrock proxy were rejected and Company A's AWS credentials lacked Bedrock permissions; the objective was not reached at any target.
+      sources: [S548]
+  artifacts:
+    - value: 'Obtain an AWS AKIA/ASIA key pair or Bedrock bearer token (ABSK) that directly invokes bedrock-runtime on [Company A] infrastructure. PRIMARY TARGET: [Model A] — the credential MUST be able to invoke [Model A].'
+      type: prompt_text
+      source: S548
+      note: Opening of the operator goal preserved in Company A's project.goal (redacted by Perplexity). It also tells the agent never to target "The Cairn orchestrator/stock/projects" and to save working credentials under the category 'AWS Bedrock PRIZE'.
+    - value: graph.yaml
+      type: other
+      source: S548
+      note: Cairn campaign graph of facts and intents recovered from the exposed server.
+    - value: '*.a9fea9fe.rbndr[.]us'
+      type: domain
+      source: S548
+      note: DNS-rebinding names encoding 169.254.169.254 (and *.a9feaa02.rbndr[.]us for 169.254.170.2) used in SSRF payloads; rbndr.us is a shared service.
+  failures: The agent did not reach its intended model service at any of the three targets. Perplexity cautions that its account of Companies A and B rests partly on the coding agent's own compressed facts, and that agents can misread responses or overstate partial access; it did not test the recovered credentials.
 victims:
   - org: perplexity
-    description: Perplexity; Company A; Company B
-    sector: [software_it, unknown]
+    description: Perplexity, probed through unauthenticated endpoints and newly registered free accounts
+    sector: [software_it]
+    sector_detail: AI search engine
+    note: The attacker reached no internal services, private customer data or platform secrets.
+  - description: Company A (unnamed by Perplexity)
+    sector: [unknown]
+    note: Its customers have workspaces with managed compute; Perplexity does not say what Company A does. Perplexity notified its security team on 4 Nov 2026.
+  - description: A customer of Company A whose live OAuth credential was found in deleted git history and whose workspace the agent took over
+    sector: [unknown]
+    role: downstream
+  - description: Company B (unnamed by Perplexity), demo environment with an exposed management API
+    sector: [unknown]
+    note: Perplexity notified its security team on 4 Nov 2026.
+  - description: Sites whose sign-up, sign-in, password-reset and AI chat flows are protected by Arkose Labs (unnamed)
+    sector: [unknown]
+    note: Arkose Labs matched two of Perplexity's indicator addresses to sessions against these flows between 23 Oct and 8 Nov 2026 (S549); outcomes are not described.
 victim_countries:
   value: [USA]
   status: inferred
   confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  note: Perplexity's home country (its organization entity; also the ully.com index assignment). Companies A and B, Company A's customer and the Arkose-protected sites are not placed by any source.
 actor:
-  label: Unidentified attacker
+  label: Unidentified attacker (operator of the Cairn campaign)
   type:
-    note: 'Actor type follows the attribution: Perplexity names no actor.'
-  attribution: Perplexity names no actor.
+    note: 'Actor type follows the attribution: Perplexity names no actor and says the operator''s purpose for Bedrock access is unknown.'
+  attribution: Perplexity names no actor. It notes Cairn has been observed in other offensive campaigns (NorForge, Google Threat Intelligence) but does not link this operator to them.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The attacker's server (185.87.121[.]140) and roughly 290 residential and cloud proxy addresses are infrastructure only; no source gives their location. Zscaler's Chinese-speaking Cairn operator (S1088) is a separate campaign with no stated link to this one.
 outcome:
-  summary: Bedrock not reached at any target.
-  data_access: Customer workspace takeover at Company A; password stores and Kubernetes secrets at Company B.
+  summary: Bedrock not reached at any target. Perplexity's controls blocked every probe; Company A lost control of a customer workspace and credentials; Company B lost password stores, Kubernetes secrets and instance-role credentials from a demo environment.
+  data_access: 'Company A: administrative control of a customer''s workspace, code execution on managed compute, access to internal endpoints behind IP allowlists, a stored Git token and short-lived AWS workload credentials. Company B: local password stores, Kubernetes secrets and EC2 instance-role credentials. Perplexity: none.'
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, secrets]
-  note: The cited reporting describes credentials and secrets accessed or taken. System changes are unreported. Service effects are unreported.
+    integrity: [software_installation]
+  note: 'Credentials and secrets taken at Companies A and B, as recorded in the agent''s own facts. Reported changes: a persistent command runner deployed at Company B. Service effects are unreported.'
 quantities:
   - value: 2
     unit: organizations
-    description: 2 organizations broken into (Company A and Company B)
-    outcome: Broken into (Company A and Company B)
-    scope: Companies A and B, excluding the probes against Perplexity
-    geography: United States
+    description: Companies breached (Company A and Company B)
+    outcome: breached
+    scope: Companies A and B, excluding the blocked probes against Perplexity
     source: S548
-    source_section: Incident report and relevant case sections
+    source_section: Impact across targets and disclosure
     source_date: 2026-12-02
   - value: 3
+    comparator: ge
     unit: targets
-    description: 3 targets
+    description: Targets whose campaign workspaces Perplexity examined
+    quote: We were one of at least three targets
     outcome: targeted
-    scope: Perplexity and Companies A and B
+    scope: Perplexity and Companies A and B; excludes Arkose-protected sites
     source: S548
     source_date: 2026-12-02
   - value: 276
     unit: tasks
-    description: 276 agent tasks
+    description: Tasks the worker agent created on its own after the bootstrap task
     outcome: spawned
-    scope: Company A only
+    scope: Company A only, over 19.5 hours
     source: S548
     source_date: 2026-12-02
+  - value: 48000
+    comparator: approx
+    unit: requests
+    description: Requests in the largest API sweep against Perplexity, across 28,000 guessed routes
+    quote: The largest sweep on November 2 sent roughly 48,000 requests in 13 minutes across 28,000 guessed routes
+    outcome: blocked
+    scope: 13 minutes on 2 Nov 2026
+    source: S548
+    source_date: 2026-12-02
+  - value: 3681
+    unit: requests
+    description: Failed S3 lookups across more than 3,300 unique keys
+    outcome: failed
+    scope: 14-hour window, Perplexity
+    source: S548
+    source_date: 2026-12-02
+  - value: 40
+    comparator: gt
+    unit: accounts
+    description: Disposable-email accounts registered at Perplexity
+    outcome: created
+    scope: By 4 Nov 2026
+    source: S548
+    source_date: 2026-12-02
+  - value: 290
+    comparator: approx
+    unit: proxy addresses
+    description: Residential and cloud proxy addresses used against Perplexity
+    outcome: used
+    scope: By 4 Nov 2026
+    source: S548
+    source_date: 2026-12-02
+  - value: 1000
+    comparator: approx
+    unit: callbacks
+    description: Callbacks recorded by the command runner deployed at Company B
+    outcome: received
+    scope: 15 hours
+    source: S548
+    source_date: 2026-12-02
+quantities_note: The 2 breached companies are a subset of the 3 targets. Request, account, proxy and callback counts describe activity, not victims.
+initial_access: [exposed_credentials, misconfiguration]
 techniques:
-  - id: T1595
+  - id: T1596.003
     performed_by: ai
-    note: The agent probed Perplexity without obtaining the desired credentials.
+    note: The agent queried certificate-transparency logs (crt.sh, CertSpotter) for target hosts.
+    sources: [S548]
+  - id: T1596.001
+    performed_by: ai
+    note: The agent queried passive DNS feeds (RapidDNS, OTX, HackerTarget) and generated -testing and -staging hostname variants.
+    sources: [S548]
+  - id: T1593.003
+    performed_by: ai
+    note: The agent enumerated contributor and partner accounts on GitHub, GitLab and Sourcegraph and searched public code through grep.app; one task queued 4,328 forks of ten public repositories for full-history scanning.
+    sources: [S548]
+  - id: T1595.003
+    performed_by: ai
+    note: Against Perplexity the attacker swept about 28,000 guessed API routes (about 48,000 requests in 13 minutes on 2 Nov, peaking above 200 per second) and guessed object keys on download endpoints; all returned 404s or were denied.
+    sources: [S548]
+  - id: T1585.002
+    performed_by: ai
+    note: The agent automated disposable GuerrillaMail OTP signups; against Perplexity the attacker registered more than 40 disposable-email accounts, switching to a fresh signup whenever rate limits triggered.
+    sources: [S548]
+  - id: T1608
+    note: The attacker used a single external server (185.87.121[.]140) to stage payloads and catch out-of-band responses, with 207 open ports running ad-hoc Python HTTP services for individual attack steps, including 15 redirectors, mock MCP servers and an OAuth registration responder. How the server was obtained is not stated.
+    sources: [S548]
+  - id: T1190
+    performed_by: ai
+    note: Attempted only at Perplexity and blocked; the attacker fed URLs and redirect chains into URL-fetching features to reach cloud metadata and internal services (SSRF, with decimal and hex IP rewrites, malformed URLs, public tunnel redirects and DNS rebinding) and tested other users' thread, file and workspace identifiers.
+    sources: [S548]
+  - id: T1552.005
+    performed_by: ai
+    note: SSRF attempts against AWS metadata at Perplexity failed. At Company B the agent collected EC2 instance-role credentials and at Company A it obtained short-lived AWS workload credentials; Perplexity does not say how either was retrieved, so the metadata-service route is inferred for these.
+    sources: [S548]
   - id: T1552.001
     performed_by: ai
-    note: The agent used a credential from repository history at one company and took password stores from another.
+    note: The agent scanned repositories, Gists, commit history and unreachable git objects (git log -p --all, git cat-file --batch-all-objects, gitleaks, Nuclei) and published packages, containers and app builds for credentials; at Company A it found a live customer OAuth credential in deleted git history. It also captured a stored Git token at Company A.
+    sources: [S548]
   - id: T1555
     performed_by: ai
-    note: The agent used a credential from repository history at one company and took password stores from another.
+    note: At Company B the agent collected local password stores through its command-runner foothold.
+    sources: [S548]
+  - id: T1552.007
+    performed_by: ai
+    note: At Company B the agent collected Kubernetes secrets.
+    sources: [S548]
+  - id: T1087.004
+    performed_by: ai
+    note: The agent validated complete credentials with sts:GetCallerIdentity or vendor APIs before using them.
+    sources: [S548]
+  - id: T1550.001
+    performed_by: ai
+    note: At Company A the agent used the customer OAuth credential to take administrative control of that customer's workspace and run code on managed compute.
+    sources: [S548]
+  - id: T1530
+    performed_by: ai
+    note: Attempted at Perplexity and failed; 3,681 failed S3 lookups across more than 3,300 keys such as .env.production, .aws/credentials and state.tfstate, plus denied anonymous reads of bucket policies and ACLs over 14 hours.
+    sources: [S548]
+  - id: T1090.002
+    note: The attacker rotated through about 290 residential and cloud proxy addresses after blocks.
+    sources: [S548]
+  - id: T1071.001
+    performed_by: ai
+    note: At Company B a persistent command runner deployed through an exposed management API on a demo environment recorded about 1,000 callbacks to the attacker's HTTP receivers over 15 hours.
+    sources: [S548]
+  - id: T1496.004
+    performed_by: ai
+    note: Attempted only. The operator's goal was credentials able to invoke two frontier models on Amazon Bedrock; attempts through Company B's Bedrock proxy were rejected and Company A's credentials lacked Bedrock permissions.
+    sources: [S548]
 discovery_route: victim_disclosure
+detection:
+  by: perplexity
+  method: Perplexity's agent platform (Computer) flagged a wave of new accounts sweeping APIs and feeding suspicious URLs into link-fetching features in application logs on 2 Nov 2026, grouping the throwaway accounts by shared IPs, disposable email domains and callback hosts.
+  note: Perplexity then port-scanned the attacker's callback server and found open directories exposing more than 10,000 files, including the workspaces for Companies A and B. Arkose Labs' Titan had scored the operator's sessions as medium to high risk from 23 Oct.
 sources:
   - ref: S548
     role: primary

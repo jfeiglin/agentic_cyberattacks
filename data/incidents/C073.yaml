@@ -32,24 +32,43 @@ ai:
     AhnLab’s workspace analysis identifies ARTEX. The REAPER model profiles in C075 concern a separate system.
 
     https://asec.ahnlab.com/en/95845/
+  tools:
+    - ASPX web shell and ws.sh command sender
+    - pivot_relay.ps1 reverse TCP relay
+    - xfreerdp
+    - PowerShell command agent
+    - Internal port-check scripts (SMB, RPC, SQL Server, RDP, WinRM)
   phases:
+    - phase: execution
+      performed_by: unknown
+      note: The workspace held ws.sh, written to send commands to an ASPX web shell; AhnLab reads the scripts as set up to run commands through the web server.
+      sources: [S078, S079]
+    - phase: command_and_control
+      performed_by: unknown
+      note: pivot_relay.ps1 was set to relay external connections to an internal RDP service; download and connection logs show it was used, which AhnLab rates as executed with medium to high confidence.
+      sources: [S078, S079]
     - phase: lateral_movement
       performed_by: unknown
-      note: AhnLab assesses attempted RDP access using a password hash. Success is unconfirmed.
+      note: AhnLab confirmed attempted RDP access with an administrator account's NTLM hash through a running xfreerdp process. Success is unconfirmed.
+      sources: [S078, S079]
+    - phase: discovery
+      performed_by: unknown
+      note: Scripts checked whether SMB, RPC, SQL Server, RDP and WinRM were reachable on internal systems. AhnLab does not confirm they reached any service.
+      sources: [S079]
 victims:
-  - description: Windows systems targeted by the recorded RDP attempts
+  - description: Internal Windows systems behind a web server reached through an ASPX web shell, targeted by the recorded RDP attempts
     sector: [unknown]
-    note: The workspace records attempted access. The owners are not identified.
+    note: The workspace records attempted access. AhnLab names no owner, sector or country.
 victim_countries:
   note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
 actor:
   label: Unidentified
   type:
     note: 'Actor type follows the attribution: AhnLab ASEC names no actor.'
-  attribution: AhnLab ASEC names no actor.
+  attribution: AhnLab ASEC names no actor. It says the material does not prove that all of the activity was run automatically by ARTEX or that a specific threat group operated the infrastructure.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. AhnLab gives the hosting spread of about 600 ARTEX servers (US, China, Hong Kong, Singapore) but says these are not attack-origin data; the two indicator IPs have no stated country.
 outcome:
   summary: Recorded RDP and relay attempts; final RDP access and credential extraction unconfirmed in the source.
   data_access: Workspace contains 37 files; final target-side extraction results are unassigned.
@@ -66,10 +85,27 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-10-14
 techniques:
+  - id: T1059.001
+    note: A PowerShell agent was set up to receive and run remote commands. AhnLab does not confirm that it received or ran any.
+    sources: [S079]
+  - id: T1505.003
+    note: ws.sh was written to send commands to an ASPX web shell on a web server.
+    sources: [S078, S079]
+  - id: T1046
+    note: Scripts checked reachability of SMB, RPC, SQL Server, RDP and WinRM on internal systems. Whether they reached any service is unconfirmed.
+    sources: [S079]
   - id: T1021.001
-    note: AhnLab assesses attempted RDP access using a password hash. Success is unconfirmed.
+    note: A running xfreerdp process shows an attempted RDP connection to an internal system. Success is unconfirmed.
+    sources: [S078, S079]
   - id: T1550.002
-    note: AhnLab assesses attempted RDP access using a password hash. Success is unconfirmed.
+    note: AhnLab confirmed that the RDP attempt used an administrator account's NTLM hash (pass-the-hash, high confidence). Success is unconfirmed.
+    sources: [S079]
+  - id: T1090.001
+    note: pivot_relay.ps1 relayed external connections to an internal RDP service; AhnLab rates its execution medium to high confidence.
+    sources: [S078, S079]
+  - id: T1105
+    note: Download logs show the relay file being fetched.
+    sources: [S078]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: AhnLab examined scripts and connection records in an exposed working directory.

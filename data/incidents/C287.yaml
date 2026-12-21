@@ -32,17 +32,31 @@ ai:
     Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
   agent:
     capabilities: [network_scanning]
+    note: GIL says the session ran as a task of the ARTEX offensive platform; wgup.sh names an ARTEX working directory (/opt/artex/data/tasks/<n>/<id>). It does not say which steps the agent or the operator performed.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: 58 provider node IPs were listed and scanned with nmap (-Pn -sT, rate-limited), finding port 8080 open (http-proxy) on each.
+      sources: [S299]
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker held a working customer account with the provider (registration response, active status with balance) and used its proxy login.
+      sources: [S299]
     - phase: discovery
       performed_by: unknown
-      note: The session ran as an ARTEX task. A scan identified 25 open ports on one proxy node’s loopback interface.
+      note: The session ran as an ARTEX task. A scan identified 25 open ports on one proxy node’s loopback interface. Scripts also aimed CONNECT requests, a TLS probe and a DNS query at internal 10.x management addresses (ports 22, 53, 443, 2375, 6443, 10250); no results were collected.
+      sources: [S299]
+    - phase: command_and_control
+      performed_by: unknown
+      note: A local relay forwarded connections through the provider's HTTP proxy ("relay up"); wgup.sh sets a WireGuard link to another provider node and routes 10.0.0.0/8 into it; whether it connected is not shown.
       sources: [S299]
 victims:
   - description: VPN provider; Telecommunications / hosting
     sector: [telecommunications]
     sector_detail: VPN services
+    note: Attacked from inside through a customer account and the provider's own HTTP proxy; a WireGuard tunnel to a further node was scripted.
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victim and country are unnamed; GIL's index lists the report as "Global".
 actor:
   label: Unidentified attacker
   type:
@@ -71,9 +85,22 @@ quantities:
     scope: Loopback interface of a single proxy node, reached through the provider’s HTTP proxy
     source: S299
     source_date: 2026-11-30
+initial_access: [valid_accounts]
 techniques:
+  - id: T1595.001
+    note: nmap -Pn -sT of 58 provider node IPs, rate-limited to 25 per second, checking port 8080 (all 58 hosts up; 8080/open http-proxy).
+    sources: [S299]
+  - id: T1078
+    note: The attacker held a working customer account with the VPN provider (reg.json registration response; start.json active status, balance and deadline) and used its proxy login.
+    sources: [S299]
   - id: T1046
-    note: The session ran as an ARTEX task. A scan identified 25 open ports on one proxy node’s loopback interface.
+    note: The session ran as an ARTEX task. A scan of 127.0.0.1 ports 1 to 10000 through the proxy identified 25 open ports on one proxy node’s loopback interface. cone.py, tls443.py and dnsp.py also aimed probes at an internal 10.x gateway (ports 22, 443, 53, 2375, 6443, 10250) and a DNS SOA query at an internal resolver; no results were collected, so success is unknown.
+    sources: [S299]
+  - id: T1090
+    note: CONNECT requests through the provider's HTTP proxy on port 8080, and a local relay forwarding through it, carried traffic to the proxy node's loopback and the provider's internal network.
+    sources: [S299]
+  - id: T1572
+    note: wgup.sh set up a WireGuard interface to a further provider node and routed 10.0.0.0/8 into it; whether it connected is not shown (GIL, assessed low).
     sources: [S299]
 discovery_route: exposed_operator_infrastructure
 sources:

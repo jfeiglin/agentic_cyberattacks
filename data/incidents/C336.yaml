@@ -26,6 +26,7 @@ ai:
       status: inferred
       confidence: low
       sources: [S092, S1058, S839]
+      note: possibly V4.1 Flash, if this is the Open WebUI intrusion breachcache attributes to Backdoor's claudecode_deepseek-v4.1-flash worker
   model_note: |-
     Low confidence — DeepSeek (version unknown)
     The two largest groups in this NorForge investigation used DeepSeek worker labels. The individual case has no cluster or worker match, and the third group has no named model.
@@ -46,50 +47,90 @@ ai:
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent accessed Open WebUI through a newly registered identity.
+      note: The agent self-registered an account in the target's identity provider, unlocked it through an emailed one-time-code password reset, logged in and exchanged an authorization code with PKCE for an RS256 OIDC bearer that the target gateway accepted, giving it an authenticated Open WebUI session.
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent used a Python module to execute commands as root.
+      note: The agent created an Open WebUI tool with a custom Python module, triggered module loading and executed code as root.
+      sources: [S339]
+    - phase: discovery
+      performed_by: ai
+      note: id and whoami output returned over an out-of-band callback confirmed root in the AI application backend.
+      sources: [S339]
 victims:
-  - description: Cloud services provider
+  - description: US cloud services provider (self-hosted Open WebUI AI application)
     sector: [software_it]
-    sector_detail: Cloud services
+    sector_detail: Cloud services; ran an Open WebUI AI chat application behind an OIDC gateway
+    note: breachcache's probably matching account (S839) describes the AI chat service as run by a shared provider for a US or Canadian shopping site; NorForge names the victim as a US cloud services provider.
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: NorForge
+  sources: [S339]
+  note: The heading of NorForge's 3 December graphic reads "US cloud services provider".
 actor:
-  label: Unidentified criminal operator
+  label: Unidentified criminal operator (probably breachcache's "Backdoor")
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S339, S092]
-    note: 'Actor type follows the attribution: NorForge names no group.'
-  attribution: NorForge names no group.
+    note: NorForge says the Advent cases are intrusions by "real online criminals" using Cairn, and in its Cairn research assesses that all the malicious panels it saw appeared financially motivated.
+  attribution: NorForge attributes the Advent cases to "real online criminals" using Cairn and names no group or cluster for this case. breachcache places a probably matching Open WebUI intrusion among the runs of the operator it labels Backdoor, which it assesses as Chinese-speaking (see C603).
   origin:
+    value: [CHN]
+    cues: [language]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S839]
+    note: 'Language, via a linked record: breachcache''s probably matching Open WebUI intrusion (C603) ran under a Simplified Chinese goal template ("这是 US/CA 已确认的真实购物电商站…"), and breachcache assesses the Backdoor operator as Chinese-speaking. Weak: the event match is probable, not confirmed, and NorForge gives no cue for this case.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: low
+    sources: [S839]
+    note: From the Chinese goal template in breachcache's probably matching account (C603).
 outcome:
   summary: Root command execution, confirmed by an out-of-band callback.
   data_access: Access to the Open WebUI application.
   veris:
     integrity: [created_account, software_installation]
-  note: 'Data access is unreported. Reported changes: accounts created and software installed. Service effects are unreported.'
+  note: 'Data access is unreported by NorForge. Reported changes: accounts created and a tool module installed; NorForge notes no command-execution webshell was deployed. breachcache''s probably matching account adds that the agents read the service environment and recovered its model-provider API keys; that is not coded here because the match is unconfirmed. Service effects are unreported.'
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); NorForge says it is distinct anonymized intrusion.
+initial_access: [misconfiguration]
+vulnerabilities:
+  - cve: CVE-2026-0766
+    product: Open WebUI
+    note: Named only in breachcache's probably matching account (S839), as the tool module load bug (ZDI-26-032) the agents used after authenticating; NorForge describes the step as abuse of privileged tool functionality and names no CVE.
 techniques:
+  - id: T1078
+    performed_by: ai
+    note: The agent logged in with the self-registered account and exchanged an authorization code with PKCE for an RS256 OIDC bearer that the target gateway accepted, granting an authenticated Open WebUI session; NorForge says the exact authorization failure that let it through remains unresolved.
+    sources: [S339]
   - id: T1059.006
     performed_by: ai
-    note: The agent used a Python module to execute commands as root.
+    note: The agent created an Open WebUI tool with a custom Python module and triggered module loading to execute commands as root.
+    sources: [S339]
+  - id: T1136.003
+    performed_by: ai
+    note: The agent self-registered a new account in the target's identity provider and unlocked it through an emailed one-time-code password reset.
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: id and whoami output, returned via an out-of-band callback, confirmed root.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339
     role: primary
     section: Dec. 3 graphic (day 3 of 24)
   - ref: S092
-    note: NorForge's Cairn research, from which the Advent cases are drawn.
+    role: attribution
+    note: NorForge's Cairn research, from which the Advent cases are drawn; financial-motivation assessment.
   - ref: S1058
     role: model_evidence
   - ref: S839
-    note: breachcache's account of the probably matching Open WebUI intrusion (section "Root Inside an AI Chat Service").
+    role: attribution
+    note: breachcache's account of the probably matching Open WebUI intrusion (section "Root Inside an AI Chat Service"); Chinese goal template, CVE and model evidence.

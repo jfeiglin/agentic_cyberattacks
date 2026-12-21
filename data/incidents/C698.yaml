@@ -18,16 +18,30 @@ ai:
 
     https://gambit.security/blog-posts/ai-cyberattacks-autonomous-agents
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: 'Huntback''s account of the matching 12-organisation raid: targets were found through paid FOFA queries for Artifactory page titles and bodies and probes of port 8082. Gambit does not say how targets were chosen.'
+      sources: [S1011]
+    - phase: initial_access
+      performed_by: ai
+      note: Gambit says the agent obtained administrator tokens for Artifactory instances at 12 companies without saying how. Huntback's matching account says admin tokens were minted through CVE-2026-82329 (a blank service-join key, then an admin-scoped token request).
+      sources: [S1003, S1011]
     - phase: credential_access
       performed_by: ai
-      note: The agent obtained administrator tokens for Artifactory instances.
+      note: At the energy company the agent found AWS email credentials in the system configuration (Huntback, matching account, reports mail relay credentials read from the system configuration).
+      sources: [S1003, S1011]
     - phase: discovery
       performed_by: ai
-      note: The agent enumerated users, groups and permissions at one company.
+      note: The agent enumerated users, groups, tokens and permissions at the energy company and mapped privileged access.
+      sources: [S1003]
+    - phase: collection
+      performed_by: ai
+      note: The agent collected user, group, token, permission and build data from an instance with thousands of repositories and turned it into a ranked list of critical findings for its operator.
+      sources: [S1003]
 victims:
   - description: Organizations running JFrog Artifactory; European energy company
     sector: [energy_utilities, unknown]
-    sector_detail: Energy company among the targets
+    sector_detail: Energy company among the targets; the other 11 companies are not described by Gambit. Huntback's matching raid lists an energy utility's test environment (3,207 repositories) alongside a consumer electronics maker, an IT services provider, a consumer research firm, an engine maker, a software testing vendor, a media security vendor, a precision agriculture company, a network equipment maker, a court software supplier and two small technology firms.
 victim_countries:
   status: reported
   source_confidence: confirmed
@@ -37,11 +51,12 @@ victim_countries:
 actor:
   label: Unidentified operator
   type:
-    note: 'Actor type follows the attribution: Gambit names no actor.'
+    note: 'Actor type follows the attribution: Gambit names no actor. Huntback, describing the matching raid, does not identify the operator either; it notes that the scripts call the work an "authorized engagement" and disputes that framing.'
   attribution: Gambit names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: 'No origin cue in the cited sources. Huntback (matching raid) places the operator''s server at a Swiss virtualisation provider (AS51852), which is rented infrastructure and not an origin cue; the operator''s quoted notes are in English, which gives no guess. No actor.language is recorded: Huntback says the scripts and summaries read as AI coding-assistant output, so their English is not evidence of the operator''s working language, and neither report confirms the two accounts are the same operation.'
+  infrastructure_countries: [CHE]
 outcome:
   summary: Administrative access to 12 companies' Artifactory servers.
   data_access: Administrative tokens; user, token, permission and build data; AWS email credentials found in configuration.
@@ -61,15 +76,38 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-12-06
 quantities_note: Included in C690. Huntback (20 Nov 2026) describes a 12-organisation raid on Artifactory servers through CVE-2026-82329 on 4 Sep 2026, including an energy utility, from an exposed operator directory; the counts and platform match, but neither report cites the other.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-82329
+    product: JFrog Artifactory
+    note: 'From Huntback''s account of the matching 12-organisation raid (unauthenticated admin via a blank join key: POST /access/api/v1/registry/join, then an admin-scoped POST /access/api/v1/tokens). Gambit names no vulnerability.'
 techniques:
-  - id: T1528
+  - id: T1596.005
+    note: 'Huntback (matching raid): Artifactory instances were found through FOFA scan-database queries for page titles and bodies.'
+    sources: [S1011]
+  - id: T1190
     performed_by: ai
-    note: The agent obtained administrator tokens for Artifactory instances.
+    note: Gambit says the agent obtained administrator tokens for Artifactory instances at 12 companies. Huntback's matching account says the tokens were minted by exploiting CVE-2026-82329 on internet-facing Artifactory servers. Replaces the earlier T1528 mapping, since neither source describes stealing an existing token.
+    sources: [S1003, S1011]
+  - id: T1552.001
+    performed_by: ai
+    note: AWS email credentials found in the system configuration topped the agent's ranked findings. Gambit does not say whether they were used.
+    sources: [S1003]
   - id: T1087
     performed_by: ai
-    note: The agent enumerated users, groups and permissions at one company.
+    note: The agent enumerated users and tokens on the energy company's instance.
+    sources: [S1003]
+  - id: T1069
+    performed_by: ai
+    note: The agent collected groups and permissions and mapped privileged access, flagging administrator accounts that had never logged in.
+    sources: [S1003]
+  - id: T1213
+    performed_by: ai
+    note: The agent collected users, groups, tokens, permissions and builds from an Artifactory instance holding thousands of repositories.
+    sources: [S1003]
 discovery_route: incident_response
 sources:
   - ref: S1003
     role: primary
   - ref: S1011
+    note: Matching account of a 12-organisation Artifactory raid; neither report cites the other.

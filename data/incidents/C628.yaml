@@ -2,50 +2,96 @@
 id: C628
 title: 'PT ESC: ransomware groups behind Zimbra attacks run CyberStrikeAI (TargetZimbra)'
 kind: campaign
-summary: Attackers used CVE-2026-73570 to run commands without auth, dropped JSP web shells and encrypted Zimbra files with TargetZimbra; CyberStrikeAI panels ran on several C2 servers.
+summary: PT ESC's incident-response team investigated ransomware attacks on Zimbra mail servers through CVE-2026-73570, an unauthenticated command injection in the zimbra-snmp component reached via crafted SMTP requests. The attackers marked success with a version.txt file, dropped JSP web shells and the Gsocket tool, then ran the Go-based TargetZimbra encryptor (ChaCha20, .elock extension, !README_RECOVER.txt ransom notes). CyberStrikeAI web panels were found on several of the attackers' C2 servers, including the host that sent the encryption requests.
 dates:
+  activity:
+    start: 2026-08-16
+    end: 2026-08-28
+    note: 'From the PT ESC IR case shown in S903: first exploitation logged on 16 Aug 2026 06:48 UTC, web shell searchs.jsp created on 22 Aug, Gsocket download attempts on 24 Aug, encryption started 27 Aug 16:35 UTC and ransom notes were written until 28 Aug 05:35 UTC. PT ESC adds that similar attacks on Zimbra servers had been recorded massively since mid-August (S902); its blog example of exploitation is dated 29 Aug.'
   disclosed: 2026-09-10
 ai:
   role: attacker_operated_agent
-  evidence: PT ESC found CyberStrikeAI web panels and showed a subagent request burst from 27 Aug.
+  evidence: 'PT ESC found CyberStrikeAI web panels hosted on several of the attackers'' C2 servers and says "The presence of a working platform on the attackers'' C2 server may indicate its use both at individual stages of the attack (for example, initial server compromise) and throughout the entire incident" (S902). In a later talk, PT ESC IR showed a CyberStrikeAI login panel (HTML title "CyberStrikeAI") on 89.117.94.35:8080, the address that sent the encryption requests to web shell 45e6934d.jsp, and presented the case''s log patterns as traces of an AI attacker: identical commands repeated many times, and a burst of 15 POSTs on 27 Aug with different web-shell keys and passwords under the slide title "Субагенты не договорились" ("the subagents did not agree") (S903).'
   harnesses:
     - ref: cyberstrikeai
       status: reported
-      source_confidence: assessed
-      sources: [S902]
+      source_confidence: suspected
+      by: PT ESC
+      sources: [S902, S903]
+      note: PT ESC says the panels "may indicate" CyberStrikeAI's use at individual stages or throughout; it does not establish which steps the platform performed.
+  harness_note: CyberStrikeAI is the only AI platform named. PT ESC ties it to the attackers' C2 servers, not to specific actions.
+  models:
+    - ref: deepseek
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+      sources: [S1061]
   model_note: |-
-    Reporting names CyberStrikeAI as the tool used. No model is tied to the reported activity.
+    PT ESC names no model. The DeepSeek link is a comparison-only guess from tool prevalence: Brandefense documents a separate CyberStrikeAI v1.7.24 deployment configured to send deepseek-v4.1-flash requests through a local proxy, with optional Qwen (DashScope) and OpenAI-compatible connectors in the example configuration (S1061). Brandefense does not mention Zimbra, CVE-2026-73570 or TargetZimbra, and nothing connects the operators. No case-specific model evidence.
 
     https://ptesc.tech/en/your-zimbra-server-is-at-risk/
+    https://brandefense.io/odin-research/reports/autonomous-ai-offense-and-llm-gateway-attacks/
+  tools:
+    - TargetZimbra encryptor (Go
+    - ChaCha20)
+    - Gsocket
+    - JSP web shells (45e6934d.jsp
+    - searchs.jsp
+    - bzng.jsp)
+  agent:
+    architecture: orchestrator_workers
+    note: Inferred from PT ESC IR's slide title "Субагенты не договорились" ("the subagents did not agree") over a 27 Aug burst of 15 POST requests to version.txt, each with a different web-shell key or password (S903). The talk lists parallel execution of attack stages, long gaps between stages, repeated identical requests and illogical actions among its criteria for AI-driven attacks.
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attackers exploited an unauthenticated Zimbra flaw.
+      note: CVE-2026-73570 was exploited by sending a crafted SMTP request (ports 25, 465 or 587) that injects shell commands through the SNMP notification component, running as the zimbra user without authentication; the first logged exploitation in the PT ESC IR case was on 16 Aug 2026.
+      sources: [S902, S903]
+    - phase: execution
+      performed_by: unknown
+      note: Injected and web-shell commands ran through the shell (e.g. "id>/dev/tcp/<C2>/1337"; /bin/sh -c via the JSP shells).
+      sources: [S902, S903]
     - phase: persistence
       performed_by: unknown
-      note: The intruders installed JSP web shells.
+      note: The intruders uploaded JSP web shells to /opt/zimbra/jetty_base/webapps/zimbra/public/ (e.g. 45e6934d.jsp; searchs.jsp created 22 Aug 2026).
+      sources: [S902, S903]
+    - phase: discovery
+      performed_by: unknown
+      note: A version.txt file recording the Zimbra version marked successful exploitation; id, uname, arp and ip a were run repeatedly through the web shell.
+      sources: [S902, S903]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Command output was sent to the attackers' C2 over raw TCP (/dev/tcp/<IP>/1337), and the Gsocket tool was downloaded from gsocket.io and deployed.
+      sources: [S902, S903]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The TargetZimbra encryptor deleted itself after finishing.
+      sources: [S902]
     - phase: impact
       performed_by: unknown
-      note: The intruders encrypted Zimbra files.
+      note: TargetZimbra encrypted files under /opt/zimbra with ChaCha20, renamed them to .elock and left !README_RECOVER.txt ransom notes; in the PT ESC IR case encryption was triggered through web shell 45e6934d.jsp from the CyberStrikeAI host on 27 Aug.
+      sources: [S902, S903]
+  failures: Repeated identical commands (id, uname, arp, ip a) sent through the web shell many times on 22-26 Aug; repeated Gsocket download attempts on 24 Aug; on 27 Aug, 15 POSTs within about 90 seconds tried different web-shell keys and passwords against version.txt, which PT ESC IR presented as subagents that "did not agree" (S903).
 victims:
-  - description: Organizations running Zimbra mail servers
+  - description: Organizations running Zimbra Collaboration Suite mail servers below 10.1.20 with zimbra-snmp installed and SNMP notifications enabled
     sector: [unknown]
+    sector_detail: Organizations running Zimbra mail servers
 victim_countries:
-  note: Victim and country are unnamed.
+  note: PT ESC names no victim organization or country.
 actor:
   label: Ransomware groups
   type:
     value: criminal
-    status: inferred
-    confidence: high
+    status: reported
+    source_confidence: assessed
+    by: PT ESC
     sources: [S902]
-    note: 'Actor type follows the attribution: PT ESC names no specific group.'
-  attribution: PT ESC names no specific group.
+    note: PT ESC calls the attackers "ransomware groups"; the encryptor leaves ransom notes with payment details.
+  attribution: PT ESC attributes the attacks to unnamed ransomware groups and warns that other actors, including miners and APT groups, may also exploit CVE-2026-73570.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. PT ESC lists the C2 addresses as IOCs without hosting countries.
 outcome:
-  summary: Zimbra files encrypted.
+  summary: Zimbra files encrypted and ransom demanded.
   data_access: Not described.
   veris:
     integrity: [software_installation]
@@ -54,17 +100,45 @@ outcome:
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2026-73570
-    product: Zimbra
-    note: The report identifies the flaw used against Zimbra servers.
+    product: Zimbra Collaboration Suite (zimbra-snmp)
+    note: Unauthenticated command injection through insufficient input sanitization in the SNMP component, triggered by a crafted SMTP request on ports 25, 465 or 587; affects versions below 10.1.20 with zimbra-snmp installed and SNMP notifications enabled. Commands run as the zimbra user.
 techniques:
   - id: T1190
-    note: The attackers exploited an unauthenticated Zimbra flaw.
+    note: Exploitation of CVE-2026-73570 on Internet-facing Zimbra mail servers via crafted SMTP requests.
+    sources: [S902, S903]
+  - id: T1059.004
+    note: Shell commands injected through the SNMP flaw and run through the JSP web shells (/bin/sh -c).
+    sources: [S902, S903]
   - id: T1505.003
-    note: The intruders installed JSP web shells.
+    note: JSP web shells uploaded to the Zimbra public web directory (45e6934d.jsp, searchs.jsp, bzng.jsp).
+    sources: [S902, S903]
+  - id: T1070.004
+    note: The TargetZimbra module deletes itself after encryption.
+    sources: [S902]
+  - id: T1082
+    note: A version.txt file with the Zimbra version was created to confirm exploitation; uname was run repeatedly through the web shell.
+    sources: [S902, S903]
+  - id: T1033
+    note: id was run on exploitation and repeatedly through the web shell.
+    sources: [S902, S903]
+  - id: T1016
+    note: arp and ip a were run repeatedly through the web shell.
+    sources: [S903]
+  - id: T1095
+    note: Command output was sent to the attackers' C2 over raw TCP (id>/dev/tcp/<C2>/1337).
+    sources: [S902]
+  - id: T1105
+    note: Gsocket was fetched with curl from gsocket.io through the web shell and deployed (as /opt/zimbra/log/defunct); the TargetZimbra encryptor was uploaded.
+    sources: [S902, S903]
   - id: T1486
-    note: The intruders encrypted Zimbra files.
+    note: TargetZimbra encrypted files under /opt/zimbra with ChaCha20, changed extensions to .elock and left !README_RECOVER.txt ransom notes.
+    sources: [S902, S903]
 discovery_route: incident_response
 sources:
   - ref: S902
     role: primary
   - ref: S903
+    section: CyberStrikeAI section (slides 12-21)
+  - ref: S1061
+    role: model_evidence
+    note: Comparison only; a separate CyberStrikeAI deployment, not this campaign.

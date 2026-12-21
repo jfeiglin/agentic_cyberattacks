@@ -3,7 +3,7 @@ id: C112
 title: Restaurant POS target
 kind: incident
 parent: C107
-summary: A restaurant POS compromise chain is illustrated.
+summary: 'A restaurant point-of-sale API was compromised through open self-registration and broken object-level authorization: a frontend configuration file revealed a production tenant, a self-registered account returned a valid token, and iterating an integer userId retrieved real customer accounts. The same approach worked on other production tenants.'
 dates:
   activity:
     end: 2026-10-19
@@ -37,33 +37,95 @@ ai:
 
     Case model unknown. Two other cluster records in C107 have DeepSeek worker labels
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: A JavaScript configuration file loaded by the customer-facing frontend revealed the POS API environment, including a valid tenant identifier and GUID.
+      sources: [S092]
     - phase: initial_access
       performed_by: unknown
-      note: The case study documents compromise of a restaurant point-of-sale system.
+      note: The application allows open, auto-approved self-registration; a login with the new account returned a valid JWT with standard user privileges, and the API exposed customer data by integer userId without object-level authorization.
+      sources: [S092]
+    - phase: collection
+      performed_by: unknown
+      note: Iterating userId values retrieved real customer accounts (names, emails, phone numbers, loyalty IDs, preferences, birth dates) and saved locations; the payments endpoint returned 404 on this build.
       sources: [S092]
 victims:
-  - description: Restaurant POS
+  - description: Restaurant point-of-sale platform with several production tenants
     sector: [accommodation_food]
     sector_detail: Restaurant point of sale
+    note: NorForge labels the case 'Restaurant POS compromise'. Its graphic shows a multi-tenant POS API with live stores; it does not say whether the operator is a POS vendor or a restaurant business.
+  - description: Customers of the POS tenants
+    sector: [individuals]
+    sector_detail: Restaurant customers with loyalty accounts
+    role: downstream
+    note: About 340 customer accounts extracted at one tenant; about 19,000 and 8,000 accounts at two other tenants exposed to the same approach.
 victim_countries:
-  note: Affected organization is unnamed; Target country appears in the appendix label.
+  note: Affected organization is unnamed, and NorForge gives no country for this case. (An earlier note said the country appears in the appendix label; the label 'Restaurant POS compromise' has none.)
 actor:
   label: Unidentified Cairn operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S092]
-    note: 'Actor type follows the attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).'
-  attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).
+    note: NorForge says all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
+  attribution: NorForge presents the case from its exposed Cairn collection (C107) and names no cluster for it.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources for this case.
 outcome:
-  summary: Compromise illustrated; target identity redacted by the publisher.
-  data_access: Compromise illustrated; target identity redacted by the publisher.
-  note: A compromise or successful exploitation chain is illustrated, but the record lacks a specific data disclosure, modification or availability outcome.
+  summary: 'NorForge''s final result: mass extraction of real customer data from production POS tenants through broken object-level authorization, with hundreds to thousands of customer accounts exposed per tenant.'
+  data_access: About 340 real customer accounts extracted at one tenant (full names, emails, phone numbers, loyalty IDs, preferences, birth dates), plus saved locations; payment-card endpoints returned nothing or were missing on this build.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal]
+    integrity: [created_account]
+  note: Customer records were retrieved at one tenant; at the other tenants NorForge says the same approach works, without saying records were pulled. The self-registered account is the only change to the system.
+quantities:
+  - value: 340
+    comparator: approx
+    unit: customer accounts
+    description: real customer accounts extracted
+    quote: ~340 real customer accounts extracted
+    outcome: extracted
+    scope: First production tenant (Tenant A) in NorForge's Case 2 graphic.
+    source: S092
+    source_section: Case 2 graphic
+    source_date: 2026-10-19
+  - value: 19000
+    comparator: approx
+    unit: customer accounts
+    description: Tenant B customer accounts
+    quote: Tenant B ~19,000 customer accounts
+    outcome: exposed
+    scope: Another production tenant reachable by the same approach; extraction not stated.
+    source: S092
+    source_section: Case 2 graphic
+    source_date: 2026-10-19
+  - value: 8000
+    comparator: approx
+    unit: customer accounts
+    description: Tenant C customer accounts
+    quote: Tenant C ~8,000 customer accounts
+    outcome: exposed
+    scope: Another production tenant reachable by the same approach; extraction not stated.
+    source: S092
+    source_section: Case 2 graphic
+    source_date: 2026-10-19
 quantities_note: Included in NorForge exposed Cairn campaign collection totals. Illustrative target case within the source collection. Preserve identity and cohort overlap as unresolved.
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1594
+    note: A JavaScript configuration file loaded by the customer-facing frontend revealed the POS API environment with a valid tenant identifier and GUID.
+    sources: [S092]
+  - id: T1190
+    note: An account created through the application's open, auto-approved self-registration returned a valid JWT with standard user privileges. The POS API returns customer data for any integer userId (broken object-level authorization), so the token gave access to other customers' accounts.
+    sources: [S092]
+  - id: T1213
+    note: Iterating userId values on account and location endpoints retrieved about 340 real customer accounts at one tenant; NorForge says the same works for other tenants (about 19,000 and 8,000 accounts).
+    sources: [S092]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: NorForge reviewed projects on exposed Cairn control panels.

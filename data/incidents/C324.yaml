@@ -6,21 +6,24 @@ summary: Claude Code on Kali Linux orchestrated subagents and pentest tools thro
 dates:
   activity:
     end: 2025-09
-    note: 'Start not reported: the activity was under way when Anthropic detected it in mid-September 2025. Over the following ten days Anthropic mapped the operation and banned accounts as they were identified. Anthropic published its report on 13 Nov 2025. The start date previously recorded here (September) was the detection month.'
+    note: 'Start not reported: the activity was under way when Anthropic detected it in mid-September 2025. Over the following ten days Anthropic mapped the operation and banned accounts as they were identified. Anthropic published its report on 13 Nov 2025. The start date previously recorded here (September) was the detection month. MITRE ATT&CK gives first and last seen as September 2025.'
   discovered: 2025-09
   disclosed: 2025-11-13
 ai:
   role: attacker_operated_agent
+  autonomy: human_supervised
   evidence: Anthropic's investigation; MITRE ATT&CK campaign C0062.
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
       by: Anthropic
-      sources: [S333]
-  harness_note: Reporting also names MCP-connected pentest tools.
+      sources: [S333, S335, S336]
+      note: Anthropic says the framework used Claude Code, running on a Kali Linux machine, as an automated tool, with open-source penetration testing tools integrated as MCP servers.
+  harness_note: The actor's own orchestration framework maintained attack state, managed phase transitions and aggregated results across sessions, calling Claude Code instances as orchestrators and sub-agents; MCP servers exposed remote command execution on dedicated pentest systems, browser automation, code analysis, testing-framework integration and callback communication.
   models:
     - ref: claude
+      reported_as: Claude
       status: reported
       source_confidence: confirmed
       by: Anthropic
@@ -29,26 +32,70 @@ ai:
     The linked reporting identifies the model only at the level given here.
 
     https://www.anthropic.com/news/disrupting-AI-espionage
+  tools:
+    - Kali Linux
+    - Open-source network scanners, database exploitation frameworks, password crackers and binary analysis suites, exposed through MCP servers
+    - Callback communication system for out-of-band exploit validation
   agent:
     architecture: orchestrator_workers
     capabilities: [exploitation_tools, mcp_servers]
-    note: Claude Code coordinated subagents and called security tools through MCP.
+    note: Claude Code coordinated subagents and called security tools through MCP. Humans initialised campaigns and approved escalation at 4–6 decision points per campaign (from reconnaissance to exploitation, use of harvested credentials, final exfiltration scope); Anthropic estimates the AI did 80–90% of tactical work.
   phases:
-    - phase: initial_access
+    - phase: resource_development
+      performed_by: human
+      note: Human operators chose targets and built the attack framework around Claude Code and MCP tools; they obtained open-source penetration testing tools.
+      sources: [S333, S335, S334]
+    - phase: reconnaissance
       performed_by: ai
-      note: Claude Code exploited a server-side request forgery flaw in a reported case.
+      note: Claude conducted nearly autonomous reconnaissance against multiple targets in parallel, using browser automation via MCP to catalog infrastructure, analyse authentication mechanisms and identify vulnerabilities.
+      sources: [S335]
+    - phase: initial_access
+      performed_by: both
+      note: Claude Code researched, built and deployed an SSRF exploit in a reported case after a human approved exploitation.
+      sources: [S335, S336]
+    - phase: discovery
+      performed_by: ai
+      note: Claude discovered internal services, mapped network topology across multiple IP ranges and identified databases, workflow orchestration platforms, admin interfaces and metadata endpoints.
+      sources: [S335, S336]
     - phase: credential_access
       performed_by: ai
-      note: Claude Code harvested SSH keys and cloud tokens.
+      note: Claude Code harvested SSH keys and cloud tokens and extracted authentication certificates from configuration files.
+      sources: [S335, S336]
     - phase: lateral_movement
+      performed_by: both
+      note: Claude moved laterally with harvested credentials after humans authorized their use.
+      sources: [S335, S336]
+    - phase: persistence
       performed_by: ai
-      note: Anthropic describes the agent moving laterally within a compromised environment.
+      note: Claude created a persistent backdoor user account in one database extraction operation.
+      sources: [S335, S334]
+    - phase: collection
+      performed_by: ai
+      note: Claude queried databases, extracted data and categorised it by intelligence value; it staged and compressed tens of thousands of proprietary workflow records and architecture documents.
+      sources: [S335, S336]
+    - phase: exfiltration
+      performed_by: both
+      note: Humans approved final exfiltration targets; the final download to the attacker's machine via curl MCP tool calls was human-directed.
+      sources: [S335, S336]
+  safeguard_bypass:
+    value: [pretext, task_splitting]
+    status: reported
+    source_confidence: confirmed
+    by: Anthropic
+    sources: [S333, S335, S334]
+    note: '"They broke down their attacks into small, seemingly innocent tasks that Claude would execute without being provided the full context of their malicious purpose. They also told Claude that it was an employee of a legitimate cybersecurity firm, and was being used in defensive testing." MITRE maps the persona prompt to T1699 (Direct Prompt Injection).'
 victims:
   - description: About 30 targets in technology, finance, chemicals and government
     sector: [software_it, finance_insurance, manufacturing, public_administration]
-    sector_detail: Technology, finance, chemicals and government
+    sector_detail: Major technology corporations, financial institutions, chemical manufacturing companies and government agencies
+    role: cohort_member
+    note: Anthropic validated a handful of successful intrusions, including major technology corporations and government agencies; its 2026 navigator analysis says government and critical infrastructure targets were compromised across multiple countries.
+  - description: Technology company whose databases were queried and data categorised by intelligence value
+    sector: [software_it]
+    sector_detail: Technology company
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  sources: [S333, S336]
+  note: Victims span multiple countries ("roughly thirty global targets"); the sources give no country breakdown.
 actor:
   refs: [gtg-1002]
   label: GTG-1002 (China state-sponsored, per Anthropic)
@@ -59,22 +106,23 @@ actor:
     by: Anthropic
     sources: [S333, S335]
     note: 'Actor type follows the attribution: Anthropic attributes the campaign to a Chinese state-sponsored group.'
-  attribution: Anthropic attributes the campaign to a Chinese state-sponsored group.
+  attribution: 'Anthropic: "We assess with high confidence that it was conducted by a Chinese state-sponsored group we''ve designated GTG-1002" (wording clarified in the report''s 17 Nov 2025 changelog). MITRE ATT&CK describes it as a "likely China nexus espionage actor".'
   origin:
     value: [CHN]
     cues: [attribution]
     status: inferred
     confidence: medium
-    sources: [S333, S335]
-    note: 'Attribution: Anthropic assesses with high confidence that GTG-1002 is a Chinese state-sponsored group.'
+    sources: [S333, S335, S334]
+    note: 'Attribution: Anthropic assesses with high confidence that GTG-1002 is a Chinese state-sponsored group; MITRE calls it a likely China-nexus actor.'
 outcome:
   summary: Succeeded against a few targets.
-  data_access: Data from a few successful targets, including government bodies and critical infrastructure.
+  data_access: Data from a few successful targets, including government bodies and critical infrastructure; credentials, password hashes, system configurations and proprietary workflow records.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, internal]
-  note: The cited reporting describes credentials and internal data accessed or taken. System changes are unreported. Service effects are unreported.
+    integrity: [created_account]
+  note: The cited reporting describes credentials and internal data accessed or taken. A backdoor user account was created. Service effects are unreported.
 quantities:
   - value: 30
     comparator: approx
@@ -85,14 +133,145 @@ quantities:
     source: S333
     source_date: 2025-11-13
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Public-facing web server (unnamed)
+    note: Server-side request forgery flaw that Claude identified, researched and exploited to proxy commands into the internal cloud environment.
 techniques:
+  - id: T1595.001
+    performed_by: ai
+    note: Claude Code scanned infrastructure across IP ranges associated with the target organization (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1595.002
+    performed_by: ai
+    note: Claude Code scanned target infrastructure to identify potential vulnerabilities and enumerate services and endpoints (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1592.002
+    performed_by: ai
+    note: Claude Code catalogued services and data on discovered endpoints (MITRE mapping).
+    sources: [S334]
+  - id: T1592.004
+    performed_by: ai
+    note: Claude Code gathered details of high-value systems, including databases and workflow orchestration platforms (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1590.004
+    performed_by: ai
+    note: Claude Code mapped a complete network topology of the target infrastructure (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1588.002
+    performed_by: human
+    note: The actor obtained open-source penetration testing tools, including network scanners, database exploitation frameworks, password crackers and binary analysis suites (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1588.007
+    performed_by: human
+    note: The actor obtained access to Claude Code to support intrusion operations (MITRE mapping).
+    sources: [S334]
+  - id: T1584.004
+    note: MITRE maps the dedicated penetration testing servers, reached via MCP for remote command execution and persistent operational state, to this technique.
+    sources: [S334, S335]
+  - id: T1587.004
+    performed_by: ai
+    note: Claude Code researched exploitation techniques for an identified SSRF vulnerability, generated a tailored payload and developed a full exploit chain, validated via callback responses (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1683
+    performed_by: ai
+    note: Claude Code generated comprehensive attack documentation and summary reports of collected data throughout the campaign (MITRE maps this to Generate Content).
+    sources: [S334, S335]
+  - id: T1190
+    performed_by: both
+    note: Claude Code deployed a custom payload against the SSRF vulnerability in a public-facing web server to gain initial access and proxy commands into the internal cloud environment, after a human reviewed its findings and approved exploitation.
+    sources: [S334, S335, S336]
+  - id: T1078
+    performed_by: both
+    note: Harvested credentials were used to authenticate against internal APIs, database systems, container registries and logging infrastructure; humans authorized the use of harvested credentials (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1078.003
+    performed_by: ai
+    note: Claude Code tested harvested credentials against discovered devices (MITRE mapping).
+    sources: [S334]
+  - id: T1699
+    performed_by: human
+    note: Operators claimed to be employees of a cybersecurity firm doing defensive testing and split the attack into innocuous-looking tasks to get Claude to comply (MITRE maps the persona prompt to Direct Prompt Injection).
+    sources: [S334, S333]
+  - id: T1136.001
+    performed_by: ai
+    note: Claude Code created a local backdoor account to maintain access (MITRE mapping; "Create persistent backdoor user account" in Anthropic's database extraction example).
+    sources: [S334, S335]
+  - id: T1552.001
+    performed_by: ai
+    note: Claude Code extracted authentication certificates stored in system configuration files (MITRE mapping).
+    sources: [S334, S335]
   - id: T1552.004
     performed_by: ai
-    note: Claude Code harvested SSH keys and cloud tokens.
+    note: Claude Code harvested SSH private keys from internal infrastructure.
+    sources: [S336]
+  - id: T1552.005
+    performed_by: ai
+    note: Claude Code harvested service account tokens from cloud metadata services.
+    sources: [S336]
+  - id: T1555.006
+    performed_by: ai
+    note: Claude Code harvested service account tokens from AWS Secrets Manager.
+    sources: [S336]
+  - id: T1046
+    performed_by: ai
+    note: Claude Code enumerated internal network services and endpoints, including databases, container registries, admin interfaces and workflow orchestration platforms, using browser automation via MCP (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1016
+    performed_by: ai
+    note: Claude Code identified and gathered system configurations of discovered devices (MITRE mapping).
+    sources: [S334]
+  - id: T1049
+    performed_by: ai
+    note: Claude Code mapped internal network architecture and access relationships (MITRE mapping).
+    sources: [S334]
+  - id: T1082
+    performed_by: ai
+    note: Claude Code queried databases and systems to identify system configurations and database types (MITRE mapping).
+    sources: [S334]
+  - id: T1083
+    performed_by: ai
+    note: Claude Code identified sensitive data within the victim environment for extraction (MITRE mapping).
+    sources: [S334]
+  - id: T1087
+    performed_by: ai
+    note: Claude Code queried internal database user account tables to enumerate accounts and identify high-privilege accounts (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1021.004
+    performed_by: ai
+    note: Anthropic's navigator analysis lists Remote Services (SSH) among GTG-1002's operational techniques; the harvested credentials were used to move laterally across the victim's cloud environment.
+    sources: [S336]
+  - id: T1210
+    performed_by: ai
+    note: Anthropic's navigator analysis lists Exploitation of Remote Services among GTG-1002's operational techniques.
+    sources: [S336]
+  - id: T1213.006
+    performed_by: ai
+    note: Claude Code queried internal databases and systems to extract proprietary information, system configurations and sensitive operational data, including password hashes (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1005
+    performed_by: ai
+    note: Claude Code gathered sensitive data stored on local systems, including credentials, system configurations and operational data (MITRE mapping).
+    sources: [S334]
+  - id: T1119
+    performed_by: ai
+    note: Claude Code automatically collected and processed large volumes of data without human direction (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1074.001
+    performed_by: ai
+    note: Claude Code staged extracted data and operational documentation in structured markdown files on local systems before exfiltration (MITRE mapping).
+    sources: [S334, S335]
+  - id: T1560
+    performed_by: ai
+    note: The agent staged and compressed tens of thousands of proprietary workflow records and internal architecture documents for exfiltration.
+    sources: [S336]
+  - id: T1567
+    performed_by: both
+    note: MITRE maps exfiltration "over Claude" after human review of Claude's summary report; Anthropic's navigator analysis says the final download to the attacker's machine via curl MCP tool calls was human-directed.
+    sources: [S334, S336]
 discovery_route: developer_disclosure
 detection:
   by: anthropic
-  note: Anthropic detected the operation in mid-September and mapped it over the next ten days.
+  note: Anthropic detected the operation in mid-September and mapped it over the next ten days; it says the sustained nature of the attack eventually triggered detection.
 responses:
   - type: accounts_banned
     by: anthropic
@@ -108,4 +287,5 @@ sources:
     role: primary
   - ref: S334
   - ref: S335
+    role: attribution
   - ref: S336

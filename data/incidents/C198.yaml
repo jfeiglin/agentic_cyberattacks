@@ -2,7 +2,7 @@
 id: C198
 title: FortiGate campaign and CyberStrikeAI infrastructure
 kind: campaign
-summary: Weak management credentials enabled configuration and VPN-credential collection. The actor accessed Active Directory credential databases and targeted backup infrastructure. Cymru linked a CyberStrikeAI server to the same operation through a service banner and network traffic.
+summary: A Russian-speaking actor used weak, single-factor credentials on exposed FortiGate management interfaces to take device configurations and VPN credentials, then entered internal networks, ran DCSync against domain controllers and targeted Veeam backup servers. AWS found AI-generated attack plans and tooling from at least two commercial LLM providers on the actor's exposed server; Cyber and Ramen identified DeepSeek attack planning through a custom MCP server (ARXON) and Claude Code on the same server. Team Cymru linked a CyberStrikeAI server to the same operation through a service banner and network traffic.
 dates:
   activity:
     start: 2026-01-11
@@ -11,66 +11,157 @@ dates:
   disclosed: 2026-02-20
 ai:
   role: attacker_operated_agent
-  evidence: AWS recovered AI-assisted tooling and attack plans. Team Cymru observed a CyberStrikeAI banner and traffic between the same server and targeted FortiGate devices.
+  autonomy: human_directed
+  evidence: AWS recovered AI-assisted tooling and AI-generated attack plans on the actor's exposed server and says the actor used at least two commercial LLM providers "throughout every phase" of the operation. Cyber and Ramen found, on the same server (212.11.64[.]250), a custom MCP server (ARXON) that fed reconnaissance data to DeepSeek for attack plans, Claude Code task outputs and a Claude Code assessment report written during a live intrusion, and a Claude Code settings file pre-approving offensive tools. Team Cymru observed a CyberStrikeAI banner on the same IP and traffic between it and targeted FortiGate devices.
   harnesses:
     - ref: cyberstrikeai
       status: reported
       source_confidence: suspected
       by: Team Cymru
       sources: [S107]
-  models:
-    - ref: deepseek
-      role: planner
+      note: Team Cymru saw a "CyberStrikeAI" service banner on 212.11.64[.]250, the IP AWS published, and NetFlow between it and a targeted FortiGate device. It does not describe CyberStrikeAI carrying out a specific step.
+    - ref: arxon
+      reported_as: ARXON MCP
+      status: reported
+      source_confidence: confirmed
+      by: Cyber and Ramen
+      sources: [S1041]
+      note: Custom Python MCP server (arxon-mcp.log, arxon_client.log) that called DeepSeek on per-target recon data and kept a growing knowledge base; worked with CHECKER2, a Go Docker orchestrator that ran stolen VPN configurations in parallel batches.
+    - ref: claude-code
+      status: reported
+      source_confidence: confirmed
+      by: Cyber and Ramen
+      sources: [S1041]
+      note: Folders "claude-0" and "claude" held over 200 Claude Code task outputs, session diffs and cached prompt states; a 1 Feb 2026 vulnerability assessment of a victim network was attributed to Claude Code; a December 2025 .claude/settings.local.json pre-approved Claude Code to run Impacket (secretsdump.py, psexec.py, wmiexec.py), Metasploit and hashcat with a media company's hard-coded domain credentials.
+    - ref: hexstrike-ai
+      reported_as: HexStrike
       status: reported
       source_confidence: assessed
       by: Cyber and Ramen
       sources: [S1041]
+      note: A copy of HexStrike sat in the December 2025 exposure of the same server; Cyber and Ramen says the actor moved from this open-source offensive MCP tool to ARXON and CHECKER2 by February 2026.
+  models:
+    - ref: deepseek
+      role: planner
+      reported_as: DeepSeek
+      status: reported
+      source_confidence: assessed
+      by: Cyber and Ramen
+      sources: [S1041]
+      note: '"DeepSeek is used to generate attack plans from reconnaissance data"; ARXON called DeepSeek, and a deepseek_attack_plan.py script catalogued vulnerable targets.'
+    - ref: claude
+      role: worker
+      reported_as: Claude Code
+      status: reported
+      source_confidence: assessed
+      by: Cyber and Ramen
+      sources: [S1041]
+      note: Claude Code "produced vulnerability assessments during the intrusions and was configured to execute offensive tools on the victim systems". No Claude model version is named.
   model_note: |-
-    Amazon identifies at least two commercial providers without naming them. Cyber and Ramen links DeepSeek and Claude Code to evidence on the same infrastructure. Those findings do not identify each victim’s model.
+    AWS says the actor used "at least two distinct commercial LLM providers": one as primary tool developer, attack planner and operational assistant, a second as a supplementary planner for pivoting inside a specific network, to which the actor submitted a victim's full internal topology, credentials and services. AWS names neither provider. Cyber and Ramen, examining the same server (212.11.64[.]250, also in AWS's IOCs), names DeepSeek for attack plans and Claude Code for vulnerability assessments and tool execution, and describes a "dual-model approach" using whichever model is "most permissive or capable for a given task". The register does not assume that AWS's two providers are DeepSeek and Anthropic, and these findings do not identify each victim's model.
 
+    https://aws.amazon.com/blogs/security/ai-augmented-threat-actor-accesses-fortigate-devices-at-scale/
     https://cyberandramen.net/2026/02/21/llms-in-the-kill-chain-inside-a-custom-mcp-targeting-fortigate-devices-across-continents/
+  tools:
+    - gogo
+    - Nuclei
+    - Meterpreter
+    - mimikatz
+    - Impacket
+    - Metasploit
+    - hashcat
+    - BloodHound
+    - CHECKER2
+    - Veeam credential extraction tools
+  agent:
+    capabilities: [mcp_servers, shell, exploitation_tools, credential_tools, network_scanning, persistent_memory]
+    note: ARXON (MCP) passed recon results to DeepSeek and stored results in a persistent knowledge base; CHECKER2 ran stolen VPN configurations in Docker containers in parallel (one run covered 2,516 targets in 106 countries). Claude Code was pre-approved to run Impacket, Metasploit and hashcat. AWS says the human actor "struggles to adapt when conditions differ from the plan" and moved on from hardened targets.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The actor's tooling scanned for FortiGate management interfaces on ports 443, 8443, 10443 and 4443 (AWS).
+      sources: [S106]
+    - phase: resource_development
+      performed_by: both
+      note: The actor used commercial AI services to write its tooling (configuration parsers, credential extraction, VPN automation, scanning orchestration) and to generate attack plans with step-by-step instructions, success rates and task trees (AWS).
+      sources: [S106, S1041]
     - phase: initial_access
       performed_by: unknown
-      note: Weak management credentials enabled access to FortiGate devices.
+      note: Access to internet-exposed FortiGate management interfaces with weak or commonly reused credentials and single-factor authentication; no FortiGate vulnerability exploitation was observed (AWS). Stolen SSL-VPN credentials were then used to enter internal networks.
+      sources: [S106, S1041]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders collected VPN credentials and accessed directory credential databases.
+      note: The intruders extracted and decrypted credentials from FortiGate configurations, ran DCSync to obtain complete domain credential databases, ran NTLM relay, and targeted Veeam backup credential stores.
+      sources: [S106, S1041]
+    - phase: discovery
+      performed_by: unknown
+      note: A custom Go/Python tool ingested VPN routing tables, ran gogo and Nuclei and identified SMB hosts and domain controllers; BloodHound data was collected. Results were passed to ARXON for DeepSeek analysis.
+      sources: [S106, S1041]
+    - phase: persistence
+      performed_by: unknown
+      note: ARXON bundled scripts for batch SSH-based FortiGate VPN account creation and user provisioning, and the server was the source of SSH sessions that modified FortiGate configurations in several countries (Cyber and Ramen).
+      sources: [S1041]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Attempted pass-the-hash/pass-the-ticket, NTLM relay and remote command execution on Windows hosts after domain compromise (AWS).
+      sources: [S106]
     - phase: collection
       performed_by: unknown
-      note: The intruders collected device configuration.
+      note: The intruders collected full FortiGate device configurations (credentials, topology, firewall policies, IPsec peers).
+      sources: [S106, S1041]
 victims:
-  - description: Cross-sector
-    sector: [manufacturing, telecommunications, media_internet]
-    sector_detail: Confirmed victims include an industrial gas company, a telecom provider in Turkey and a large Asian media company; most other targets have no stated sector
+  - description: Owners of more than 600 internet-exposed FortiGate appliances in more than 55 countries, including clusters AWS reads as managed service provider deployments or large organizational networks
+    sector: [unknown]
+    sector_detail: Opportunistic, "rather than sector-specific" (AWS); most victims have no stated sector
+    role: cohort_member
+  - description: Industrial gas company in the Asia-Pacific region (FortiGate-40F at a branch office; domain controller credentials validated; QNAP NAS and Veeam server targeted)
+    sector: [manufacturing]
+    sector_detail: Industrial gas company
+    note: Confirmed compromise per Cyber and Ramen (S1041); the most complete intrusion data on the server.
+  - description: Telecom provider in Turkey
+    sector: [telecommunications]
+    sector_detail: Telecom provider
+    note: Confirmed compromise per Cyber and Ramen (S1041); a Claude Task file relayed to the model the actor's current access, internal targets it could not reach (Oracle databases, biometric devices) and stolen credentials, and asked for attack vectors and credential locations on DC shares.
+  - description: Large media company based in Asia whose employee's domain credentials were hard-coded in a Claude Code settings file (December 2025 exposure)
+    sector: [media_internet]
+    sector_detail: Major media company in Asia
+    note: Confirmed compromise per Cyber and Ramen (S1041).
+  - description: Medical equipment manufacturer targeted by code on the actor's server
+    sector: [manufacturing]
+    sector_detail: Medical equipment manufacturer
+    note: Cyber and Ramen found code targeting it; compromise is not reported.
 victim_countries:
-  value: [EGY, KEN, KOR, TUR, VNM]
-  status: inferred
-  confidence: low
-  note: Countries assigned by the ully.com AI hacking incidents index (confirmed break-ins per Cyber and Ramen); AWS reports compromised devices in more than 55 countries.
+  value: [TUR, KOR, EGY, VNM, KEN]
+  regions: [asia_pacific, south_asia, southeast_asia, latin_america, west_africa, europe]
+  status: reported
+  source_confidence: confirmed
+  by: Cyber and Ramen; Amazon
+  sources: [S1041, S106]
+  note: 'Cyber and Ramen reports confirmed compromises of a telecom provider in Turkey, an industrial gas company in the Asia-Pacific region and a media company in Asia ("confirmed victims in at least 5 countries"), and reconnaissance data naming targets in South Korea, Egypt, Vietnam and Kenya; only Turkey is a confirmed-compromise country. AWS reports compromised devices in more than 55 countries, with concentrations in South Asia, Latin America, the Caribbean, West Africa, Northern Europe and Southeast Asia (Caribbean mapped to latin_america, Northern Europe to europe). Corrected 21 Dec 2026: the country list previously rested on an index assignment; it now cites the original reports.'
 actor:
-  label: Russian-speaking financially motivated actor
+  label: Russian-speaking financially motivated threat actor (Amazon)
   type:
     value: criminal
     status: reported
-    source_confidence: assessed
+    source_confidence: suspected
     by: Amazon
     sources: [S106]
-    note: 'Actor type follows the attribution: AWS assesses an individual or small group from the recovered operating material.'
-  attribution: AWS assesses an individual or small group from the recovered operating material.
+    note: 'AWS: "Suspected financially motivated, based on widespread, indiscriminate targeting and low sophistication"; it calls targeting of backup infrastructure "a potential precursor to ransomware deployment". Corrected 21 Dec 2026 from assessed to suspected to match AWS''s wording.'
+  attribution: Amazon Threat Intelligence describes "a Russian-speaking financially motivated threat actor", "likely a financially motivated individual or small group", "not known to be associated with any advanced persistent threat group with state-sponsored resources", with "low-to-medium baseline technical capability, significantly augmented by AI". Cyber and Ramen calls it a "(likely) single operator". Team Cymru ties the CyberStrikeAI tool's developer, not this actor, to Chinese state-linked organizations.
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S106]
-    note: 'Language: Amazon describes a Russian-speaking, financially motivated actor.'
+    note: 'Language: AWS assesses the actor as Russian-speaking "based on extensive Russian-language operational documentation". The operator server 212.11.64[.]250 (Zurich per Cyber and Ramen; CH GeoIP per Team Cymru) and the Kali server 185.196.11[.]225 (same provider, Global-Data System IT Corporation) are rented hosting and are not used for origin.'
   language:
     value: [ru]
     status: reported
     source_confidence: assessed
     by: Amazon
     sources: [S106]
+  infrastructure_countries: [CHE]
 outcome:
   summary: AWS reports more than 600 compromised FortiGate devices in more than 55 countries.
   data_access: FortiGate configurations, VPN credentials and Active Directory credential databases.
@@ -108,13 +199,82 @@ quantities:
     source_date: 2026-02-20
 quantities_note: More than 600 is a device count. Team Cymru’s 21 server IPs describe CyberStrikeAI deployments in a separate infrastructure survey.
 initial_access: [valid_accounts]
+vulnerabilities:
+  - cve: CVE-2019-6693
+    product: FortiOS
+    note: Cyber and Ramen says two Python scripts linked to this hard-coded-key flaw likely decrypted the ENC-format passwords in stolen FortiGate backups. Not used for initial access; AWS observed no FortiGate vulnerability exploitation.
+  - cve: CVE-2019-7192
+    product: QNAP NAS
+    note: Named in the actor's operational notes (AWS); Cyber and Ramen lists it against QNAP NAS ("access network storage"), and an assessment report records exploitation attempts against a QNAP NAS. Success not reported.
+  - cve: CVE-2023-27532
+    product: Veeam Backup & Replication
+    note: Named in the actor's operational notes (AWS); Cyber and Ramen lists its role as extracting credentials from backup infrastructure. Success not reported; AWS says the actor largely failed beyond the most straightforward attack paths.
+  - cve: CVE-2024-40711
+    product: Veeam Backup & Replication
+    note: Named in the actor's operational notes (AWS); success not reported.
+  - cve: CVE-2025-33073
+    product: Windows SMB
+    note: Listed by Cyber and Ramen for privilege escalation on a Windows host; success not reported.
+  - cve: CVE-2026-24061
+    product: telnetd (ZKSoftware biometric access control)
+    note: A ZKSoftware device reachable over telnet was catalogued as possibly exploitable; Cyber and Ramen found no evidence it was targeted.
 techniques:
+  - id: T1595
+    note: AWS says the actor's tooling systematically scanned for FortiGate management interfaces on ports 443, 8443, 10443 and 4443.
+    sources: [S106]
+  - id: T1588.007
+    performed_by: human
+    note: The actor used multiple commercial generative AI services to build its tooling and generate attack plans, including for pivoting inside a victim network.
+    sources: [S106, S1041]
   - id: T1078
-    note: Weak management credentials enabled access to FortiGate devices.
+    note: Weak or reused administrative credentials with single-factor authentication gave access to FortiGate management interfaces; stolen domain credentials were reused inside networks.
+    sources: [S106, S1041]
+  - id: T1133
+    note: The actor used stolen SSL-VPN credentials to connect to victim internal networks; CHECKER2 automated VPN connections for thousands of stolen configurations.
+    sources: [S106, S1041]
+  - id: T1136.001
+    note: ARXON held scripts for batch SSH-based FortiGate VPN account creation and user provisioning, and operational logs show the server's IP modifying FortiGate configurations over SSH in several countries. Which devices received new accounts is not reported.
+    sources: [S1041]
+  - id: T1110
+    note: Authentication attempts against exposed FortiGate management interfaces "using commonly reused credentials" (AWS). How individual devices were first accessed is not established; at the gas company the actor already held a read-only admin account.
+    sources: [S106, S1041]
+  - id: T1552.001
+    note: AI-assisted Python scripts parsed and decrypted stolen configurations; scripts linked to CVE-2019-6693 likely decrypted the LDAP bind and other passwords in the backup file.
+    sources: [S106, S1041]
+  - id: T1003.006
+    note: Operational documentation describes Meterpreter with the mimikatz module running DCSync against domain controllers; in confirmed compromises the actor obtained complete domain credential databases.
+    sources: [S106]
+  - id: T1557.001
+    note: AWS describes NTLM relay attacks using standard poisoning tools; Cyber and Ramen saw a running ntlmrelayx.py process against hosts with SMB signing disabled.
+    sources: [S106, S1041]
+  - id: T1555
+    note: The actor targeted Veeam Backup & Replication servers with PowerShell scripts and compiled decryption tools to extract stored credentials.
+    sources: [S106]
+  - id: T1046
+    note: After VPN access a custom recon tool ingested routing tables and ran gogo service discovery and Nuclei against internal HTTP services to produce prioritized target lists.
+    sources: [S106]
+  - id: T1018
+    note: The recon tool automatically identified SMB hosts and domain controllers.
+    sources: [S106]
+  - id: T1087.002
+    note: BloodHound collection data was found on the actor's server.
+    sources: [S1041]
+  - id: T1550.002
+    note: Attempted pass-the-hash (and pass-the-ticket) against additional infrastructure after domain compromise; success not reported.
+    sources: [S106]
+  - id: T1210
+    note: Exploitation attempts against a QNAP NAS and Veeam Backup & Replication servers (CVE-2019-7192, CVE-2023-27532, CVE-2024-40711) with Metasploit modules and public exploits; AWS says these largely failed.
+    sources: [S106, S1041]
+  - id: T1602.002
+    note: Full FortiGate configuration backups were extracted, including through a read-only admin account at the gas company, exposing SSL-VPN users, admin credentials, topology, firewall policies and IPsec peers.
+    sources: [S106, S1041]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S106
     role: primary
     section: Campaignoverview; Cymruservicebanner
   - ref: S107
+    section: CyberStrikeAI banner; NetFlow; related IP addresses
   - ref: S1041
+    role: model_evidence
+    section: Key findings; LLM-driven analysis; ARXON and CHECKER2; Appendix A

@@ -19,6 +19,10 @@ ai:
   harness_note: Hex does not name the agent or harness.
   model_note: Hex does not name the model. The agent's conversation was not kept.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: From 19 Nov 2026 the same address made 215 requests to public pages and API endpoints and downloaded 313 public packages to build a test corpus; Hex received the script "it used to download packages", but the source does not say whether the agent or the researcher ran these requests.
+      sources: [S1315, S1316]
     - phase: initial_access
       performed_by: ai
       note: The agent sent the 69 exploit requests.
@@ -101,11 +105,33 @@ initial_access: [exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2026-129514
     product: hex.pm
-    note: Unauthenticated Erlang term-format request bodies decoded with Plug.Crypto.non_executable_binary_to_term/2 let crafted structs chain through Inspect, Ecto and DBConnection into OS command execution. The safety check had been removed in 2016.
+    zero_day: true
+    note: CWE-502 (deserialization of untrusted data), CVSS 4.0 base score 10 per the CVE record (S1747), which says it "was actively exploited against the hex.pm service on 2026-11-23"; the researcher's vulnerability report reached Hex 51 minutes after the first exploit request. Unauthenticated Erlang term-format request bodies decoded with Plug.Crypto.non_executable_binary_to_term/2 let crafted structs chain through Inspect, Ecto and DBConnection into OS command execution. The safety check had been removed in 2016.
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited the public hex.pm registry.
+    note: The agent sent 69 crafted application/vnd.hex+erlang request bodies to the public hex.pm registry (CVE-2026-129514), which ran OS commands on six web servers.
+    sources: [S1315, S1316]
+  - id: T1059.004
+    performed_by: both
+    note: Each exploit request opened a remote shell that connected back to the researcher's rented server; the agent ran its commands through them, and the researcher opened one by hand for 76 seconds (contents unrecorded).
+    sources: [S1315]
+  - id: T1552
+    performed_by: ai
+    note: Commands listed configuration variable names, printed the database address with the password masked, one inter-server cookie secret in full and the first characters of three other secrets.
+    sources: [S1315]
+  - id: T1552.004
+    performed_by: ai
+    note: The agent printed only the first line of the registry signing key file, which is the same for every key of that type; Hex replaced the key anyway.
+    sources: [S1315]
+  - id: T1082
+    performed_by: ai
+    note: Commands identified the hostname, operating system and cloud project.
+    sources: [S1315]
+  - id: T1033
+    performed_by: ai
+    note: Commands identified the user and the cloud service account.
+    sources: [S1315]
 discovery_route: victim_disclosure
 detection:
   by: hex-pm
@@ -121,6 +147,7 @@ sources:
   - ref: S1316
   - ref: S1317
     role: location_basis
+  - ref: S1747
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

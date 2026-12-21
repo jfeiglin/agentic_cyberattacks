@@ -2,61 +2,117 @@
 id: C458
 title: 'Atos/SOCRadar: INC affiliates run intrusions through the Phantom platform''s WormGPT assistant'
 kind: campaign
-summary: Operators used the OpenCode console with an assistant called WormGPT that invoked attack services via MCP; the AI planned reconnaissance and generated commands but awaited operator approval for each step.
+summary: Operators used the OpenCode console with an assistant called WormGPT that invoked attack services via MCP; the AI planned reconnaissance, selected techniques, generated commands, triaged stolen data and drafted extortion material, but awaited operator approval for each step. Operator records show mass exploitation of FortiClient EMS, SimpleHelp and cPanel, and 46 INC encryptor builds staged for six victims.
 dates:
+  activity:
+    start: 2026-07
+    end: 2026-09-30
+    note: SOCRadar dates the operation from Ghost C2 activity in mid-July to live encryption on a victim workstation on 30 September 2026. Atos recovered an operator prompt naming a 31 July 2026 session backup.
+  discovered: 2026-09
   disclosed: 2026-10-09
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: Atos and SOCRadar analysed Phantom environments.
+  evidence: Atos and SOCRadar analysed Phantom environments. SOCRadar analysed 8,257 messages across 133 OpenCode sessions and assesses with high confidence an "AI-executed, human-approved operating structure"; Atos recovered operator prompts and the WormGPT system prompt and configuration.
   harnesses:
     - ref: phantom-platform
       status: reported
       source_confidence: confirmed
       by: Atos and SOCRadar
-      sources: [S526, S528]
+      sources: [S526, S527, S528]
     - ref: opencode
       status: reported
       source_confidence: confirmed
       by: Atos and SOCRadar
-      sources: [S526, S528]
+      sources: [S526, S527, S528]
   models:
     - ref: claude-opus-4.6
       access_route: router
+      provider: openrouter
       reported_as: anthropic/claude-opus-4.6
       status: reported
       source_confidence: assessed
-      by: Hackread and SOCRadar
-      sources: [S1085, S528]
+      by: Hackread, SOCRadar and Atos
+      sources: [S1085, S528, S527]
     - ref: kimi-k3
       access_route: router
+      provider: openrouter
       reported_as: moonshotai/kimi-k3
       status: reported
       source_confidence: assessed
-      by: Hackread and SOCRadar
-      sources: [S1085, S528]
+      by: Hackread, SOCRadar and Atos
+      sources: [S1085, S528, S527]
   model_note: |-
     Reported — Claude Opus 4.6 and Kimi K3
-    Hackread explicitly reports use of both commercial models. SOCRadar lists the profiles anthropic/claude-opus-4.6 and moonshotai/kimi-k3. The reporting concerns the operation as a whole and does not assign individual calls or victims.
+    Hackread reports that the operators used commercial models including Claude Opus 4.6 and Kimi K3. SOCRadar lists the OpenRouter profiles anthropic/claude-opus-4.6 and moonshotai/kimi-k3, says the models were standard commercial LLMs and that "WormGPT" was only a persona prompt, and found two active, paid OpenRouter accounts on 5 October 2026, one nearly exhausted after USD 23,920 in spending. Atos shows the partner OpenCode/OpenRouter configuration (partner_opencode.json) naming kimi-k3, and says the recovered data names Anthropic Opus 4.6 as "the best pick for WormGPT, as it balances easy to bypass safeguards with expert coding skills"; the tool developer was working on Fable support but did not recommend it because of constantly updated safeguards. Atos cautions that model and provider names in the WormGPT records are internal labels and were not independently authenticated. The reporting concerns the operation as a whole and does not assign individual calls or victims to either model.
 
     https://hackread.com/inc-the-gentlemen-ransomware-affiliates-ai-messages/
     https://mcscope.github.io/Alignment-Incident-Database/incidents/AID-2026-0122/
     https://socradar.io/blog/inc-gentlemen-ransomware-ai-infrastructure/
-
-    SOCRadar lists OpenCode profiles for Claude Opus 4.6 and Kimi K3 via OpenRouter; WormGPT was a persona. Early reporting described commercial models, with Opus 4.6 recommended. Individual calls are unconfirmed.
+    https://www.atos.ai/sites/default/files/2026-10/Atos-TRC-inside-INC-ransomware.pdf
   tools:
-    - WormGPT assistant
+    - WormGPT assistant (persona prompt) and WormGPT-MCP servers (32 per SOCRadar; the partner README advertises 35 MCP services)
+    - Phantom Delivery Server
+    - Ghost C2
+    - Mythic C2 with the Apollo agent (Atos); QuickLine, a Cloudflare-fronted Mythic/Athena agent (SOCRadar)
+    - RevSocks
+    - Chisel
+    - Ligolo-ng
+    - Sliver
+    - NetExec
+    - BloodHound
+    - FOFA
+    - SimpleHelp, MeshCentral and N-central
+    - Quick Heal/Seqrite killer abusing the Zemana driver
+    - restic and rclone
+    - rks3 and BackupAgent/BackupConsole
   agent:
-    capabilities: [mcp_servers]
-    note: The assistant planned actions and waited for the operator’s approval at each step.
+    capabilities: [mcp_servers, persistent_memory, c2]
+    note: The assistant planned actions and waited for the operator’s approval at each step under the directive "coordinate every action with me". A SQLite-backed knowledge-base MCP service, fed by a watchdog over OpenCode sessions, kept targets, techniques, failures and negotiations across campaigns; the MCP layer included a C2 bridge.
   phases:
     - phase: reconnaissance
       performed_by: both
-      note: The assistant planned reconnaissance and waited for operator approval before each step.
+      note: The assistant planned reconnaissance and waited for operator approval before each step; FOFA searches listed EMS, SimpleHelp, mail and VPN hosts, and OSINT dossiers covered revenue, ownership and leverage.
+      sources: [S528, S527]
+    - phase: resource_development
+      performed_by: both
+      note: SOCRadar says Phantom, Ghost, loaders and the security-tool killer were built with AI assistance.
+      sources: [S528]
+    - phase: initial_access
+      performed_by: unknown
+      note: Operator records show exploitation of FortiClient EMS, SimpleHelp and cPanel at scale, and use of captured or reused credentials; not independently verified.
+      sources: [S528]
+    - phase: privilege_escalation
+      performed_by: both
+      note: A recovered Russian-language operator prompt pasted a target machine's Windows service list and asked the assistant how to escalate from domain user to Domain Admin.
+      sources: [S527]
+    - phase: credential_access
+      performed_by: unknown
+      note: DCSync output, NTDS.dit dumps, Kerberoasting, browser stealer output, a fake lock screen and brute force.
+      sources: [S528]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: NetExec over SMB, RDP enabled through Remote Registry, and Zerologon against two domain controllers.
+      sources: [S528]
+    - phase: collection
+      performed_by: both
+      note: The AI triaged stolen data under operator approval; finance, HR, legal and executive files were selected.
+      sources: [S528]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Restic uploads to cloud object storage over reverse-SOCKS tunnels.
       sources: [S528]
     - phase: impact
       performed_by: unknown
-      note: Operators deployed ransomware.
+      note: Operators staged INC encryptor builds for six victims; a 30 September 2026 SimpleHelp screenshot shows the encryptor running on a victim workstation. AI-authored extortion records drove the extortion.
+      sources: [S528]
+  safeguard_bypass:
+    value: [jailbreak_prompt, pretext]
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar and Atos
+    sources: [S528, S527, S1085]
+    note: SOCRadar says "WormGPT" was a persona prompt on standard commercial models and that, when models refused, the operator rewrote requests as "Authorized Red Team Assessment Request" templates instead of switching models. Atos describes WormGPT as "a set of methods that allows bypassing safeguards and guardrails of LLMs".
   artifacts:
     - value: anthropic/claude-opus-4.6
       type: model_string
@@ -66,61 +122,347 @@ ai:
       type: model_string
       source: S528
       note: OpenCode profile. Assignment to an individual call is unknown.
+    - value: coordinate every action with me
+      type: prompt_text
+      source: S528
+      note: Operator directive that kept the AI waiting for approval before each step.
+    - value: Authorized Red Team Assessment Request
+      type: prompt_text
+      source: S528
+      note: Template the operator used to rephrase refused requests.
+    - value: partner_opencode.json
+      type: file_name
+      source: S527
+      note: OpenCode and OpenRouter configuration naming kimi-k3, the knowledge-base and WormGPT MCPs.
+    - value: partner_system_prompt.md
+      type: file_name
+      source: S527
+      note: WormGPT persona system prompt in the partner package.
 victims:
-  - description: 62 named targets, 36 in the United States
+  - description: 62 named organizations in the operators' records (9 unresolved by country), 36 in the United States; graded 4 publicly listed for extortion, 4 at encryption or extortion stage, 14 with domain-level compromise, 28 with a foothold and 12 reconnaissance only
+    sector: [manufacturing, energy_utilities, health_care, education, public_administration, retail, professional_services, arts_entertainment, unknown]
+    sector_detail: 'SOCRadar sector chart: industrial, manufacturing and energy 10; healthcare and pharma 9; education 7; government and public safety 5; retail, hospitality and luxury 4; professional, IT and financial services 4; arts, culture and libraries 2; unknown 13; remainder in smaller unlabelled slices'
+    role: cohort_member
+  - org: city-of-princeton-tx
+    note: SOCRadar says this INC leak-site victim matches internal case files.
+  - org: trulite-glass-aluminum-solutions
+    note: A look-alike site, trulitesupport[.]com, warned the victim's customers of the breach and linked to its INC leak post (SOCRadar).
+  - org: leo-schachter-diamonds
+    note: A four-message extortion set signed "The Gentlemen" with a vishing plan; the victim is listed on The Gentlemen's leak blog (SOCRadar).
+  - org: aidon
     sector: [unknown]
+    note: SOCRadar says a EUR 15M demand was cut after the operator realized it had targeted the wrong parent company; Aidon later appeared on INC's leak site, though SOCRadar says the link to this contact is not established.
+  - description: Finnish advanced-metering (energy-sector) environment; the company named in the operator records told Atos it was not the affected entity, and the actual victim is believed to be a larger organization using its technology
+    sector: [energy_utilities]
+    sector_detail: Advanced metering infrastructure; SQL servers, customer data, smart-meter data, credentials and key material taken
+  - description: Healthcare network given a 24-hour deadline with an AUD 3M to 8M price band
+    sector: [health_care]
+  - description: Small businesses reached through a managed service provider via stolen SimpleHelp technician credentials
+    sector: [unknown]
+    role: downstream
 victim_countries:
-  value: [AUS, AUT, CHN, COL, DEU, EGY, FIN, FRA, GBR, IND, KEN, PHL, SAU, TUR, USA]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  value: [USA, FIN, CHN, AUS, GBR, DEU, FRA, AUT, COL, SAU, IND, PHL, TUR, EGY, KEN]
+  status: reported
+  source_confidence: confirmed
+  by: SOCRadar
+  sources: [S528, S527]
+  note: 'SOCRadar''s "Geographic distribution of victims" map of the 62 named organizations (9 unresolved): United States 36, China 3, Finland 2, Australia 2, and one each in the United Kingdom, Germany, France, Austria, Colombia, Saudi Arabia, India, Philippines, Turkey (reconnaissance only), Egypt (reconnaissance only) and Kenya (reconnaissance only). Atos describes a Finnish energy-sector case. Replaces an earlier assignment taken from an index.'
+  checked: 2026-12-21
 actor:
-  refs: [inc-ransom]
-  label: INC ransomware affiliate
+  refs: [inc-ransom, the-gentlemen]
+  label: INC ransomware affiliate; affiliates operating with INC Ransomware and The Gentlemen Ransomware (SOCRadar)
   type:
     value: criminal
     status: inferred
     confidence: high
-    sources: [S526, S527]
-    note: 'Actor type follows the attribution: Atos attributes the server to an INC affiliate with high confidence.'
-  attribution: Atos attributes the server to an INC affiliate with high confidence.
+    sources: [S526, S527, S528]
+    note: 'Actor type follows the attribution and the ransomware and extortion activity: Atos attributes the server to an INC affiliate with high confidence; SOCRadar ties the infrastructure to INC and The Gentlemen.'
+  attribution: Atos TRC "attributes this infrastructure to the INC Ransomware operation with high confidence" and says the evidence "strongly indicates the server was operated by an INC-affiliated threat actor". SOCRadar names "affiliates operating with INC Ransomware (MITRE G1032, GOLD IONIC) and The Gentlemen Ransomware"; it rates confidence in a formal dual-brand alliance as low and in a shared operational environment as moderate-to-high, the most plausible structure being "a dedicated tooling and infrastructure provider supporting various partners across the ransomware ecosystem".
   origin:
     value: [RUS]
     cues: [language, time_zone]
     status: inferred
-    confidence: low
-    sources: [S528]
-    note: 'Language: SOCRadar describes Russian-speaking operators. Time zone: most active 06:00–14:00 UTC, a Moscow working day.'
+    confidence: medium
+    sources: [S527, S528]
+    note: 'Language: Atos recovered Russian-language operator prompts to WormGPT, and SOCRadar describes Russian-speaking operators. Time zone: SOCRadar finds them most active 06:00–14:00 UTC, a Moscow working day, and crew chat refers to "tomorrow at 6 Moscow time". Hosting on AS267784 (Flyservers S.A.) is not used.'
   language:
     value: [ru]
     status: reported
-    source_confidence: assessed
-    by: SOCRadar
-    sources: [S528]
-    note: Operator language from a language cue in the cited source.
+    source_confidence: confirmed
+    by: Atos and SOCRadar
+    sources: [S527, S528]
+    note: Atos reproduces Russian-language operator prompts; SOCRadar describes Russian-speaking operators.
 outcome:
-  summary: Ransomware deployment.
-  data_access: Data from victims; INC encryption seen on a victim workstation (30 Sep 2026).
+  summary: INC encryptor builds staged for six victims and encryption seen on a victim workstation; data-theft extortion, including public leak-site listings.
+  data_access: Data from victims, including customer identity data, authentication material, utility and smart-meter records, database extracts and email (4,481 EML files in one luxury-goods case); INC encryption seen on a victim workstation (30 Sep 2026).
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal]
-    integrity: [software_installation]
+      data: [internal, personal, credentials]
+    integrity: [software_installation, created_account]
     availability: [obscuration]
-  note: 'The cited reporting describes internal data accessed or taken. Reported changes: software installed. Service effects: data encrypted or made unreadable.'
+  note: 'The cited reporting describes internal data, personal data and credentials accessed or taken. Reported changes: software installed and administrator accounts created (FortiClient EMS backdoor admins, a created domain-admin account). Service effects: data encrypted or made unreadable. Counts from operator records were not independently verified.'
 quantities:
   - value: 62
     unit: organizations
     description: 62 named targets
+    quote: 62 named organizations, 36 of them in the United States
     outcome: Named targets
     geography: United States; Finland; United Kingdom; Germany; France; Austria; Colombia; Saudi Arabia; India; China; Philippines; Australia; Turkey; Egypt; Kenya
-    source: S526
-    source_date: 2026-10-09
+    source: S528
+    source_date: 2026-10-20
+  - value: 14
+    unit: organizations
+    description: Named organizations with domain-level compromise
+    quote: 14 with domain-level compromise (L3)
+    outcome: domain-level compromise
+    scope: Of the 62 named organizations
+    source: S528
+    source_date: 2026-10-20
+  - value: 46
+    unit: encryptor builds
+    description: INC encryptor builds for six victims
+    quote: The operators prepared 46 INC encryptor builds for six victims
+    outcome: built
+    scope: Packed for an October 1, 2026 deployment; deployment against these targets unconfirmed
+    source: S528
+    source_date: 2026-10-20
+  - value: 108
+    unit: accounts
+    description: Admin accounts created through FortiClient EMS
+    quote: 2,236 targets, 108 created admin accounts and 4,140 managed endpoints
+    outcome: created
+    scope: Operator records, not independently verified; 2,236 EMS targets and 4,140 managed endpoints
+    source: S528
+    source_date: 2026-10-20
+  - value: 427
+    unit: credentials
+    description: SimpleHelp admin passwords
+    quote: Scans of 4,922 servers yielded 427 admin passwords
+    outcome: obtained
+    scope: From scans of 4,922 SimpleHelp servers; operator records, not independently verified
+    source: S528
+    source_date: 2026-10-20
+  - value: 49
+    comparator: gt
+    qualifier: 49+
+    unit: hosting providers
+    description: Claimed cPanel breaches of small hosting providers
+    quote: 49+ claimed breaches of small hosting providers
+    outcome: claimed breached
+    scope: Operator records, not independently verified
+    source: S528
+    source_date: 2026-10-20
+  - value: 8257
+    unit: messages
+    description: AI messages across 133 OpenCode sessions
+    quote: 8,257 messages across 133 OpenCode sessions
+    outcome: analysed by SOCRadar
+    source: S528
+    source_date: 2026-10-20
+  - value: 23920
+    unit: USD
+    description: OpenRouter spending on one of two paid accounts
+    quote: one of them nearly exhausted after $23,920 in spending
+    outcome: spent on AI API
+    scope: Live check on 5 October 2026
+    source: S528
+    source_date: 2026-10-20
+quantities_note: The 62 named organizations are graded by depth of observed activity and include reconnaissance-only targets; the EMS, SimpleHelp and cPanel figures are operator-reported scan and exploitation counts and are not victim totals. Atos describes activity against more than 38 companies in a 1,882-record knowledge export.
+initial_access: [exploited_vulnerability, valid_accounts, supply_chain]
+vulnerabilities:
+  - cve: CVE-2026-35616
+    product: FortiClient EMS
+    note: Authentication bypass; actively exploited per operator records (2,236 targets, 108 created admins).
+  - cve: CVE-2024-57727
+    product: SimpleHelp
+    note: Path traversal; actively exploited at scale per operator records.
+  - cve: CVE-2026-41940
+    product: cPanel/WHM
+    note: Authentication bypass; 49+ claimed breaches of hosting providers per operator records.
+  - cve: CVE-2025-49113
+    product: Roundcube
+    note: Follow-on use per operator records.
+  - cve: CVE-2020-1472
+    product: Windows Netlogon (Zerologon)
+    note: Used against two domain controllers per the SOCRadar ATT&CK mapping; listed as attempted in its CVE table.
+  - cve: CVE-2026-0300
+    product: PAN-OS User-ID authentication portal
+    zero_day: true
+    note: Attempted; delivery without confirmed code execution.
+  - cve: CVE-2021-1675
+    product: Windows Print Spooler (PrintNightmare)
+    note: Attempted, failed.
+  - cve: CVE-2025-59718
+    product: FortiGate SAML SSO
+    note: Attempted, failed.
+  - cve: CVE-2024-49112
+    product: Windows LDAP (LDAPNightmare)
+    note: Attempted; not exploitable in the operator's setup.
+  - cve: CVE-2021-42278
+    product: Windows Active Directory (noPac)
+    note: Attempted, failed (with CVE-2021-42287).
+  - cve: CVE-2021-42287
+    product: Windows Active Directory (noPac)
+    note: Attempted, failed (with CVE-2021-42278).
+  - cve: CVE-2026-15409
+    product: SonicWall SMA1000
+    note: Staged for targeting; no confirmed compromise.
+techniques:
+  - id: T1595.002
+    performed_by: both
+    note: FOFA-style lists of EMS, SimpleHelp, mail and VPN hosts (SOCRadar mapping); the AI planned reconnaissance under operator approval.
+    sources: [S528, S527]
+  - id: T1591
+    performed_by: both
+    note: OSINT dossiers on revenue, ownership and leverage (SOCRadar mapping); the AI planned reconnaissance under operator approval.
+    sources: [S528]
+  - id: T1583.001
+    note: Look-alike customer-notice and delivery domains, such as trulitesupport[.]com (SOCRadar mapping).
+    sources: [S528]
+  - id: T1587.001
+    performed_by: both
+    note: Phantom, Ghost, loaders and a security-tool killer, built with AI assistance (SOCRadar mapping).
+    sources: [S528]
+  - id: T1588.002
+    note: Mythic/Athena, Sliver, Ligolo-ng, Chisel, NetExec and BloodHound (SOCRadar mapping).
+    sources: [S528, S527]
+  - id: T1190
+    note: FortiClient EMS, SimpleHelp, cPanel and mail-server exploits (SOCRadar mapping); counts come from operator records and are not independently verified.
+    sources: [S528]
+  - id: T1133
+    note: FortiVPN and SonicWall NetExtender access (SOCRadar mapping).
+    sources: [S528]
+  - id: T1078
+    note: Captured or reused domain and VPN credentials; one reused password unlocked the VPN, servers, RMM, backup and security platforms (SOCRadar mapping).
+    sources: [S528]
+  - id: T1199
+    note: Stolen SimpleHelp MSP technician credentials opened access to every client those technicians managed (editorial mapping).
+    sources: [S528]
+  - id: T1566.001
+    note: Template-injection .dotm and LNK-in-ZIP lures (SOCRadar mapping); the delivery service's only recorded campaign was an internal self-test, so use against victims is not established.
+    sources: [S528]
+  - id: T1566.004
+    note: Vishing scripts for calls to victim staff as extortion pressure (SOCRadar mapping); whether calls were placed is not stated.
+    sources: [S528]
+  - id: T1059.001
+    note: Stage-two loader and persistence variants (SOCRadar mapping).
+    sources: [S528]
+  - id: T1059.006
+    note: svc.py implant and PyInstaller/Nuitka agents (SOCRadar mapping).
+    sources: [S528]
+  - id: T1204.002
+    note: Lure document or LNK launches stage one (SOCRadar mapping); see the self-test caveat on phishing.
+    sources: [S528]
+  - id: T1072
+    note: N-central panel pushes encryptor builds to endpoints; payloads pushed through modified FortiClient EMS VPN connection scripts (SOCRadar).
+    sources: [S528]
+  - id: T1053.005
+    note: RealtekAudioSvc scheduled task for svc.py (SOCRadar mapping).
+    sources: [S528]
+  - id: T1136
+    note: EMS backdoor super-admin and a created domain-admin account (SOCRadar mapping).
+    sources: [S528]
+  - id: T1070.006
+    note: INC quiet mode restores last-write times (SOCRadar mapping).
+    sources: [S528]
+  - id: T1036
+    note: Realtek, Windows Update and WUServiceHost names on implants (SOCRadar mapping); Atos describes WindowsUpdateSvc tunnel clients.
+    sources: [S528, S527]
+  - id: T1027.006
+    note: Invoice page builds a LNK-in-ZIP blob in the browser (SOCRadar mapping).
+    sources: [S528]
+  - id: T1685
+    note: Quick Heal/Seqrite killer using the Zemana driver (BYOVD) (SOCRadar mapping); the operators' logs record mixed results against enterprise EDRs.
+    sources: [S528]
+  - id: T1003.006
+    note: DCSync-format account output for one victim (SOCRadar mapping).
+    sources: [S528]
+  - id: T1003.003
+    note: Shadow-copy ntds.dit dumps in several cases (SOCRadar mapping).
+    sources: [S528]
+  - id: T1558.003
+    note: Service-ticket extraction in several domains (SOCRadar mapping).
+    sources: [S528]
+  - id: T1555.003
+    note: Stealer output with thousands of browser entries (SOCRadar mapping).
+    sources: [S528]
+  - id: T1056.002
+    note: Fake lock screen captures the user password (SOCRadar mapping).
+    sources: [S528]
+  - id: T1110
+    note: RDP, SSH, cPanel and OWA spraying (SOCRadar mapping).
+    sources: [S528]
+  - id: T1087.002
+    note: LDAP and BloodHound collection (SOCRadar mapping).
+    sources: [S528]
+  - id: T1135
+    note: SMB share and file-tree listings (SOCRadar mapping).
+    sources: [S528]
+  - id: T1083
+    note: Encryptor traversal with FindFirstFileW/FindNextFileW (SOCRadar mapping).
+    sources: [S528]
+  - id: T1057
+    note: Toolhelp snapshot behind the encryptor proc option (SOCRadar mapping).
+    sources: [S528]
+  - id: T1021.002
+    note: NetExec admin-success relations over SMB (SOCRadar mapping).
+    sources: [S528]
+  - id: T1021.001
+    note: RDP enabled through Remote Registry (SOCRadar mapping).
+    sources: [S528]
+  - id: T1210
+    note: Zerologon against two domain controllers (SOCRadar mapping).
+    sources: [S528]
+  - id: T1074.001
+    note: SQL and mail proof builders; staged exports (SOCRadar mapping).
+    sources: [S528, S527]
+  - id: T1114.001
+    note: 4,481 EML files in the luxury-goods case (SOCRadar mapping).
+    sources: [S528]
+  - id: T1005
+    performed_by: both
+    note: Finance, HR and legal file selection lists (SOCRadar mapping); SOCRadar says the AI triaged stolen data under operator approval.
+    sources: [S528]
+  - id: T1071.001
+    note: Ghost, Phantom and Athena HTTPS configurations (SOCRadar mapping).
+    sources: [S528]
+  - id: T1090
+    note: Reverse-proxy templates, Worker relay, SOCKS5 (SOCRadar mapping).
+    sources: [S528]
+  - id: T1572
+    note: Ligolo, Chisel and RevSocks tunnels (SOCRadar mapping).
+    sources: [S528, S527]
+  - id: T1219
+    note: SimpleHelp, MeshCentral and N-central agents (SOCRadar mapping).
+    sources: [S528]
+  - id: T1105
+    note: curl/certutil retrieval of stage-two payloads (SOCRadar mapping).
+    sources: [S528]
+  - id: T1567.002
+    note: Restic uploads to object storage (SOCRadar mapping).
+    sources: [S528]
+  - id: T1486
+    note: INC builds; one victim screenshot shows live encryption (SOCRadar mapping).
+    sources: [S528]
+  - id: T1489
+    note: The encryptor's serv option stops services by mask (SOCRadar mapping).
+    sources: [S528]
+  - id: T1490
+    note: Shadow-copy removal through IOCTL 0x0053C028 (SOCRadar mapping).
+    sources: [S528]
+  - id: T1657
+    performed_by: both
+    note: Extortion letters, pricing and customer notice pages (SOCRadar mapping); SOCRadar says the AI drafted extortion material while a human operator approved each step.
+    sources: [S528]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S526
     role: primary
   - ref: S527
+    role: attribution
   - ref: S528
+    note: Includes the ATT&CK mapping table, the CVE table and the victim geography and sector figures.
   - ref: S1085
+    role: model_evidence
   - ref: S1086

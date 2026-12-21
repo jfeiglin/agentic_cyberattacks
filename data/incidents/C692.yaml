@@ -8,28 +8,47 @@ dates:
   disclosed: 2026-12-06
 ai:
   role: attacker_operated_agent
-  evidence: Gambit reproduces the agent’s project notes for the parking operator. The notes distinguish the first intrusion from the agent’s return.
+  evidence: Gambit reproduces the agent’s project notes for the parking operator ("JWT Reentry + Stealth Persistence (proj_049 re-exploitation)"). The notes distinguish the first intrusion from the agent’s return, and Gambit's text attributes both the web shells and the theft of the JWT signing secret in the first intrusion to the agent.
   harnesses:
     - ref: cairn
       status: inferred
       confidence: medium
       sources: [S1003]
       note: The screenshot of project proj_049 refers to “Cairn plugin shells” removed after the first intrusion. Gambit does not explicitly identify the agent framework in its parking case narrative.
-  model_note: No model is identified for the parking case. The project notes refer to removed shells without naming the backend.
+  model_note: No model is identified for the parking case. The project notes refer to removed shells without naming the backend. Gambit ties Cairn to DeepSeek V4.1 Flash only for the C085 operator; Cairn is an open-source framework whose model is chosen by each operator, so that pairing is not evidence for this case.
+  tools:
+    - forge.py (offline HS256 JWT forging script)
   agent:
     capabilities: [file_system]
   phases:
     - phase: initial_access
-      performed_by: unknown
-      note: The notes refer to SQL injection during the initial intrusion without identifying the performer.
+      performed_by: ai
+      note: The agent's notes describe the first exploitation as SQL injection (in the add_fav_location endpoint), reading a password-reset key from the email log, admin takeover and remote code execution. Gambit calls the removed web shells "the agent's webshells".
       sources: [S1003]
     - phase: credential_access
       performed_by: ai
-      note: The agent forged an administrator token after remediation.
+      note: The agent took JWT_AUTH_SECRET_KEY from wp-config.php during the first RCE and, after remediation, forged an administrator HS256 JWT offline with it.
       sources: [S1003]
+    - phase: persistence
+      performed_by: ai
+      note: After remediation the agent created a temporary admin user (id 62682) and uploaded a disguised maintenance plugin whose activation hook dropped two stealth web shells.
+      sources: [S1003]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The re-entry plugin was disguised as a site maintenance plugin, and the notes stress re-entry with "no password change, no DB touch".
+      sources: [S1003]
+  artifacts:
+    - value: JWT Reentry + Stealth Persistence (proj_049 re-exploitation)
+      type: other
+      source: S1003
+      note: Title of the agent's notes on the case.
+    - value: forge.py
+      type: file_name
+      source: S1003
+      note: Script the agent used to forge an HS256 JWT for user_id=1 offline.
 victims:
   - description: Parking operator (WordPress site)
-    sector: [transportation_logistics]
+    sector: [other_services]
     sector_detail: Parking services
 victim_countries:
   value: [USA]
@@ -47,22 +66,39 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Administrative access regained and new web shells installed after partial remediation.
-  data_access: JWT signing secret; admin access.
+  data_access: JWT signing secret; password-reset key; admin access.
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets]
+      data: [secrets, credentials]
     integrity: [software_installation, created_account]
-  note: 'Gambit reports the JWT signing secret taken in the first intrusion. Reported changes: an admin account created and web shells installed. Service effects are unreported.'
+  note: 'Gambit reports the JWT signing secret taken in the first intrusion. Reported changes: web shells installed in both intrusions, an admin account created and a disguised plugin uploaded. Service effects are unreported.'
 quantities_note: Included in C690; Gambit does not tie the case to a campaign.
 initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
-    note: The notes refer to SQL injection during the initial intrusion without identifying the performer.
+    performed_by: ai
+    note: SQL injection in the site's add_fav_location endpoint in the first intrusion, followed by reading a password-reset key from the email log and taking over the admin account (agent's notes).
+    sources: [S1003]
+  - id: T1505.003
+    performed_by: ai
+    note: The first intrusion left plugin web shells that the owner deleted; on re-entry a disguised plugin's activation hook dropped two stealth shells.
+    sources: [S1003]
+  - id: T1136
+    performed_by: ai
+    note: The agent created a temporary WordPress admin user (id 62682) and logged in with a cookie.
+    sources: [S1003]
+  - id: T1036
+    performed_by: ai
+    note: The re-entry plugin was named as a maintenance plugin for the site.
+    sources: [S1003]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent extracted JWT_AUTH_SECRET_KEY from wp-config.php during the first RCE.
     sources: [S1003]
   - id: T1606
     performed_by: ai
-    note: The agent forged an administrator token after remediation.
+    note: After remediation the agent forged an HS256 admin JWT (user_id=1) offline with the unrotated secret and used it for REST API admin access.
     sources: [S1003]
 discovery_route: incident_response
 sources:

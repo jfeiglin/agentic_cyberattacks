@@ -5,8 +5,9 @@ kind: campaign
 summary: From 1 to 29 Nov 2026 the hijacker aimed the console's agents at 2,281 servers; used exposed proxies to pull two Oracle Cloud tenants' keys from metadata, exported an etcd database and read 5,824 VPN logs.
 dates:
   activity:
-    start: 2026-11
-    end: 2026-11
+    start: 2026-11-01
+    end: 2026-11-29
+    note: Cypho says the second party spent 29 days (1-29 November 2026) running the console's ARTEX agent engine (Task
   disclosed: 2026-12-03
 ai:
   role: attacker_operated_agent
@@ -39,29 +40,68 @@ ai:
     The report groups multiple operators together. A provider or model available to the group cannot be assigned to this operation.
 
     Case model unconfirmed. Cypho lists DeepSeek and GLM across the ARTEX consoles.
+  tools:
+    - fake Ollama registry (freg.py)
+    - go-mitmproxy recording proxies
+    - Chrome DevTools Protocol
+    - SSH spray kits
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The second party took over the ARTEX console through its own exposed configuration and PostgreSQL superuser account.
+      sources: [S448]
+    - phase: persistence
+      performed_by: unknown
+      note: A sudo NOPASSWD SSH user (artex) and an authorized key were planted on the hijacked console.
+      sources: [S448]
+    - phase: reconnaissance
+      performed_by: ai
+      note: The console's ARTEX agent engine (Task
+      sources: [S448]
     - phase: credential_access
       performed_by: unknown
-      note: The operator obtained cloud tenant keys from instance metadata.
+      note: The operator obtained cloud tenant keys from instance metadata, pulled stored LLM keys from rival consoles, and replayed stolen SSH keys and password sprays (no successful logins).
       sources: [S448]
     - phase: collection
       performed_by: unknown
       note: The operator exported an etcd database and read VPN logs.
       sources: [S448]
 victims:
-  - description: Attack infrastructure, other ARTEX consoles; Oracle Cloud tenants in Singapore and South Korea
+  - description: The hijacked ARTEX console (the original owner's attack server)
     sector: [unknown]
+    sector_detail: Attacker-operated ARTEX v0.3.15 console
+    note: The same console the original owner used in C409.
+  - description: Other offensive servers on the 2,281-host target list, including rival ARTEX consoles, exposed recording proxies and operator workstations
+    sector: [unknown]
+    sector_detail: Attacker infrastructure (AI offensive consoles, C2 hosts, workbenches)
+    note: Cypho lists 16 addresses from published ARTEX threat-intelligence reports, 55 open :8788 recording proxies, 253 brute-forceable consoles and 43 Azure VMs on the list. Its 18 stolen AI and agent-tool keys came from these hosts.
+  - description: Two Oracle Cloud (OCI) tenants
+    sector: [unknown]
+    note: Instance-principal certificates and private keys were taken through an exposed recording proxy forwarding to the metadata service.
+  - description: Third-party hosts with an unauthenticated etcd cluster, a MinIO object store and an AI workbench
+    sector: [unknown]
+    note: Owners unknown. The etcd cluster had already been compromised by others.
+  - description: Indonesian cloud infrastructure provider (OpenStack/Ceph)
+    sector: [software_it]
+    sector_detail: Cloud infrastructure provider
+    role: downstream
+    note: 15 of its root, stack and postgres SSH private keys sat in the counter-operator's spray kits. Cypho does not identify how the keys were first obtained, and no spray login succeeded.
 victim_countries:
-  value: [KOR, SGP]
+  value: [KOR, SGP, IDN]
   status: reported
   source_confidence: confirmed
   sources: [S448]
-  note: Countries named in the cited reporting.
+  note: Cypho places the two Oracle Cloud tenants in Singapore and South Korea and names an Indonesian cloud provider whose SSH keys the counter-operator held. The other targets are unplaced.
 actor:
   label: Second operator who hijacked the console
   type:
-    note: 'Actor type follows the attribution: Cypho names no actor.'
-  attribution: Cypho names no actor.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Cypho
+    sources: [S448]
+    note: Cypho rates motivation with high confidence and says the ARTEX counter-operator "exhibits financially and operationally opportunistic rival-hunting behavior (harvesting funded LLM keys, cloud credentials, and stolen SSH keys)".
+  attribution: Cypho names no actor. It says the console owner and the November counter-operator "are confirmed to be two different parties (the hunter listed the console itself among its own compromised targets)", with operator identity rated low confidence.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -87,9 +127,58 @@ quantities:
     scope: AI and agent-tool service credentials
     source: S448
     source_date: 2026-12-03
+initial_access: [valid_accounts, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2025-30208
+    product: Vite
+    note: Cypho reports a loopback Vite CVE-2025-30208 file read on one of the hosts tied to the Oracle Cloud metadata theft.
+  - product: ARTEX console POST /api/llm/test
+    note: Accepts a stored profile_id with an attacker-supplied base_url and forwards the stored plaintext API key to it.
+  - product: GenCPT /api/sessions/run
+    note: Unauthenticated endpoint giving OS command execution on an AI workbench.
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: The console's own ARTEX agent engine (Task
+    sources: [S448]
+  - id: T1078
+    note: The second party compromised the ARTEX console through its exposed configuration and PostgreSQL superuser account. Weak MinIO admin credentials later gave admin access to a third-party object store.
+    sources: [S448]
+  - id: T1190
+    note: Rival consoles' POST /api/llm/test endpoint was abused with an attacker-supplied base_url to send stored plaintext API keys to the hunter's collector; an unauthenticated GenCPT /api/sessions/run endpoint gave OS command execution on an AI workbench; an exposed Vite /@fs (CVE-2025-30208) file read was used on one host.
+    sources: [S448]
+  - id: T1136.001
+    note: A persistent sudo NOPASSWD SSH user named artex was installed on the hijacked console.
+    sources: [S448]
+  - id: T1098.004
+    note: An authorized key labelled ops-persist-2026-11 was planted for the artex user. By 27 Nov the host's /root/.ssh/ held 10 SSH keys.
+    sources: [S448]
+  - id: T1546
+    note: A hidden /root/.ssh/rc hook running /var/lib/.sysmon/deep.sh on each SSH login was planted on 27 Nov. Cypho places it under the takeover and rival backdoor but does not say which party planted it.
+    sources: [S448]
+  - id: T1606
+    note: A forged HS256 ARTEX JWT was paired with a rogue Ollama registry that answered blob fetches with HTTP 307 redirects into rival consoles' loopback interfaces to pull stored LLM provider keys.
+    sources: [S448]
   - id: T1552.005
-    note: The operator obtained cloud tenant keys from instance metadata.
+    note: Instance-principal X.509 certificates and RSA keys for two Oracle Cloud tenants were pulled from 169.254.169.254 through exposed :8788 recording proxies; a second fake Ollama registry redirected pulls to Hetzner metadata and captured SSRF callbacks from two external Ollama servers.
+    sources: [S448]
+  - id: T1539
+    note: Through compromised operator workstations and Chrome DevTools Protocol (:9222), the hunter took 31 browser cookies and an AWS IAM key pair.
+    sources: [S448]
+  - id: T1110.003
+    note: Password sprays against SSH and PostgreSQL produced no successful logins.
+    sources: [S448]
+  - id: T1021.004
+    note: 49 second-hand SSH private keys, including 15 from an Indonesian cloud provider, were replayed through spray kits. No login succeeded.
+    sources: [S448]
+  - id: T1530
+    note: 5,824 VPN logs were read from the MinIO object store.
+    sources: [S448]
+  - id: T1213.006
+    note: A full 172 MB MVCC backend snapshot was exported from an unauthenticated etcd 3.4.30 cluster.
+    sources: [S448]
+  - id: T1119
+    note: Cypho says the counter-operation scraped rival staging servers, and that the ARTEX counter-operator copied a third-party credential-harvesting board wholesale on 6 Nov.
     sources: [S448]
 discovery_route: exposed_operator_infrastructure
 detection:

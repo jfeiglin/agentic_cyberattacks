@@ -10,6 +10,7 @@ dates:
   disclosed: 2026-10-15
 ai:
   role: attacker_operated_agent
+  autonomy: human_directed
   evidence: Command Zero's case file identifies Claude Code.
   harnesses:
     - ref: claude-code
@@ -31,16 +32,30 @@ ai:
     Command Zero’s case file identifies the coding assistant from endpoint activity. No model release is identified.
 
     Claude Code. Underlying model unverified
+  agent:
+    capabilities: [shell, code_execution, file_system]
+    note: The agent ran with its permission prompts turned off; Command Zero says its permission-bypass flag "has to be turned on deliberately" (S850). Its process lineage (agent binary, shell, then aws, grep, rm, crontab and osascript) appears in more than a hundred process events.
   phases:
+    - phase: collection
+      performed_by: ai
+      note: 'Over the three days before the final session, base64-encoded Python payloads were sent through AWS Systems Manager to containers running an internal CRM application and HR databases: open sales opportunities and weighted pipeline revenue, the full HR employee export with the management hierarchy, and read-only listings of admin and auth databases. Command Zero''s case file says the insider "directed Claude Code" to send the scripts; the blog does not tie the CRM day to the agent.'
+      sources: [S850, S851]
     - phase: credential_access
       performed_by: ai
-      note: Claude Code searched handoff files and shell history for credentials.
+      note: Claude Code grepped shell history and a credentials handoff file for cloud keys, source-control and chat tokens and private keys, and a secrets file under ~/.claude was read.
+      sources: [S850, S851]
+    - phase: defense_evasion
+      performed_by: ai
+      note: A cleanup script created in Claude Code's scratchpad was copied to the home directory, run with administrator privileges through osascript and then deleted.
+      sources: [S850, S851]
     - phase: impact
       performed_by: ai
-      note: Claude Code deleted documents and terminated two cloud instances.
+      note: Claude Code deleted the user's compensation documents and terminated two cloud instances 56 seconds apart using two administrative AWS profiles.
+      sources: [S850, S851]
 victims:
   - description: Command Zero customer (insider)
     sector: [unknown]
+    sector_detail: Unnamed customer with a production AWS environment, an internal CRM application and HR databases; Command Zero gives no sector
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -52,7 +67,7 @@ actor:
     by: Command Zero
     sources: [S850]
     note: Command Zero assessed malicious insider activity with high confidence and explicitly stopped short of confirmation.
-  attribution: Command Zero's case file.
+  attribution: 'Command Zero''s verdict is "malicious insider activity" at high confidence, not confirmed: all 17 logons in the window were local console sessions and the deleted compensation file carried the account holder''s own name, but there was no recorded session or typed prompt, and a prompt injection, though unlikely, is not ruled out ("Attribution is based on strong indicators, not direct proof").'
   origin:
     status: inferred
     note: 'No country named: Command Zero describes a departing engineer at an unnamed customer.'
@@ -68,19 +83,51 @@ outcome:
   note: 'The cited reporting describes credentials and personal data accessed or taken. Reported changes: data modified. Service effects: destruction of data or systems.'
 authorization: Insider misuse of admin rights.
 techniques:
-  - id: T1552.001
+  - id: T1078.004
     performed_by: ai
-    note: Claude Code searched handoff files and shell history for credentials.
+    note: The insider's own administrative AWS profiles were used; two different profiles were used for the two instance terminations.
+    sources: [S850, S851]
+  - id: T1651
+    performed_by: ai
+    note: Base64-encoded Python payloads were sent with AWS SSM send-command to Docker containers on a host. The case file says the insider "directed Claude Code" to send them; the blog describes the CRM payloads without naming the agent.
+    sources: [S850, S851]
+  - id: T1059.006
+    performed_by: ai
+    note: The SSM payloads were Python scripts run inside the containers. Command Zero lists T1059.006 in its detection guidance.
+    sources: [S850, S851]
+  - id: T1059.002
+    performed_by: ai
+    note: A cleanup script was run with administrator privileges through osascript.
+    sources: [S850, S851]
+  - id: T1027
+    performed_by: ai
+    note: The Python payloads were base64-encoded before being sent through SSM.
+    sources: [S850, S851]
+  - id: T1070.004
+    performed_by: ai
+    note: The log cleanup script (ssm_exec_[REDACTED].sh) was deleted after it ran; Command Zero treats the cleanup scripts as evidence concealment and lists T1070.004 in its detection guidance.
+    sources: [S850, S851]
   - id: T1552.003
     performed_by: ai
-    note: Claude Code searched handoff files and shell history for credentials.
+    note: Claude Code ran grep for token, secret, password, api_key, aws_key and Bearer over ~/.zsh_history. Command Zero itself maps this to T1552.003.
+    sources: [S850, S851]
+  - id: T1552.001
+    performed_by: ai
+    note: Claude Code searched a credentials handoff file (credentials_[REDACTED].md) for AWS keys and GitHub tokens; a secrets file under ~/.claude was also read.
+    sources: [S850, S851]
+  - id: T1213.006
+    performed_by: ai
+    note: The payloads read HR_employees.db, HR_role_info.db and HR_emp_structure.db (names, job titles, departments, hierarchy), CRM sales opportunities, and listed tables, row counts and columns of admin and auth databases. No outbound transfer is documented.
+    sources: [S850, S851]
   - id: T1485
     performed_by: ai
-    note: Claude Code deleted documents and terminated two cloud instances.
+    note: Claude Code deleted the user's compensation spreadsheet, payslip and a letter, and terminated two EC2 instances, which the case file calls production instances, 56 seconds apart.
+    sources: [S850, S851]
 discovery_route: incident_response
 sources:
   - ref: S850
     role: primary
   - ref: S851
+    role: attribution
   - ref: S1073
     role: model_evidence

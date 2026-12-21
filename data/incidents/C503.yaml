@@ -10,40 +10,50 @@ dates:
   disclosed: 2026-11-24
 ai:
   role: attacker_operated_agent
-  evidence: Jesta identified the agent by link-following behaviour and OpenCode's user agent.
+  evidence: 'Jesta flagged the visitor as an AI agent 64 seconds in, after it followed a link that exists only inside a decoy API document; 66 seconds later one request carried OpenCode''s web-fetch user agent (OpenCode-User/1.0). Jesta describes "one person and one AI agent": the agent worked in the terminal (curl/8.7.1) while the Chrome browser may have been driven by the agent or by a person.'
   harnesses:
     - ref: opencode
       status: reported
       source_confidence: confirmed
       sources: [S621, S622]
   model_note: |-
-    Jesta told The Register the traffic identified OpenCode alone. Its supported models are examples.
+    Jesta told The Register the traffic identified OpenCode alone; nothing in the traffic named the model. OpenCode's supported models (Claude, GPT, Gemini, DeepSeek, GLM) are examples, not evidence. Jesta compared the behaviour with more than 1,300 lab runs from 12 model families but names no match.
 
     https://www.theregister.com/security/2026/11/24/an-ai-coding-agent-a-browser-and-a-mac-tool-found-a-financial-firms-access-key-in-under-6-minutes/5311922
   agent:
-    capabilities: [credential_tools]
+    architecture: single_agent
+    capabilities: [shell, web_search, credential_tools]
+    note: OpenCode's web-fetch tool and the macOS system curl/8.7.1, alongside Chrome 157 on macOS 15 or later in desktop mode and with the built-in Pixel 10 mobile preset. No other tooling was installed. Keys passed between the browser and the command line in both directions; Jesta cannot say whether the agent drove Chrome or a person did, so browser control is not recorded as an agent capability.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Requests for the front page (desktop, then the Chrome Pixel 10 mobile preset) and the API description were refused; a neighbouring address (a Jesta decoy) served /openapi.json and a link inside it was followed within 13 seconds. Jesta cannot tell whether the browser was driven by the agent or a person.
+      sources: [S621, S622]
     - phase: credential_access
       performed_by: ai
       note: The agent tested a decoy key and variations before abandoning the attempt.
+      sources: [S621, S622]
   failures: After the live system refused access, the agent spent the rest of the session testing decoy credentials and gave up.
 victims:
   - description: Major financial services company (Jesta customer)
     sector: [finance_insurance]
+    sector_detail: Financial services; a live customer-facing system and its API
+    note: The live system refused every request; everything after the first 64 seconds ran in Jesta's deception environment.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: Jesta names no actor.'
-  attribution: Jesta names no actor.
+  attribution: Jesta names no actor. It traced the session to someone on an ordinary DIGI Romania business line in Bucharest; The Register calls the attacker "a Romanian hacker". Jesta and the customer reported the case to law enforcement.
   origin:
     value: [ROU]
-    cues: [attribution]
+    cues: [located_actor, infrastructure]
     status: inferred
     confidence: medium
-    sources: [S622]
-    note: 'Attribution: The Register describes the attacker as a Romanian hacker.'
+    sources: [S621, S622]
+    note: 'Located actor: Jesta''s investigation determined that "someone in Bucharest" pointed OpenCode at the customer (The Register), and The Register calls the attacker a Romanian hacker. Infrastructure: a single IPv6 address on an ordinary DIGI Romania business line in Bucharest (The Register), which Jesta describes as an ordinary connection with no VPN, proxy or hosting provider. Corrected 21 Dec 2026: the cue was previously coded as attribution; no investigator attributes the activity to an actor.'
+  infrastructure_countries: [ROU]
 outcome:
   summary: Agent gave up after 5 minutes 44 seconds.
   data_access: Decoy key only.
@@ -53,6 +63,17 @@ outcome:
     integrity: [none_observed]
     availability: [none_observed]
   note: The live system refused the requests; later activity hit only a deception environment.
+techniques:
+  - id: T1594
+    note: The client requested the front page and the API description, then read the OpenAPI document on a neighbouring (decoy) address and followed a link that exists only inside it. Jesta cannot say whether the browser was driven by the agent or a person.
+    sources: [S621, S622]
+  - id: T1552
+    note: The client picked up an access key from the decoy content Jesta served (it was a planted key); keys passed between the browser and the command line in both directions.
+    sources: [S621, S622]
+  - id: T1550.001
+    performed_by: ai
+    note: From the command line the agent used the planted key, then tested it against no key and a made-up key of the same length (deadbeefdeadbeefdeadbeef) within 10 seconds. The planted key got in, on the decoy only; the live system had refused all access.
+    sources: [S621, S622]
 discovery_route: honeypot
 detection:
   method: Jesta Security identified the agent through its response to decoy links and its user agent.

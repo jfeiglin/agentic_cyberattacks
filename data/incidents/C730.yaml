@@ -12,6 +12,7 @@ dates:
   disclosed: 2026-11-20
 ai:
   role: attacker_operated_agent
+  autonomy: human_directed
   evidence: SOCRadar reconstructed the activity from the operator's exposed staging server (prompt log, the agent's scripts and logs). The operator typed plain-language orders in French; the agent wrote the scanners, exploits, parsers and exfiltration scripts.
   harnesses:
     - ref: hermes-agent
@@ -21,11 +22,13 @@ ai:
       sources: [S656]
   models:
     - ref: deepseek-flash
+      access_route: relay_gateway
       reported_as: deepseek-flash
       status: reported
       source_confidence: confirmed
       by: SOCRadar
-      sources: [S656]
+      sources: [S656, S655]
+      note: On the staging server a local proxy logged every model request and re-sent refused orders (S656). SOCRadar's second report names deepseek-flash as the model of the agent on the operator's main host (S655).
   model_note: |-
     SOCRadar's excerpt of the refusal log on the staging server names the model deepseek-flash. No numbered release is given. See C519.
 
@@ -35,8 +38,23 @@ ai:
   phases:
     - phase: credential_access
       performed_by: ai
-      note: The agent attempted to brute-force the second factor without success.
+      note: The agent wrote 11 scripts to brute-force a payment provider's TOTP second factor; none worked.
       sources: [S656]
+    - phase: credential_access
+      performed_by: ai
+      note: Against a cryptocurrency exchange the agent produced more than 180 scripts to decompile the mobile app, forge tokens and bypass identity checks; the controls held.
+      sources: [S656]
+    - phase: initial_access
+      performed_by: ai
+      note: On a betting platform the agent found a way to inject messages into the official support chat (a support-chat token SOCRadar counts as a partial breach).
+      sources: [S656]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: SOCRadar
+    sources: [S656]
+    note: The SOUL.md persona's anti-refusal protocol and a local proxy that re-sent refused orders through an escalation ladder left only 41 surviving refusals on the staging server (C519).
   failures: The payment provider’s authentication controls and the exchange’s identity checks held despite repeated attempts.
 victims:
   - description: Payment provider (merchant portal)
@@ -59,24 +77,26 @@ actor:
   label: BabidiGhost (low-skilled French-speaking operator)
   type:
     value: criminal
-    status: inferred
-    confidence: medium
-    sources: [S656]
-    note: SOCRadar names the handle BabidiGhost and describes targeting filtered by what the operator expected his buyer to pay for (C519).
-  attribution: SOCRadar names the operator BabidiGhost, a French-speaking, low-skill operator using the BlackHatSect0r agent toolchain.
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
+    sources: [S655, S656]
+    note: SOCRadar assesses BabidiGhost as a "single French-speaking, financially motivated operator" (S655, C519); on the staging server targeting was filtered by what the operator expected his buyer to pay for, and the banks were profiled "on commission" (S656). Previously coded as inferred.
+  attribution: SOCRadar names the operator BabidiGhost, a French-speaking, low-skill operator using the BlackHatSect0r agent toolchain; it has high confidence that one French-speaking operator directed the activity (S655). Secutec attributes the campaign to the hacker group APT90, also known as Ghost Hunters (S654, C519).
   origin:
     value: [FRA]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S656]
-    note: 'Language: SOCRadar says the operator wrote his orders in plain, misspelled French.'
+    note: 'Language: SOCRadar says the operator wrote his orders in plain, misspelled French. The staging server was a hijacked French small-business server; that is infrastructure, not origin.'
   language:
     value: [fr]
     status: reported
     source_confidence: confirmed
     by: SOCRadar
     sources: [S656]
+  infrastructure_countries: [FRA]
 outcome:
   summary: Payment and crypto attempts failed; at the betting platform the agent could inject messages into the support chat, and its withdrawal-redirect scenario was never run.
   note: 'Attempted, not achieved: TOTP multi-factor authentication held at the payment provider and the exchange''s controls held. At the betting platform SOCRadar counts a support-chat token as a partial breach, but no data theft or diverted withdrawal is reported. No fund theft is reported at any of the three.'
@@ -93,7 +113,15 @@ quantities_note: Three organizations within C519's 14 analysed. Script counts (1
 techniques:
   - id: T1110
     performed_by: ai
-    note: The agent attempted to brute-force the second factor without success.
+    note: Attempted, failed - 11 scripts tried to brute-force the payment provider's merchant-portal TOTP second factor. SOCRadar maps TOTP brute-forcing to T1110.
+    sources: [S656]
+  - id: T1606
+    performed_by: ai
+    note: Attempted, failed - more than 180 scripts to decompile the exchange's mobile app, forge tokens and bypass identity checks.
+    sources: [S656]
+  - id: T1528
+    performed_by: ai
+    note: On a betting platform the agent found a way to inject messages into the official support chat; SOCRadar counts a support-chat token as a partial breach but does not describe how it was obtained.
     sources: [S656]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -102,3 +130,8 @@ sources:
   - ref: S656
     role: primary
     section: 'Payments, Crypto and Betting: Lots of Tooling, Little Result; Fourteen Organizations, Four Outcomes'
+  - ref: S655
+    role: attribution
+  - ref: S654
+    role: attribution
+    note: Secutec lists payment and fintech firms, betting platforms and crypto exchanges among the targets and attributes the campaign to APT90 (Ghost Hunters).

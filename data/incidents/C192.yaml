@@ -3,7 +3,7 @@ id: C192
 title: Manual Citrix/Marimo and VPN/Tomcat work
 kind: incident
 parent: C190
-summary: Three Citrix data-exfiltration targets and 11 Marimo command-execution endpoints; Tomcat and IKE reverse-shell attempts. Malaysian government Citrix target explicitly identified.
+summary: Three Citrix NetScaler data-exfiltration targets and 11 Marimo command-execution endpoints; Tomcat and IKE VPN reverse-shell attempts. A Malaysian government entity was exploited through NetScaler over multiple days, later behind proxy anonymization.
 dates:
   activity:
     note: Manual operations documented in the recovered workspace; individual dates unpublished
@@ -20,37 +20,68 @@ ai:
     Unit 42 explicitly separated this activity from the agent-driven portion of C190.
 
     https://unit42.paloaltonetworks.com/autonomous-ai-cyber-attack-campaign/
+  tools:
+    - FOFA
+    - custom Python scanners
   phases:
+    - phase: reconnaissance
+      performed_by: human
+      note: Unit 42 says the manual operations used FOFA enumeration and custom Python scanners.
+      sources: [S104]
+    - phase: initial_access
+      performed_by: human
+      note: Direct exploitation of Citrix NetScaler (CVE-2026-3055), Marimo (CVE-2026-39987), Apache Tomcat (CVE-2026-34486) and Windows IKE VPN (CVE-2026-33824).
+      sources: [S104]
     - phase: execution
       performed_by: human
       note: Unit 42 attributed command execution on Marimo endpoints to the human operator.
       sources: [S104]
+    - phase: credential_access
+      performed_by: human
+      note: The operator searched exfiltrated NetScaler memory for NSC_AAAC authentication cookies, indicating session-hijacking intent; use is not reported.
+      sources: [S104]
+    - phase: defense_evasion
+      performed_by: human
+      note: The operator returned to the Malaysian target with proxy anonymization.
+      sources: [S104]
     - phase: exfiltration
       performed_by: human
-      note: Unit 42 documented manually directed Citrix exfiltration targets.
+      note: Memory data was exfiltrated from three Citrix NetScaler targets.
       sources: [S104]
 victims:
-  - description: Manual campaign targets including a Malaysian government Citrix system
+  - description: Government entity in Malaysia, persistently targeted through Citrix NetScaler CVE-2026-3055 over multiple days with memory-grooming parameters and maximum read attempts
     sector: [public_administration]
+    sector_detail: Government entity
+  - description: Citrix NetScaler targets with memory data exfiltrated (three organizations, which Unit 42's account suggests include the Malaysian entity)
+    sector: [unknown]
+  - description: Marimo notebook endpoints with confirmed command execution (11)
+    sector: [unknown]
+  - description: Apache Tomcat servers (nine) and IKE VPN endpoints (three) targeted with reverse-shell attempts
+    sector: [unknown]
+    note: Outcome not reported.
 victim_countries:
   value: [MYS]
   status: reported
   source_confidence: confirmed
+  by: Unit 42
   sources: [S104]
-  note: The report identifies Malaysia for this activity.
+  note: Unit 42 names a government entity in Malaysia. It says confirmed victims across the operation span three countries and multiple sectors but does not locate the other manual targets.
 actor:
   refs: [knaithe]
   label: knaithe / KnYuan
   type:
-    note: 'Actor type follows the attribution: Unit 42 identifies a Chinese-speaking, Zhuhai-based operator from account activity and the recovered workspace.'
-  attribution: Unit 42 identifies a Chinese-speaking, Zhuhai-based operator from account activity and the recovered workspace.
+    status: inferred
+    confidence: medium
+    sources: [S104, S1599]
+    note: Follows the campaign (C190). Unit 42 describes an individual opportunistic exploit operator and makes no state, criminal-group or financial-motive assessment, though it notes "higher intent" against the Malaysian target.
+  attribution: Unit 42 says "The Chinese-speaking actor is based in Zhuhai, China, and operates as an opportunistic exploit operator and self-described binary security researcher", based on GitHub activity (1DayNews). The Hacker News finds the GitHub profile and an older blog consistent with, but not independent verification of, that assessment.
   origin:
     value: [CHN]
-    cues: [located_actor]
+    cues: [located_actor, language]
     status: inferred
     confidence: high
-    sources: [S104]
-    note: 'Located actor: Unit 42 identifies a Chinese-speaking operator based in Zhuhai, China, from account activity and the recovered workspace.'
+    sources: [S104, S1599]
+    note: 'Located actor: Unit 42 places the operator in Zhuhai, China, citing the actor''s GitHub activity; The Hacker News found the GitHub profile ("KnYuan Knaithe") and an older blog describing a Zhuhai-based binary security researcher consistent with, but not independent verification of, that assessment, and not establishing legal identity (S1599). Language: Chinese-speaking.'
   language:
     value: [zh]
     status: reported
@@ -63,9 +94,88 @@ outcome:
       value: 'yes'
       data: [credentials, system, unknown]
   note: 'Cause: manual. Unit 42 says the actor "conducted manual operations using conventional workflows" and confirms data exfiltration from three Citrix NetScaler targets and command execution on 11 Marimo endpoints. These effects are not agent-caused and are excluded from estimates of agent-caused loss. Specific persistent modifications and availability consequences are unreported.'
-quantities_note: Included in Knaithe / KnYuan Hermes activity totals. Manual results associated with the same operator; excluded from autonomous-success totals.
+quantities:
+  - value: 3
+    unit: Citrix NetScaler targets with data exfiltrated
+    quote: Data exfiltration from three organizations via a Citrix NetScaler vulnerability ( CVE-2026-3055 )
+    outcome: Memory data exfiltrated
+    source: S104
+    source_section: Manual Campaigns
+    source_date: 2026-07-30
+  - value: 11
+    unit: Marimo notebook instances
+    quote: Command execution on 11 Marimo notebook instances ( CVE-2026-39987 )
+    outcome: Command execution confirmed
+    source: S104
+    source_section: Manual Campaigns
+    source_date: 2026-07-30
+  - value: 9
+    unit: Apache Tomcat servers
+    quote: Java deserialization reverse shell attempts against nine Apache Tomcat servers ( CVE-2026-34486 )
+    outcome: Reverse-shell attempts; outcome not reported
+    source: S104
+    source_section: Manual Campaigns
+    source_date: 2026-07-30
+  - value: 3
+    unit: IKE VPN endpoints
+    quote: Reverse shell callbacks targeting three IKE VPN endpoints ( CVE-2026-33824 )
+    outcome: Reverse-shell attempts; outcome not reported
+    source: S104
+    source_section: Manual Campaigns
+    source_date: 2026-07-30
+quantities_note: Included in Knaithe / KnYuan Hermes activity totals. Manual results associated with the same operator; excluded from autonomous-success totals. Unit 42 also saw batch exploitation against an unknown number of hosts in a file the actor deleted.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-3055
+    product: Citrix NetScaler ADC and Gateway
+    note: Out-of-bounds memory read; memory data exfiltrated from three targets.
+  - cve: CVE-2026-39987
+    product: Marimo notebook
+    note: Command execution confirmed on 11 endpoints.
+  - cve: CVE-2026-34486
+    product: Apache Tomcat
+    note: Java deserialization reverse-shell attempts against nine servers.
+  - cve: CVE-2026-33824
+    product: Windows IKE Extensions (IKE VPN)
+    note: Reverse-shell callback attempts against three endpoints.
+  - cve: CVE-2026-0300
+    product: PAN-OS User-ID Authentication Portal
+    note: Staged only; a non-functional public PoC was cloned and not executed.
+techniques:
+  - id: T1596.005
+    performed_by: human
+    note: The manual operations used FOFA enumeration.
+    sources: [S104]
+  - id: T1595.002
+    performed_by: human
+    note: Custom Python scanners in the manual workflow.
+    sources: [S104]
+  - id: T1588.005
+    performed_by: human
+    note: The operator cloned a public PoC repository for PAN-OS CVE-2026-0300 (non-functional, not run); Unit 42 says the other exploit tooling was likely retrieved manually or by Hermes.
+    sources: [S104]
+  - id: T1190
+    performed_by: human
+    note: Citrix NetScaler (three targets, data exfiltrated) and Marimo (11 endpoints, command execution) succeeded; Tomcat deserialization and IKE VPN reverse-shell attempts have no reported outcome.
+    sources: [S104]
+  - id: T1059
+    performed_by: human
+    note: Command execution on 11 Marimo notebook endpoints; interpreter not specified.
+    sources: [S104]
+  - id: T1539
+    performed_by: human
+    note: Exfiltrated NetScaler memory was searched for NSC_AAAC authentication cookies; Unit 42 reports intent, not cookie use.
+    sources: [S104]
+  - id: T1090
+    performed_by: human
+    note: Proxy anonymization on later attempts against the Malaysian government target.
+    sources: [S104]
 discovery_route: exposed_operator_infrastructure
+detection:
+  method: Unit 42 reviewed the operator's exposed workspace (exploit scripts, target lists, bash history).
 sources:
   - ref: S104
     role: primary
-    section: Manual Campaigns; Targeting Analysis
+    section: Manual Campaigns; Vulnerabilities; Targeting Analysis and Limited Success
+  - ref: S1599
+    role: attribution

@@ -7,31 +7,74 @@ summary: Attackers found and exploited a file-upload flaw in just over three hou
 dates:
   disclosed: 2026-10-21
 ai:
-  role: ai_use_stated_unspecified
-  evidence: Sophos found no AI user agent or signature; it infers agentic tooling from speed, breadth, repetition and adaptability.
-  harness_note: Operator harness is unreported.
+  role: attacker_operated_agent
+  evidence: Sophos found no AI user agent or signature. It says the speed, breadth, repetition and adaptability point to "systems consistent with machine-speed tooling", "likely associated with the use of an AI agent or orchestration framework", and that OSINT showed the source systems in these incidents were running the AI frameworks Cairn and CyberStrikeAI and the Cupcake-C2 framework.
+  harnesses:
+    - ref: cairn
+      status: reported
+      source_confidence: assessed
+      by: Sophos
+      sources: [S964]
+      note: Sophos says, from OSINT, that the source systems involved in its two incidents (C659, C660) were running Cairn, "an open-source AI-driven state-space search engine". It does not say which framework drove which step.
+    - ref: cyberstrikeai
+      status: reported
+      source_confidence: assessed
+      by: Sophos
+      sources: [S964]
+      note: Sophos says, from OSINT, that the source systems involved in its two incidents (C659, C660) were running CyberStrikeAI, "an open-source AI-powered autonomous security testing framework". It does not say which framework drove which step.
+  harness_note: The two frameworks were seen on the attacking systems through OSINT; Sophos does not tie either to a specific action in this intrusion.
   model_note: |-
-    The account of this case and the related record C072 do not establish the model for this target.
+    Sophos names no model or provider for this case, and the related record C072 does not establish one.
 
     https://www.sophos.com/en-us/blog/web-app-owners-your-low-hanging-fruit-just-got-lower
+  tools:
+    - Cupcake-C2 (open-source command-and-control framework, seen on the source systems)
+    - Common web vulnerability scanners
+    - Simple HTTP servers hosting post-exploitation tools
+    - A metadata-access utility compiled on the compromised systems
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attackers exploited a file upload flaw on web servers.
+      note: The attacker abused account-management or password-reset functionality and an upload endpoint that accepted server-executable files, just over three hours after starting.
       sources: [S964]
     - phase: persistence
       performed_by: unknown
-      note: They installed web shells on several servers.
+      note: Multiple web shells were deployed across several web servers.
+      sources: [S964]
+    - phase: execution
+      performed_by: unknown
+      note: IIS worker processes launched command shells under application-pool identities.
+      sources: [S964]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker checked identities, listed sites and application pools, enumerated users and administrators and explored directories.
+      sources: [S964]
+    - phase: credential_access
+      performed_by: unknown
+      note: The attacker read web.config files, searched for keys, certificates, deployment profiles and environment files, and queried the instance metadata service for temporary cloud credentials.
+      sources: [S964]
+    - phase: collection
+      performed_by: unknown
+      note: Recovered credentials were used to connect to production and staging SQL systems, where the attacker enumerated databases and tables; no bulk extraction was observed.
+      sources: [S964]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The attacker used plaintext credentials to reach an internal file-transfer service and tried RDP on several remote systems without success.
+      sources: [S964]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The attacker compiled utilities on the hosts and later deleted temporary directories and shell copies.
       sources: [S964]
     - phase: reconnaissance
       performed_by: unknown
-      note: They continued to probe other applications.
+      note: Scanning of other applications continued after the first web shell was uploaded.
       sources: [S964]
 victims:
-  - description: Unnamed organization
+  - description: Unnamed organization running a critical business application on the same systems as a much older, less critical site (dev and prod versions of one codebase were both exploited)
     sector: [unknown]
+    note: Sophos says its two incidents "affected unrelated organizations in different industries" but names neither industry. The critical application was not targeted directly but "became part of the blast radius".
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victim and country are unnamed; Sophos gives no location.
 actor:
   label: Unidentified attackers
   type:
@@ -41,22 +84,78 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Web shells on several servers.
-  data_access: Not described.
+  summary: Web shells on several servers; secrets and temporary cloud credentials sought, customer-related application data accessed and production and staging databases enumerated before isolation.
+  data_access: Customer-related application data accessed; web.config files read and recovered credentials used to connect to production and staging SQL systems, where databases and tables were enumerated; plaintext credentials used for an internal file-transfer service. Sophos did not observe bulk data extraction.
   veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, unknown]
     integrity: [software_installation]
-  note: 'Data access is unreported. Reported changes: software installed. Service effects are unreported.'
+  note: Credentials were read and then used to log on to SQL systems and a file-transfer service, so confidentiality is coded yes. Sophos reports "access to customer-related application data" without saying what it held, so its data type is coded unknown. Collected SPN credentials were later used in logon attempts from suspicious IP addresses. Reported changes are web shells and staged tooling. Service effects are unreported.
+quantities:
+  - value: 2
+    unit: applications
+    description: applications exploited, dev and prod versions of the same site sharing a codebase
+    outcome: exploited
+    source: S964
+    source_date: 2026-10-21
+  - value: 105
+    unit: minutes
+    description: time on target before the affected systems were isolated
+    quote: the threat actor remained on target for 1 hour 45 minutes before the affected systems were isolated
+    outcome: systems isolated
+    source: S964
+    source_date: 2026-10-21
 quantities_note: One of the two Sophos IR cases in its 21 Oct 2026 post; treated as within the Sophos customer cohort (C072).
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1595
+    note: Scanning of other applications continued after the first web shell was uploaded.
+    sources: [S964]
   - id: T1190
-    note: The attackers exploited a file upload flaw on web servers.
+    note: The attacker abused account-management or password-reset functionality and an upload endpoint that accepted server-executable files.
+    sources: [S964]
+  - id: T1078
+    note: Recovered credentials were used to connect to production and staging SQL systems and an internal file-transfer service; collected SPN credentials were later seen in logon attempts from suspicious IP addresses.
+    sources: [S964]
+  - id: T1059.003
+    note: IIS worker processes launched command shells under application-pool identities.
     sources: [S964]
   - id: T1505.003
-    note: They installed web shells on several servers.
+    note: Multiple web shells were deployed across several web servers.
     sources: [S964]
-  - id: T1595
-    note: They continued to probe other applications.
+  - id: T1027.004
+    note: The attacker compiled and ran a metadata-access utility on several systems and compiled other utilities with software already present.
+    sources: [S964]
+  - id: T1070.004
+    note: The attacker later deleted temporary directories and shell copies.
+    sources: [S964]
+  - id: T1552.001
+    note: The attacker read multiple web.config files and searched for deployment profiles, environment files, unattended-installation files and stored credentials.
+    sources: [S964]
+  - id: T1552.004
+    note: The attacker searched for private keys and certificates.
+    sources: [S964]
+  - id: T1552.005
+    note: Commands queried the instance metadata service and attempted to recover temporary cloud credentials; Sophos does not say whether any were obtained.
+    sources: [S964]
+  - id: T1033
+    note: The attacker checked the identities its commands ran under.
+    sources: [S964]
+  - id: T1087
+    note: The attacker enumerated users and administrators; Sophos does not say whether these were local or domain accounts.
+    sources: [S964]
+  - id: T1083
+    note: The attacker explored accessible directories.
+    sources: [S964]
+  - id: T1021.001
+    note: Attempts to access RDP on several remote systems failed.
+    sources: [S964]
+  - id: T1213.006
+    note: The attacker enumerated databases and tables and ran metadata queries on the SQL systems; no bulk extraction was observed.
+    sources: [S964]
+  - id: T1105
+    note: The attacker retrieved privilege-escalation tooling and staged custom loaders.
     sources: [S964]
 discovery_route: incident_response
 sources:

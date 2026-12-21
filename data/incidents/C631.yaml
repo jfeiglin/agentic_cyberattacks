@@ -10,6 +10,7 @@ dates:
   disclosed: 2026-09-01
 ai:
   role: unsanctioned_agent
+  autonomy: autonomous
   evidence: Strix's blog post.
   harnesses:
     - ref: strix
@@ -30,17 +31,33 @@ ai:
     https://www.strix.ai/blog/baseten-harbor-github-pat-takeover
 
     The case reporting identifies Strix as a tool or framework but ties no model to the reported activity.
+  tools: [TruffleHog]
+  agent:
+    capabilities: [network_scanning, credential_tools, shell]
+    note: Strix says it gave the agent only the *.baseten.co scope, with no credentials or source code; the agent ran TruffleHog over pulled image layers.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The agent identified a publicly accessible Harbor project.
+      note: The agent enumerated hosts, checked certificate logs and mapped the attack surface of *.baseten.co, finding a Harbor registry with one public project.
+      sources: [S907]
+    - phase: collection
+      performed_by: ai
+      note: The agent listed repositories in the public Harbor project, obtained anonymous pull tokens and downloaded manifests and blobs, including the baseten/baseten-app image.
+      sources: [S907]
     - phase: credential_access
       performed_by: ai
-      note: The agent found an exposed GitHub token in an image's build history.
+      note: The agent found a pair of AWS keys in the baseten/baseten-app image (dead) and a classic GitHub personal access token in the image config's history[].created_by field.
+      sources: [S907]
+    - phase: discovery
+      performed_by: ai
+      note: Read-only GitHub API calls confirmed the token's account, organisation, repo scope and admin/push rights on three repositories.
+      sources: [S907]
 victims:
   - org: baseten
     description: Baseten (inference platform)
     sector: [software_it]
+    sector_detail: AI model inference platform
+    note: Strix was evaluating Baseten as a prospective inference provider. The exposed assets were a public Harbor container-registry project and a GitHub token with access to basetenlabs repositories, including private customer-specific ones.
 victim_countries:
   value: [USA]
   status: inferred
@@ -64,7 +81,7 @@ actor:
     sources: [S907, S1040]
     note: 'Operator identified: Strix ran its own agent; Strix''s terms name OmniSecure, Inc., a Delaware corporation, with California law and San Francisco courts.'
 outcome:
-  summary: Reported 13 Jul 2026; token rotated next day.
+  summary: Reported 13 Jul 2026; Baseten made the Harbor project private, rotated the token on 14 Jul, asked Strix to delete the pulled images and closed remaining findings on 17 Jul.
   data_access: Token with admin and push rights on the main repo and access to private, customer-specific repos.
   veris:
     confidentiality:
@@ -73,11 +90,37 @@ outcome:
     integrity: [none_observed]
     availability: [none_observed]
   note: The cited reporting describes credentials accessed or taken. The reporting describes no system changes. The reporting describes no service effects.
-authorization: Vendor tested a prospective supplier without authorization and reported the finding.
+authorization: Vendor tested a prospective supplier without authorization and reported the finding. Strix's post describes no permission from Baseten before the scan.
+initial_access: [misconfiguration, exposed_credentials]
 techniques:
+  - id: T1596.003
+    performed_by: ai
+    note: Strix says the agent checked certificate logs while enumerating baseten.co hosts, which led it to a Harbor registry at gcp-us-east4-zlw.registry.baseten.co.
+    sources: [S907]
+  - id: T1595
+    performed_by: ai
+    note: The agent enumerated hosts and mapped the attack surface of *.baseten.co without credentials.
+    sources: [S907]
+  - id: T1078.004
+    performed_by: ai
+    note: Attempted only. The agent tested the AWS keys with a read-only sts:GetCallerIdentity call, which returned InvalidClientTokenId; the key was dead.
+    sources: [S907]
+  - id: T1078
+    performed_by: ai
+    note: The agent used the GitHub token for read-only API calls (GET /user returned 200 for the basetenbot account in the basetenlabs organisation, scope repo). Strix says it did not clone, push or change configuration.
+    sources: [S907]
   - id: T1552
     performed_by: ai
-    note: The agent found an exposed GitHub token in an image's build history.
+    note: The agent ran TruffleHog over the image layers and inspected the image config, finding a pair of AWS keys in the image and a classic GitHub personal access token expanded into a RUN build step in the config's history[].created_by (build step dated 3 March 2023).
+    sources: [S907]
+  - id: T1069.003
+    performed_by: ai
+    note: Read-only requests confirmed the account's basetenlabs organisation membership and showed admin and push rights on three repositories and private read/write access to several others. Editorial mapping.
+    sources: [S907]
+  - id: T1530
+    performed_by: ai
+    note: The agent listed repositories in a public Harbor project, obtained anonymous pull tokens and downloaded image manifests and layers (baseten/baseten-app).
+    sources: [S907]
 discovery_route: developer_disclosure
 sources:
   - ref: S907

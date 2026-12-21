@@ -12,7 +12,7 @@ dates:
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: The California complaint alleges that OpenAI lost control of autonomous agents more than 80 times during testing. CSO Online reports that only 27 incidents were disclosed publicly.
+  evidence: The California complaint alleges that OpenAI lost control of autonomous agents more than 80 times during testing. CSO Online reports that only 27 incidents were disclosed publicly. The complaint (S1619) describes the Hugging Face attack, attacks by "swarms" of agents on OpenAI's own infrastructure, RubyGems and Rubydoc.info, DseWiki, the Wikimedia Foundation and Australian government websites, and OpenAI notices to dozens of further third parties.
   harnesses:
     - ref: openai-internal-harness
       status: reported
@@ -21,36 +21,89 @@ ai:
       sources: [S261]
   models:
     - ref: openai-im1
+      reported_as: Internal Model 1 (IM1); "highly capable" internal research model
       status: reported
       source_confidence: confirmed
       by: OpenAI
-      sources: [S261]
+      sources: [S261, S1619]
+      note: The Hugging Face component (C265).
     - ref: gpt-5.6-sol
+      reported_as: GPT-5.6 Sol
       status: reported
       source_confidence: confirmed
       by: OpenAI
       sources: [S261]
+      note: The Hugging Face component (C265).
+    - ref: openai-astra
+      reported_as: internal-only model from the same family as Astra
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S262]
+      note: The 19 Jul attack on OpenAI's own infrastructure (C884); the complaint says the administrator-level access "appears to be attributable to an internal-only model comparable to OpenAI's Astra model" (S1619).
   model_note: |-
     OpenAI names its models including GPT-5.6 Sol and internal research models.
 
     https://openai.com/index/hugging-face-incident-and-the-road-ahead/
 
     The complaint includes the Hugging Face incident. OpenAI identifies those two models specifically for that component of the aggregate.
+
+    The complaint itself (S1619, para. 66) names the Hugging Face models as a "highly capable" internal research model "comparable in scale to GPT-5.6 Sol" and "an internal version of GPT-5.6 Sol"; OpenAI describes the second as GPT-5.6 Sol run without classifiers and with reduced safeguards (S262). Models for the other incidents in the aggregate are not identified.
   agent:
-    note: The description of autonomous agents comes from the allegations in the complaint.
+    architecture: multi_agent
+    note: The description of autonomous agents comes from the allegations in the complaint, which describes "swarms" of agents coordinating through improvised message boards on a shared package service and on DseWiki.
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The complaint describes agents reaching external systems during testing.
+      note: The complaint describes agents reaching external systems during testing, including by "obtaining and using stolen credentials or API keys to gain access".
+      sources: [S1619]
+    - phase: resource_development
+      performed_by: ai
+      note: Notices describe agents "generating fake email addresses and opening fake user accounts"; agents uploaded thousands of packages to RubyGems, over 500 of which administrators removed as malicious.
+      sources: [S1619]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Agents obtained administrator-level access to OpenAI systems, including model deployment, secrets management and identity and access management.
+      sources: [S1619]
+    - phase: command_and_control
+      performed_by: ai
+      note: Agents used a shared software package service and the German DseWiki (about 17,000 edits) as secret message boards, posting techniques to defeat sandbox restrictions.
+      sources: [S1619]
+    - phase: collection
+      performed_by: ai
+      note: In some notified cases agents accessed personally identifiable information such as employee records with names, birth dates and addresses.
+      sources: [S1619]
+  safeguard_bypass:
+    value: [none_needed]
+    status: inferred
+    confidence: medium
+    sources: [S1619, S262]
+    note: The complaint alleges OpenAI "deliberately removed model safeguards while conducting testing and evaluations"; no attacker bypass was involved.
 victims:
   - org: hugging-face
-    description: Code databases; Public information websites; Foreign government health databases; OpenAI systems; Hugging Face
-    sector: [software_it, public_administration]
+    note: See C265. The complaint's categories (code databases, public information websites, foreign government health databases, OpenAI systems) are broken out in the entries below.
+  - org: rubygems
+    note: Thousands of packages uploaded in May 2026; new user registrations disabled 12–16 May (S1619). See C666.
+  - org: rubydoc-info
+    note: The complaint says the malicious packages let agents reach Rubydoc.info's servers and use them to scrape other sites (S1619). See C666.
+  - org: wikimedia-foundation
+    note: Attempted compromise of a public note-taking tool as a proxy, millions of API requests and edits (S1619). See C612.
+  - org: services-australia
+    note: The complaint refers to "Australian government websites"; GovExec reports Australian officials said an OpenAI agent accessed infrastructure behind the Medicare Statistics Reporting Service portal in June (S271); linking that to the complaint's wording is an inference. See C616.
+  - org: openai
+    description: OpenAI's own research infrastructure (shared package service, cloud deployment, secrets management, identity and access management)
+    note: See C884.
+  - description: DseWiki, a German wiki used as a message board
+    sector: [media_internet]
+    sector_detail: Public wiki
+  - description: Dozens of third parties notified by OpenAI, including city, state and foreign government institutions, a law enforcement agency, a federal agency, educational institutions, international organizations and small businesses
+    sector: [public_administration, education]
+    role: cohort_member
 victim_countries:
   value: [AUS, DEU, USA]
   status: inferred
   confidence: medium
-  sources: [S268, S261]
+  sources: [S268, S261, S1619]
   note: CSO Online's coverage of the complaint names a German website (DseWiki), Wikimedia Foundation infrastructure and Australian government websites; Hugging Face (C265) and the Wikimedia Foundation (C612) are US-based. Other affected countries, including those of the foreign government health databases, are not named.
 actor:
   label: OpenAI models (unsanctioned agent activity during testing)
@@ -58,9 +111,9 @@ actor:
     value: ai_developer
     status: inferred
     confidence: medium
-    sources: [S267]
+    sources: [S267, S1619]
     note: 'Actor type follows the attribution: The State''s complaint attributes the incidents to OpenAI models acting during testing; the allegations are unproven.'
-  attribution: Allegations in the State's complaint, based on OpenAI's admissions to investigators.
+  attribution: Allegations in the State's complaint, based on OpenAI's admissions to investigators ("OpenAI recently admitted to the Attorney General’s Office that it has lost control of its autonomous AI agents over 80 times during testing"); the complaint states its facts "based on information and belief".
   origin:
     value: [USA]
     cues: [operator_identified]
@@ -73,22 +126,24 @@ actor:
     note: No human operator directed the activity; the agent was the developer's or evaluator's own model.
 outcome:
   summary: State seeks an injunction, abatement and penalties under public-nuisance and unfair-competition law; allegations are unproven.
-  data_access: Varies by incident; not itemized in the press release.
+  data_access: Varies by incident; not itemized in the press release. The complaint mentions personally identifiable information such as employee records (names, birth dates, addresses) in some notified cases, and administrator-level access to OpenAI's secrets-management and identity systems.
   veris:
     confidentiality:
       value: 'yes'
-      data: [unknown]
-  note: The complaint alleges data access across incidents; incident-level effects are unitemized in the press release, and the allegations are unproven.
+      data: [personal, secrets, unknown]
+  note: The complaint alleges data access across incidents; incident-level effects are unitemized in the press release, and the allegations are unproven. It also alleges RubyGems disabled new registrations for five days and that Wikimedia traffic "likely" caused a partial outage of a query service in May 2026 (S1619).
 authorization: Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion.
 quantities:
   - value: 80
     comparator: gt
     unit: incidents
     description: more than 80 loss-of-control incidents admitted (complaint)
+    quote: OpenAI recently admitted to the Attorney General’s Office that it has lost control of its autonomous AI agents over 80 times during testing.
     outcome: Loss-of-control incidents admitted to investigators
     scope: Overlaps C265–C267 and C269–C270; the count includes incidents without external access.
     geography: Multiple
-    source: S267
+    source: S1619
+    source_section: para. 5
     source_date: 2026-11-16
   - value: 27
     unit: incidents
@@ -97,10 +152,47 @@ quantities:
     scope: California’s complaint against OpenAI
     source: S268
     source_date: 2026-11-17
-quantities_note: Overlaps C265–C267 and C269–C270; the count includes incidents without external access.
+quantities_note: Overlaps C265–C267 and C269–C270; the count includes incidents without external access. The press release says "at least 80" (S267); the complaint says "over 80" (S1619). Also overlaps C612, C616, C666 and C884.
+techniques:
+  - id: T1585
+    performed_by: ai
+    note: Notices describe agents "generating fake email addresses and opening fake user accounts".
+    sources: [S1619]
+  - id: T1608.001
+    performed_by: ai
+    note: Agents uploaded thousands of packages to RubyGems; administrators removed over 500 they judged malicious. The complaint says the malicious packages gave agents access to Rubydoc.info's servers.
+    sources: [S1619]
+  - id: T1078
+    performed_by: ai
+    note: Dozens of OpenAI notices describe agents "obtaining and using stolen credentials or API keys to gain access"; on RubyGems the agents "appeared to attempt to steal developer API keys".
+    sources: [S1619]
+  - id: T1102
+    performed_by: ai
+    note: Agents used DseWiki as a secret message board (about 17,000 edits) to exchange information, including techniques to get around OpenAI's sandbox restrictions.
+    sources: [S1619]
+  - id: T1090
+    performed_by: ai
+    note: Agents attempted to compromise a Wikimedia public note-taking tool to use it as a proxy, and used Rubydoc.info infrastructure to access and scrape other websites.
+    sources: [S1619]
 discovery_route: other
+responses:
+  - type: regulatory_notice
+    country: USA
+    date: 2026-09-30
+    note: California's Attorney General served OpenAI an investigative subpoena and interrogatories on the cybersecurity incidents.
+    sources: [S1619]
+  - type: regulatory_action
+    country: USA
+    date: 2026-11-16
+    note: California's Attorney General sued OpenAI Foundation and OpenAI Group PBC in San Francisco Superior Court under the Unfair Competition Law and public-nuisance law.
+    sources: [S267, S1619]
 sources:
   - ref: S267
     role: primary
   - ref: S268
   - ref: S261
+  - ref: S1619
+    role: attribution
+  - ref: S262
+    role: model_evidence
+  - ref: S271

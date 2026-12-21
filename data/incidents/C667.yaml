@@ -9,27 +9,32 @@ dates:
     end: 2026-10
     note: May–Oct 2026; Microsoft report 31 Jul 2026; Anthropic report 10 Sep 2026
   disclosed: 2026-09-10
+  note: Anthropic's report covers activity disrupted between December 2025 and August 2026 (S327). Microsoft dates Storm-2945's AI-augmented device code phishing from February 2026, the hospitality-network traffic manipulation from early May 2026, and a resumption of CaptiveCrunch on 29 Sep 2026 (S984). GTIG dates UNC7005 from February 2026 (S986). The activity dates above are unchanged.
 ai:
   role: attacker_operated_agent
-  evidence: Anthropic's September 2026 threat report says the AI executed portions of the intrusions, including running commands against victim systems, harvesting credentials and moving laterally; Microsoft reported the Wi-Fi delivery method on 31 Jul.
+  evidence: Anthropic's September 2026 threat report says the AI executed portions of the intrusions, including running commands against victim systems, harvesting credentials and moving laterally; Microsoft reported the Wi-Fi delivery method on 31 Jul. Anthropic says the actor operated "through customized AI-driven workflows" from development and infrastructure acquisition to exfiltration, that monitoring agents autonomously rebuilt detected malware "until it was undetected", and that the human operator "engaged primarily to modify Claude Code skills that drove the workflows". Microsoft says it "observed Storm-2945 leveraging AI to support a significant portion of these operations"; Microsoft and GTIG note LLM-style artifacts in the ChocoShell/CHERRYPIE infostealer.
   harnesses:
     - ref: claude-code
+      reported_as: Claude Code skills
       status: reported
       source_confidence: confirmed
       by: Anthropic
       sources: [S327]
   models:
     - ref: claude-haiku
+      reported_as: Claude Haiku
       status: reported
       source_confidence: confirmed
       by: Anthropic
       sources: [S327]
     - ref: claude-sonnet
+      reported_as: Claude Sonnet
       status: reported
       source_confidence: confirmed
       by: Anthropic
       sources: [S327]
     - ref: claude-opus
+      reported_as: Claude Opus
       status: reported
       source_confidence: confirmed
       by: Anthropic
@@ -38,47 +43,126 @@ ai:
     Anthropic’s September report says that all three lines were used in every cyber case in the section that includes GTG-20006. It does not allocate versions to actions.
 
     https://www.anthropic.com/threat-intelligence-report-september-2026
+
+    The report's cyber section states: "In all cases, Claude Haiku, Sonnet, and Opus models were used; no malicious activity was found on Claude Fable or Mythos". It names Claude directly for one step: when implants were flagged, "the actor used Claude to systematically identify, modify and redeploy the detected artifacts". Microsoft (S984) and GTIG (S986) see AI- or LLM-generated artifacts in the ChocoShell/CHERRYPIE malware but name no model.
+  tools:
+    - Embassy Kit (device code phishing framework)
+    - PowerChrome
+    - WUEngine
+    - Shadow C2
+    - MiniPlasma
+    - CloudSyncSvc
+    - GiftDrop (rebranded GiftsExpress Android RAT)
+    - DarkSword (iOS exploit chain)
+    - WPPConnect
+    - CornFlake (Microsoft name)
+    - ChocoShell / CHERRYPIE
+    - FruitStone ("CloudSync Console" C2 panel)
+  agent:
+    capabilities: [shell, credential_tools, c2]
+    note: 'Anthropic describes a spectrum of use within this case: Claude executing operations "with a human making each individual targeting decision", and scheduled jobs renewing stolen access tokens and harvesting victim cloud storage "with no human involvement".'
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Anthropic attributes reconnaissance to Claude Code skills.
+      note: Anthropic attributes reconnaissance to Claude Code skills. The actor used AI to fingerprint email and remote access systems and to harvest public information into phishing target lists; it scanned email services and remote access systems across more than two dozen Ukrainian government organizations.
+      sources: [S327]
+    - phase: resource_development
+      performed_by: ai
+      note: AI-driven workflows researched and registered domains, configured phishing hosting infrastructure, and modified and rebuilt the actor's malware when security products detected it.
+      sources: [S327]
+    - phase: initial_access
+      performed_by: ai
+      note: The actor used AI to build and operate the device code phishing platform and to send phishing emails; Anthropic does not say AI performed the hotel Wi-Fi DNS hijacking or the VPN credential use.
+      sources: [S327]
     - phase: execution
       performed_by: ai
       note: Anthropic says the AI ran commands on victim systems.
+      sources: [S327]
+    - phase: persistence
+      performed_by: ai
+      note: The actor used AI to automate registration of actor-controlled devices in victim tenants; scheduled jobs renewed stolen access tokens with no human involvement.
+      sources: [S327]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Monitoring agents checked whether implants were detected and autonomously modified and redeployed them; Anthropic says the actor "used Claude to systematically identify, modify and redeploy the detected artifacts".
+      sources: [S327]
     - phase: credential_access
       performed_by: ai
       note: Anthropic says the AI harvested credentials.
+      sources: [S327]
     - phase: lateral_movement
       performed_by: ai
-      note: Anthropic says the AI moved between victim systems.
+      note: Anthropic says the AI moved between victim systems under the actor's direction; the method is not described.
+      sources: [S327]
+    - phase: collection
+      performed_by: ai
+      note: The actor used AI to extract and organize hundreds of gigabytes of stolen data, partly through bulk mailbox exports, and scheduled jobs harvested victim cloud storage.
+      sources: [S327]
+    - phase: command_and_control
+      performed_by: ai
+      note: AI-driven workflows monitored the C2 channels for successful compromises.
+      sources: [S327]
+    - phase: exfiltration
+      performed_by: ai
+      note: Anthropic lists collection and exfiltration among the stages where AI was used; mail records were exfiltrated from at least eight organizations.
+      sources: [S327]
 victims:
-  - description: Government ministries, defense and intelligence bodies, embassies, think tanks and drone makers; hotel Wi-Fi vendors; a North African government technology authority
-    sector: [public_administration, professional_services, manufacturing, software_it]
-    sector_detail: Government ministries, defense and intelligence agencies, embassies, think tanks and drone manufacturers
+  - description: Ukrainian government, military and diplomatic organizations and staff; email and remote access systems of more than two dozen Ukrainian government organizations were scanned
+    sector: [public_administration]
+    sector_detail: Government ministries, military and diplomatic staff
+  - description: Government ministries, defense and intelligence bodies, embassies and diplomatic missions, think tanks and defense-industrial companies, mostly in Ukraine and Europe; diplomatic and defense organizations and individuals connected to US foreign policy
+    sector: [public_administration, professional_services, manufacturing]
+    sector_detail: Government ministries, defense and intelligence agencies, embassies, think tanks and defense-industrial companies
+  - description: At least two drone component manufacturers whose mailboxes were bulk-exported, a military drone maker, and the maker of a drone vision system whose complete proprietary SDK was stolen
+    sector: [manufacturing]
+    sector_detail: Military drone and drone-component manufacturers; drone vision-system software
+  - description: At least three hospitality vendors that operate hotel guest Wi-Fi; compromised admin credentials were used to change their DNS records
+    sector: [software_it]
+    sector_detail: Hotel guest Wi-Fi and captive-portal service providers
+  - description: Hotels using the compromised vendors, whose hotel management systems yielded guest information, and guests whose traffic, device identifiers and IP addresses were redirected to the actor
+    sector: [accommodation_food, individuals]
+    sector_detail: Hotels and conference venues; travelling guests, especially individuals associated with Ukraine
+    role: downstream
+  - description: Organizations whose mail records were exfiltrated through the Microsoft 365 token theft platform, including a national prosecutor's office, a military education institute and a regional intergovernmental organization
+    sector: [public_administration, education]
+    sector_detail: National prosecutor's office; military education institute; regional intergovernmental organization
+  - description: A North African government technology authority, breached through stolen VPN credentials; its central account server and full credential database were taken
+    sector: [public_administration]
+    sector_detail: Government technology authority (national identity and commercial registry data)
+  - description: A Southeast Asian government entity relating to maritime shipping and tracking
+    sector: [public_administration]
+    sector_detail: Maritime shipping and tracking agency
+  - description: At least two former high-level Ukrainian officials whose WhatsApp accounts were taken over
+    sector: [individuals]
+  - description: Camera streaming services with authorization flaws, and users whose live camera streams were reached through harvested tokens
+    sector: [software_it, individuals]
+    sector_detail: Camera streaming (surveillance) platforms and their users
 victim_countries:
   value: [UKR, USA]
+  regions: [europe, middle_east, southeast_asia, africa]
   status: reported
   source_confidence: confirmed
-  sources: [S327]
-  note: Anthropic names Ukraine as the main target and US foreign-policy targets; others in Europe, the Middle East, Asia and North Africa are unallocated.
+  by: Anthropic; Google Threat Intelligence Group
+  sources: [S327, S986]
+  note: Anthropic names Ukraine as the main target, with targets concentrated in Ukraine and Europe and extending to the Middle East, a Southeast Asian maritime agency and a North African government technology authority (no countries named for these). Anthropic describes the US element as "diplomatic and defense organizations and individuals connected to US foreign policy", which does not place them in the United States; the USA assignment rests on GTIG, which says UNC7005 (aka STORM-2945) targets personnel "across Ukraine, Western Europe, and the US". Microsoft says CaptiveCrunch targets travellers "in several countries" without naming them. The GTIG figures cover all UNC7005 activity; the link to GTG-20006 rests on shared indicators (ms365-device[.]com, my-invite[.]org, wa-connect[.]eu, statistic-ms[.]live appear in both Anthropic's and GTIG's reports).
 actor:
   refs: [gtg-20006]
-  label: GTG-20006 (Anthropic); Storm-2945 (Microsoft)
+  label: GTG-20006 (Anthropic); Storm-2945 (Microsoft); UNC7005 (GTIG)
   type:
     value: state_linked
     status: reported
     source_confidence: assessed
-    by: Anthropic
-    sources: [S327, S984]
-    note: 'Actor type follows the attribution: Anthropic says its attribution is consistent with public reporting linking the actor to Midnight Blizzard; Microsoft places Storm-2945 within Midnight Blizzard.'
-  attribution: Anthropic says its attribution is consistent with public reporting linking the actor to Midnight Blizzard; Microsoft places Storm-2945 within Midnight Blizzard.
+    by: Anthropic; Microsoft; Google Threat Intelligence Group
+    sources: [S327, S984, S986]
+    note: 'Actor type follows the attribution: Anthropic says its attribution is consistent with public reporting linking the actor to Midnight Blizzard; Microsoft places Storm-2945 within Midnight Blizzard; GTIG assesses with moderate confidence that UNC7005 (aka STORM-2945) is an initial-access cluster connected to ICE RELIC (formerly APT29).'
+  attribution: 'Anthropic: "Our attribution is consistent with public reporting linking the actor to Midnight Blizzard"; one operator is "a Russian speaker using the handle “JackPoterz” whose tradecraft and targeting are consistent with Russian state-nexus espionage". Microsoft assesses Storm-2945 as "an operational sub-cluster of Midnight Blizzard", based on technical and operational overlaps with Storm-2372 and similar victimology; it describes Midnight Blizzard as attributed by the US and UK governments to Russia''s Foreign Intelligence Service (SVR). GTIG tracks the cluster as UNC7005 (aka STORM-2945), assesses "with moderate confidence" that it is an initial-access cluster connected to ICE RELIC (formerly APT29), and "with high confidence" that it has a Russian nexus. ReversingLabs says its file analysis neither confirms nor contradicts the vendors'' attributions.'
   origin:
     value: [RUS]
-    cues: [attribution]
+    cues: [attribution, language]
     status: inferred
     confidence: medium
-    sources: [S327, S984]
-    note: 'Attribution: Anthropic links GTG-20006 to Midnight Blizzard (Russia); Microsoft places Storm-2945 within Midnight Blizzard.'
+    sources: [S327, S984, S986]
+    note: 'Attribution: Anthropic links GTG-20006 to Midnight Blizzard (Russia); Microsoft places Storm-2945 within Midnight Blizzard, which the US and UK governments attribute to the SVR; GTIG assesses a Russian nexus with high confidence. Language: Anthropic identifies one operator as a Russian speaker. The staging server ReversingLabs analysed was hosted at Latitude.sh in New York (S985); that is rented infrastructure and not used as origin.'
   language:
     value: [ru]
     status: reported
@@ -86,6 +170,7 @@ actor:
     by: Anthropic
     sources: [S327]
     note: Anthropic identifies one operator as a Russian speaker using the handle JackPoterz.
+  infrastructure_countries: [USA]
 outcome:
   summary: More than 20 organizations targeted; Anthropic disrupted the actor's accounts.
   data_access: Mailboxes of at least two drone component makers; a drone vision-system SDK; mail records from at least eight organizations; more than 300,000 national identity records and registry data on over half a million companies from a North African authority.
@@ -101,7 +186,7 @@ quantities:
     unit: organizations
     description: more than 20 organizations targeted
     outcome: Targeted in planning, reconnaissance and live operations
-    geography: Ukraine; United States
+    geography: Concentrated in Ukraine and Europe; also the Middle East, Southeast Asia and North Africa
     source: S327
     source_section: Incident report and relevant case sections
     source_date: 2026-09-10
@@ -110,7 +195,6 @@ quantities:
     unit: organizations
     description: at least 8 organizations with mail exfiltrated
     outcome: Mail records accessed and exfiltrated
-    geography: Ukraine; United States
     source: S327
     source_section: Incident report and relevant case sections
     source_date: 2026-09-10
@@ -122,18 +206,127 @@ quantities:
     scope: North African authority
     source: S327
     source_date: 2026-09-10
+  - value: 500000
+    comparator: gt
+    unit: companies
+    description: commercial registry data of more than half a million companies
+    quote: the commercial registry data of more than half a million companies operating in the country
+    outcome: exfiltrated
+    scope: North African government technology authority
+    source: S327
+    source_date: 2026-09-10
+  - value: 3
+    comparator: ge
+    unit: organizations
+    description: hospitality vendors operating hotel guest Wi-Fi compromised
+    quote: the actor compromised at least three hospitality vendors that operate hotel guest WiFi
+    outcome: compromised; DNS records modified
+    source: S327
+    source_date: 2026-09-10
+  - value: 2
+    comparator: ge
+    unit: organizations
+    description: drone component manufacturers whose mailboxes were bulk-exported
+    outcome: mailboxes exported
+    source: S327
+    source_date: 2026-09-10
+  - value: 24
+    comparator: gt
+    qualifier: more than two dozen
+    unit: organizations
+    description: Ukrainian government organizations whose email services and remote access systems were scanned
+    outcome: scanned
+    geography: Ukraine
+    source: S327
+    source_date: 2026-09-10
+quantities_note: The "more than 20 organizations" total and the counts of scanned, compromised and exfiltrated organizations overlap and are not additive.
+initial_access: [phishing, valid_accounts]
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: The actor used AI to fingerprint email and remote access systems; it scanned email services and remote access systems across more than two dozen Ukrainian government organizations.
+    sources: [S327]
+  - id: T1593
+    performed_by: ai
+    note: AI harvested information from public sources to build phishing target lists.
+    sources: [S327]
+  - id: T1583.001
+    performed_by: ai
+    note: AI-driven workflows researched and registered domains (for example Microsoft 365 lookalikes such as ms365-device[.]com) and configured the hosting infrastructure used to send phishing emails.
+    sources: [S327, S986]
+  - id: T1587.001
+    performed_by: ai
+    note: Monitoring agents checked whether deployed malware was detected and, if so, autonomously modified and rebuilt it until it was undetected; ReversingLabs found five rebuilt stager builds within 25 days, which it calls consistent with this, though its data cannot show what produced them.
+    sources: [S327, S985]
+  - id: T1608.001
+    note: Rebuilt tools were staged on disposable hosting servers from which victim traffic retrieved the malware.
+    sources: [S327, S985]
+  - id: T1584.002
+    note: The actor used compromised admin credentials at three or more hotel guest Wi-Fi vendors to modify DNS records so that they pointed to actor-owned services.
+    sources: [S327, S984]
+  - id: T1566.002
+    performed_by: ai
+    note: AI workflows sent the phishing emails and monitored C2 for successful compromises. Lures included invitations to diplomatic events and conferences.
+    sources: [S327, S986]
+  - id: T1078
+    note: Stolen credentials to a VPN appliance gave access to a North African government technology authority; compromised admin credentials gave access to the Wi-Fi vendors.
+    sources: [S327]
+  - id: T1133
+    note: The actor logged in to the North African authority's VPN appliance with stolen credentials and took over its central account server.
+    sources: [S327]
+  - id: T1204.004
+    note: ClickFix-style prompts (including one shown after a fake verification failure) and fake browser or OS updates served on hijacked hotel Wi-Fi were used to get users to download and run Windows, Android and iOS malware.
+    sources: [S327, S984]
   - id: T1059
     performed_by: ai
     note: Anthropic says the AI ran commands on victim systems.
+    sources: [S327]
+  - id: T1098.005
+    performed_by: ai
+    note: AI automated registration of actor-controlled devices in victim Microsoft tenants to keep access. The actor also linked victims' WhatsApp accounts to its own companion devices through headless browsers and WPPConnect (performer not stated); GTIG describes UNC7005 WhatsApp device-linking phishing in May–June 2026.
+    sources: [S327, S986]
+  - id: T1685
+    note: Companion payloads froze the victim machine's security updates so new detection signatures would not arrive; Microsoft says ChocoShell disables AMSI.
+    sources: [S327, S984]
+  - id: T1528
+    performed_by: ai
+    note: Device code phishing through the "Embassy Kit" framework abused legitimate cloud email sign-in flows to steal Microsoft 365 tokens; Anthropic says AI built and operated the platform. Separately, the actor found authorization flaws in camera streaming services' APIs, enumerated users and harvested tokens to live camera feeds (performer not stated).
+    sources: [S327, S984]
+  - id: T1557
+    note: Actor-controlled infrastructure intercepted guests' DNS and HTTP traffic on captive-portal networks, capturing traffic, device identifiers and IP addresses; Microsoft says the actor used this AitM position to redirect users through actor-controlled phishing infrastructure, including Microsoft lookalike pages leading to device code phishing.
+    sources: [S327, S984]
+  - id: T1555.003
+    note: A credential-stealing tool targeted browser password stores; Microsoft says ChocoShell steals browser cookies, passwords, Microsoft 365 SSO and WAM tokens and Wi-Fi credentials.
+    sources: [S327, S984]
+  - id: T1550.001
+    performed_by: ai
+    note: Scheduled jobs renewed stolen access tokens with no human involvement.
+    sources: [S327]
+  - id: T1114.002
+    performed_by: ai
+    note: The actor used AI to extract and organize hundreds of gigabytes of data, partly through bulk exports of compromised mailboxes (at least two drone component makers; mail records from at least eight organizations).
+    sources: [S327]
+  - id: T1530
+    performed_by: ai
+    note: Scheduled jobs harvested victim cloud storage with no human involvement.
+    sources: [S327]
+  - id: T1213
+    note: From the North African authority's central account server the actor exfiltrated more than 300,000 national identity records and commercial registry data on more than half a million companies.
+    sources: [S327]
 discovery_route: developer_disclosure
 responses:
   - type: provider_report
     by: anthropic
     sources: [S327]
+  - type: safeguards_updated
+    by: anthropic
+    note: Anthropic says that in each cyber case it disrupted the activity involved, strengthened its AI safeguards and shared intelligence with authorities and industry partners where appropriate.
+    sources: [S327]
 sources:
   - ref: S327
     role: primary
   - ref: S984
+    role: attribution
   - ref: S985
   - ref: S986
+    role: attribution

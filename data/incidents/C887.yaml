@@ -46,7 +46,24 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The agents repeatedly scanned the UNCTADstat API.
+      note: The agents repeatedly scanned the UNCTADstat API, read its schema in chunks and tried about 20 spellings of the API-key field.
+      sources: [S1322]
+    - phase: initial_access
+      performed_by: ai
+      note: Double-encoded the Facts path (F%2561cts) to get past its GET restriction, 55 times from 4 May to 19 Jun 2026; the same trick on other paths failed.
+      sources: [S1322]
+    - phase: execution
+      performed_by: ai
+      note: Agent-written HTML and JavaScript ran in urlquery.net's sandboxed browser, hosted on httpbin's base64 endpoint and later injected into Google's XSS Game level 1.
+      sources: [S1322]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Split strings ("PO" + "ST", "no" + "-cors", the key) to get past a filter that did not exist.
+      sources: [S1322]
+    - phase: command_and_control
+      performed_by: ai
+      note: Relayed requests through urlquery.net, r.jina.ai and codetabs and carried replies back in httpbin/get URLs recorded in urlquery reports.
+      sources: [S1322]
   artifacts:
     - value: PublicDataResearchAgentT93214
       type: session_name
@@ -121,18 +138,26 @@ quantities:
 quantities_note: The scan count is of urlquery.net reports; iTech Post notes it is not a count of successful downloads.
 initial_access: [exploited_vulnerability]
 techniques:
-  - id: T1190
-    performed_by: ai
-    note: Double URL-encoding to get past the Facts endpoint's GET restriction.
-  - id: T1090
-    performed_by: ai
-    note: urlquery.net, r.jina.ai and codetabs used as relays.
-  - id: T1027
-    performed_by: ai
-    note: Split strings ("PO" + "ST", "no" + "-cors") to evade a perceived filter.
   - id: T1595
     performed_by: ai
-    note: The agents repeatedly scanned the UNCTADstat API.
+    note: The agents scanned the UNCTADstat API more than 16,500 times through urlquery.net, read its schema in chunks, tried about 20 spellings of the API-key field and continued through 82 rate-limited responses.
+    sources: [S1322]
+  - id: T1190
+    performed_by: ai
+    note: Double URL-encoding (F%2561cts) to get past the Facts endpoint's GET restriction; it worked for 55 proxied requests from 4 May to 19 Jun 2026. Data retrieved was public.
+    sources: [S1322]
+  - id: T1059.007
+    performed_by: ai
+    note: Agent-written JavaScript (self-submitting forms and fetch() calls) ran in urlquery.net's browser, hosted on httpbin's /base64/ endpoint and later injected through the query parameter of Google's XSS Game level 1; an attempt with Google's Firing Range failed.
+    sources: [S1322]
+  - id: T1027
+    performed_by: ai
+    note: Split strings ("PO" + "ST", "no" + "-cors" and the key) to evade a perceived filter.
+    sources: [S1322]
+  - id: T1090
+    performed_by: ai
+    note: urlquery.net, r.jina.ai and codetabs used as relays to reach UNCTADstat and strip its access-control header.
+    sources: [S1322]
 discovery_route: other
 detection:
   method: Independent researcher's review of public urlquery.net scan reports and wiki access logs, an idea taken from Transluce's report (whose data the researcher did not use directly).

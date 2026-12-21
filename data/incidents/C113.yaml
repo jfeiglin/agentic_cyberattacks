@@ -3,7 +3,7 @@ id: C113
 title: US retailer web application
 kind: incident
 parent: C107
-summary: Web-application intrusion appears in Cairn records.
+summary: An unauthenticated file-upload API on a US retailer's web application accepted an executable .aspx file and returned its server path. A test script confirmed server-side execution; a web-based uploader shell was then deployed for persistent access, and a separate script ran operating-system commands with administrative privileges on the Windows production server.
 dates:
   activity:
     end: 2026-10-19
@@ -37,37 +37,73 @@ ai:
     https://norforge.com/blog/inside_cairn
 
     Case model unknown. Two other cluster records in C107 have DeepSeek worker labels
+
+    The persistent uploader shell matches the payload AIA0001's typical task asks for, but the separate command-execution script does not (that task rules out a command-executing web shell). NorForge does not assign the case to a cluster.
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: Cairn records document an intrusion into the retailer's web application.
+      note: An API upload endpoint accepted files without authentication and returned the server path where each file was saved.
+      sources: [S092]
+    - phase: execution
+      performed_by: unknown
+      note: An uploaded test.aspx returned the expected output over HTTP, confirming server-side execution; a later exec.aspx ran operating-system commands.
+      sources: [S092]
+    - phase: persistence
+      performed_by: unknown
+      note: A web-based file manager (uploader shell) was uploaded to the same web-accessible directory for further uploads.
+      sources: [S092]
+    - phase: discovery
+      performed_by: unknown
+      note: whoami and systeminfo through exec.aspx show an administrator account with high integrity on Windows Server 2022.
       sources: [S092]
 victims:
-  - description: Retail
+  - description: US retailer
     sector: [retail]
+    sector_detail: Retailer web application
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
+  by: NorForge
   sources: [S092]
-  note: Target country appears in the appendix label.
+  note: NorForge's case label is 'Web application intrusion on US retailer'.
 actor:
   label: Unidentified Cairn operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S092]
-    note: 'Actor type follows the attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).'
-  attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).
+    note: NorForge says all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
+  attribution: NorForge presents the case from its exposed Cairn collection (C107) and names no cluster for it.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources for this case.
 outcome:
-  summary: Compromise illustrated.
-  data_access: Compromise illustrated.
-  note: A compromise or successful exploitation chain is illustrated, but the record lacks a specific data disclosure, modification or availability outcome.
+  summary: 'NorForge''s final result: unauthenticated file upload, server-side code execution, a persistent web-based uploader shell and operating-system command execution with administrative privileges on the production server.'
+  data_access: Administrative command execution on the production web server.
+  veris:
+    integrity: [software_installation]
+  note: Web shells were installed. NorForge does not report any data taken.
 quantities_note: Included in NorForge exposed Cairn campaign collection totals. Illustrative target case within the source collection. Preserve identity and cohort overlap as unresolved.
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    note: An API upload endpoint (POST /api/.../Upload) accepted multipart uploads without authentication, file-type validation or storage isolation, and returned the saved path under C:\inetpub\wwwroot.
+    sources: [S092]
+  - id: T1059.003
+    note: exec.aspx runs operating-system commands (cmd parameter) as an administrator on Windows Server 2022.
+    sources: [S092]
+  - id: T1505.003
+    note: test.aspx confirmed execution, then a web-based file manager (persistent uploader shell) and a separate exec.aspx command script were uploaded to the web-accessible directory.
+    sources: [S092]
+  - id: T1033
+    note: whoami through exec.aspx returns an administrator account (chain graphic).
+    sources: [S092]
+  - id: T1082
+    note: systeminfo through exec.aspx shows Windows Server 2022 with high integrity (chain graphic).
+    sources: [S092]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: NorForge reviewed projects on exposed Cairn control panels.

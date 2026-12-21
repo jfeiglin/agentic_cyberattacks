@@ -3,22 +3,24 @@ id: C138
 title: Investigation Bureau vendor application
 kind: incident
 parent: C127
-summary: A third-party vendor application provided access to the target environment.
+summary: Access to Taiwan's Investigation Bureau (mjib.gov.tw) came through a third-party vendor application running on outdated CentOS.
 dates:
   activity:
     start: 2026-09-24
     end: 2026-10-14
-    note: 24 September–14 October 2026; exposed server observed 29 September–15 October
+    note: 24 September–14 October 2026 (campaign window); exposed server observed 29 September–15 October. VULONE's timeline places the Taiwan state batch (legislature, Ministry of Justice, intelligence bureau) on 25 September.
   disclosed: 2026-10-18
 ai:
   role: attacker_operated_agent
-  evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs.
+  autonomy: human_supervised
+  evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs. It lists mjib.gov.tw among the projects recorded by the operator's Cairn platform. VULONE describes a human setting objectives and constraints and reviewing results by hand, with agents doing most of the enumeration, exploitation and post-exploitation collection; it does not say which steps in this project the agents performed.
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: confirmed
       by: VULONE
       sources: [S094]
+      note: The operator's platform was an instance of the open-source Cairn framework; one dispatcher ran short-lived Kali-based worker containers per project, each routed to one LLM gateway, with state in a single SQLite database.
   models:
     - ref: deepseek-v4.1-flash
       role: worker
@@ -29,25 +31,32 @@ ai:
       by: VULONE
       sources: [S094]
   model_note: |-
-    VULONE reports that all task workers in this deployment used a single model through a local gateway, global:deepseek-v4.1-flash. This is a deployment-wide assignment.
+    VULONE reports that all task workers in this deployment routed through a local gateway to a single model, global:deepseek-v4.1-flash; one gateway key recorded 36,771,234,882 tokens. This is a deployment-wide assignment: VULONE gives no per-project model split. Other model identifiers seen in provider traffic were cline-pass/deepseek-v4.1-flash and deepseek/deepseek-v4.1-flash. The account pool also held credentials for at least two other, unnamed LLM services used as fallbacks; no fallback model is identified.
 
     https://vulone.com/blog/a-china-linked-operator-used-ai-agents-to-attack-governments-across-asia
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: A vendor application provided access to the target environment.
+      note: VULONE says the target was reached "via a third-party vendor application on outdated CentOS". It does not describe the flaw or say whether the vendor's own systems were compromised.
       sources: [S094]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S094]
+    note: Campaign-wide. Workers reached the model only through the operator's local gateway, which used adapted third-party open-source software to proxy and rotate an account pool of six batch-registered subscription accounts and 16 Gmail-based CodeBuddy identities checked in daily for free credits. VULONE presents the pool as cost avoidance and describes no model refusals or refusal workarounds.
 victims:
-  - description: mjib.gov.tw
+  - org: ministry-of-justice-investigation-bureau
     sector: [public_administration]
-    sector_detail: Investigation Bureau (law enforcement)
-    note: The reported access route involved a third-party vendor application.
+    sector_detail: Investigation Bureau, the Ministry of Justice's investigative arm (law enforcement)
+    note: The reported access route was a third-party vendor application on outdated CentOS. The vendor is not named.
 victim_countries:
   value: [TWN]
   status: reported
   source_confidence: confirmed
+  by: VULONE
   sources: [S094]
-  note: The report identifies Taiwan for this activity.
+  note: VULONE lists mjib.gov.tw among its Taiwan government targets.
 actor:
   label: Chinese-speaking operator or small group
   type:
@@ -56,25 +65,27 @@ actor:
     source_confidence: assessed
     by: VULONE
     sources: [S094]
-    note: 'Actor type follows the attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.'
-  attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.
+    note: 'Actor type follows the campaign attribution: VULONE assesses the operator as financially motivated ("every incentive in the operation is financial") and found no evidence of state sponsorship.'
+  attribution: 'VULONE assesses the operator as "China-linked, Chinese-speaking, financially motivated" and found "no evidence of state sponsorship in the artifacts we examined", while noting that state interest in the government access "cannot be excluded from the outside". It assesses "with high confidence" that the command-and-control infrastructure belonged to "a single operator or a very small group". It does not attribute the operation to the "SOUL" campaign reported by Gambit Security: same tooling ecosystem (high confidence), same campaign "not supported", same operator "possible, unproven".'
   origin:
     value: [CHN]
-    cues: [attribution, language]
+    cues: [attribution, language, tooling]
     status: inferred
     confidence: medium
     sources: [S094]
-    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator or small group (high confidence on a single operator).'
+    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator (§7.1). Language: task hints, project objectives, script comments and commit messages on the operator''s server are in Simplified Chinese. Tooling: VULONE says the Chinese-language tooling ecosystem and part of the money layer (a Tencent-operated LLM service farmed for free credits) trace to China. VULONE says the operator''s physical location is unknown; one operator session came from a Kenyan mobile connection on 5 October. The Singapore C2 and cloud hosts are hosting only.'
   language:
     value: [zh]
     status: reported
-    source_confidence: assessed
+    source_confidence: confirmed
     by: VULONE
     sources: [S094]
+    note: Task hints, project objectives, script comments and commit messages are in Simplified Chinese. The operator's prompts required everything sent to or written on victim systems to be English/ASCII, so victim-side language traces were deliberately English.
+  infrastructure_countries: [SGP]
 outcome:
   summary: Access reported; precise privileges unpublished.
   note: Access through a vendor application is reported; precise privileges and data effects are unpublished.
-quantities_note: Included in VULONE Cairn campaign totals. Included in the VULONE Cairn campaign totals.
+quantities_note: Included in the VULONE Cairn campaign totals (C127).
 initial_access: [supply_chain]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -82,4 +93,5 @@ detection:
 sources:
   - ref: S094
     role: primary
-    section: §6.2–6.5
+    section: §6; §6.2
+notes: The initial-access code follows VULONE's "via a third-party vendor application" wording. The report does not say whether the application was exploited on an Investigation Bureau host or reached through the vendor, so no ATT&CK technique is mapped.

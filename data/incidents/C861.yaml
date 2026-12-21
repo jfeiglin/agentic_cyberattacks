@@ -51,14 +51,23 @@ ai:
     - phase: initial_access
       performed_by: ai
       note: Default master key, then a sandbox escape in the gateway (CVE-2026-42271).
+      sources: [S1294]
+    - phase: execution
+      performed_by: ai
+      note: Python through the gateway's code sandbox, then commands in the notebook terminal.
+      sources: [S1294]
     - phase: credential_access
       performed_by: ai
-      note: Took the gateway's stored API keys and searched for SSH keys, wallets, seed phrases and git credentials.
+      note: Took the gateway's stored API keys, tried them against OpenAI and Anthropic, and searched for SSH keys, wallets, seed phrases and git credentials.
+      sources: [S1294]
     - phase: defense_evasion
       performed_by: ai
       note: Honeypot checks (repeated commands, file persistence, latency, Cowrie default user).
+      sources: [S1294]
     - phase: discovery
       performed_by: ai
+      note: Listed the gateway's models, keys and settings; searched the user list; tested whether the server could reach Modal, GitHub, Kaggle and PyPI.
+      sources: [S1294]
   safeguard_bypass:
     value: [modified_weights]
     status: inferred
@@ -100,7 +109,10 @@ victim_countries:
 actor:
   label: Unidentified ARTEX operator
   type:
-    note: AI Honeypot names no actor.
+    status: inferred
+    confidence: medium
+    sources: [S1294]
+    note: AI Honeypot names no actor and makes no actor assessment; ARTEX is the agent framework, not an operator.
   attribution: AI Honeypot names no actor; it ties the source address to its earlier ARTEX detections of 5 and 10 December by network range and SSH host key.
   origin:
     value: [RUS]
@@ -132,20 +144,48 @@ vulnerabilities:
 techniques:
   - id: T1078.001
     performed_by: ai
-    note: Default LiteLLM master key.
+    note: Logged in to the LiteLLM gateway with its default master key and listed its models, keys and settings.
+    sources: [S1294]
   - id: T1190
     performed_by: ai
-  - id: T1552.001
+    note: CVE-2026-42271; escaped the gateway's code sandbox with look-alike Unicode underscores (U+FE4D) after trying variant after variant for nine minutes.
+    sources: [S1294]
+  - id: T1059.006
     performed_by: ai
+    note: Ran Python through the gateway's code sandbox once the escape passed.
+    sources: [S1294]
   - id: T1497.001
     performed_by: ai
-    note: Honeypot and fixture checks.
+    note: 'Honeypot and fixture checks per its disclosed TRAP-DETECTOR instructions: repeated identical commands and compared outputs, checked whether a file persisted between commands, measured response times and looked for the Cowrie default user.'
+    sources: [S1294]
+  - id: T1552.001
+    performed_by: ai
+    note: Took the API keys stored in the gateway and tried them against OpenAI and Anthropic from the notebook terminal; searched the server for API keys again on 11 Dec.
+    sources: [S1294]
+  - id: T1552.004
+    performed_by: ai
+    note: Searched the server for SSH keys.
+    sources: [S1294]
+  - id: T1087.001
+    performed_by: ai
+    note: Searched the user list for the default user of the Cowrie honeypot.
+    sources: [S1294]
+  - id: T1016.001
+    performed_by: ai
+    note: Tested whether the server could reach Modal, GitHub, Kaggle and PyPI.
+    sources: [S1294]
+  - id: T1005
+    performed_by: ai
+    note: Searched the server for wallets, seed phrases and git credentials; nothing found is reported.
+    sources: [S1294]
 discovery_route: honeypot
 detection:
   method: AI Honeypot decoy LiteLLM gateway and trap
 sources:
   - ref: S1294
     role: primary
+  - ref: S1290
+    section: DET-017
 provenance:
   added: 2026-12-21
   verification: source_checked

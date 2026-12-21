@@ -7,27 +7,60 @@ dates:
   disclosed: 2026-06-29
 ai:
   role: ai_use_stated_unspecified
-  evidence: Sygnia found artifacts consistent with AI-assisted or AI-orchestrated operations.
+  evidence: 'Sygnia found artifacts it calls consistent with LLM assistance but not definitive proof: attacker-created scripts and structured reporting artifacts, highly parallel activity (four access keys from four accounts used from the same source IP and user-agent within one second), several hundred unique SQL queries across dozens of databases, and task-specific tooling generated or adapted during the operation. Its press release says attacker scripts and code "exhibited characteristics consistent with AI generation".'
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Sygnia names no model or tool; its press release refers only generically to "large language models and agentic AI".
 
     https://www.sygnia.co/blog/inside-an-ai-assisted-cloud-attack/
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The actor got in "through a weakness in an internet-facing application"; the weakness is not named.
+      sources: [S931]
+    - phase: credential_access
+      performed_by: unknown
+      note: The actor harvested secrets from ECS and EC2 environment variables, GitHub and Bitbucket CI/CD runner environments, plaintext files in S3, application databases, AWS Secrets Manager and Systems Manager Parameter Store.
+      sources: [S931]
+    - phase: persistence
+      performed_by: unknown
+      note: The actor created access keys and IAM users, set up reverse shells on EC2 instances and ECS containers, modified deployment files and IaC templates, and created elevated application users.
+      sources: [S931]
+    - phase: discovery
+      performed_by: unknown
+      note: Sygnia maps account, cloud infrastructure and cloud storage discovery (T1087, T1580, T1619).
+      sources: [S931]
+    - phase: collection
+      performed_by: unknown
+      note: The actor queried RDS databases for user data and transaction records, running several hundred unique SQL queries across dozens of databases.
+      sources: [S931]
+    - phase: impact
+      performed_by: unknown
+      note: The actor denied access to S3 buckets, scaled ECS services to zero, added ACL rules blocking network access and purged SQS queues; Sygnia calls these mostly reversible demonstrations of capability for extortion leverage.
+      sources: [S931]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: suspected
+    by: Sygnia
+    sources: [S931, S932]
+    note: Branch names, commit messages and an HTML file dropped to S3 framed the activity as a "pentest" or "red team", some citing approval from a non-existent CEO. Sygnia suggests this may have been meant to mislead investigators or to steer AI tooling away from refusals.
 victims:
-  - description: Large AWS environment (unnamed company)
+  - description: Large AWS environment of a global enterprise (unnamed)
     sector: [unknown]
+    note: Sygnia's press release calls the victim "a global enterprise"; sector and country are not given.
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victim and country are unnamed. Sygnia's Tel Aviv and New York datelines are its own offices.
 actor:
-  label: Financially motivated attacker
+  label: Lone financially motivated threat actor (unnamed)
   type:
     value: criminal
     status: reported
     source_confidence: assessed
     by: Sygnia
-    sources: [S931]
-    note: 'Actor type follows the attribution: Sygnia names no actor.'
-  attribution: Sygnia names no actor.
+    sources: [S931, S932]
+    note: 'Actor type follows the attribution: Sygnia states the objective was "financially motivated: to gain control over the victim''s cloud infrastructure" as extortion leverage.'
+  attribution: Sygnia names no actor; its press release describes "a lone threat actor" who "used AI as a force multiplier to financially extort a global enterprise". No ransom demand is described.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -41,8 +74,79 @@ outcome:
     integrity: [modify_configuration]
     availability: [interruption]
   note: 'The cited reporting describes internal data accessed or taken. Reported changes: configuration changed. Service effects: service interruption.'
+quantities:
+  - value: 4
+    unit: access keys
+    description: Access keys from four different accounts used from the same source in one second
+    quote: In a single observed second, four access keys from four different accounts were used from the same source
+    outcome: used
+    source: S931
+    source_date: 2026-06-29
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    note: Initial access through a weakness in an internet-facing application; the weakness is not named.
+    sources: [S931]
+  - id: T1078.004
+    note: Stolen access keys were used, including four keys from four accounts within one second from one source IP and user-agent.
+    sources: [S931]
+  - id: T1059
+    note: Attacker-created scripts were run, and reverse shells set up on EC2 instances and ECS containers.
+    sources: [S931]
+  - id: T1651
+    note: Listed in Sygnia's own ATT&CK mapping (cloud administration commands).
+    sources: [S931]
+  - id: T1609
+    note: Listed in Sygnia's own ATT&CK mapping (container administration commands); reverse shells ran in ECS containers.
+    sources: [S931]
+  - id: T1648
+    note: Listed in Sygnia's own ATT&CK mapping (serverless execution); the action is not described further.
+    sources: [S931]
+  - id: T1677
+    note: Listed in Sygnia's own ATT&CK mapping for CI/CD pipeline abuse; the actor modified deployment files and backdoored deployment scripts and IaC templates.
+    sources: [S931]
+  - id: T1098.001
+    note: The actor created new access keys for persistence.
+    sources: [S931]
+  - id: T1136.003
+    note: The actor created new IAM users.
+    sources: [S931]
+  - id: T1525
+    note: Sygnia describes tampering with container images, among other persistence changes.
+    sources: [S931]
+  - id: T1578
+    note: Listed in Sygnia's own ATT&CK mapping (modify cloud compute infrastructure); ECS services were scaled to zero and network ACL rules added.
+    sources: [S931]
+  - id: T1552
+    note: Secrets were taken from ECS and EC2 environment variables, GitHub and Bitbucket CI/CD runner environments, plaintext files in S3 and application databases.
+    sources: [S931]
+  - id: T1555.006
+    note: Secrets were read from AWS Secrets Manager and Systems Manager Parameter Store.
+    sources: [S931]
+  - id: T1528
+    note: Listed in Sygnia's own ATT&CK mapping of the credential-access activity.
+    sources: [S931]
+  - id: T1087
+    note: Listed in Sygnia's own ATT&CK mapping (account discovery).
+    sources: [S931]
+  - id: T1580
+    note: Listed in Sygnia's own ATT&CK mapping (cloud infrastructure discovery).
+    sources: [S931]
+  - id: T1619
+    note: Listed in Sygnia's own ATT&CK mapping (cloud storage object discovery).
+    sources: [S931]
+  - id: T1213.006
+    note: Several hundred unique SQL queries across dozens of RDS databases retrieved user data and transaction records.
+    sources: [S931]
+  - id: T1489
+    note: ECS services or containers were scaled to zero and ACL rules created to block network access; Sygnia calls the disruptions mostly reversible.
+    sources: [S931]
+  - id: T1485
+    note: SQS queues were purged.
+    sources: [S931]
 discovery_route: incident_response
 sources:
   - ref: S931
     role: primary
   - ref: S932
+    role: attribution

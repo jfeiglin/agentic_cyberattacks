@@ -6,50 +6,94 @@ summary: Over about 24 days in August–September 2026 the attacker scanned at l
 dates:
   activity:
     start: 2026-08
-    end: 2026-08
+    end: 2026-09
+    note: Trend Micro gives about 24 days in August and September 2026; the period reflects the snapshots it obtained and the activity may have begun earlier (S453).
   disclosed: 2026-10-23
 ai:
   role: ai_use_stated_unspecified
-  evidence: Trend Micro cites a model-generated planning file.
+  autonomy: human_directed
+  evidence: Trend Micro cites a model-generated planning file containing reconnaissance and attack plans for AI and GPU services, and confirms broad LLM use in planning and tool development under human direction. It found no evidence that AI executed attacks autonomously; the operator relied mainly on handwritten scripts, existing tools and personal judgment (S452, S453).
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the evidence reviewed.
+    No model could be tied to this case in the evidence reviewed. Trend Micro refers only to "a large language model (LLM)" and lists the AI models used as unresolved (S453).
 
     https://www.trendmicro.com/ja_jp/jp-security/26/j/expertview-20261023-01.html
+    https://www.trendaisecurity.com/en/resources-insights/research/not-only-artex-the-different-levels-ai-is-used-in-attacks-targeting-japan
   phases:
     - phase: reconnaissance
-      performed_by: unknown
-      note: The attacker scanned at least 6,000 Japanese IP addresses.
+      performed_by: human
+      note: The attacker scanned at least 6,000 Japanese IP addresses and concentrated attacks on a few companies. Trend Micro describes the operation as human-led, with an LLM generating reconnaissance and attack plans for AI and GPU services.
+      sources: [S452, S453]
+    - phase: resource_development
+      performed_by: both
+      note: An LLM accelerated planning and tool development under the operator's direction; the operator also prepared tools to hijack access to others' AI services and combine access to several services.
+      sources: [S452, S453]
+    - phase: initial_access
+      performed_by: human
+      note: At one company a GIS server exposed with default credentials provided access; how the other company was entered is not described. Trend Micro found no evidence that AI executed attacks autonomously.
+      sources: [S452, S453]
+    - phase: persistence
+      performed_by: human
+      note: At least one company was subject to a full control chain involving FTP, a database, administrator privileges, a web shell and SSH, and the attacker repeatedly restored backdoors after cleanup.
+      sources: [S452, S453]
+    - phase: collection
+      performed_by: human
+      note: From the GIS server the attacker took several hundred thousand cadastral and commercial records, Windows credentials and email, confirmed from retrieved material and download records on the attacker's infrastructure.
+      sources: [S452, S453]
   safeguard_bypass:
     value: [pretext]
     status: reported
     source_confidence: confirmed
     by: Trend Micro
     sources: [S452, S453]
-    note: The planning request described an authorized assessment.
+    note: The planning request described an authorized assessment; Trend Micro calls this a false premise intended to circumvent the model's guardrails and omits the details of the technique.
 victims:
-  - description: AI and GPU service providers; Japanese networks
+  - description: Japanese company with a full chain of control (FTP, database, administrator privileges, web shell, SSH)
+    sector: [unknown]
+    note: Trend Micro identifies affected organizations only by count, industry, size and country and gives no industry for this company. Backdoors were restored repeatedly after cleanup.
+  - description: Company whose GIS server was exposed with default credentials
+    sector: [unknown]
+    sector_detail: Organization holding cadastral and commercial records on a GIS server
+    note: Several hundred thousand cadastral and commercial records, Windows credentials and email were stolen.
+  - description: AI and GPU service providers and internally operated AI services (AI workflow platforms, LLM preprocessing platforms, inference services, GPU clusters)
     sector: [software_it]
     sector_detail: AI and GPU services
+    note: Targeted; several hundred attempts to access one cluster all ended in errors. Trend Micro lists AI assets in South Korea among Case B's targets.
 victim_countries:
   value: [JPN, KOR]
   status: reported
   source_confidence: confirmed
-  note: Countries named in the cited reporting.
+  by: Trend Micro
+  sources: [S452, S453]
+  note: Trend Micro lists Case B's targets as primarily Japan, with AI assets in South Korea. It does not state the country of each of the two compromised companies.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: Trend Micro names no actor.'
-  attribution: Trend Micro names no actor.
+  attribution: Trend Micro names no actor and does not know whether its three Japan-focused cases share an operator; it says the three infrastructures are distinct from those described in the published ARTEX reports.
   origin:
+    value: [CHN]
+    cues: [language]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S452, S453]
+    note: 'Language: Trend Micro reports Simplified Chinese as the working language of this infrastructure. Trend Micro calls this only a weak clue to location or affiliation.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Trend Micro
+    sources: [S452, S453]
+    note: Trend Micro lists Simplified Chinese as the working language of all three infrastructures it analysed.
 outcome:
-  summary: Two companies breached.
-  data_access: Full control of at least one company with backdoors repeatedly restored.
+  summary: Two companies breached; attempts against AI/GPU infrastructure failed.
+  data_access: Full control of at least one company with backdoors repeatedly restored; several hundred thousand cadastral and commercial records, Windows credentials and email taken from a GIS server at another company.
   veris:
+    confidentiality:
+      value: 'yes'
+      data: [internal, credentials]
     integrity: [software_installation]
-  note: 'Data access is unreported. Reported changes: software installed. Service effects are unreported.'
+  note: 'Trend Micro confirmed the theft from retrieved material and download records on the attacker''s infrastructure. Reported changes: web shell and backdoors installed. Service effects are unreported.'
 quantities:
   - value: 6000
     comparator: ge
@@ -64,12 +108,39 @@ quantities:
     outcome: breached
     source: S452
     source_date: 2026-10-23
+initial_access: [valid_accounts]
 techniques:
   - id: T1595
+    performed_by: human
     note: The attacker scanned at least 6,000 Japanese IP addresses.
+    sources: [S452, S453]
+  - id: T1588.007
+    performed_by: human
+    note: The operator had an LLM generate reconnaissance and attack plans for AI and GPU services, presenting the request as an authorized assessment.
+    sources: [S452, S453]
+  - id: T1078.001
+    performed_by: human
+    note: A GIS server exposed with default credentials provided the foothold at one company.
+    sources: [S452, S453]
+  - id: T1505.003
+    performed_by: human
+    note: A web shell formed part of the full control chain at one company.
+    sources: [S452, S453]
+  - id: T1021.004
+    performed_by: human
+    note: SSH formed part of the full control chain at one company.
+    sources: [S452, S453]
+  - id: T1114
+    performed_by: human
+    note: Email was taken from the company whose GIS server was exposed.
+    sources: [S452, S453]
+  - id: T1496.004
+    performed_by: human
+    note: The operator prepared tools and mechanisms to hijack access to others' AI services and combine access to several services; Trend Micro infers the aim was cheap inference capacity. Several hundred attempts to access one cluster all failed.
+    sources: [S452, S453]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Trend Micro examined a model-generated planning file.
+  method: Trend Micro examined files left in a publicly accessible directory on the attacker's server, including a model-generated planning file.
 sources:
   - ref: S452
     role: primary

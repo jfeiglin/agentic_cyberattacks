@@ -7,24 +7,38 @@ dates:
   disclosed: 2026-09-16
 ai:
   role: ai_use_stated_unspecified
-  evidence: Mandiant's special-report case study.
-  harness_note: Operator harness is unreported.
+  evidence: 'Mandiant''s special-report case study ("In-situ AI co-debugging in a cloud intrusion"): the attacker integrated LLMs directly into the live server environment, loaded project README files into the AI chat context, and had the AI build and co-debug a multi-worker data-harvesting framework, IP-rotation scripts and a Rust account-checking tool.'
+  harness_note: Operator harness is unreported. Mandiant describes an AI chat context fed with code packages and README files, not a named agent or tool.
   model_note: |-
-    No model could be tied to this case in the evidence reviewed.
+    Mandiant refers only to "LLMs" and "the AI"; no model or provider is named.
 
     https://cloud.google.com/security/resources/ai-risk-and-resilience-2026
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker used a compromised CI/CD credential.
+      note: The attacker used a compromised long-lived developer CI/CD credential.
       sources: [S445]
     - phase: resource_development
       performed_by: both
-      note: Language models helped build data collection and account checking tools.
+      note: Inside an unisolated VM the attacker directed the AI to build a multi-worker data-harvesting framework, co-debugged its script-splitting errors, and co-developed dynamic IP-rotation scripts and a Rust tool to log into victim accounts and verify financial balances.
+      sources: [S445]
+    - phase: credential_access
+      performed_by: unknown
+      note: The campaign compromised thousands of credentials; the Rust tool logged into victim accounts to verify financial balances.
+      sources: [S445]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Harvested API keys and financial secrets were exfiltrated to an attacker-controlled repository on a three-hour cycle.
       sources: [S445]
 victims:
   - description: Global healthcare organization
     sector: [health_care]
+    sector_detail: Global healthcare organization (enterprise cloud)
+    note: Its cloud was used to start an unisolated VM that became the attacker's AI-assisted offensive hub.
+  - description: Holders of the accounts whose credentials were harvested and checked
+    sector: [unknown]
+    role: downstream
+    note: Mandiant says the campaign compromised thousands of credentials and verified financial balances on victim accounts; the account holders are not described.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -37,19 +51,38 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Campaign run from inside the victim cloud.
-  data_access: Thousands of credentials; harvested API keys moved to an attacker repository.
+  data_access: Thousands of credentials; harvested API keys and financial secrets exfiltrated to an attacker-controlled repository.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
+      data: [credentials, secrets]
     integrity: [software_installation, repurpose]
-  note: 'The cited reporting describes credentials accessed or taken. Reported changes: software installed and systems repurposed for the attacker. Service effects are unreported.'
+  note: 'The cited reporting describes credentials and secrets accessed or taken. Reported changes: software installed and systems repurposed for the attacker. Service effects are unreported.'
 initial_access: [valid_accounts]
 techniques:
-  - id: T1078
-    note: The attacker used a compromised CI/CD credential.
+  - id: T1587.001
+    performed_by: both
+    note: The attacker commanded the AI to construct a multi-worker data-harvesting framework, IP-rotation scripts and a Rust account-checking tool, co-debugging errors with the model.
+    sources: [S445]
+  - id: T1078.004
+    note: The attacker used a compromised long-lived developer CI/CD credential to act in the organization's cloud. Corrected 21 Dec 2026 from T1078 to the cloud-accounts sub-technique.
+    sources: [S445]
+  - id: T1578.002
+    note: The credential was used to initialize an unisolated VM instance.
+    sources: [S445]
+  - id: T1110.004
+    note: The Rust tool logged into victim accounts with harvested credentials to verify financial balances.
+    sources: [S445]
+  - id: T1029
+    note: The harvesting framework was tuned to exfiltrate data on a rapid three-hour cycle.
+    sources: [S445]
+  - id: T1567.001
+    note: Harvested API keys and financial secrets were exfiltrated to an attacker-controlled repository.
     sources: [S445]
 discovery_route: incident_response
+detection:
+  by: google
+  method: Mandiant identified anomalous activity originating from a compromised long-lived developer CI/CD credential during an enterprise cloud investigation.
 sources:
   - ref: S445
     role: primary

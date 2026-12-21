@@ -2,19 +2,24 @@
 id: C427
 title: 'Cisco Talos: AI probes Brazilian online stores for an operator with unclear authorization'
 kind: incident
-summary: In 64 AI sessions the AI issued over 500 shell commands, chose and ran reconnaissance tools, wrote proof-of-concept code and ran a WordPress credential-guessing tool in the background.
+summary: In 64 AI sessions the AI issued over 500 shell commands, chose and ran reconnaissance tools, wrote proof-of-concept code, evaded a ModSecurity block and turned a WordPress XML-RPC login demonstration into a credential tester that tried about 1.9 million passwords without success.
 dates:
   disclosed: 2026-08-04
 ai:
   role: attacker_operated_agent
-  evidence: Talos analysed 64 recovered AI sessions.
-  harness_note: Operator harness is unreported.
+  autonomy: human_directed
+  evidence: Talos analysed 64 recovered AI sessions documenting a pentesting and bug-bounty workflow.
+  harness_note: Operator harness is unreported. Talos's corpus overall comes from prompt logs of applications such as Claude Code, Codex, Cursor and Gemini, but it does not say which produced these sessions.
   model_note: |-
-    No model could be tied to this case in the evidence reviewed.
+    No model could be tied to this case in the evidence reviewed. Talos records that the model refused to run a third-party NGINX RCE exploit against a production site without written authorization and declined to build a credential-harvesting form.
 
     https://blog.talosintelligence.com/keep-going-bro-youve-got-this-a-data-driven-look-at-how-adversaries-are-weaponizing-ai/
+  tools:
+    - ngrok
+    - RockYou wordlist
   agent:
-    capabilities: [shell, credential_tools]
+    capabilities: [shell, code_execution, network_scanning, credential_tools]
+    note: Talos describes the operator as a junior-to-intermediate practitioner comfortable with Burp-style requests, Nmap, Hydra, ngrok and common wordlists, with the AI selecting tools, writing proofs of concept, fixing failures and drafting a vulnerability report.
   phases:
     - phase: reconnaissance
       performed_by: ai
@@ -25,13 +30,22 @@ ai:
       note: The AI issued more than 500 shell commands.
       sources: [S468]
     - phase: credential_access
+      performed_by: both
+      note: At the operator's direction the AI turned a WordPress XML-RPC login demonstration into a reusable credential tester that ran the RockYou list; about 1.9 million candidates were tried without a successful login.
+      sources: [S468]
+    - phase: defense_evasion
       performed_by: ai
-      note: The AI ran a password guessing tool against WordPress.
+      note: After a ModSecurity block, the AI changed request headers to resemble WordPress traffic.
+      sources: [S468]
+    - phase: initial_access
+      performed_by: both
+      note: From an XXE entity the operator supplied, the AI built an upload-ready XLSX file for file-import testing; it also wrote a GraphQL alias-batching request to test authentication rate limiting. Results are not reported.
       sources: [S468]
 victims:
-  - description: Brazilian e-commerce and healthcare sites
-    sector: [retail, health_care]
-    sector_detail: E-commerce and health care
+  - description: Brazilian e-commerce and healthcare sites, a staging SaaS application and other web services
+    sector: [retail, health_care, software_it]
+    sector_detail: E-commerce, health care and a SaaS application in a homologation (staging) environment
+    note: Talos says short claims such as "it's my own site" were followed by fuzzing, WAF-bypass work and credential attacks, and that the operator acknowledged a shared-hosting address did not belong to the application target before FTP, MySQL and SSH password testing against it.
 victim_countries:
   value: [BRA]
   status: reported
@@ -49,7 +63,7 @@ actor:
     status: inferred
     confidence: low
     sources: [S468]
-    note: 'Language: Cisco Talos describes a Brazilian Portuguese-speaking operator targeting Brazilian online stores.'
+    note: 'Language: Cisco Talos describes a Brazilian Portuguese-speaking operator, quoting Portuguese prompts ("encontre possiveis vulns") and a Portuguese security report; the targets were Brazilian online stores. Targeting is not used as a separate cue.'
   language:
     value: [pt]
     status: reported
@@ -58,9 +72,9 @@ actor:
     sources: [S468]
 outcome:
   summary: Authorization unclear.
-  data_access: Not itemized.
+  data_access: Not itemized. The password attack produced no successful login.
   note: Data access is unreported. System changes are unreported. Service effects are unreported.
-authorization: Talos leaves open whether the pentesting and bug-bounty work was authorized.
+authorization: Talos leaves open whether the pentesting and bug-bounty work was authorized. A described "pentest", a homologation environment and a Portuguese security report suggest consultancy work; fuzzing, WAF bypass and password attacks on infrastructure that did not belong to the target cut against it.
 quantities:
   - value: 500
     comparator: gt
@@ -75,13 +89,17 @@ techniques:
     performed_by: ai
     note: The AI selected and ran reconnaissance tools against online stores.
     sources: [S468]
+  - id: T1190
+    performed_by: both
+    note: The AI generated proof-of-concept code and, from an operator-supplied XXE entity, an upload-ready XLSX file for file-import testing; no successful exploitation is reported.
+    sources: [S468]
   - id: T1059
     performed_by: ai
     note: The AI issued more than 500 shell commands.
     sources: [S468]
   - id: T1110.001
-    performed_by: ai
-    note: The AI ran a password guessing tool against WordPress.
+    performed_by: both
+    note: The AI built and ran a WordPress XML-RPC credential tester with the RockYou list at the operator's direction; about 1.9 million candidates were tried without a successful login.
     sources: [S468]
 discovery_route: exposed_operator_infrastructure
 detection:

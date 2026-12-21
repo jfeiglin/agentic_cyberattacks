@@ -2,71 +2,171 @@
 id: C439
 title: 'Accenture APEX Labs: AI tooling likely drove parts of a MiCollab zero-day intrusion'
 kind: incident
-summary: Before Mitel's 16 Nov 2026 patch the attacker ran a first web-shell command 12 minutes after the first request, reached root within 30 minutes and used stored LDAP credentials on a domain controller.
+summary: Before Mitel's 16 Nov 2026 patch the attacker bypassed MiCollab AWV authentication, uploaded files and ran a first web-shell command 12 minutes after the first request, reached root within 30 minutes and used the LDAP connector's stored credentials on a domain controller at 32 minutes. It then Kerberoasted service accounts, harvested plaintext credentials from file shares and, about 20 hours in, dumped and exfiltrated databases from a backup server and a line-of-business server.
 dates:
   activity:
     start: 2026-11-15
-    end: 2026-11-15
+    end: 2026-11-16
+    note: Web-shell activity began before 23:00 UTC on 15 Nov 2026; the timeline runs to about 23 hours after the first request, and the Kerberoasting script was downloaded on 16 Nov. The actor server's AI API traffic ran 7–17 Nov 2026.
   disclosed: 2026-11-24
 ai:
   role: ai_use_stated_unspecified
-  evidence: Accenture has moderate confidence the attacker used two AI services.
+  evidence: 'APEX Labs "assesses that AI-assisted tooling operating on the threat actor''s server drove parts of the intrusion": sampled traffic showed the actor server contacting two commercial AI API services (moderate confidence) for a combined 155 hours, that traffic restarted in the same second as the authentication-bypass request, and web-shell commands continued for about 2.5 hours with no sampled operator traffic. Accenture cannot determine precisely how the services were used.'
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the evidence reviewed.
+    No model could be tied to this case in the evidence reviewed. Accenture saw traffic to two commercial AI API services but withholds the provider names.
 
     https://accenture.github.io/cyber-intelligence/micollab-exploitation/
+  tools:
+    - Impacket
+    - smbclient
+    - ldapsearch
+    - custom Java database-dump tooling
+    - Cloudflare quick tunnel
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The first request checked the MiCollab version.
+      sources: [S482]
     - phase: initial_access
       performed_by: unknown
-      note: The attacker exploited an unpatched MiCollab server.
+      note: The attacker bypassed AWV authentication and uploaded two files to the AWV component of an unpatched MiCollab server through an internet-facing reverse proxy.
+      sources: [S482]
     - phase: persistence
       performed_by: unknown
-      note: The attacker used a web shell during the intrusion.
+      note: The attacker used a web shell (shell.asp under /pictures/) during the intrusion.
+      sources: [S482]
     - phase: privilege_escalation
       performed_by: unknown
-      note: The attacker gained root privileges.
+      note: The attacker gained root privileges between 15 and 30 minutes after the first request.
+      sources: [S482]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: System logs were reset as a side effect of privilege escalation, and web-shell requests were filtered out of the web server, error and admin logs.
+      sources: [S482]
+    - phase: credential_access
+      performed_by: unknown
+      note: The attacker recovered the LDAP connector's directory credentials, Kerberoasted service accounts, took database credentials and plaintext credential files from file shares and tested service-account credentials in bulk.
+      sources: [S482]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker authenticated to multiple domain controllers in just over two minutes and exported directory user records.
+      sources: [S482]
     - phase: lateral_movement
       performed_by: unknown
-      note: The attacker used stored LDAP credentials on a domain controller.
+      note: The attacker used stored LDAP credentials on a domain controller and later pivoted to a backup server and a line-of-business database server.
+      sources: [S482]
     - phase: collection
       performed_by: unknown
-      note: The intruder dumped databases from two servers.
+      note: The intruder dumped databases from two servers with custom Java tooling and staged data in .tgz archives.
+      sources: [S482]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Archives were uploaded with HTTP PUT to the actor server over HTTPS in hundreds of short sessions over about seven hours, at times routed through an internal backup server; an alternate route through a Cloudflare quick tunnel was tested.
+      sources: [S482]
 victims:
-  - description: Unnamed organization (Mitel MiCollab)
+  - description: Unnamed organization running an internet-facing Mitel MiCollab server connected to Active Directory
     sector: [unknown]
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: Accenture names no actor.'
-  attribution: Accenture names no actor.
+    note: 'Actor type follows the attribution: Accenture names no actor. It calls the activity "consistent with a data-theft extortion operation" but makes no motive assessment.'
+  attribution: 'APEX Labs "has not linked the activity to a named group". It judges the activity part of a broader campaign against MiCollab: a second organization''s MiCollab server has held a persistent HTTPS channel to the same actor server since 9 November 2026.'
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. All observed operator access came through shared commercial VPN exits; the actor servers are rented VPS at AS51396 Pfcloud UG (ARIN registrant Intelligence Hosting LLC, NL), infrastructure only.
+  infrastructure_countries: [NLD]
 outcome:
-  summary: Data theft.
-  data_access: Databases dumped from a backup server and a line-of-business server about 20 hours in.
+  summary: Data theft; Active Directory compromise.
+  data_access: Databases dumped from a backup server and a line-of-business server about 20 hours in; LDAP connector, database and plaintext file-share credentials; directory user records.
   veris:
     confidentiality:
       value: 'yes'
       data: [internal, credentials]
-    integrity: [software_installation]
-  note: 'The cited reporting describes internal data and credentials accessed or taken. Reported changes: software installed. Service effects are unreported.'
+    integrity: [software_installation, modify_configuration]
+  note: 'The cited reporting describes internal data and credentials accessed or taken. Reported changes: software installed (web shell) and local logs reset and filtered. Service effects are unreported.'
+quantities_note: Accenture notes a second MiCollab victim connected to the same actor server from 9 Nov 2026; it is not recorded separately.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
-  - product: Mitel MiCollab
-    note: The initial activity preceded the vendor patch.
+  - cve: CVE-2026-133324
+    product: Mitel MiCollab AWV
+    zero_day: true
+    note: MTLVULN-1877, unauthenticated authentication bypass. Accenture says the actor exploited the MISA-2026-0012 flaws before the advisory (high confidence) and observed an authentication bypass; it does not say which CVE was used. CVE number from Mitel's advisory revision 2.0.
+  - cve: CVE-2026-133275
+    product: Mitel MiCollab AWV
+    zero_day: true
+    note: MTLVULN-1861, unauthenticated arbitrary file upload. The observed file uploads to AWV are consistent with it; Accenture does not name the CVE.
+  - cve: CVE-2026-133323
+    product: Mitel MiCollab AWV
+    note: MTLVULN-1864, unauthenticated blind command injection (CVSS 10.0), listed in MISA-2026-0012. Use at this victim is not specified.
+  - cve: CVE-2026-133303
+    product: Mitel MiCollab AWV
+    note: MTLVULN-1862, unauthenticated XML injection, listed in MISA-2026-0012. Use at this victim is not specified.
+  - cve: CVE-2026-133311
+    product: Mitel MiCollab AWV
+    note: MTLVULN-1863, improper authentication leading to information disclosure, listed in MISA-2026-0012. Use at this victim is not specified.
 techniques:
+  - id: T1583.003
+    note: Two VPS at one hosting provider; 204.76.203[.]204 was rebuilt on 6–7 Nov 2026 just before use. Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1588.004
+    note: A Let's Encrypt certificate was issued for 204-76-203-204.sslip[.]io on 8 Nov 2026. Mapping supplied by APEX Labs.
+    sources: [S482]
   - id: T1190
-    note: The attacker exploited an unpatched MiCollab server.
+    note: The attacker exploited the MISA-2026-0012 AWV flaws on an unpatched MiCollab server (authentication bypass and file upload). Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1078.002
+    note: The attacker bound to a domain controller over LDAPS with the LDAP connector's directory account and used it for network logons.
+    sources: [S482]
   - id: T1505.003
-    note: The attacker used a web shell during the intrusion.
+    note: The attacker ran commands through a web shell (shell.asp?c=<command> under /pictures/; shell.jsp also tried). Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1068
+    note: The attacker escalated to root on the MiCollab server. Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1685.006
+    note: System logs were reset and web-shell requests filtered out of the local logs. Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1552.001
+    note: The attacker recovered the LDAP connector credentials stored in MiCollab's configuration and took plaintext credential files from internal file shares. APEX Labs maps the file-share step.
+    sources: [S482]
+  - id: T1558.003
+    note: The attacker downloaded a Kerberoasting script from its server and ran it several times. Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1087.002
+    note: Directory user records were exported over LDAPS. Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1016.001
+    note: The attacker checked its public egress address with api.ipify.org and ifconfig.me.
+    sources: [S482]
+  - id: T1021.002
+    note: First network logon over an SMB administrative share with the directory account. Mapping supplied by APEX Labs.
+    sources: [S482]
   - id: T1213.006
-    note: The intruder dumped databases from two servers.
+    note: The intruder dumped databases from a backup server and a line-of-business server with custom Java tooling.
+    sources: [S482]
+  - id: T1560.001
+    note: Data was staged in .tgz archives in /tmp. Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1105
+    note: A Kerberoasting script and JDBC drivers (from Maven Central) were downloaded. Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1071.001
+    note: HTTPS callbacks and uploads to the actor server. Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1572
+    note: The attacker tested an alternate exfiltration route through a Cloudflare quick tunnel it operated. Mapping supplied by APEX Labs.
+    sources: [S482]
+  - id: T1041
+    note: Archives were uploaded to the actor server (/bkup/) with HTTP PUT. Mapping supplied by APEX Labs.
+    sources: [S482]
 discovery_route: incident_response
+detection:
+  note: Identity-protection alerts on the compromised LDAP connector account began firing within about three hours of the initial activity.
 sources:
   - ref: S482
     role: primary
   - ref: S483
+  - ref: S1656

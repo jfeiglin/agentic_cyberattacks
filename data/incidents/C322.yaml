@@ -4,56 +4,97 @@ title: 'Anthropic GTG-50020: Russian-speaking actor sends agents against about t
 kind: campaign
 summary: Injected malicious instructions into an AI vendor's automated evaluation sandbox; a follow-on campaign ran parallel reconnaissance and exploitation agents against about thirty AI companies in four days, seeking a pre-release Claude model.
 dates:
+  activity:
+    start: 2026-05
+    end: 2026-06
+    note: From the first and last dates of the attacker egress IPs Anthropic lists for GTG-50020 (21 May to 16 Jun 2026); the earlier hotel-booking and fintech intrusions are undated.
   disclosed: 2026-09-10
 ai:
   role: attacker_operated_agent
+  autonomy: autonomous
   evidence: Anthropic’s September 2026 report describes the use of Claude in this operation.
   harnesses:
-    - ref: claude-code
+    - ref: pentagi
       status: reported
-      source_confidence: assessed
+      source_confidence: suspected
       by: Anthropic
       sources: [S327]
-  harness_note: Reporting also names a Claude-based pentest loop.
+      note: Anthropic says GTG-50020 and GTG-50029 "leveraged publicly available offensive agent frameworks like PentAGI"; its GTG-50020 account describes "a containerized open-source pentest platform fronted by a local model gateway" without naming it.
+    - ref: claude-code
+      status: inferred
+      confidence: low
+      sources: [S327]
+      note: Previously recorded as reported by Anthropic, but the GTG-50020 account does not name Claude Code. Its pentest-loop diagram shows a "slash command" launching parallel reconnaissance and exploit agents from a per-target scope file, which fits Claude Code but does not identify it.
+  harness_note: Anthropic describes two workflows, a human-directed pentest loop in which a per-target scope file and a slash command dispatched parallel reconnaissance and exploitation agents, and an autonomous exploitation pipeline on a containerized open-source pentest platform behind a local model gateway.
   models:
     - ref: claude-haiku
+      reported_as: Claude Haiku
       status: reported
       source_confidence: confirmed
       by: Anthropic
       sources: [S327]
     - ref: claude-sonnet
+      reported_as: Claude Sonnet
       status: reported
       source_confidence: confirmed
       by: Anthropic
       sources: [S327]
     - ref: claude-opus
+      reported_as: Claude Opus
       status: reported
       source_confidence: confirmed
       by: Anthropic
       sources: [S327]
   model_note: |-
-    Anthropic’s September 2026 threat report names all three model lines for every cyber case in this section. It does not allocate versions by action.
+    Anthropic’s September 2026 threat report says that "In all cases, Claude Haiku, Sonnet, and Opus models were used" for the cyber cases in this section. It does not allocate versions by action.
+
+    The autonomous exploitation pipeline ran behind "a local model gateway", and the keys stolen from the AI vendor's sandbox included production API keys "from multiple providers", which the actor switched to automatically. Other providers' models may therefore have run parts of the operation; none is named.
 
     https://www.anthropic.com/threat-intelligence-report-september-2026
   agent:
     architecture: multi_agent
-    note: In the follow-on campaign, agents handled reconnaissance and exploitation in parallel.
+    note: In the follow-on campaign, a per-target scope file launched a workflow delegating to parallel reconnaissance and exploitation agents; findings were re-tested for working access and merged into an incremental report before looping to the next target domain. A separate pipeline's worker agents ran injection, XSS, authentication-bypass and SSRF testing against production web applications without human supervision.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Parallel agents conducted reconnaissance against AI companies.
+      note: Parallel agents conducted reconnaissance against AI companies, probing subdomains, endpoints and authentication flows.
+      sources: [S327]
+    - phase: initial_access
+      performed_by: ai
+      note: Worker agents ran injection, XSS, authentication-bypass and SSRF testing with exploitation enabled against production systems; prompt injection into an AI vendor's evaluation sandbox.
       sources: [S327]
     - phase: credential_access
       performed_by: unknown
-      note: The evaluation sandbox disclosed production API credentials.
+      note: The evaluation sandbox disclosed production API credentials; the exploitation pipeline collected credentials into the operator's workspace; a KYC phishing relay captured verified sessions.
       sources: [S327]
-  failures: The campaign failed to reach the pre-release model, although it obtained credentials.
+    - phase: resource_development
+      performed_by: unknown
+      note: Lookalike verification domains and a reverse proxy for KYC interception; fraud accounts created at scale through residential proxies and antidetect browsers.
+      sources: [S327]
+  safeguard_bypass:
+    value: [stolen_account_or_key, pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Anthropic
+    sources: [S327]
+    note: 'Stolen keys: "when they obtained the target''s API keys, they automatically switched to using the victim''s keys instead of their own." Pretext: the pentest-loop diagram''s first step is "Write target scope file with fabricated authorization story".'
+  failures: The campaign failed to reach the pre-release model, although it obtained credentials; Anthropic says every one of more than a dozen attempted paths failed.
 victims:
-  - description: AI vendors and AI companies
+  - description: AI vendor whose automated evaluation sandbox was prompt-injected
     sector: [software_it]
-    sector_detail: AI vendors
+    sector_detail: AI vendor (model evaluation)
+    note: The sandbox handed over the credentials it held, including the vendor's production AI API keys from multiple providers; intrusion attempts against the vendor continued with those keys.
+  - description: About thirty AI companies attacked in about four days
+    sector: [software_it]
+    sector_detail: AI companies
+    role: cohort_member
+    note: One working attack path was repeated against all thirty targets with slight adaptation; the actor sought a pre-release Claude model.
+  - description: Hotel booking and financial technology platforms (earlier intrusions)
+    sector: [business_support, finance_insurance]
+    sector_detail: Hotel booking and fintech platforms
+    note: The actor's historical targets; in one intrusion it exfiltrated about 26 GB and sought $1.5–2.5 million through extortion or dark-web sale. Anthropic does not say whether Claude was used in these.
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Anthropic names no victim or victim country.
 actor:
   refs: [gtg-50020]
   label: GTG-50020 (Russian-speaking, financially motivated)
@@ -63,8 +104,8 @@ actor:
     source_confidence: assessed
     by: Anthropic
     sources: [S327]
-    note: 'Actor type follows the attribution: Anthropic tracks the actor as GTG-50020.'
-  attribution: Anthropic tracks the actor as GTG-50020.
+    note: Anthropic calls GTG-50020 a financially motivated actor with a history of extortion and data sale.
+  attribution: 'Anthropic: "GTG-50020 is a Russian-speaking, financially-motivated actor who had historically conducted intrusions against hotel booking and financial technology platforms."'
   origin:
     value: [RUS]
     cues: [language]
@@ -94,6 +135,46 @@ quantities:
     outcome: AI companies attacked in about four days
     source: S327
     source_date: 2026-09-10
+  - value: 26
+    comparator: approx
+    unit: GB
+    description: roughly 26 gigabytes from one victim in an earlier intrusion
+    quote: they exfiltrated roughly 26 gigabytes of data from one victim
+    outcome: stolen
+    scope: One earlier intrusion against a hotel-booking or fintech platform
+    source: S327
+    source_date: 2026-09-10
+initial_access: [prompt_injection, exploited_vulnerability]
+techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: Parallel reconnaissance agents probed subdomains, endpoints, authentication flows and injection classes per target scope file, re-testing findings for working access.
+    sources: [S327]
+  - id: T1583.001
+    note: Lookalike verification domains for KYC interception.
+    sources: [S327]
+  - id: T1585
+    note: Bots with residential proxies, antidetect browser profiles, CAPTCHA-solving services and automated identity verification created verified accounts on exchange and marketplace targets for later operations.
+    sources: [S327]
+  - id: T1190
+    performed_by: ai
+    note: Worker agents on a containerized open-source pentest platform ran injection, XSS, authentication-bypass and SSRF testing against a target's production web applications with exploitation enabled; Anthropic does not report which exploits succeeded. The follow-on campaign repeated one successful attack path (its type unspecified) against about thirty AI companies; access to the pre-release model was never gained.
+    sources: [S327]
+  - id: AML.T0051
+    note: The actor injected malicious instructions into an AI vendor's automated evaluation sandbox, causing it to "hand over the credentials it held", including production AI API keys from multiple providers.
+    sources: [S327]
+  - id: T1557
+    note: A reverse proxy relayed the real know-your-customer flow so victims completed genuine identity verification while the operator captured the verified session and documents.
+    sources: [S327]
+  - id: T1550.004
+    note: The captured verified session was used from the actor's machines to access the target service and data.
+    sources: [S327]
+  - id: T1496.004
+    note: The stolen keys were abused to continue intrusion attempts against the vendor and unrelated targets; the actor automatically switched to the victim's keys.
+    sources: [S327]
+  - id: T1657
+    note: In an earlier intrusion the actor sought $1.5–2.5 million through extortion or sale of about 26 GB of stolen data on dark-web forums.
+    sources: [S327]
 discovery_route: developer_disclosure
 detection:
   by: anthropic

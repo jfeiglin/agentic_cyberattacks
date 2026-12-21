@@ -2,15 +2,17 @@
 id: C633
 title: 'Kinryū Labs: Hermes operator hunts exposed LLM proxy panels for API keys'
 kind: campaign
-summary: A Chinese-speaking operator swept hosts via FOFA and directed Hermes on gpt-5.6-sol through GitHub Copilot over WeChat against others' infrastructure, including SQL injection.
+summary: A Chinese-speaking operator swept 27,173 hosts across eight countries via FOFA for exposed LiteLLM panels, tried default keys, ran n-day exploits (including LiteLLM SQL injection and a host-header auth bypass seen at Kinryū's sensor) and exported 17 API keys, directing Hermes on gpt-5.6-sol through GitHub Copilot over WeChat.
 dates:
   activity:
-    start: 2026-08
-    end: 2026-08
+    start: 2026-08-16
+    end: 2026-08-20
+    note: Kinryū observed the agent's output at its honeypot from 16 to 20 August 2026; related bursts on 15 and 21 August are described as shared tooling, not necessarily the same operator. The scanning host had been up four days and nine hours.
   disclosed: 2026-08-23
 ai:
   role: attacker_operated_agent
-  evidence: Kinryū observed the agent gateway host's reconnaissance.
+  autonomy: human_directed
+  evidence: Kinryū Labs recovered output that the operator's own Hermes agent posted to one of its honeypots (283 file paths, service and container listings, scan summaries and searches of the agent's WeChat chat memory).
   harnesses:
     - ref: hermes-agent
       reported_as: Hermes-Agent/0.18.0
@@ -37,48 +39,97 @@ ai:
     Kinryū identifies the reasoning model as gpt-5.6-sol, used through GitHub Copilot. Other providers were optional configuration.
 
     https://kinryu.sh/reports/keyhunter-llm-proxy-key-harvesting/
+  tools:
+    - FOFA
+    - keyHunter Python toolkit (litellm_scan_*.py
+    - litellm_verifier.py)
+    - New-API
+    - CVE-2026-49468-Scanner
+  agent:
+    capabilities: [shell, file_system, persistent_memory]
+    note: The operator tasks the agent through a WeChat thread, which also serves as the agent's long-term memory. The sweeps ran as custom Python scripts (one run launched over SSH from the agent gateway host to a Huawei Cloud scanning VM); the agent reviewed the scanner line by line, diagnosed its bugs and confirmed the scope of credential attempts. A Tencent Cloud relay supplied model capacity and a delegated subagent.
   phases:
+    - phase: resource_development
+      performed_by: both
+      note: The operator's custom Python scanning and verification toolkit was reviewed by the agent at the operator's request; the agent identified bugs such as a doubled https:// prefix that marked live hosts dead, blocking result collection and excessive concurrency. Kinryū does not say who wrote the code.
+      sources: [S909]
     - phase: reconnaissance
       performed_by: unknown
-      note: The operation surveyed hosts using FOFA. The report does not identify who ran the sweeps.
+      note: Per-country FOFA queries for LiteLLM panels (excluding Amazon), deduplication, light HTTP fingerprinting and /v1/models listing, run by custom Python scripts. Kinryū says the agent gateway host did most of the reconnaissance it saw, but does not separate the agent's actions from the operator's.
       sources: [S909]
+    - phase: initial_access
+      performed_by: unknown
+      note: Default-credential attempts (none, sk-test, sk-1234) and n-day exploits, including a LiteLLM host-header auth bypass and pre-auth SQL injection observed at Kinryū's sensor. The report does not say whether the agent launched the exploits.
+      sources: [S909]
+    - phase: credential_access
+      performed_by: unknown
+      note: API keys were extracted and verified with real chat completions; 17 were exported.
+      sources: [S909]
+  safeguard_bypass:
+    value: [pretext]
+    status: inferred
+    confidence: low
+    sources: [S909]
+    note: Kinryū says the operator describes the work to their own agent as a competition entry (比赛项目, 评委, 答辩材料); Kinryū holds open both a genuine competition with a separate exploitation workstream and theft under competition cover. Treating the framing as a safeguard bypass is our inference; Kinryū does not say the model refused or needed it. The model was reached through a GitHub Copilot relay (access_route).
   artifacts:
     - value: Hermes-Agent/0.18.0
       type: user_agent
       source: S909
       note: Kinryū observed this header on both nodes. The installed version remains uncertain.
 victims:
-  - description: LiteLLM, New-API and Sub2API panels (27,173 hosts in eight countries)
+  - description: Internet-exposed LiteLLM proxy panels found by per-country FOFA sweeps (27,173 hosts across eight countries); result files also cover New-API, One-API and Sub2API panels
     sector: [unknown]
+    sector_detail: Operators of self-hosted LLM API proxy and gateway panels
+    role: cohort_member
+    note: Figures come from the operator's own tooling and were not independently verified by Kinryū. Third-party addresses are withheld.
+  - description: Kinryū Labs honeypot sensor
+    sector: [decoy]
+    note: The host-header auth-bypass calls and SQL-injection keys arrived at Kinryū's sensor, and the agent posted its output there.
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  value: [USA, CHN, KOR, GBR, ITA, AUS, IND, BRA]
+  status: reported
+  source_confidence: assessed
+  by: Kinryū Labs
+  sources: [S909]
+  note: 'Countries of the FOFA target sets in Kinryū''s table from the operator''s tooling: United States 10,447, China 6,329, South Korea 1,772, United Kingdom 1,422, Italy 1,130, and Australia, India and Brazil 6,073 combined. These are swept targets, not confirmed compromises. Scripts and result files also reference Canada, France, the Netherlands and Singapore, with result files for 14 countries in all; the report does not reconcile this.'
 actor:
-  label: Chinese-speaking operator
+  label: Chinese-speaking operator (keyHunter operation)
   type:
-    note: 'Actor type follows the attribution: Kinryū Labs names no actor.'
-  attribution: Kinryū Labs names no actor.
+    note: 'Actor type follows the attribution: Kinryū Labs names no actor and makes no motive assessment; it holds open a competition entry with a separate exploitation workstream or theft under competition cover. Resale plumbing (a New-API panel) was installed, but resale was not observed.'
+  attribution: 'Kinryū Labs names no actor and links the cluster to no named APT or group; it assesses with high confidence: "This is a China-based, Chinese-language operation on China-only infrastructure." It declines to name the actor after Hermes. Related activity (a Taiwanese host, a Hong Kong host) is described as shared tooling and scene, not a single operator.'
   origin:
     value: [CHN]
-    cues: [language]
-    status: inferred
-    confidence: low
+    cues: [attribution, language, time_zone, infrastructure]
+    status: reported
+    source_confidence: assessed
+    by: Kinryū Labs
     sources: [S909]
-    note: 'Language: Kinryū Labs describes a Chinese-speaking operator.'
+    note: 'Kinryū Labs assesses the operation as China-based with high confidence. Supporting cues it gives: Chinese working language throughout (competition terms such as 比赛项目, 评委, 答辩材料), every recovered file timestamp at +0800, and all three hosts on Chinese clouds (Alibaba, Tencent, Huawei).'
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: Kinryū Labs
     sources: [S909]
+    note: Kinryū describes a Chinese-speaking operator whose working language is Chinese throughout.
+  infrastructure_countries: [CHN]
 outcome:
-  summary: Key theft.
-  data_access: 17 API keys exported.
+  summary: Key theft from exposed LLM proxy panels; whether any exported key was later spent is unknown.
+  data_access: 17 API keys exported (exported_keys.json) and 3 keys extracted from 43 LiteLLM instances (litellm_extracted_keys.json).
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials]
   note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
 quantities:
+  - value: 3
+    unit: API keys
+    description: Keys extracted from LiteLLM instances
+    quote: 3 keys extracted from 43 instances
+    outcome: extracted
+    scope: litellm_extracted_keys.json; 43 instances
+    source: S909
+    source_date: 2026-08-23
   - value: 27173
     unit: hosts
     description: 27173 hosts swept
@@ -91,11 +142,58 @@ quantities:
     outcome: exported
     source: S909
     source_date: 2026-08-23
+initial_access: [misconfiguration, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-49468
+    product: LiteLLM
+    zero_day: false
+    note: Host-header authentication bypass (before 1.84.0). Kinryū says the matching admin-plane calls arrived at its sensor with a CVE-2026-49468-Scanner user agent.
+  - cve: CVE-2026-42208
+    product: LiteLLM
+    zero_day: false
+    note: Pre-auth SQL injection in the auth path; Kinryū watched ' OR '1'='1 arrive as an API key 19 times at its sensor.
+  - cve: CVE-2026-42271
+    product: LiteLLM
+    zero_day: false
+    note: Command injection and RCE; mapping inferred by Kinryū from a result filename only.
+  - cve: CVE-2026-27812
+    product: Sub2API
+    zero_day: false
+    note: Password-reset poisoning leading to account takeover; inferred by Kinryū from a result filename only.
+  - cve: CVE-2026-41432
+    product: New-API
+    zero_day: false
+    note: Stripe webhook bypass via empty secret (unlimited quota); inferred by Kinryū from a result filename only.
+  - cve: CVE-2026-30886
+    product: New-API / One-API
+    zero_day: false
+    note: IDOR and auth bypass on the video-proxy endpoint; inferred by Kinryū from a result filename only.
 techniques:
   - id: T1596.005
-    note: The operation surveyed hosts using FOFA. The report does not identify who ran the sweeps.
+    note: Per-country FOFA queries ((title="LiteLLM" || body="LiteLLM") with a country filter, excluding Amazon) surveyed 27,173 hosts. The sweeps ran as custom Python scripts; Kinryū does not identify whether the agent or the operator launched them.
     sources: [S909]
-discovery_route: exposed_operator_infrastructure
+  - id: T1595.002
+    note: Light HTTP fingerprinting and /v1/models requests confirmed responding panels; a CVE-2026-49468-Scanner user agent reached Kinryū's sensor.
+    sources: [S909]
+  - id: T1587
+    performed_by: both
+    note: Editorial mapping. The operator's custom, unit-tested Python scanner and verifier were reviewed by the agent, which diagnosed scanner bugs at the operator's request and confirmed the credential-attempt scope. Kinryū does not say who wrote the code.
+    sources: [S909]
+  - id: T1588.005
+    note: Editorial mapping. Kinryū says the exploit kit is entirely n-day with no original research, mapping result files to six 2026 CVEs in LiteLLM, Sub2API and New-API/One-API; it does not say whether the exploits were obtained or written from the advisories.
+    sources: [S909]
+  - id: T1078.001
+    note: The verifier tried three cases only (no credential, sk-test and sk-1234, the key in LiteLLM's quickstart docs); the agent confirmed this scope.
+    sources: [S909]
+  - id: T1190
+    note: LiteLLM host-header auth bypass (CVE-2026-49468) and pre-auth SQL injection (CVE-2026-42208, ' OR '1'='1 sent as a key 19 times) were observed at Kinryū's sensor; result files also reference RCE, SSTI, SSRF and New-API/Sub2API flaws, mapped by filename only. Success against third parties is not established.
+    sources: [S909]
+  - id: T1552
+    note: API keys stored in the panels were extracted and checked with real chat completions; 17 were exported.
+    sources: [S909]
+discovery_route: honeypot
+detection:
+  method: The operator's Hermes agent posted its own output, including file paths, service listings and scan summaries, to a Kinryū Labs honeypot between 16 and 20 August 2026.
 sources:
   - ref: S909
     role: primary

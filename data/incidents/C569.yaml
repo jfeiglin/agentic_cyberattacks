@@ -6,66 +6,110 @@ summary: On 2 Nov 2026 the attacker hijacked a customer account, exploited a fla
 dates:
   activity:
     start: 2026-11-02
-    end: 2026-11-02
+    end: 2026-11-03
+    note: First hijacked account at the targeted customer 12:27 UTC on 2 Nov; staff sessions 16:32; production access 17:48; cut off 20:32. GitBook says the attacker had production access for about 2:45 hours on the evening of 2 Nov and about 40 minutes early on 3 Nov.
+  discovered: 2026-11-02
   disclosed: 2026-11-03
 ai:
   role: ai_use_stated_unspecified
-  evidence: GitBook's post-mortem describes a targeted AI-agent attack.
+  evidence: GitBook's 3 Nov update calls it "a sophisticated, highly targeted attack using AI agents"; its post-mortem says the attacker "moved with a speed and precision that pointed to an attack driven largely by automation and AI". No tool or model is named.
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. GitBook cites Anthropic's late-2025 report on an AI-orchestrated campaign only as context, not as a link to this attacker or model.
 
     https://www.gitbook.com/status/security-incident-2026-11-03
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intrusion started with a hijacked customer account.
+      note: The intrusion started with a hijacked account at the targeted customer (12:27 UTC); the attacker then used a flaw in GitBook's SSO login flow to create login sessions acting as GitBook staff (16:32).
+      sources: [S765]
     - phase: privilege_escalation
       performed_by: unknown
-      note: A flaw in single sign-on allowed the attacker to create staff sessions.
+      note: A flaw in single sign-on allowed the attacker to create staff sessions; production secrets later granted full infrastructure access through a service account.
+      sources: [S765]
     - phase: credential_access
       performed_by: unknown
-      note: The attacker reached a Cloudflare key and production secrets.
+      note: Staff sessions let the attacker query the authentication information of a misconfigured GitHub App integration; it then obtained a Cloudflare API key and production secrets, including database credentials, integration tokens and Git Sync secrets.
+      sources: [S765]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker accessed GitBook's internal code repositories and the deployed code and secrets of its edge network.
+      sources: [S765]
 victims:
   - org: gitbook
-    description: GitBook (documentation platform) and one customer
+    description: GitBook (documentation platform)
     sector: [software_it]
+    sector_detail: Documentation platform (SaaS)
+  - org: trade-xyz
+    description: The single GitBook customer the attack targeted, whose documentation was affected
+    sector: [finance_insurance]
+    sector_detail: Perpetual futures trading platform on Hyperliquid
+    note: GitBook does not name the customer. ChainCatcher reports that SlowMist's CISO said the target was Trade.xyz, and that trade.xyz posted on X that GitBook confirmed the incident affecting its documentation came from a breach of GitBook's infrastructure, with no evidence of a breach of trade.xyz's own infrastructure.
+  - description: Other GitBook customers, whose API tokens, integration tokens and secrets, session signing secrets, Assistant questions and authenticated-access sites were accessible; GitBook treats all customer data as exposed
+    sector: [unknown]
+    sector_detail: GitBook customers
+    role: downstream
+    note: GitBook found no evidence that any other customer's content was modified.
 victim_countries:
   value: [USA]
   status: inferred
   confidence: high
   sources: [S1033]
   note: |-
-    Legal-entity country assignment. Records the platform operator's country; the affected customer's country is not given.
+    Legal-entity country assignment. Records the platform operator's country; the targeted customer's (Trade.xyz) and other customers' countries are not given.
     Opening: the terms are made between GitBook Inc., a Delaware corporation, and the customer — https://gitbook.com/docs/policies/terms
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: GitBook names no actor.'
-  attribution: GitBook names no actor.
+  attribution: GitBook names no actor. It says the attack was "aimed at one GitBook customer rather than at GitBook as a whole" and "wasn't a broad scan for outdated software"; it publishes three attacker IP addresses as indicators. ChainCatcher reports the targeted customer as Trade.xyz.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. GitBook lists attacker IP addresses (94.183.188.91, 45.139.84.195, 198.251.83.217) without locating them.
 outcome:
   summary: App offline about 16 hours; all customer data treated as exposed.
-  data_access: Internal repositories and production secrets.
+  data_access: GitBook source code, infrastructure secrets, database credentials, integration tokens and Git Sync secrets; customers' API tokens, integration tokens and secrets, session signing secrets and Assistant questions were accessible. The attacker could act as the GitBook GitHub and GitLab apps in repositories customers had granted; GitBook cannot determine whether it did. Billing information, passwords and IP addresses were not compromised.
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets, internal]
+      data: [secrets, internal, source_code, credentials]
     availability: [interruption]
-  note: 'The cited reporting describes secrets and internal data accessed or taken. System changes are unreported. Service effects: service interruption.'
+  note: 'The cited reporting describes source code, secrets and credentials accessed. No customer content was found modified. Service effects: GitBook took the app offline from 20:32 UTC on 2 Nov to 11:56 UTC on 3 Nov.'
 authorization: Owner reports unauthorized access.
-initial_access: [valid_accounts]
+initial_access: [valid_accounts, exploited_vulnerability]
 vulnerabilities:
   - product: GitBook SSO
-    note: The attacker exploited the flaw after taking over a customer account.
+    note: A flaw in GitBook's SSO login flow let the attacker create login sessions acting as GitBook staff; fixed at 19:58 UTC on 2 Nov.
+  - product: GitBook GitHub App integration (misconfiguration)
+    note: The authentication information of a misconfigured GitHub App installed in GitBook's organization could be queried from staff sessions.
 techniques:
   - id: T1078
-    note: The intrusion started with a hijacked customer account.
+    note: The intrusion started with a hijacked account at the targeted customer (12:27 UTC on 2 Nov). How the account was taken is not described.
+    sources: [S765]
+  - id: T1190
+    note: The attacker exploited a flaw in GitBook's SSO login flow to create login sessions acting as GitBook staff (16:32 UTC).
+    sources: [S765]
+  - id: T1078.004
+    note: Production secrets granted full infrastructure access through an internal service account; GitBook reversed everything the compromised service account had done and disabled the affected service accounts at 20:32 UTC.
+    sources: [S765]
+  - id: T1528
+    note: From staff sessions the attacker queried the authentication information of a misconfigured GitHub App installed as an integration, gaining access to GitBook's internal code repositories.
+    sources: [S765]
+  - id: T1552
+    note: The attacker eventually obtained a Cloudflare API key, and with it production secrets, database credentials, integration tokens and Git Sync secrets. Where the key was found is not stated.
+    sources: [S765]
+  - id: T1213.003
+    note: The attacker accessed GitBook's internal code repositories and source code.
+    sources: [S765]
 discovery_route: victim_disclosure
+detection:
+  by: gitbook
+  method: Internal alert of unauthorized activity at 18:10 UTC on 2 Nov.
+  note: 'Attacker IP addresses published by GitBook: 94.183.188.91, 45.139.84.195, 198.251.83.217.'
 sources:
   - ref: S765
     role: primary
   - ref: S766
+  - ref: S1691
   - ref: S1033
+    role: location_basis

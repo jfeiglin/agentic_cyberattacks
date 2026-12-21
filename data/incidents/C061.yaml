@@ -12,11 +12,13 @@ dates:
   disclosed: 2026-10-30
 ai:
   role: attacker_operated_agent
-  evidence: Unit 42 assesses ARTEX or a derivative from source infrastructure, OAuth/user-agent markers and adaptive behavior.
+  evidence: 'Unit 42 assesses ARTEX or a derivative. The primary source of the self-registrations and API reads, 31.40.205[.]155, returns WWW-Authenticate: Basic realm="ARTEX" and hosts a Sub2API gateway; a second address in the same intrusion shared its user agents and OAuth client IDs. The behaviour (inference-paced bursts, spec-driven targeting, read-back verification) is "consistent with an LLM planner reasoning over results" (S063).'
   harnesses:
     - ref: artex
+      reported_as: ARTEX, or an ARTEX-derived framework
       status: reported
       source_confidence: assessed
+      by: Unit 42
       sources: [S063]
   models:
     - ref: deepseek-flash
@@ -31,30 +33,53 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/bf13a8376ed62f70e54f3804d1fd2d5dfd1a0aa0/2026-10-30-activity-using-ARTEX-agentic-AI.txt
 
-    Unit 42 identifies ARTEX or a derivative. DeepSeek is mentioned as a general example in its related overview, without an assignment to this case.
-
-    The linked page could not be opened when checked; this assessment rests on the evidence recorded here and in related records.
+    Unit 42 identifies ARTEX or a derivative. DeepSeek is mentioned as a general example in its related overview, without an assignment to this case. Unit 42 states: "We did not observe direct evidence of the specific LLM in use; the assessment is behavioral" (S063). The source host's co-located Sub2API gateway likely supplied the planner's LLM access, which names no model.
 
     https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/bf13a8376ed62f70e54f3804d1fd2d5dfd1a0aa0/2026-10-30-activity-using-ARTEX-agentic-AI.txt
+  tools:
+    - Sub2API gateway
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The primary source address also harvested source maps and probed the identity provider; a linked second address scanned and sent OAuth requests to the same client IDs. Unit 42 lists these activities per address; we assign them to this intrusion because it reports no other cross-organization overlap for that address.
+      sources: [S063]
+    - phase: initial_access
+      performed_by: unknown
+      note: Successful self-registrations (HTTP 201) in about 40 minutes in a production web application.
+      sources: [S063]
     - phase: collection
       performed_by: unknown
-      note: The intruder read data from production application APIs.
+      note: The intruder read about 50 MB of user, role, approval, terms, taxonomy and contact data from production application APIs, and requested predictable record identifiers (999999995, 999999, 0) to test access controls.
       sources: [S063]
     - phase: impact
       performed_by: unknown
-      note: The intruder submitted bulk changes to approvals and user records.
+      note: The intruder submitted bulk changes to approvals and user records, which were accepted.
       sources: [S063]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: reported
+    source_confidence: assessed
+    by: Unit 42
+    sources: [S063]
+    note: The source host 31.40.205[.]155 also runs a Sub2API ("Subscription to API Conversion Platform") gateway, which Unit 42 assesses "likely supplies LLM access to the framework's planner agent" on converted or resold subscription access. The assessment rests on co-location only.
+  artifacts:
+    - value: 'WWW-Authenticate: Basic realm="ARTEX"'
+      type: other
+      source: S063
+      note: HTTP response header on 31.40.205[.]155, the primary source of the self-registrations and API reads.
 victims:
-  - description: Production web application
+  - description: Organization operating a production web application with self-service registration
     sector: [unknown]
 victim_countries:
   note: Affected organization is unnamed; Country for this anonymous context is unpublished; parent report-level geography is kept separately.
 actor:
   label: Unidentified
   type:
-    note: 'Actor type follows the attribution: Unit 42 names no actor.'
-  attribution: Unit 42 names no actor.
+    status: inferred
+    confidence: high
+    sources: [S063]
+    note: Unit 42 names no actor and says ARTEX use alone does not identify a specific actor.
+  attribution: Unit 42 names no actor. It says ARTEX use alone does not identify a specific actor, and that a shared Sub2API gateway was the only infrastructure overlap between intrusions at different organizations (S063).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -69,8 +94,17 @@ outcome:
   note: Self-registered accounts read about 50 MB of user/contact and business records and submitted accepted approval/user changes.
 quantities_note: Included in Unit 42 API abuse and cloud intrusions totals. Nested context. Source describes this example separately; count of distinct legal organizations across examples is unallocated.
 techniques:
+  - id: T1594
+    note: The primary source address harvested JavaScript source maps from the target (per Unit 42's indicator list).
+    sources: [S063]
+  - id: T1136
+    note: Self-registered accounts (HTTP 201) in the production web application.
+    sources: [S063]
+  - id: T1213
+    note: Authenticated reads of about 50 MB of user, role, approval, terms, taxonomy and contact data through the application's APIs.
+    sources: [S063]
   - id: T1565.001
-    note: The intruder submitted bulk changes to approvals and user records.
+    note: The intruder submitted bulk changes to approvals and user records, which the application accepted.
     sources: [S063]
 discovery_route: vendor_telemetry
 sources:

@@ -5,47 +5,87 @@ kind: campaign
 summary: An attack engine with 59 exploit modules ran alongside five concurrent agent sessions with fixed assignments that a watcher replanned when output dropped.
 dates:
   activity:
-    start: 2026-09
-    end: 2026-09
+    start: 2026-09-19
+    end: 2026-10-19
+    note: CloudSEK says the scan run recorded in the workspace ran from 19 Sep to 19 Oct 2026 and that the operation was still active when the open directories were found in October 2026.
   disclosed: 2026-10-28
 ai:
   role: ai_use_stated_unspecified
-  evidence: A WATCHER-BRIEF.md file and a graphic tie sessions to LLM tooling; the attacker's tool is unknown.
-  harness_note: Operator harness is unreported.
+  evidence: CloudSEK says WATCHER-BRIEF.md documents five concurrent agent sessions with standing objectives, production thresholds, continuous activity checks and automated replanning, and that "the sessions are tied to LLM tooling (the AI tool used by the attacker remains unknown)".
+  harness_note: Operator harness is unreported. CloudSEK says the AI tool used by the attacker remains unknown.
   model_note: |-
-    Security Online reports OpenRouter as a routing service. The model behind the sessions is unnamed. The original CloudSEK report is among the record's sources.
+    CloudSEK names no model or provider. Security Online writes that the watcher scripts "use commercial artificial intelligence models through OpenRouter"; that detail does not appear in the CloudSEK text reviewed, and no model is named, so no model link is made.
 
     https://securityonline.info/doorway-botnet-rust-iot-servers/
+  tools:
+    - doorway (Rust exploitation engine)
+    - flowscan-musl
+    - stage2.so
+    - wtg83 loader
+    - ofvalid.jar
   agent:
     architecture: orchestrator_workers
     workers: 5
-    note: A watcher reassigned work across five concurrent agent sessions.
+    note: A watcher ("This is the CONTEXT the watcher carries. It is not a dumb cron.") checks production each cycle, shifts effort from exhausted target families to scout-proposed alternatives and converters such as ActiveMQ, posts escalations to team chat and an alerts table, and after three cycles without production sends one high-priority directive to the "keeper". Roles named in the playbooks are keeper, scout and worker.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Mass scanning and banner fingerprinting by flowscan-musl and the doorway engine, with a "Hello World" user agent and a honeypot gate.
+      sources: [S442]
+    - phase: initial_access
+      performed_by: unknown
+      note: Pre-authentication command injection, path traversal, configuration injection and default or leaked credentials across 59 modules; Openfire setup takeover and Jenkins exploitation.
+      sources: [S442]
     - phase: execution
       performed_by: unknown
-      note: The botnet campaign included code execution on twenty Jenkins servers.
+      note: The botnet campaign included confirmed code execution on 20 Jenkins servers and loader execution through shell, PowerShell and Spring ProcessBuilder chains.
+      sources: [S442]
+    - phase: command_and_control
+      performed_by: unknown
+      note: ICMP execution beacons, a raw TCP reverse shell from stage2.so and DARKLANTERN UDP command traffic; MikroTik devices configured as SOCKS proxies.
+      sources: [S442]
 victims:
-  - description: Routers, cameras and enterprise servers in 78 countries
+  - description: Routers, ISP-managed CPE, optical network units and cameras in 78 countries and territories
+    sector: [telecommunications, individuals]
+    sector_detail: Consumer and ISP-managed network devices (MikroTik/RouterOS, Boa/FiberHome, ZBT/MoreQuick CPE, cameras)
+    note: 7,369 successful MikroTik/RouterOS authentications across 4,923 device identities configured as SOCKS proxies; 18 DARKLANTERN router compromises, eight confirmed by beacons.
+  - description: An internet service provider whose PPPoE subscriber table was enumerated
+    sector: [telecommunications]
+    sector_detail: Internet service provider
+    note: 1,060 PPPoE subscriber records associated with a single ISP.
+  - description: Enterprise Jenkins, Openfire, Tomcat and ActiveMQ servers
     sector: [unknown]
+    sector_detail: Organisations running exposed Java services
+    note: 20 Jenkins hosts with confirmed remote code execution; 16 Openfire plugin uploads across 20 non-lab targets. CloudSEK's Diamond model counts 36 assessed organizations.
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  value: [ALB, ARE, ARG, ARM, AUS, AUT, AZE, BEL, BGD, BGR, BLR, BOL, BRA, CAN, CHE, CHL, CHN, COL, CRI, CZE, DEU, DNK, DOM, EGY, ESP, EST, FIN, FRA, GBR, GTM, HKG, HND, IDN, IND, IRN, IRQ, ISR, ITA, JPN, KAZ, KEN, KHM, KOR, LVA, MAC, MAR, MDA, MEX, MOZ, MYS, NAM, NGA, NIC, NLD, NOR, NPL, NZL, PAK, PAN, PER, PHL, POL, PRT, ROU, RUS, SGP, SWE, THA, TUR, TWN, TZA, UKR, URY, USA, UZB, VEN, ZAF, ZMB]
+  status: reported
+  source_confidence: confirmed
+  by: CloudSEK
+  sources: [S442]
+  note: CloudSEK's geographic distribution figure maps 1,770 of 1,772 victim device IP addresses to 78 countries and territories (2 unknown); the largest are Brazil 254, United States 176, Sweden 144, India 118 and the Philippines 103. These are geolocations of the compromised devices' IP addresses as given by CloudSEK. The Diamond model separately cites 17 countries or territories for its 36 assessed organizations.
 actor:
-  label: Doorway botnet operators
+  label: '"The team" (Doorway botnet operators)'
   type:
-    note: 'Actor type follows the attribution: CloudSEK names no actor.'
-  attribution: CloudSEK names no actor.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: CloudSEK
+    sources: [S442]
+    note: CloudSEK's Diamond model describes "a small operator group with keeper, scout and worker roles, motivated by proxy/botnet monetisation"; it also says commercial monetization remains unconfirmed.
+  attribution: CloudSEK names no actor. Its Diamond model describes "The team" as a small operator group with keeper, scout and worker roles, motivated by proxy/botnet monetisation. Security Online adds that attribution to a specific nation or cybercrime syndicate remains unconfirmed.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: 1,772 victim devices mapped to 78 countries.
-  data_access: Logins to nearly 5,000 MikroTik routers; code execution on 20 Jenkins servers; 16 Openfire plugin uploads.
+  summary: 1,772 victim devices mapped to 78 countries; MikroTik routers turned into SOCKS proxies, code execution on 20 Jenkins servers and Openfire plugin uploads.
+  data_access: Logins to nearly 5,000 MikroTik routers; code execution on 20 Jenkins servers; 16 Openfire plugin uploads; 1,060 PPPoE subscriber records at one ISP.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-    integrity: [software_installation]
-  note: 'The cited reporting describes credentials accessed or taken. Reported changes: software installed. Service effects are unreported.'
+      data: [credentials, personal]
+    integrity: [software_installation, modify_configuration, repurpose]
+  note: 'The cited reporting describes credentials and ISP subscriber records accessed. Reported changes: software installed (loaders, clients, plugins), router configuration changed and devices repurposed as SOCKS proxies. Service effects are unreported.'
 quantities:
   - value: 1772
     unit: devices
@@ -54,11 +94,10 @@ quantities:
     geography: Multiple countries
     source: S442
     source_date: 2026-10-28
-  - value: 5000
-    comparator: approx
-    unit: routers
-    description: approximately 5000 routers
-    outcome: logged into
+  - value: 4923
+    unit: device identities
+    description: 7,369 successful MikroTik/RouterOS authentications across 4,923 device identities
+    outcome: Logged into and configured as SOCKS proxies
     scope: MikroTik routers
     source: S442
     source_date: 2026-10-28
@@ -68,7 +107,85 @@ quantities:
     outcome: code execution obtained
     source: S442
     source_date: 2026-10-28
+  - value: 16
+    unit: plugin uploads
+    description: 16 Openfire plugin uploads across 20 non-lab targets
+    outcome: Malicious plugin uploaded
+    source: S442
+    source_date: 2026-10-28
+  - value: 1060
+    unit: PPPoE subscriber records
+    description: 1,060 PPPoE subscriber records associated with a single ISP
+    outcome: Enumerated
+    source: S442
+    source_date: 2026-10-28
+  - value: 36
+    unit: organizations
+    description: 36 assessed organizations
+    outcome: Assessed victims
+    scope: CloudSEK Diamond model; 67 attributed IPs in 17 countries or territories
+    source: S442
+    source_section: Diamond model (figure)
+    source_date: 2026-10-28
+  - value: 11363
+    unit: device joins
+    description: 11,363 joins and 58,920 fetches within a 60-minute window
+    outcome: Reported in the operator's internal ledger
+    source: S442
+    source_date: 2026-10-28
+quantities_note: The device, MikroTik, Jenkins, Openfire, PPPoE and organization counts are overlapping populations in different units. CloudSEK calls its observed figures minimum counts; the 11,363 joins come from the operator's own ledger.
+initial_access: [exploited_vulnerability, valid_accounts]
+vulnerabilities:
+  - cve: CVE-2023-30799
+    product: MikroTik RouterOS
+    note: FOISted super-admin escalation scripts for MIPS RouterOS; the preserved field log records three attempts with no beacons, so success is not established.
+  - cve: CVE-2023-32315
+    product: Openfire
+    note: CloudSEK's detection rule covers the traversal path used to reach the plugin admin endpoint before uploading the ofvalid JAR.
+techniques:
+  - id: T1595
+    note: flowscan-musl and the doorway engine perform mass scanning and banner fingerprinting (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1608.001
+    note: Fileservers and worker infrastructure stage loaders and final-client payloads, with IP-bound HMAC-signed URLs (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1190
+    note: Openfire traversal and setup takeover, Jenkins exploitation and exposed router-service weaknesses (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1078.001
+    note: Boa/FiberHome credential lists and administrative logins use default accounts; the credential store holds 34 default pairs (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1078
+    note: Learned or otherwise obtained valid credentials reused for administrative access (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1059.004
+    note: The wtg83 shell loader and RouterOS reverse-shell payload execute shell commands (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1059.001
+    note: The Windows wtg83w.xml chain runs hidden PowerShell that downloads and runs wtg83.ps1 in memory.
+    sources: [S442]
+  - id: T1068
+    note: RouterOS CVE-2023-30799 implant path escalates privileges through WebFig; field attempts recorded no beacons (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1110
+    note: Automated credential attempts with default and family-specific dictionaries, ranked by a credential-learning store (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1110.003
+    note: Credential spraying against Openfire with source-IP rotation (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1105
+    note: Delivery chains (nc, wget, curl, TFTP, FTP, NFS, printf dropper) transfer loaders, plugins and final clients to devices (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1095
+    note: ICMP execution signalling, a raw TCP reverse shell and DARKLANTERN UDP command traffic (CloudSEK's mapping).
+    sources: [S442]
+  - id: T1090.002
+    note: MikroTik devices configured to provide SOCKS proxy services (CloudSEK's mapping).
+    sources: [S442]
 discovery_route: exposed_operator_infrastructure
+detection:
+  by: cloudsek
+  method: CloudSEK found two identical exposed open-directory workspaces in October 2026.
 sources:
   - ref: S442
     role: primary

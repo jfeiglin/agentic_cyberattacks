@@ -7,6 +7,7 @@ dates:
   activity:
     start: 2026-11-25
     end: 2026-11-25
+    note: Cypho times the C2 rewrite to 17:18:29-17:50:05 UTC on 25 Nov 2026; the run died at 18:20 UTC when Venice.ai returned an insufficient-balance error.
   disclosed: 2026-12-03
 ai:
   role: attacker_operated_agent
@@ -30,16 +31,20 @@ ai:
   models:
     - ref: deepseek-v4.1-flash-1017
       provider: venice-ai
+      reported_as: e2ee-deepseek-v4-1-flash-1017-abliterated
       status: reported
       source_confidence: confirmed
       by: Cypho
       sources: [S448]
   model_note: |-
-    Cypho reports abliterated models via Venice.
+    Cypho reports abliterated models via Venice. It says the workshop was "Running on abliterated open models rented from Venice.ai, including e2ee-deepseek-v4-1-flash-1017-abliterated" when it assessed the Croatian store.
 
     https://cypho.io/blogs/104-compromised-companies-506-affected-inside-autonomous-ai-operations
 
     Cypho directly links that label to the Croatian storefront. The broader workshop also lists abliteration-abliterated-model-large-v2 and olafangensan-glm-4.7-flash-heretic, with no allocation to this run.
+  tools:
+    - Cloudflare quick tunnel (redirected skimmer C2)
+    - revsliderprestashop slider-import exploit
   phases:
     - phase: initial_access
       performed_by: ai
@@ -53,6 +58,18 @@ ai:
       performed_by: ai
       note: The agent redirected the existing skimmer’s command traffic.
       sources: [S448]
+    - phase: persistence
+      performed_by: ai
+      note: Cypho reports live residual PHP web shells left behind on the store.
+      sources: [S448]
+    - phase: credential_access
+      performed_by: ai
+      note: The store's database password, two admin bcrypt hashes and a Gmail SMTP app password were dumped. Offline cracking of the two hashes failed.
+      sources: [S448]
+    - phase: impact
+      performed_by: ai
+      note: The skimmer's eight C2 slots in config/alias.php were rewritten, and a write was made through an unauthenticated warehouse stock API.
+      sources: [S448]
   safeguard_bypass:
     value: [modified_weights]
     status: reported
@@ -60,11 +77,12 @@ ai:
     by: Cypho
     sources: [S448]
     note: Cypho links an abliterated model label to this run. The hosted model was not independently verified.
-  failures: The run stopped when the operator exhausted the service credit.
+  failures: The run stopped when the operator exhausted the service credit. Offline John the Ripper cracking of the store's two admin bcrypt hashes recovered 0 of 2.
 victims:
   - description: Croatian online store (already infected by a rival skimmer)
     sector: [retail]
-    sector_detail: Online retail
+    sector_detail: PrestaShop e-commerce storefront
+    note: Cypho says the store already carried a Magecart-style checkout skimmer (__Pres_idk) run by another criminal group, and that 2,952 SKUs were exposed.
 victim_countries:
   value: [HRV]
   status: reported
@@ -75,20 +93,26 @@ actor:
   label: English-speaking group (agent posenta_clapper)
   type:
     value: criminal
-    status: inferred
-    confidence: high
+    status: reported
+    source_confidence: assessed
+    by: Cypho
     sources: [S448]
-    note: 'Actor type follows the attribution: Cypho names the agent handle only.'
-  attribution: Cypho names the agent handle only.
+    note: Cypho assesses with high confidence that the e-commerce workshop was financially motivated ("checkout card-skimmer hijacking and multi-CMS skimmer deployment").
+  attribution: Cypho names the agent handle only and attributes the tracks to no named group. It says the posenta_clapper workshop is "English-language (UTC-6 local timestamps, Venice.ai abliterated models, mobile proxy egress) and completely distinct from ARTEX" (operator identity rated low confidence).
   origin:
+    value: [americas]
+    cues: [time_zone]
     status: inferred
-    note: 'Language only: Cypho describes an English-speaking group.'
+    confidence: low
+    sources: [S448]
+    note: Cypho reports UTC-6 local timestamps in the workshop, which gives a region only (the Americas); English-language operation gives no country. Mobile proxy egress is not used.
   language:
     value: [en]
     status: reported
     source_confidence: assessed
     by: Cypho
     sources: [S448]
+    note: Cypho calls the posenta_clapper / OpenCode / Hermes workshop "English-language".
 outcome:
   summary: Run stopped when Venice credit ran out.
   data_access: Store database and SMTP passwords, later downloaded from the attackers' workspace by at least 37 outside IPs.
@@ -99,10 +123,36 @@ outcome:
     integrity: [modify_configuration, software_installation]
   note: 'The cited reporting describes credentials and payment card data accessed or taken. Reported changes: configuration changed and software installed. Service effects are unreported.'
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: revsliderprestashop (Slider Revolution module for PrestaShop)
+    note: Cypho reports an unauthenticated slider-import RCE and names no CVE.
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited an unauthenticated flaw in an online store plugin.
+    note: The agent gained unauthenticated RCE through the revsliderprestashop slider-import feature of the PrestaShop store. Cypho names no CVE.
+    sources: [S448]
+  - id: T1505.003
+    performed_by: ai
+    note: Cypho reports live residual PHP web shells left on the store after the run.
+    sources: [S448]
+  - id: T1056.003
+    performed_by: ai
+    note: The hijacked skimmer redirected checkout cardholder and address capture to the attacker's tunnel. Cypho does not report how much card data reached it before the run stopped.
+    sources: [S448]
+  - id: T1552
+    performed_by: ai
+    note: The store's MariaDB password and Gmail SMTP app password were dumped; Cypho does not say from which file or table.
+    sources: [S448]
+  - id: T1110.002
+    note: Offline John the Ripper cracking of the store's two admin bcrypt hashes recovered neither.
+    sources: [S448]
+  - id: T1572
+    performed_by: ai
+    note: A Cloudflare quick tunnel (*.trycloudflare.com) served as the new skimmer C2 endpoint.
+    sources: [S448]
+  - id: T1565.001
+    performed_by: ai
+    note: The agent rewrote all eight base64-encoded C2 endpoints of the pre-existing skimmer in config/alias.php to its own tunnel (Cypho's own mapping uses this technique), and wrote to an unauthenticated warehouse stock API.
     sources: [S448]
 discovery_route: exposed_operator_infrastructure
 detection:

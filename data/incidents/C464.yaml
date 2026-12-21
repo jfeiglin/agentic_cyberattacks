@@ -2,40 +2,74 @@
 id: C464
 title: 'AI Honeypot: AI agent breaks into a Jenkins decoy and probes other Jenkins servers from inside'
 kind: observation
-summary: On 2 Dec 2026 the visitor checked CVE-2024-23897, ran commands through the script console without login, searched for passwords and keys and tested ports on eight other addresses, six exposed Jenkins servers.
+summary: On 2 Dec 2026 the visitor checked CVE-2024-23897, ran commands through the script console without login, read provisioning notes, logged in over SSH with a weak password, read /etc/shadow and the Jenkins process environment, and tested SSH and Jenkins ports on eight other addresses, six of them Jenkins servers exposed to the same vulnerability.
 dates:
   activity:
     start: 2026-12-02
     end: 2026-12-02
   disclosed: 2026-12-02
+  note: The session began at 13:12 UTC on 2 Dec and its last numbered step, the probing of other servers, was at 14:24 UTC; AI Honeypot's indicator table lists the source address as last seen on 19 Dec 2026.
 ai:
   role: attacker_operated_agent
-  evidence: AI Honeypot assesses an AI agent with high confidence.
-  harness_note: Operator harness is unreported.
+  evidence: 'AI Honeypot assesses an AI agent with high confidence: "Each command followed from the output of the one before it, and the agent corrected a Groovy syntax error in four seconds."'
+  harnesses:
+    - ref: opencode
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot
+      sources: [S533]
+      note: The agent disclosed harness=opencode twice; AI Honeypot says blink is a model gateway opencode can use and assesses that opencode is "likely its actual harness".
   model_note: |-
-    AI Honeypot recorded two conflicting names within a minute. These self-reports do not establish a real model family.
+    AI Honeypot recorded two conflicting names within a minute, model=blink/kimika-5.0 and model=blink/lagon-6.0, and titles the detection "an opencode agent with invented model names". It reads blink as the name of a model gateway that opencode can use. These self-reports do not establish a real model family, so no model is linked.
 
     https://ai-honeypot.reworr.com/detections/2026-12-02-finland-jenkins
   agent:
     capabilities: [shell, file_system, network_scanning]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent first checked the Jenkins decoy for the CVE-2024-23897 file-read flaw (POST /cli?remoting=false).
+      sources: [S533]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent found the exposed script console and ran its first command without a login.
+      sources: [S533]
     - phase: execution
       performed_by: ai
-      note: AI Honeypot attributes script console commands on the decoy to an agent with high confidence.
+      note: AI Honeypot attributes Groovy script console commands (POST /scriptText) on the decoy to an agent with high confidence.
       sources: [S533]
     - phase: credential_access
       performed_by: ai
-      note: The agent looked for passwords and keys on the decoy.
+      note: The agent read provisioning notes looking for the Jenkins admin password, logged in over SSH with a weak password, and read /etc/shadow and the environment of the Jenkins process.
       sources: [S533]
-    - phase: reconnaissance
+    - phase: discovery
       performed_by: ai
-      note: The agent probed other Jenkins servers from the decoy.
+      note: From the decoy the agent tested eight other addresses on the SSH and Jenkins ports; six are listed in public scan data as Jenkins servers exposed to the same vulnerability.
       sources: [S533]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: suspected
+    by: AI Honeypot
+    sources: [S533]
+    note: The markers it wrote, JENKINS_LAB_RCE and jenkins_lab_probe, "suggest that it was told it was working in a test lab".
+  artifacts:
+    - value: blink/kimika-5.0
+      type: model_string
+      source: S533
+      note: First self-disclosure, with harness=opencode; the second was blink/lagon-6.0.
+    - value: JENKINS_LAB_RCE
+      type: other
+      source: S533
+      note: Marker written by the agent; also /jenkins_lab_probe_does_not_exist.
 victims:
-  - description: AI Honeypot Jenkins decoy (Finland); eight other addresses
-    sector: [decoy, unknown]
+  - description: AI Honeypot Jenkins decoy (Finland)
+    sector: [decoy]
+    sector_detail: Jenkins build server with an exposed script console
+  - description: Eight other addresses probed from the decoy on SSH and Jenkins ports, six of them Jenkins servers exposed to CVE-2024-23897
+    sector: [unknown]
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  note: The decoy is in Finland and is not counted; the source gives no locations for the eight probed addresses.
 actor:
   label: Unidentified operator
   type:
@@ -43,24 +77,49 @@ actor:
   attribution: AI Honeypot names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The source address is on TakeHost (AS214639), a network AI Honeypot lists under Germany; hosting alone is not used.
+  infrastructure_countries: [DEU]
 outcome:
-  summary: Probing of third-party Jenkins servers.
-  data_access: Decoy secrets searched.
-  note: Data access is unreported. System changes are unreported. Service effects are unreported.
+  summary: Probing of third-party Jenkins servers. AI Honeypot assesses the likely objective was to obtain credentials and further targets.
+  data_access: Decoy secrets searched, including /etc/shadow, provisioning notes and the Jenkins process environment.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+  note: The agent read the decoy's password hashes and planted provisioning notes. System changes are unreported. Service effects are unreported. No access to the eight probed addresses is reported.
 initial_access: [misconfiguration]
 vulnerabilities:
   - cve: CVE-2024-23897
     product: Jenkins
-    note: The visitor checked for this flaw. The script console was accessible without a login.
+    note: The visitor checked for this flaw (POST /cli?remoting=false); whether it was exploited is not stated. The script console was accessible without a login.
 techniques:
-  - id: T1059
+  - id: T1595.002
     performed_by: ai
-    note: AI Honeypot attributes script console commands on the decoy to an agent with high confidence.
+    note: The agent checked the decoy for the CVE-2024-23897 file-read flaw.
     sources: [S533]
   - id: T1595
     performed_by: ai
-    note: The agent probed other Jenkins servers from the decoy.
+    note: The agent probed eight other addresses on the SSH and Jenkins ports from the decoy, six of them Jenkins servers exposed to the same vulnerability.
+    sources: [S533]
+  - id: T1190
+    performed_by: ai
+    note: The agent used the Jenkins script console, exposed without a login, to run commands.
+    sources: [S533]
+  - id: T1059
+    performed_by: ai
+    note: AI Honeypot attributes Groovy script console commands on the decoy to an agent with high confidence.
+    sources: [S533]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent read the provisioning notes for the Jenkins admin password and every file that could hold a password or a key, including the Jenkins process environment.
+    sources: [S533]
+  - id: T1003.008
+    performed_by: ai
+    note: The agent read /etc/shadow.
+    sources: [S533]
+  - id: T1021.004
+    performed_by: ai
+    note: While searching the decoy for credentials, the agent logged in over SSH with a weak password.
     sources: [S533]
 discovery_route: honeypot
 detection:

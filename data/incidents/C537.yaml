@@ -31,8 +31,8 @@ ai:
       by: BGD e-GOV CIRT; Group-IB
       sources: [S700, S1344]
       note: Group-IB says CyberStrikeAI ran from /root/CyberStrikeAI/ on the tool server and all recovered artifacts belong to one of its sessions, first input 2026-10-31T19:03:23Z. Confidence raised from assessed to confirmed on S1344's artifact evidence. (register sweep, 21 Dec 2026)
-  model_note: No model is tied to the reported activity by BGD e-GOV CIRT (S700) or Group-IB (S1344).
-  tools: [Chisel, Impacket, Certipy, Kerbrute, GodPotato, Coercer, ntlmrelayx]
+  model_note: No model is tied to the reported activity by BGD e-GOV CIRT (S700) or Group-IB (S1344). Group-IB names no model, model provider or API key; it notes a Sub2API AI-subscription API gateway on operator host 148.66.13[.]70, which it says suggests the operator also trades in AI API access. AhnLab (S701) describes ARTEX generally and names no model.
+  tools: [Chisel, Impacket, Certipy, Kerbrute, GodPotato, Coercer, ntlmrelayx, ldap3, Hashcat]
   agent:
     capabilities: [code_execution, credential_tools]
   phases:
@@ -48,6 +48,26 @@ ai:
       performed_by: ai
       note: Linked-server pivots and Chisel tunnels.
       sources: [S1344]
+    - phase: execution
+      performed_by: ai
+      note: Encoded PowerShell in Razor templates, shell and Python execution in the render pod, and xp_cmdshell on SQL hosts.
+      sources: [S1344]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: GodPotato 1.20 loaded by PowerShell; certificate abuse in AD CS.
+      sources: [S1344]
+    - phase: discovery
+      performed_by: ai
+      note: Port sweeps, PTR mapping, domain user export, Certipy enumeration of the CA and templates, Azure enumeration scripts and a Defender status check.
+      sources: [S1344]
+    - phase: command_and_control
+      performed_by: ai
+      note: Chisel reverse SOCKS tunnel with keepalive and watchdog to a Hong Kong tool server.
+      sources: [S1344]
+    - phase: exfiltration
+      performed_by: both
+      note: Output returned through rendered PDFs and a collector endpoint; the operator pulled sample records.
+      sources: [S1344]
     - phase: collection
       performed_by: both
       note: The agent ran aggregate counts only; Group-IB says the operator pulled sample rows during the collection phase.
@@ -56,6 +76,7 @@ victims:
   - org: tanner-servicios-financieros
     description: Tanner Servicios Financieros (Chile)
     sector: [finance_insurance]
+    sector_detail: Non-bank lender (consumer credit, factoring)
     note: Group-IB (S1344) describes the victim only as a South American non-bank financial institution; the match to Tanner is the register's, on the PDF-rendering entry point, the 23 linked SQL Servers and the 15.6 million records. (register sweep, 21 Dec 2026)
 victim_countries:
   value: [CHL]
@@ -75,7 +96,8 @@ actor:
   attribution: Bangladesh's CIRT relays the investigation without naming an actor. Group-IB (S1344) tracks the operator as CyberSuperMan, after the label on its CyberStrikeAI consoles, with airsuperMAN (its ARTEX console label) as an alias, and does not merge it with other public designations. (register sweep, 21 Dec 2026)
   origin:
     status: inferred
-    note: Group-IB notes the agent's notes and console are in Chinese, the ARTEX default language, treats this as a weak indicator and draws no conclusion on nationality.
+    sources: [S1344]
+    note: Group-IB notes the agent's notes and console are in Chinese, the ARTEX default language, treats this as a weak indicator and draws no conclusion on nationality. Its operator markers are a dnslog account, campaign tags zz27556 and zz25316, the RDP hostname HK-UGUZ and the CyberSuperMan certificate. The Hong Kong tool servers are rented hosting and not an origin cue.
   infrastructure_countries: [HKG]
 outcome:
   summary: Large-scale data access.
@@ -149,16 +171,128 @@ initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: Unauthenticated Razor template injection in a Kubernetes PDF-rendering pod (S1344).
-  - id: T1572
+    note: Unauthenticated Razor template injection in a Kubernetes PDF-rendering pod (S1344). Group-IB cites no CVE; it describes an unauthenticated template-rendering API.
+    sources: [S1344]
+  - id: T1078
     performed_by: ai
-    note: Chisel reverse SOCKS tunnel with watchdog (S1344).
+    note: Cracked domain accounts used for further access.
+    sources: [S1344]
+  - id: T1078.004
+    performed_by: ai
+    note: Azure ARM, Graph and Key Vault calls with stolen tokens (with T1550.001).
+    sources: [S1344]
+  - id: T1059
+    performed_by: ai
+    note: Encoded PowerShell inside Razor templates, /bin/sh launches and a Python toolchain in the pod (Group-IB's ATT&CK table).
+    sources: [S1344]
+  - id: T1505.003
+    performed_by: ai
+    note: Group-IB maps the agent's Razor templates on the render service as a web shell; the agent generated 2,192 of them.
+    sources: [S1344]
+  - id: T1068
+    performed_by: ai
+    note: GodPotato 1.20, downloaded by a PowerShell loader, for privilege escalation.
+    sources: [S1344]
+  - id: T1027
+    performed_by: ai
+    note: Base64-encoded bootstraps and templates.
+    sources: [S1344]
   - id: T1558.004
     performed_by: ai
-    note: AS-REP roasting (S1344).
+    note: AS-REP roasting; four service accounts cracked.
+    sources: [S1344]
+  - id: T1557
+    performed_by: ai
+    note: 'ADIDNS: LDAP DNS A records injected using a machine-account hash.'
+    sources: [S1344]
+  - id: T1557.001
+    performed_by: ai
+    note: ntlmrelayx against AD CS web enrollment, with Coercer for coercion (an ESC8 relay attempt).
+    sources: [S1344]
   - id: T1649
     performed_by: ai
-    note: Certificate issued in the victim CA's name (S1344).
+    note: Certificate issued in the victim CA's name for an ESB host from an ESC17-pattern template, after Certipy enumerated one enterprise CA and 36 templates. PKINIT attempts with the certificate failed.
+    sources: [S1344]
+  - id: T1552
+    performed_by: ai
+    note: Connection strings in container configuration, a storage key and PFX files.
+    sources: [S1344]
+  - id: T1003
+    performed_by: ai
+    note: SAM hive taken via xp_cmdshell (57,344 bytes) and 120 SQL login hashes pulled.
+    sources: [S1344]
+  - id: T1110
+    performed_by: ai
+    note: DataPower brute force and FTP and LDAP password spraying; outcome not detailed.
+    sources: [S1344]
+  - id: T1528
+    performed_by: ai
+    note: Five Azure IMDS tokens consolidated.
+    sources: [S1344]
+  - id: T1046
+    performed_by: ai
+    note: /24 port sweep.
+    sources: [S1344]
+  - id: T1018
+    performed_by: ai
+    note: PTR mapping of internal hosts.
+    sources: [S1344]
+  - id: T1087.002
+    performed_by: ai
+    note: Domain user export.
+    sources: [S1344]
+  - id: T1580
+    performed_by: ai
+    note: Azure enumeration scripts.
+    sources: [S1344]
+  - id: T1518.001
+    performed_by: ai
+    note: Defender status check on a pivoted SQL host.
+    sources: [S1344]
+  - id: T1550.001
+    performed_by: ai
+    note: Stolen Azure application access tokens used against ARM, Graph and Key Vault.
+    sources: [S1344]
+  - id: T1210
+    performed_by: ai
+    note: MSSQL linked-server pivot to 16 of 23 linked instances.
+    sources: [S1344]
+  - id: T1021.002
+    performed_by: ai
+    note: net use attempts to a C$ administrative share in the DataPower segment; the decoded output shows them failing (access denied, then system error 1219).
+    sources: [S1344]
+  - id: T1021.006
+    performed_by: ai
+    note: Port forwards to WinRM (with SMB and RDP) on an internal Windows host; Group-IB maps this under T1021.
+    sources: [S1344]
+  - id: T1005
+    performed_by: both
+    note: SQL extraction from the reached databases; the agent ran aggregate counts and Group-IB says the operator pulled sample rows.
+    sources: [S1344]
+  - id: T1213
+    performed_by: both
+    note: Data pulled from an internal API and information repositories.
+    sources: [S1344]
+  - id: T1530
+    performed_by: ai
+    note: Blob download from Azure storage.
+    sources: [S1344]
+  - id: T1119
+    performed_by: ai
+    note: Agent-generated collection scripts (about 400 scripts in total).
+    sources: [S1344]
+  - id: T1572
+    performed_by: ai
+    note: Chisel 1.10.1 reverse SOCKS tunnel to the Hong Kong tool server with a 25-second keepalive and a watchdog script restarting it; a later script (pfwd.py) extended this to 19 local forwards across seven internal hosts.
+    sources: [S1344]
+  - id: T1571
+    performed_by: ai
+    note: Out-of-band callback payload aimed at port 47111 on the tool server and dnslog-style services; the listener logged no callback from the victim.
+    sources: [S1344]
+  - id: T1041
+    performed_by: both
+    note: Command output was base64-encoded into Razor templates, rendered by the victim's PDF service and read back from the resulting PDFs (600 PDFs from 1 Nov recovered); a collector POST endpoint on port 8443 also existed. Sampled customer and employee records were collected.
+    sources: [S1344]
 discovery_route: other
 sources:
   - ref: S700

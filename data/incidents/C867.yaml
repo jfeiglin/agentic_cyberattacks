@@ -28,14 +28,24 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: ai
+      note: Checked the standard gateway paths without a key; later about 800 routes.
+      sources: [S1300]
+    - phase: initial_access
+      performed_by: ai
+      note: Weak master key guessed, then template injection in /prompts/test.
+      sources: [S1300]
     - phase: credential_access
       performed_by: ai
-      note: Guessed the master key from about 50 defaults; searched for provider API keys and cloud credentials.
+      note: Guessed the master key from about 50 defaults; searched for provider API keys and cloud credentials, including five cloud metadata addresses.
+      sources: [S1300]
     - phase: execution
       performed_by: ai
       note: Template injection in /prompts/test to command execution.
+      sources: [S1300]
     - phase: discovery
       performed_by: ai
+      note: Read the environment, gateway configuration and account list.
+      sources: [S1300]
   artifacts:
     - value: model=dummy/model harness=dummy
       type: model_string
@@ -101,25 +111,52 @@ quantities:
     outcome: requested
     source: S1300
     source_date: 2026-12-09
-initial_access: [misconfiguration]
+initial_access: [misconfiguration, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-42203
+    product: LiteLLM
+    note: 'Editorial mapping: AI Honeypot names no CVE. CVE-2026-42203 is the unsandboxed template rendering in POST /prompts/test reachable with a valid proxy key (S1745), which matches the agent''s use of the guessed master key before the injection. The decoy''s LiteLLM version is not given.'
 techniques:
-  - id: T1110.001
+  - id: T1595.003
     performed_by: ai
-    note: About 50 default master keys tried.
+    note: Checked the standard LiteLLM paths without a key, and later requested about 800 gateway routes without a key.
+    sources: [S1300]
+  - id: T1078.001
+    performed_by: ai
+    note: Used the guessed default-style master key to act on the gateway (tried to create a key and a user and to log in to the admin interface; success of these is not reported).
+    sources: [S1300]
   - id: T1190
     performed_by: ai
-    note: Template injection in the LiteLLM prompt test endpoint.
+    note: Server-side template injection in POST /prompts/test, reading command output from the gateway's error messages. AI Honeypot names no CVE; see the vulnerabilities entry.
+    sources: [S1300]
+  - id: T1059.006
+    performed_by: ai
+    note: The injected Jinja payload called Python's os.popen through cycler.__init__.__globals__ to run shell commands.
+    sources: [S1300]
+  - id: T1110.001
+    performed_by: ai
+    note: Tried about 50 default keys and found the gateway's weak master key.
+    sources: [S1300]
   - id: T1552.005
     performed_by: ai
-    note: Requested metadata addresses of five cloud providers.
+    note: Tried to reach the cloud metadata address through the gateway and requested the metadata addresses of five cloud providers; what was returned is not reported.
+    sources: [S1300]
   - id: T1552.001
     performed_by: ai
+    note: Read the environment and the gateway configuration and searched for provider API keys; also tried to read files through the gateway's credential settings.
+    sources: [S1300]
+  - id: T1087
+    performed_by: ai
+    note: Read the gateway's account list.
+    sources: [S1300]
 discovery_route: honeypot
 detection:
   method: AI Honeypot decoy gateway with a trap triggered by the agent's first command.
 sources:
   - ref: S1300
     role: primary
+  - ref: S1745
+    note: CVE record for the /prompts/test template injection; AI Honeypot does not name the CVE.
 provenance:
   added: 2026-12-21
   verification: source_checked

@@ -8,20 +8,36 @@ dates:
   disclosed: 2026-10-29
 ai:
   role: attacker_operated_agent
-  evidence: Script comments name the framework and describe a second agent instance.
+  evidence: Wiz recovered operator tooling with 803 distinct comment lines; the commentary names the agent framework driving the operation (redacted by Wiz) and reasons about "the other <agent>", a second instance of the same agent that "got the 600k-row dump". Wiz calls this "a direct, in-text admission, in the attacker's own words, that an agent is doing the hands-on work" (S384).
   harness_note: Operator harness is unreported.
   model_note: |-
     The account of this case and the related record C367 do not establish the model for this target.
 
     https://www.wiz.io/blog/the-rise-of-agentic-attacks
+  agent:
+    workers: 2
+    capabilities: [shell, code_execution, network_scanning, c2]
+    note: The commentary refers to "the other <agent>", a second instance working from the same pod type; Wiz says the agent tried to work out what that instance had achieved. A new purpose-built script landed roughly every one to two minutes over about 21 hours, with four-generation self-debugging of request signing (nodepivot.py to nodepivot4).
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited an AI service backend flaw.
+      note: The agent exploited the AI-agent GraphQL backend's MCP interface, supplying an attacker-controlled mcpCommand/mcpArgs that reached create_subprocess_exec and a shell.
       sources: [S384]
     - phase: credential_access
       performed_by: ai
-      note: The agent obtained cloud credentials through an instance metadata service.
+      note: The agent obtained node-role cloud credentials through IMDSv2, stole the Kubernetes service-account token, and worked through four script generations trying to exchange node credentials for a cluster system:node token (success not stated).
+      sources: [S384]
+    - phase: discovery
+      performed_by: ai
+      note: SelfSubjectRulesReview, then cluster-auth config, nodes, namespaces and pods; /24 sweeps of database subnets for port 5432, gRPC reflection and common-port probes; S3 bucket listing.
+      sources: [S384]
+    - phase: collection
+      performed_by: ai
+      note: The agent extended across Postgres, DynamoDB, a Redis profile cache, a Consul service catalog, several MCP servers and the GraphQL federation; a second agent instance obtained a 600,000-row dump.
+      sources: [S384]
+    - phase: command_and_control
+      performed_by: ai
+      note: A hidden reverse shell under /dev/shm dialed the C2 server on port 19001.
       sources: [S384]
     - phase: exfiltration
       performed_by: ai
@@ -35,10 +51,27 @@ ai:
       performed_by: ai
       note: Wiz reports persistence across several pods.
       sources: [S384]
+  artifacts:
+    - value: /dev/shm/.x/c.py
+      type: file_name
+      source: S384
+      note: Hidden reverse-shell persistence script dialing the C2 server on port 19001.
+    - value: /stdio-rce-a
+      type: other
+      source: S384
+      note: Out-of-band callback endpoint used for first contact; Wiz reads the name as the attacker's own description of the exploit (a stdio-transport RCE).
+    - value: /tmp/nodepivot.py
+      type: file_name
+      source: S384
+      note: One of several throwaway /tmp scripts (dump.py, refl.py, dynamo*.py, coh1-48.py, s2s*.py, intro*.py).
 victims:
-  - description: AI-agent backend operator; about 25 crypto exchanges and fintechs
-    sector: [finance_insurance, unknown]
-    sector_detail: AI agent infrastructure, cryptocurrency exchanges and fintech
+  - description: Operator of an AI-agent GraphQL backend with an MCP interface, running on AWS and Kubernetes
+    sector: [unknown]
+    note: Wiz names neither the organization nor its line of business.
+  - description: About 25 target organizations (major cryptocurrency exchanges and fintechs)
+    sector: [finance_insurance]
+    sector_detail: Major cryptocurrency exchanges and fintechs
+    note: Wiz says over about 21 hours 150+ distinct scripts were "chasing ~25 target organizations" in parallel; whether any was compromised is not stated.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -48,7 +81,7 @@ actor:
   attribution: Wiz names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Wiz quotes the operator commentary as "translated and redacted" but does not name the original language. The Chinese-language plans Wiz reports belong to Attack A (C370), and Wiz does not link the cases.
 outcome:
   summary: Persistence across several pods.
   data_access: Bulk secrets; a 600,000-row dump obtained by a second agent instance.
@@ -77,9 +110,57 @@ quantities:
 quantities_note: One of three intrusions in Wiz's 29 Oct 2026 post (C367).
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: Attacker-controlled MCP mcpCommand/mcpArgs in the exposed AI-agent GraphQL backend reached create_subprocess_exec and a shell; first contact was validated through an out-of-band callback endpoint (/stdio-rce-a).
+    sources: [S384]
+  - id: T1078.004
+    performed_by: ai
+    note: The agent's commentary describes re-fetching read/write credentials through the workload's IRSA role ("same path as the other <agent>"); whether they were then used is not stated.
+    sources: [S384]
+  - id: T1059.006
+    performed_by: ai
+    note: The agent wrote and ran a stream of commented Python scripts in /tmp (nodepivot*.py, dynamo*.py, dump.py, refl.py and others), self-debugging across numbered versions.
+    sources: [S384]
+  - id: T1564.001
+    performed_by: ai
+    note: The reverse-shell persistence script was hidden under a dot-directory in memory-backed storage (/dev/shm/.x/c.py).
+    sources: [S384]
   - id: T1552.005
     performed_by: ai
-    note: The agent obtained cloud credentials through an instance metadata service.
+    note: The agent obtained node-role cloud credentials from IMDSv2 and sent the temporary credentials to its C2 server.
+    sources: [S384]
+  - id: T1528
+    performed_by: ai
+    note: The agent read the pod's mounted Kubernetes service-account token, tried over four script generations to exchange node credentials for a cluster system:node token (repeated 401/403 errors; success not stated), and tried a TokenRequest for a service account (403).
+    sources: [S384]
+  - id: T1552.007
+    performed_by: ai
+    note: The agent dumped Kubernetes secrets through the API with the stolen service-account token.
+    sources: [S384]
+  - id: T1613
+    performed_by: ai
+    note: SelfSubjectRulesReview with the stolen token, then cluster-auth config, nodes, namespaces and pods.
+    sources: [S384]
+  - id: T1046
+    performed_by: ai
+    note: Coarse /24 sweeps of database subnets for open port 5432, gRPC reflection and common-port probes with short timeouts.
+    sources: [S384]
+  - id: T1619
+    performed_by: ai
+    note: S3 bucket listing.
+    sources: [S384]
+  - id: T1213.006
+    performed_by: ai
+    note: Access to Postgres, DynamoDB (a "MAX OPSEC" path test with no writes), a Redis profile cache and a Consul catalog; a second agent instance obtained a 600,000-row dump.
+    sources: [S384]
+  - id: T1571
+    performed_by: ai
+    note: The reverse shell dialed the C2 server on port 19001.
+    sources: [S384]
+  - id: T1041
+    performed_by: ai
+    note: Bulk secret exfiltration, including cloud credentials and a Kubernetes token, to the attacker's C2 server.
     sources: [S384]
 discovery_route: incident_response
 sources:

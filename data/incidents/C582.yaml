@@ -2,58 +2,192 @@
 id: C582
 title: 'ISPsystem: AI tools used against dozens of hosting providers through VMmanager'
 kind: campaign
-summary: From 12 Oct 2026 attackers exploited flaws including a zero-day granting admin-level requests; scripts show AI-typical patterns and parallel per-network adaptation.
+summary: From 12 Oct 2026 attackers compromised VMmanager 6 Hosting panels at several dozen hosting providers, first through an ISO-mount task flaw and, after hotfixes, through a zero-day HTTP request smuggling flaw that let them send internal requests with administrator rights. They created long-lived admin API tokens and admin accounts, ran a data collector on virtualization nodes that read customer VM disks for passwords, keys, tokens and wallets, and left backdoors. ISPsystem says AI-specific patterns, script comments, attack volume and parallel per-provider adaptation show specialized AI tools; Kaspersky speaks of AI-written malware.
 dates:
   activity:
     start: 2026-10-12
-    end: 2026-10-12
+    note: First traces of intrusion on 12 Oct (ISPsystem; Senko Digital logs 03:01 UTC); a second wave began on 17 Oct after the first hotfixes; the attacker was still inside platforms on 19 Oct and probed ISPsystem's test environments for several days afterwards (23–25 Oct per FirstVDS citing ISPsystem). ProfitServer dates panel infection and persistence to 11–16 Oct and the active phase to the night of 16–17 Oct.
+  discovered: 2026-10-13
   disclosed: 2026-10-27
 ai:
   role: ai_use_stated_unspecified
-  evidence: ISPsystem's statement and Kaspersky's comment.
+  evidence: ISPsystem states that the attack was carried out using specialized AI-based tools, citing characteristic AI-specific patterns, comments left in the attacker's scripts, the number of attacks, and a parallel process of selecting attack methods in different infrastructures at once, with behavior changing dynamically to each provider's settings. Kaspersky's head of threat research, quoted by Habr, said the incident used malware "written with the help of artificial intelligence".
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
 
     https://www.ispsystem.com/news/post-mortem
+  tools:
+    - Grabber (credential stealer detection)
+    - Bpfit (backdoor detection)
+    - Gsnetcat
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker reached internal containers through several API endpoints; one let an unauthenticated request launch an arbitrary task with an attacker-controlled payload through the ISO mount functionality (Senko Digital). ISPsystem reports the providers' hypothesis that the first entry used an ISO-image flaw reported through its bug bounty on 9 Oct; in the 17 Oct wave the attacker used a different vulnerability, which ISPsystem established on 19 Oct as a zero-day HTTP request smuggling flaw.
+      sources: [S795, S1694]
     - phase: privilege_escalation
       performed_by: unknown
-      note: Exploitation of a previously unknown flaw allowed administrator-level requests.
+      note: A WebSocket upgrade request carrying a body smuggled a second request with the internal trusted-request header past nginx, so the service executed it with administrative privileges.
+      sources: [S795, S797]
+    - phase: persistence
+      performed_by: unknown
+      note: The attacker created two administrator-level API tokens valid until 2036 (Senko Digital), unauthorized administrator accounts (ProfitServer), hidden backdoors, fake system services and mechanisms that restored attacker API keys automatically.
+      sources: [S1693, S1694, S797]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Activity was disguised as ordinary platform tasks mixed with older legitimate ones, and the attacker tried to delete its traces (Senko Digital).
+      sources: [S1694]
+    - phase: discovery
+      performed_by: unknown
+      note: At one provider the attacker enumerated cluster nodes, interacted with Docker environments and retrieved database credentials (Senko Digital, describing other providers).
+      sources: [S1694]
+    - phase: execution
+      performed_by: unknown
+      note: With admin access the attacker used the panel's standard task mechanism to run a data collector on virtualization nodes (FirstVDS).
+      sources: [S797]
+    - phase: collection
+      performed_by: unknown
+      note: The collector mounted customer VM disks read-only from the hypervisor and copied selected files (secrets and credentials, crypto wallets, user files, system settings, Tor data, command history) into archives encrypted with the attacker's key; a panel database archive was also found.
+      sources: [S797, S1693]
+    - phase: exfiltration
+      performed_by: unknown
+      note: A post-collection action sent the finished archive to the attacker's server; FirstVDS proxy logs confirm connections, but the volume transferred cannot be established.
+      sources: [S797]
 victims:
-  - description: Several dozen Russian hosting providers (VMmanager 6 Hosting users)
+  - description: Several dozen hosting providers using VMmanager 6 Hosting in an open perimeter
     sector: [software_it]
-    sector_detail: Hosting services
+    sector_detail: Hosting providers (virtual servers)
+  - org: firstvds
+    sector: [software_it]
+    sector_detail: Hosting provider (virtual servers)
+    role: cohort_member
+    note: Collector archives found on 457 virtualization nodes (117.24 GiB); a panel database archive on a management server; Grabber, Bpfit and Gsnetcat detections.
+  - org: senko-digital
+    sector: [software_it]
+    sector_detail: Hosting provider
+    role: cohort_member
+    note: Two admin API tokens created on 12 Oct; Senko found no evidence of VM disk access or database dump.
+  - org: profitserver
+    sector: [software_it]
+    sector_detail: Hosting provider
+    role: cohort_member
+    note: Unauthorized administrator accounts found in its panels; no traces of the collector on its own nodes.
+  - description: Other providers named by ProfitServer as affected (ForestsNet Cloud, MHost, HSH Network, YaColo)
+    sector: [software_it]
+    sector_detail: Hosting providers
+    role: cohort_member
+  - description: End customers of affected providers whose VM disks were read
+    sector: [unknown]
+    sector_detail: Hosting customers (VM owners)
+    role: downstream
 victim_countries:
   value: [RUS]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  sources: [S796, S1693]
+  note: ProfitServer says the attackers targeted several Russian hosting providers through VMmanager 6; Habr describes VMmanager as a Russian server-virtualization platform used by hosting providers; FirstVDS, one victim, reports in Moscow time. Other providers' countries are not all given.
 actor:
   label: Unidentified attackers
   type:
-    note: 'Actor type follows the attribution: ISPsystem names no actor; Kaspersky speaks of AI-written malware.'
-  attribution: ISPsystem names no actor; Kaspersky speaks of AI-written malware.
+    note: 'Actor type follows the attribution: ISPsystem and the affected providers name no actor.'
+  attribution: ISPsystem names no actor; Kaspersky speaks of AI-written malware. FirstVDS blocked the networks of the autonomous system the attacker used but does not name it.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Dozens of providers breached.
-  data_access: Data gathered by a collection tool (FirstVDS).
+  summary: Dozens of providers breached; secrets and user files collected from customer VM disks at some providers; temporary service unavailability from emergency isolation.
+  data_access: 'Panel databases (server lists and IPs, panel account emails, root and VNC passwords) and, at some providers, files from customer VM disks: SSH keys and password hashes, password-manager and GnuPG keys, cloud and DevOps credentials (AWS, Azure, GitHub, Kubernetes), .env and Docker Compose files, crypto wallets and seed phrases, exchange and AI-service API keys, browser passwords and cookies, shell history and backup passwords (ProfitServer; FirstVDS). Transfer volume is unconfirmed.'
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal]
-  note: The cited reporting describes internal data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [credentials, secrets, internal, personal]
+    integrity: [software_installation, created_account, modify_data]
+    availability: [interruption]
+  note: 'Collected data was sent to the attacker''s server at FirstVDS, but the volume cannot be confirmed; ISPsystem neither confirms nor rules out transfer. Reported changes: malware and backdoors installed, admin accounts and API tokens created, traces deleted. Service effects: temporary unavailability for some end customers from emergency work and isolation of compromised nodes (ISPsystem).'
 authorization: Vendor reports unauthorized access to customers.
+quantities:
+  - value: 457
+    unit: virtualization nodes
+    description: Nodes at FirstVDS where collector archives were found
+    outcome: data collected
+    scope: FirstVDS only; nodes host VMs of many customers
+    source: S797
+  - value: 20
+    comparator: approx
+    unit: support requests
+    description: Requests to ISPsystem support during the 17 Oct wave
+    outcome: reported attacks
+    source: S795
+    source_date: 2026-10-27
+  - value: 10000
+    comparator: gt
+    qualifier: more than
+    unit: requests
+    description: Requests per ISPsystem honeypot environment over several days
+    outcome: blocked on patched environments
+    source: S795
+    source_date: 2026-10-27
+quantities_note: The FirstVDS node count is one provider's; the number of affected providers is given only as several dozen. Honeypot requests are test environments, not victims.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
-  - product: VMmanager
+  - product: VMmanager 6 Hosting
     zero_day: true
-    note: The report describes a previously unknown flaw allowing administrator-level requests.
+    note: HTTP request smuggling (FirstVDS interprets it as CL.0) through a WebSocket upgrade request with a body that nginx passed through; the smuggled request carried the internal trusted-request header and ran with admin rights. Found by ISPsystem on 19 Oct and fixed that day.
+  - product: VMmanager 6 Hosting
+    note: ISO-image flaw reported through ISPsystem's bug bounty on 9 Oct and hotfixed on 14 Oct; Senko Digital describes an unauthenticated ISO mount endpoint that launched an attacker-controlled task.
+techniques:
+  - id: T1190
+    note: Exploitation of the VMmanager ISO-mount task flaw (from 12 Oct) and of a zero-day HTTP request smuggling flaw (from 17 Oct) in the internet-facing platform.
+    sources: [S795, S1694]
+  - id: T1072
+    note: With admin access to the panel the attacker used its standard task mechanism to run the data collector on virtualization nodes.
+    sources: [S797]
+  - id: T1098.001
+    note: Two administrator-level API tokens valid until 2036 were created at Senko Digital; the toolkit seen at other providers automatically restored attacker-controlled API keys.
+    sources: [S1694]
+  - id: T1136
+    note: Unauthorized administrator accounts were created in panels for persistence (ProfitServer; FirstVDS citing Senko Digital and ProfitServer).
+    sources: [S1693, S797]
+  - id: T1543.002
+    note: Fake system services were part of the toolkit seen at other providers (Senko Digital).
+    sources: [S1694]
+  - id: T1068
+    note: The smuggled internal request carrying the trusted-request header was executed with administrative privileges.
+    sources: [S795, S797]
+  - id: T1036
+    note: Attacker activity was disguised as ordinary platform tasks mixed with older legitimate ones (Senko Digital).
+    sources: [S1694]
+  - id: T1070
+    note: The attacker attempted to delete its traces; Senko Digital recovered the deleted records.
+    sources: [S1694]
+  - id: T1552.001
+    note: The collector searched customer disks for SSH keys, .env and Docker Compose files, cloud, DevOps, exchange and AI-service keys and backup passwords.
+    sources: [S1693]
+  - id: T1555.005
+    note: Password-manager data and browser passwords were among the collector's targets (ProfitServer).
+    sources: [S1693]
+  - id: T1613
+    note: At one provider the attacker enumerated cluster nodes and interacted with Docker environments (Senko Digital).
+    sources: [S1694]
+  - id: T1005
+    note: The collector mounted customer VM disks read-only from the hypervisor and copied files matching default categories (secrets and credentials, wallets, user files, system settings, Tor data, command history) without logging into the VMs.
+    sources: [S797, S1693]
+  - id: T1560
+    note: Collected files were packed into archives encrypted with the attacker's key.
+    sources: [S797]
+  - id: T1041
+    note: A post-collection action sent each archive to the attacker's server; proxy logs confirm the connections but not the transfer volume.
+    sources: [S797]
 discovery_route: victim_disclosure
+detection:
+  method: A hosting provider reported suspicious activity on VMmanager 6 Hosting servers to ISPsystem support on 13 Oct 21:40 UTC; FirstVDS found foreign scripts on 17 Oct after a warning from ISPsystem.
+  note: FirstVDS stopped its panels, isolated them and blocked at its border routers the networks of the autonomous system the attacker used; Kaspersky supplied updated detections and its KVRT removal tool.
 sources:
   - ref: S795
     role: primary
   - ref: S796
+    role: location_basis
   - ref: S797
+  - ref: S1693
+  - ref: S1694

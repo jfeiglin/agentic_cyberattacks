@@ -2,12 +2,15 @@
 id: C650
 title: 'Composio: attacker augmented by AI brute-forces LLM-generated exploits into its platform'
 kind: incident
-summary: The attacker brute-forced combinations of LLM-generated exploit patterns until gaining a foothold in an internal monitoring agent, then moved through the auto-repair system to code execution.
+summary: The attacker probed Composio extensively, brute-forcing combinations of exploits built from LLM-generated attack patterns, until gaining a foothold in an internal agentic tool that monitors infrastructure and reports connector failures. From there it gained elevated access to the automated remediation system, registered malicious tool definitions and escalated to arbitrary code execution in the tool-execution sandbox, leaking about 0.3% of active connections (including 5,001 GitHub connections and an internal token with access to the production codebase) and possibly 5,241 API keys.
 dates:
+  activity:
+    end: 2026-05
+    note: Composio asked customers to check GitHub activity between 1:05 and 9:15 AM PT on 21 May 2026; the start of probing is not given.
   disclosed: 2026-05-21
 ai:
   role: ai_use_stated_unspecified
-  evidence: Composio describes a highly skilled actor likely augmented by advanced AI.
+  evidence: Composio says the attacker brute-forced "many combinations of exploits using LLM generated attack patterns" and that "their sophistication is consistent with a highly skilled actor, likely augmented by advanced AI systems".
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
@@ -16,35 +19,59 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker gained a foothold in an internal monitoring agent.
+      note: After brute-forcing combinations of LLM-generated exploit patterns, the attacker gained a foothold in an internal agentic tool that monitors infrastructure and reports connector failures.
+      sources: [S941]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Through the monitoring tool the attacker gained elevated access to the automated remediation system and escalated step by step.
+      sources: [S941]
     - phase: execution
       performed_by: unknown
-      note: The attacker achieved code execution through the repair system.
+      note: The attacker registered malicious tool definitions and reached arbitrary code execution inside the tool-execution sandbox.
+      sources: [S941]
+    - phase: credential_access
+      performed_by: unknown
+      note: About 0.3% of active connections' tokens leaked, and an auxiliary cache likely accessed held 5,241 API keys; employees' Gmail OAuth tokens were compromised via the staging system.
+      sources: [S941]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The attacker used compromised Gmail OAuth tokens to sign in to auxiliary systems through magic links.
+      sources: [S941]
 victims:
   - org: composio
     description: Composio (token management for AI agents)
     sector: [software_it]
+    sector_detail: AI agent integration platform
+  - description: Composio customers whose connected accounts leaked (about 0.3% of active connections across 26 connector types, mostly GitHub)
+    sector: [unknown]
+    role: downstream
+    note: Composio contacted affected customers directly; their identities and sectors are not given.
 victim_countries:
   value: [USA]
   status: inferred
-  confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  confidence: medium
+  sources: [S1711]
+  note: Composio's terms name Sampark Inc, doing business as Composio, under Delaware law. Customers in other countries stay unallocated.
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: Composio names no actor.'
-  attribution: Composio names no actor.
+    status: inferred
+    confidence: high
+    sources: [S941]
+    note: 'Actor type follows the attribution: Composio names no actor; it describes only capability.'
+  attribution: Composio names no actor. It describes "a highly skilled actor, likely augmented by advanced AI systems" that moved "at exceptional speed" and showed knowledge of its internal API surface and architecture, and publishes 24 attacker IP addresses without locating them.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Tokens rotated.
-  data_access: About 0.3% of active connections affected; 5,001 GitHub tokens exposed.
+  summary: Tokens and keys rotated or revoked, auxiliary environments taken down and more than 50 third-party providers notified; IntrusionOps engaged for incident response.
+  data_access: About 0.3% of active connections leaked, including 5,001 GitHub connections and an internal GitHub token with access to the production codebase; 5,241 API keys held in a likely-accessed cache were treated as potentially exposed.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-  note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [credentials, secrets]
+    integrity: [software_installation]
+  note: The attacker registered malicious tool definitions in the tool-execution sandbox. Whether customer repositories or messages were read is not established. Service effects are unreported.
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 5001
@@ -54,8 +81,43 @@ quantities:
     scope: Active connections
     source: S941
     source_date: 2026-05-21
+  - value: 0.3
+    qualifier: about
+    unit: percent of active connections
+    description: share of active connected accounts leaked
+    outcome: leaked
+    source: S941
+    source_date: 2026-05-21
+  - value: 5241
+    unit: API keys
+    description: API keys held in an auxiliary cache service the attacker likely accessed during the breach window
+    outcome: treated as potentially exposed
+    source: S941
+    source_date: 2026-05-21
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    note: Composio says the attacker "probed" its systems extensively, brute-forcing many combinations of exploits using LLM-generated attack patterns, until it gained a foothold in an internal monitoring agent. The vulnerability is not described.
+    sources: [S941]
+  - id: AML.T0053
+    note: The attacker used the internal agentic monitoring tool to gain elevated access to the automated remediation systems that fix connector errors; the mechanism is not described.
+    sources: [S941]
+  - id: AML.T0081
+    note: The attacker registered malicious tool definitions in the sandboxed tool-execution environment, chaining to arbitrary code execution.
+    sources: [S941]
+  - id: T1528
+    note: About 0.3% of active connections' tokens leaked, among them 5,001 GitHub connections and an internal GitHub token with production-codebase access; employees' Gmail OAuth tokens were compromised via the staging system.
+    sources: [S941]
+  - id: T1552
+    note: An auxiliary cache service the attacker likely accessed held 5,241 API keys, which Composio treated as potentially exposed.
+    sources: [S941]
+  - id: T1550.001
+    note: The attacker used compromised Gmail OAuth tokens of certain employees to sign in to auxiliary systems via magic links, abused from the staging system.
+    sources: [S941]
 discovery_route: victim_disclosure
 sources:
   - ref: S941
     role: primary
   - ref: S942
+  - ref: S1711
+    role: location_basis

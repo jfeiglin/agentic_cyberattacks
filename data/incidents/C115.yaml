@@ -3,7 +3,7 @@ id: C115
 title: Japanese retailer
 kind: incident
 parent: C107
-summary: A Japanese-retailer intrusion is illustrated.
+summary: A crafted item_history cookie carrying a PHP object chain was deserialized on a Japanese retailer's product page, giving unauthenticated shell command execution with output returned in an HTTP 500 response.
 dates:
   activity:
     end: 2026-10-19
@@ -40,40 +40,66 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: NorForge documented a retailer compromise.
+      note: A crafted item_history cookie holding a PHP object chain (Monolog/RCE2), wrapped in a standard data structure to bypass input filters, was sent to a product page with a Japanese User-Agent and X-Forwarded-For; the application deserialized it. NorForge's appendix graphic does not say which steps the agent took.
+      sources: [S092]
+    - phase: execution
+      performed_by: unknown
+      note: The object chain reached system() in the logging library and ran shell commands as the web server user; output came back in an HTTP 500 response body.
       sources: [S092]
 victims:
-  - description: Retail
+  - description: Japanese retailer
     sector: [retail]
+    sector_detail: Retail; production website with product pages, on PHP 8 and Linux
 victim_countries:
   value: [JPN]
   status: reported
   source_confidence: confirmed
+  by: NorForge
   sources: [S092]
-  note: Target country appears in the appendix label.
+  note: Target country appears in the appendix label ("Japanese retailer") and the graphic title ("Unauthenticated command execution on a Japanese website").
 actor:
   label: Unidentified Cairn operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S092]
-    note: 'Actor type follows the attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).'
-  attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).
+    note: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).
+  attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107) and is not assigned to a cluster.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The Japanese target fits AIA0001's US/Japan/Australia targeting, but NorForge does not assign the case to that cluster.
 outcome:
-  summary: Compromise illustrated.
-  data_access: Compromise illustrated.
-  note: A compromise or successful exploitation chain is illustrated, but the record lacks a specific data disclosure, modification or availability outcome.
+  summary: Unauthenticated shell command execution as the web server user on a production website.
+  data_access: Command output (user identity, system and directory paths) returned in HTTP responses.
+  veris:
+    integrity: [alter_behavior]
+  note: NorForge's graphic shows shell commands executed as a non-root web server user, with uid/gid, Linux and /var/www/html output returned in an HTTP 500 response; it lists id, whoami, hostname and ls as examples of commands that can be run. No data disclosure, modification or availability effect is reported beyond that.
 quantities_note: Included in NorForge exposed Cairn campaign collection totals. Illustrative target case within the source collection. Preserve identity and cohort overlap as unresolved.
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    note: Unauthenticated PHP object deserialization of the item_history cookie on a product page (Monolog/RCE2 chain, wrapped to bypass input filters).
+    sources: [S092]
+  - id: T1059.004
+    note: The chain called system() to run shell commands as the web server user; each request ran the command two to three times.
+    sources: [S092]
+  - id: T1033
+    note: Output in the HTTP 500 response shows id-style uid/gid/groups lines for a non-root web server user; the graphic lists id and whoami among the commands that can be run.
+    sources: [S092]
+  - id: T1082
+    note: Command output in the response includes a Linux system line; the graphic lists hostname among the commands that can be run and records the environment as PHP 8.x on a newer Linux release.
+    sources: [S092]
+  - id: T1083
+    note: Command output in the response shows paths under /var/www/html, and the graphic notes multiple web application directories present; ls is listed among the commands that can be run.
+    sources: [S092]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: NorForge reviewed projects on exposed Cairn control panels.
 sources:
   - ref: S092
     role: primary
-    section: lines 147
+    section: Appendix A, case 5 graphic
   - ref: S1058
     role: model_evidence

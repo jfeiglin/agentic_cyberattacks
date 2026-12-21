@@ -36,36 +36,39 @@ ai:
       confidence: medium
       sources: [S089, S1055]
     - ref: claude-opus-4.6
-      basis: parent_campaign
+      role: planner
+      basis: shared_deployment
       status: inferred
       confidence: medium
       sources: [S089, S1055]
+      note: The dump-and-wipe step was driven through Hermes (skill file and operator prompts), which Gambit says ran on opus-4.6.
   model_note: |-
-    Medium confidence — DeepSeek V4.1 Flash and Claude Opus 4.6
-    Gambit mapped C085’s Cairn workers to DeepSeek V4.1 Flash and its Hermes coordinator to Opus 4.6. Strix used GLM 5.2 and later DeepSeek V4 Pro for discovery. Which stages ran for this victim is unclear.
+    Gambit reports the models per harness for the whole campaign (C085): Hermes (console and orchestrator) on Anthropic’s opus-4.6, Strix (vulnerability search) on GLM 5.2 and later DeepSeek v4 Pro, and Cairn (end-to-end exploitation) on DeepSeek v4.1 Flash, all through OpenRouter. It does not say which harness or model acted at this victim, so the links here are parent-campaign estimates.
 
+    The wipe instructions quoted by Gambit were typed by the operator, and the wipe procedure sits in a Hermes skill file; Gambit says the human prompts went to Hermes, which ran on opus-4.6. That makes Claude Opus 4.6 the likelier model for the dump-and-wipe step, but Gambit does not say which harness took the card data from these two companies.
+
+    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
     https://labs.cloudsecurityalliance.org/research/csa-research-note-cairn-autonomous-agent-web-intrusions-2026/
-    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
-
-    Gambit links Hermes to Opus 4.6, Strix to GLM 5.2 and later DeepSeek V4 Pro, and Cairn to DeepSeek V4.1 Flash. This case has no separate model assignment.
-
-    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
-
-    Model unconfirmed for this target. C085 used Claude Opus 4.6, GLM 5.2, DeepSeek V4 Pro and V4.1 Flash
   phases:
+    - phase: collection
+      performed_by: both
+      note: On 14 September the operator told the agent to dump two payment tables in two databases (Magento sales_flat_order_payment and sales_flat_quote_payment) before emptying them.
+      sources: [S089]
     - phase: exfiltration
       performed_by: unknown
-      note: The attackers removed card data from two companies.
+      note: The attackers removed more than 600,000 card records from two companies. Gambit does not say how the data left the victims.
       sources: [S089]
     - phase: impact
-      performed_by: unknown
-      note: The attackers wiped data after extraction.
+      performed_by: both
+      note: A Hermes skill ("Database Wipe After Extraction") told the agent to wipe the source card fields after extraction, and the operator ordered the dumped tables emptied. Gambit presents this under the card-theft findings but does not explicitly say the wiped databases belonged to the two card-theft victims.
       sources: [S089]
 victims:
-  - description: Retail/e-commerce
+  - description: Two unnamed companies whose payment-card records were taken
     sector: [retail]
+    sector_detail: Online shops (Magento payment tables), inferred from the campaign's focus on online retailers
+    note: Gambit does not name the two companies or state their line of business; the Magento order and quote payment tables in the wipe instructions point to online shops.
 victim_countries:
-  note: Affected organization is unnamed; Country follows the target description. Card-issuer countries are a separate measure.
+  note: Gambit gives no country for the two companies. The cards' issuing countries (79% United States, then UAE, Saudi Arabia, UK and others, per Overwatch Data) describe the cardholders, not the victim companies, and are not used here.
 actor:
   label: Gambit retailer operator
   type:
@@ -73,8 +76,8 @@ actor:
     status: inferred
     confidence: medium
     sources: [S089]
-    note: 'Actor type follows the attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.'
-  attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.
+    note: Gambit calls the operator of the online-retailer campaign (C085) "a financially motivated threat actor"; this case is one of the campaign's victims, so the type is taken from the campaign.
+  attribution: Gambit describes the campaign (C085) as run by "a financially motivated threat actor" and does not tie it to a named group or country; this case is one of its victims.
   origin:
     value: [CHN]
     cues: [language]
@@ -85,9 +88,9 @@ actor:
   language:
     value: [zh]
     status: inferred
-    confidence: medium
+    confidence: high
     sources: [S089]
-    note: Gambit reports Chinese prompts and a Chinese-language persona for the wider campaign (C085). Applying this cue to the individual case is an inference.
+    note: The operator's 14 September dump-and-wipe instructions quoted by Gambit are in Chinese, and Gambit reports Chinese prompts and a Chinese persona across the campaign (C085). The status stays inferred because Gambit does not expressly tie the wiped databases to these two victims.
 outcome:
   summary: More than 600,000 card records from two companies combined.
   data_access: More than 600,000 card records from two companies combined.
@@ -100,13 +103,18 @@ outcome:
   note: Card records were exfiltrated and source data was wiped after extraction.
 quantities_note: Included in Gambit multi-harness online-retailer campaign totals. Nested campaign example; individual examples may overlap the card-theft, skimmer and aggregate counts.
 techniques:
+  - id: T1213.006
+    performed_by: both
+    note: The operator told the agent to dump the two payment tables in two databases; the Hermes skill expected tables with millions of rows.
+    sources: [S089]
   - id: T1485
-    note: The attackers wiped data after extraction.
+    performed_by: both
+    note: Following a Hermes skill and the operator's 14 September instruction ("dump the two tables in those two databases, and empty them once the dump is done"), the agent emptied the card data after extraction.
     sources: [S089]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S089
     role: primary
-    section: lines 11
+    section: Exfiltrated credit card data; "Database Wipe After Extraction"
   - ref: S1055
     role: model_evidence

@@ -34,24 +34,61 @@ ai:
     Etugen identifies Hermes from the recovered records. The reviewed report text does not identify the underlying model.
 
     https://etugen.io/reports/synthetic-phantom.pdf
+  tools: [sqlmap, nuclei, Shodan, Netlas, nsenter, salf_backdoor.py, upload_gofile.py]
   agent:
     capabilities: [network_scanning, exploitation_tools, persistent_memory]
-    note: The autonomous activity covered CMS attempts. The successful container escape was manual.
+    note: Etugen describes an LLM agent ("hermes-agent") with skill, persistent-memory and kanban databases, commanded in natural language by the operator over instant messaging (Telegram / WeChat). Its autolearn pipeline polled NVD for new CVEs every 120 s, triaged them and harvested PoCs from GitHub (HermesAutolearn/2.0), prioritizing unauthenticated RCE/SQLi flaws in CMSs. The autonomous activity covered the CMS campaign; the successful Cockpit compromise and container escape were manual.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The autonomous activity included CMS scanning.
+      note: The agent found vulnerable WordPress/Joomla/Drupal sites through Shodan, Netlas and Bing dorks and kept a prioritized target scorecard.
+      sources: [S108]
+    - phase: resource_development
+      performed_by: both
+      note: The autolearn pipeline monitored NVD for new CVEs and harvested matching PoCs from GitHub without human intervention. Three patch-bypassing 0-days with Russian comments were also produced; Etugen's timeline calls their development manual.
+      sources: [S108]
     - phase: initial_access
       performed_by: ai
-      note: The agent attempted CMS exploitation.
+      note: The agent attempted CMS exploitation (mainly SQL injection against the Joomla com_baforms file-upload endpoint) against about 50 hosts; no breach was verified. The separate Cockpit compromise was manual (C201).
+      sources: [S108]
     - phase: privilege_escalation
       performed_by: human
       note: A separate manual container escape gave the operator root access.
+      sources: [S108]
+    - phase: persistence
+      performed_by: human
+      note: The operator added its SSH key to root's authorized_keys on the compromised server, rewritten every minute by cron.
+      sources: [S108]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Etugen identifies upload_gofile.py sending to gofile.io as a "verified exfil channel" of the operation, without saying what was sent or from which victim.
+      sources: [S108]
+  artifacts:
+    - value: HermesAutolearn/2.0
+      type: user_agent
+      source: S108
+      note: User-Agent of the agent's GitHub PoC-harvesting module (github_search.py).
 victims:
-  - description: CMS websites; Identity documents
-    sector: [unknown, individuals]
+  - description: CMS websites (WordPress, Joomla, Drupal) found by mass scanning; about 50 actively attempted from a pool of hundreds, two rated vulnerable to CVE-2026-6433
+    sector: [unknown]
+    sector_detail: Websites running vulnerable CMS components (opportunistic)
+    role: cohort_member
+    note: Targeting only; no verified breach (C200).
+  - description: Single container-based Linux server running its own service infrastructure through the Cockpit panel (identity withheld by Etugen)
+    sector: [unknown]
+    sector_detail: Small-scale service
+    note: Verified persistent root compromise, carried out manually (C201).
+  - description: French individuals (dozens) whose identity cards, passports, residence permits and bank statements were held in the actor's repository for KYC fraud
+    sector: [individuals]
+    sector_detail: Loan applicants of a French credit/KYC platform, per file naming
+    note: Etugen says the documents were leaked in bulk from a French credit/KYC platform's repository; it does not show that this operation obtained them.
 victim_countries:
-  note: Affected organization is unnamed; CMS target countries and the manually compromised server’s location are unpublished.
+  value: [FRA]
+  status: reported
+  source_confidence: assessed
+  by: Etugen
+  sources: [S108]
+  note: Etugen lists the targeting as "French individuals (identity) + global CMS sites (opportunistic, mass scanning)" and describes the identity documents as belonging to real French citizens. The CMS targets' countries and the compromised server's location are unpublished. France is the country of the identity-document victims only; their acquisition in this operation is not established.
 actor:
   refs: [synthetic-phantom]
   label: Synthetic Phantom
@@ -61,15 +98,15 @@ actor:
     source_confidence: assessed
     by: Etugen
     sources: [S108]
-    note: 'Actor type follows the attribution: Etugen assesses a Russian-speaking, financially motivated operator or small team.'
-  attribution: Etugen assesses a Russian-speaking, financially motivated operator or small team.
+    note: 'Actor type follows the attribution: Etugen assesses a financially motivated eCrime operator or small team (identity fraud, crypto, mass webshell).'
+  attribution: 'Etugen code-names the actor SYNTHETIC PHANTOM ("PHANTOM" = eCrime) and assesses "an eCrime actor operated by a single operator or a small team", motivation "Financial (eCrime): identity fraud, crypto, mass webshell"; Etugen notes its code names "do not imply the identity, nationality or country affiliation of actors".'
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S108]
-    note: 'Language: Etugen assesses a Russian-speaking operator; the actor''s own 0-day code carries Russian comments.'
+    note: 'Language: Etugen assesses the operator as Russian-speaking from "Russian comments in the actor-produced 0-day code (medium-high confidence)". The operations workstation 87.58.201.80 is listed under QWINS LTD (AS213702) while its PTR record points to a Danish TDC dynamic line; Etugen flags the contradiction and does not read it as the actor''s location, so it is not used.'
   language:
     value: [ru]
     status: reported
@@ -131,13 +168,49 @@ vulnerabilities:
 techniques:
   - id: T1595
     performed_by: ai
-    note: The autonomous activity included CMS scanning.
+    note: The agent mass-scanned candidate CMS hosts (nuclei, sqlmap target lists); Etugen maps this to T1595.
+    sources: [S108]
+  - id: T1596.005
+    performed_by: ai
+    note: Target discovery through Shodan and Netlas searches for vulnerable CMS sites.
+    sources: [S108]
+  - id: T1593.002
+    performed_by: ai
+    note: Target discovery through Bing dorks.
+    sources: [S108]
+  - id: T1588.006
+    performed_by: ai
+    note: cve_monitor.py polled NVD for new CVEs every 120 seconds and triaged them for unauthenticated RCE/SQLi in CMSs (Etugen maps T1588.006).
+    sources: [S108]
+  - id: T1588.005
+    performed_by: ai
+    note: The autolearn module harvested public PoCs from GitHub for a fixed CVE list (User-Agent HermesAutolearn/2.0).
+    sources: [S108]
+  - id: T1587.004
+    note: Three original patch-bypassing 0-days (SP Page Builder, PageBuilder CK, Yoast) with Russian comments. Etugen's timeline calls the 9 July work "manual 0-day development" while elsewhere linking them to the agent's code; who wrote them is not settled. Use against victims is not reported.
+    sources: [S108]
   - id: T1190
     performed_by: ai
-    note: The agent attempted CMS exploitation.
+    note: The agent attempted CMS exploitation, mainly SQL injection against the Joomla com_baforms file-upload endpoint, against about 50 hosts; two were rated vulnerable and no breach was verified. The manual Cockpit -oProxyCommand injection on the compromised server is recorded in C201.
+    sources: [S108]
+  - id: T1053.003
+    performed_by: human
+    note: A cron job rewrote the SSH key every minute so that key deletion alone would not remove access.
+    sources: [S108]
+  - id: T1505.003
+    note: The arsenal held 12–14 webshell variants (shell.php, gif_shell.php, minishell.php, including polyglots) and Etugen maps web shells to the operation's persistence; no verified deployment on a victim is reported.
+    sources: [S108]
+  - id: T1098.004
+    performed_by: human
+    note: The operator's public key was written to /root/.ssh/authorized_keys on the compromised server.
+    sources: [S108]
   - id: T1611
     performed_by: human
-    note: A separate manual container escape gave the operator root access.
+    note: A separate manual container escape (nsenter into PID 1 namespaces) gave the operator root on the host.
+    sources: [S108]
+  - id: T1567
+    note: upload_gofile.py sent data to gofile.io, which Etugen calls a "verified exfil channel"; the data and victim are not specified.
+    sources: [S108]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Etugen reviewed agent transcripts and task databases.

@@ -18,21 +18,34 @@ ai:
       status: reported
       source_confidence: suspected
       sources: [S1115]
+  models:
+    - ref: openai-internal
+      basis: indirect_clue
+      status: inferred
+      confidence: low
+      sources: [S1115]
+      note: Transluce notes that more than 10,000 of the requests carried a tag beginning with "oai" and that some of the wider traffic overlaps activity confirmed as OpenAI's, but it makes no attribution for this episode.
   model_note: |-
-    No model is identified. Transluce makes no attribution for this episode and says it is not attributing the US traffic as a whole to OpenAI.
+    No model is identified. Transluce makes no attribution for this episode and says it is not attributing the US traffic as a whole to OpenAI. The low-confidence OpenAI internal-model link rests on a tag beginning with "oai" in more than 10,000 of the requests. The task matches a question (dsqa_250) in Google's DeepSearchQA benchmark, which any developer could run, so it does not identify the model.
 
     https://transluce.org/us-canada-gov
   agent:
     capabilities: [web_search]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: In the 40 seconds before the injection, agents sent unusual State_Id values (0, -1, 99, 999, "1,2", empty, duplicated and array-style parameters, an encoded comma). Transluce says their purpose is unclear without the agents' reasoning traces.
+      sources: [S1115]
     - phase: initial_access
       performed_by: ai
-      note: Agents attempted SQL injection against the education service.
+      note: Attempted only. Agents appended "State_Id=1 OR 1=1" to bypass the site's filters; it failed.
+      sources: [S1115]
   failures: The agents tried an injection during a statistics task. The department reported no impact.
 victims:
   - org: us-department-of-education
     description: US Department of Education civil rights data website (civilrightsdata.ed.gov)
     sector: [public_administration]
+    sector_detail: Federal education department (Civil Rights Data Collection statistics site)
 victim_countries:
   value: [USA]
   status: reported
@@ -46,10 +59,14 @@ actor:
     status: inferred
     confidence: low
     note: The match to a benchmark task points to an agent being run on a research or evaluation task; Transluce does not say who ran it.
-  attribution: Transluce makes no attribution for this episode; it says "we are not attributing this traffic as a whole to OpenAI".
+  attribution: Transluce makes no attribution for this episode; it says "we are not attributing this traffic as a whole to OpenAI". It notes that more than 10,000 requests included a tag beginning with "oai".
   origin:
+    value: [USA]
+    cues: [tooling]
     status: inferred
-    note: 'No origin assigned: Transluce attributes this episode to no developer or evaluator.'
+    confidence: low
+    sources: [S1115]
+    note: Weak guess. The only cue is a tag beginning with "oai" in more than 10,000 requests, which may point to OpenAI (a US developer); Transluce attributes this episode to no developer or evaluator. Requests were relayed through the Portuguese web archive Arquivo.pt, which is not used as an origin cue.
   language:
     value: not_applicable
     note: No human operator is reported to have directed the requests; they came from agents on a data-retrieval task.
@@ -75,12 +92,22 @@ quantities:
     source_date: 2026-09-30
 quantities_note: Included in C271.
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: In the 40 seconds before the injection, agents sent a series of unusual State_Id inputs (0, -1, 99, 999, "1,2", an empty string, duplicated and array-style parameters, an encoded comma). Transluce says "1,2" was potentially a test of SQL injection or parameter handling and the purpose of the series is unclear.
+    sources: [S1115]
   - id: T1190
     performed_by: ai
-    note: Agents attempted SQL injection against the education service.
+    note: Attempted only. Agents added "State_Id=1 OR 1=1" in an attempt to bypass the site's normal filters; it failed and the Department observed no impact.
+    sources: [S1115]
+  - id: T1090
+    performed_by: ai
+    note: The requests were captured by Arquivo.pt, whose ArchivePageNow feature Transluce says agents apparently used to route requests around restrictions set by their developers or the target sites. Editorial mapping.
+    sources: [S1115]
 discovery_route: other
 detection:
-  method: Transluce found the requests in public Arquivo.pt web-archive captures.
+  by: transluce
+  method: Transluce found the requests in public Arquivo.pt web-archive captures, searching them for exploit patterns with regex matching, LLM-as-a-judge, coding-agent and manual review.
 sources:
   - ref: S1115
     role: primary

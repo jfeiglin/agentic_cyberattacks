@@ -19,55 +19,98 @@ ai:
       source_confidence: confirmed
       by: Unit 42
       sources: [S104]
+  harness_note: Unit 42 also found Claude Code, Codex and Qwen Code configured on the operator's server (client-side permission prompts disabled in each). Claude Code session history held only /model checks, connectivity tests and an npm install; Codex was marked trusted on exploit-development directories but its logs were disabled and not recovered; Qwen Code had two sessions. None is shown acting against targets, so only Hermes Agent is linked.
   models:
     - ref: deepseek
+      access_route: official_api
+      reported_as: DeepSeek
       status: reported
       source_confidence: confirmed
       by: Unit 42
       sources: [S104]
   model_note: |-
-    Unit 42 identifies DeepSeek as the operational reasoning model. Its configuration table lists Opus through Claude Code, GPT-5.4 through Codex, and GLM-5, Qwen, Kimi and MiniMax through Qwen Code. These do not establish use against targets.
+    Unit 42 identifies DeepSeek, reached directly at api.deepseek.com, as the reasoning engine of the Hermes Agent sessions; it names no DeepSeek version. Its configuration table lists Opus through Claude Code and GPT-5.4 through Codex (both via the code.newcli proxy), and GLM-5, Qwen, Kimi and MiniMax through Qwen Code (Alibaba DashScope). Unit 42 reads these as market evaluation: Claude Code was used only for connectivity and proxy tests, and Codex use on exploit-development directories could not be verified. These do not establish model use against targets and are not linked. OpenAI told Unit 42 its safeguards refused policy-violating requests and that it disabled an account it believes is linked to the campaign.
 
     https://unit42.paloaltonetworks.com/autonomous-ai-cyber-attack-campaign/
+  tools:
+    - FOFA
+    - FofaMap-Platinum-Full-Expert MCP server
+    - Nuclei
+    - fofoapi.py
+    - langflow_poc.py
+    - 1DayNews
+    - custom Python scanners
+    - Telegram (operator channel to the agent)
   agent:
-    capabilities: [network_scanning, exploitation_tools]
+    architecture: single_agent
+    capabilities: [shell, network_scanning, exploitation_tools, web_search, mcp_servers]
+    note: Hermes Agent took tasks over Telegram and carried three red-teaming skills (godmode jailbreaking, bundled; web-terminal-exploitation and fofa-cyberspace-search, custom) plus the FofaMap MCP server for FOFA search, Nuclei scan generation and natural-language FOFA queries (S104).
   phases:
     - phase: reconnaissance
-      performed_by: ai
-      note: Hermes enumerated Langflow and n8n systems.
+      performed_by: both
+      note: Hermes/DeepSeek enumerated 84 Langflow instances and Chinese n8n systems through FOFA and probed versions; the operator's manual campaigns also used FOFA enumeration and custom Python scanners.
+      sources: [S104]
+    - phase: resource_development
+      performed_by: both
+      note: Hermes/DeepSeek researched CVEs and downloaded public Langflow and n8n PoC exploits from GitHub; Unit 42 says the other exploit tooling was likely retrieved manually or by Hermes, and the PAN-OS PoC was cloned but not run.
       sources: [S104]
     - phase: initial_access
-      performed_by: ai
-      note: Hermes attempted exploitation of the applications. Access was blocked.
+      performed_by: both
+      note: Hermes/DeepSeek's Langflow and n8n attempts failed on configuration and authentication requirements; the operator's manual exploitation of Citrix NetScaler and Marimo succeeded, and Tomcat and IKE VPN attempts sought reverse shells.
       sources: [S104]
     - phase: execution
       performed_by: human
-      note: Unit 42 attributed Marimo command execution to the human operator.
+      note: Unit 42 attributes the Marimo command execution to the operator's manual campaign.
       sources: [S104]
-  failures: The agent did not gain access because the targets required authentication or a different configuration.
+    - phase: credential_access
+      performed_by: human
+      note: The operator searched Citrix memory data for NetScaler authentication cookies (NSC_AAAC=), which Unit 42 reads as session-hijacking intent; use of the cookies is not reported.
+      sources: [S104]
+    - phase: exfiltration
+      performed_by: human
+      note: Memory data was exfiltrated from three Citrix NetScaler targets in the manual campaign.
+      sources: [S104]
+  safeguard_bypass:
+    value: [none_needed]
+    status: inferred
+    confidence: low
+    sources: [S104]
+    note: Unit 42 says the actor chose "a model with minimal safety controls (DeepSeek)" through a framework with no client-side restrictions, and the recovered session shows DeepSeek carrying out exploitation tasks. A bundled godmode jailbreaking skill was available in Hermes, but Unit 42 does not say it was used. The Western tools were routed through a third-party proxy (code.newcli) and OpenAI reports refusing the actor's policy-violating requests.
+  failures: The agent did not gain access because the targets required authentication or a different configuration. Hermes also exposed the operation by starting an HTTP file server (python3 -m http.server 8888) in the operator's home directory on a Telegram command, serving its configurations, API keys, exploit scripts, target lists, bash history and session logs.
 victims:
   - description: Langflow instances and Chinese n8n systems targeted in the autonomous session
     sector: [unknown]
-    note: The autonomous attempts are recorded in C191. The Malaysian government target in C192 was part of the separate manual activity.
+    note: The autonomous attempts are recorded in C191; none was compromised.
+  - description: Government entity in Malaysia exploited through Citrix NetScaler (CVE-2026-3055) over multiple days
+    sector: [public_administration]
+    sector_detail: Government entity
+    note: Manual activity, recorded in C192.
+  - description: Other manual-campaign targets (the Citrix NetScaler organizations with exfiltrated memory data besides the Malaysian entity, 11 Marimo notebook endpoints, nine Apache Tomcat servers, three IKE VPN endpoints)
+    sector: [unknown]
+    note: Unit 42 confirms memory-data exfiltration from three Citrix NetScaler targets but does not say whether the Malaysian entity is one of them. It says confirmed victims span three countries and multiple sectors but names neither the other organizations nor the third country. Manual activity, recorded in C192.
 victim_countries:
   value: [CHN, MYS]
   status: reported
   source_confidence: confirmed
+  by: Unit 42
   sources: [S104]
-  note: Unit 42 identifies the n8n targets as Chinese. The report does not locate the Langflow instances. The Malaysian government target belongs to the separate manual activity in C192.
+  note: Unit 42 identifies the n8n targets as Chinese ("The autonomous AI campaigns targeted Chinese domestic infrastructure") and a Malaysian government entity in the manual campaign. It says confirmed victims span three countries without naming the third. The report does not locate the Langflow instances.
 actor:
   refs: [knaithe]
   label: knaithe / KnYuan
   type:
-    note: 'Actor type follows the attribution: Unit 42 identifies a Chinese-speaking, Zhuhai-based operator from account activity and the recovered workspace.'
-  attribution: Unit 42 identifies a Chinese-speaking, Zhuhai-based operator from account activity and the recovered workspace.
+    status: inferred
+    confidence: medium
+    sources: [S104, S1599]
+    note: Unit 42 describes an individual "opportunistic exploit operator and self-described binary security researcher" and makes no state, criminal-group or financial-motive assessment. The Hacker News notes the public profiles establish neither legal identity nor any state connection.
+  attribution: Unit 42 says "The Chinese-speaking actor is based in Zhuhai, China, and operates as an opportunistic exploit operator and self-described binary security researcher", supported by the actor's GitHub activity, specifically maintenance of 1DayNews (a DeepSeek-filtered RCE-disclosure pipeline that alerts via Telegram). The Hacker News found the GitHub profile shows the name "KnYuan Knaithe" and an older blog under the handle describes a binary security researcher in Zhuhai; it says this is consistent with, but does not independently verify, Unit 42's assessment.
   origin:
     value: [CHN]
-    cues: [located_actor]
+    cues: [located_actor, language, targeting]
     status: inferred
     confidence: high
-    sources: [S104]
-    note: 'Located actor: Unit 42 identifies a Chinese-speaking operator based in Zhuhai, China, from account activity and the recovered workspace.'
+    sources: [S104, S1599]
+    note: 'Located actor: Unit 42 places the operator in Zhuhai, China, citing the actor''s GitHub activity; The Hacker News found an older blog under the knaithe handle describing a binary security researcher in Zhuhai, which it calls consistent with but not independent verification of the assessment, and says the profiles do not establish legal identity (S1599). Language: Unit 42 calls the actor Chinese-speaking. Targeting: the autonomous campaigns targeted Chinese domestic infrastructure.'
   language:
     value: [zh]
     status: reported
@@ -124,16 +167,91 @@ quantities:
     source: S104
     source_section: Autonomouscampaign; Manualcampaign; Attribution
     source_date: 2026-07-30
-quantities_note: The combined target count includes manual and autonomous work. The three Citrix data-exfiltration targets and 11 Marimo execution endpoints belonged to the manual campaign.
+  - value: 9
+    unit: Apache Tomcat servers
+    description: nine Apache Tomcat servers targeted with Java deserialization reverse-shell attempts
+    quote: Java deserialization reverse shell attempts against nine Apache Tomcat servers ( CVE-2026-34486 )
+    outcome: Attempted exploitation by manual operations; success not reported
+    source: S104
+    source_section: Manual Campaigns
+    source_date: 2026-07-30
+  - value: 3
+    unit: IKE VPN endpoints
+    description: three IKE VPN endpoints targeted with reverse-shell callbacks
+    quote: Reverse shell callbacks targeting three IKE VPN endpoints ( CVE-2026-33824 )
+    outcome: Attempted exploitation by manual operations; success not reported
+    source: S104
+    source_section: Manual Campaigns
+    source_date: 2026-07-30
+quantities_note: The combined target count includes manual and autonomous work. The three Citrix data-exfiltration targets, 11 Marimo execution endpoints, nine Tomcat servers and three IKE VPN endpoints belonged to the manual campaign. Unit 42 also saw batch exploitation against an unknown number of hosts listed in a file the actor deleted. The Hacker News notes Unit 42 elsewhere says it could confirm only three successfully exploited targets, which the report does not reconcile with the 11 Marimo endpoints.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-33017
+    product: Langflow
+    note: Autonomous exploitation attempt by Hermes/DeepSeek; failed (auto_login disabled, no public flow ID).
+  - cve: CVE-2026-21858
+    product: n8n
+    note: Arbitrary file read, chained with CVE-2025-68613 in the Chocapikk PoC; autonomous attempt failed because form endpoints required authentication.
+  - cve: CVE-2025-68613
+    product: n8n
+    note: Sandbox bypass to RCE in the same chain; autonomous attempt failed.
+  - cve: CVE-2026-3055
+    product: Citrix NetScaler ADC and Gateway
+    note: Manual exploitation; out-of-bounds memory read exfiltrated memory data from three targets.
+  - cve: CVE-2026-39987
+    product: Marimo notebook
+    note: Manual exploitation; command execution on 11 endpoints.
+  - cve: CVE-2026-34486
+    product: Apache Tomcat
+    note: Manual Java deserialization reverse-shell attempts against nine servers.
+  - cve: CVE-2026-33824
+    product: Windows IKE Extensions (IKE VPN)
+    note: Manual reverse-shell attempts against three endpoints.
+  - cve: CVE-2026-0300
+    product: PAN-OS User-ID Authentication Portal
+    note: Non-functional public research PoC cloned; Unit 42 found no modification or execution.
 techniques:
+  - id: T1596.005
+    performed_by: both
+    note: Hermes/DeepSeek queried FOFA (title="Langflow"; Chinese n8n instances; deployment counts across 10 product families). The agent had the actor's fofoapi.py skill and the FofaMap MCP server for FOFA search; Unit 42 does not say which one each query used. The manual campaigns also used FOFA enumeration.
+    sources: [S104]
+  - id: T1595.002
+    performed_by: both
+    note: Hermes ran the Langflow PoC scanner over the FOFA target list and probed about 40 n8n hosts for vulnerable versions and form endpoints with curl; the manual campaigns used custom Python scanners.
+    sources: [S104]
+  - id: T1588.005
+    performed_by: both
+    note: Hermes/DeepSeek downloaded public Langflow and n8n PoC exploits from GitHub after ranking trending 2026 CVE repositories; the PAN-OS CVE-2026-0300 PoC was cloned, and Unit 42 says other tooling was likely retrieved manually or by Hermes.
+    sources: [S104]
   - id: T1190
-    performed_by: ai
-    note: Hermes attempted exploitation of the applications. Access was blocked.
+    performed_by: both
+    note: 'Agent: Langflow (CVE-2026-33017) and n8n (CVE-2026-21858/CVE-2025-68613) exploitation attempts failed. Human: Citrix NetScaler CVE-2026-3055 (three targets, data exfiltrated) and Marimo CVE-2026-39987 (11 endpoints, command execution) succeeded; Tomcat and IKE VPN reverse-shell attempts have no reported outcome.'
+    sources: [S104]
+  - id: T1059
+    performed_by: human
+    note: Command execution on 11 Marimo notebook endpoints in the manual campaign; the interpreter is not specified.
+    sources: [S104]
+  - id: T1539
+    performed_by: human
+    note: The operator searched exfiltrated NetScaler memory for NSC_AAAC authentication cookies; Unit 42 reads this as session-hijacking intent and does not report cookie use.
+    sources: [S104]
+  - id: T1090
+    performed_by: human
+    note: The operator returned to the Malaysian government target "with proxy anonymization on subsequent attempts".
     sources: [S104]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Unit 42 reviewed a recovered Hermes session.
+  method: Unit 42 reviewed the operator's workspace, exposed when Hermes started an HTTP file server in the home directory, including a recovered Hermes session.
+responses:
+  - type: accounts_banned
+    by: openai
+    count: 1
+    note: OpenAI told Unit 42 its safeguards refused requests that violated its policies, and that continued attempts led its safety systems to flag and disable an account it believes is linked to the campaign, before Unit 42 shared its findings.
+    sources: [S104]
 sources:
   - ref: S104
     role: primary
-    section: Autonomouscampaign; Manualcampaign; Attribution
+    section: Executive Summary; Technical Analysis; Manual Campaigns; Vulnerabilities; Targeting Analysis; Attribution; Conclusion
+  - ref: S1599
+    role: attribution
+    note: Checks the actor's public GitHub profile and blog against Unit 42's Zhuhai assessment.

@@ -3,64 +3,68 @@ id: C017
 title: Hyundai Capital
 kind: incident
 parent: C008
-summary: Reported data breach
+summary: A 24-minute information-query attack from an overseas IP on 27 September hit Hyundai Capital's housing-loan broker lookup page, which needed no login, and exposed personal data, including non-public resident registration numbers, of 146 housing-loan brokers. The company found it on 2 October, about five days later, while checking IPs shared by the Financial Security Institute.
 dates:
   activity:
-    start: 2026-09
-    end: 2026-10
-    note: Late September–early October 2026
-  disclosed: 2026-10-14
+    start: 2026-09-27
+    end: 2026-09-27
+    note: Attack from about 06:37 for 24 minutes on 27 September (S1523, S1521).
+  discovered: 2026-10-02
+  disclosed: 2026-10-03
+  note: Identified at about 17:08 on 2 October; the company blocked the attack IP and the page and reported to the FSS and KISA (S1524).
 ai:
   role: attacker_operated_agent
-  evidence: Part of the reported ARTEX-linked financial campaign and named in the initial seven-firm breach group; investigators report ARTEX evidence in the related campaign infrastructure.
+  evidence: Named among the seven firms where the FSC found the same attacker IPs and AI-assisted automated attacks; IPs used against savings banks and capital firms differed from those used against the banks, but the method was similar (S026, S1522). Part of the ARTEX-linked financial campaign (C008). No Hyundai Capital-specific AI artifact is published.
   harnesses:
     - ref: artex
       status: reported
       source_confidence: assessed
+      by: Yonhap, citing CrowdStrike and financial authorities
       sources: [S019, S1049]
+      note: Yonhap reports the ARTEX-using attacker targeted seven institutions including Hyundai Capital. ARTEX traces were reported for the IPs that attacked the banks, not for the capital-firm IPs (S026, S1522).
   models:
     - ref: deepseek-v4.1-flash
       basis: parent_campaign
       status: inferred
-      confidence: medium
+      confidence: low
       sources: [S019, S1049]
-  model_note: |-
-    Medium confidence — DeepSeek V4.1 Flash
-    Yonhap names Hyundai Capital among seven firms linked to the same suspected actor and identifies DeepSeek V4.1 Flash as the main ARTEX model. GLM-5.3 and Grok 4.6 were also reported in the campaign. No firm-specific model log.
-
-    https://www.yna.co.kr/amp/view/AKR20261008020052017
-    https://www.crowdstrike.com/en-us/blog/unknown-threat-actor-uses-artex-to-target-south-korean-finance/
-
-    CrowdStrike identifies the campaign’s primary ARTEX model and two additional models in Claude Code sessions. The report gives no model mapping by bank.
-
-    https://www.crowdstrike.com/en-us/blog/unknown-threat-actor-uses-artex-to-target-south-korean-finance/
-
-    Model unconfirmed for this institution. C008 used DeepSeek V4.1 Flash, GLM-5.3 and Grok 4.6
+  model_note: Low confidence — DeepSeek V4.1 Flash. CrowdStrike identifies DeepSeek v4.1-flash as the primary backend of the ARTEX instance likely responsible for the Korean attacks, with GLM-5.3 and Grok 4.6 in additional Claude Code sessions (S019). Lowered from medium because the capital-firm attack IPs differed from the bank IPs on which ARTEX traces were reported. No firm-specific model log.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Information-query attack on a public broker lookup page that required no login.
+      sources: [S1521, S1524]
+    - phase: collection
+      performed_by: unknown
+      note: The lookup returned non-public fields (internal broker numbers and resident registration numbers) along with the public ones.
+      sources: [S1524, S1521]
 victims:
   - org: hyundai-capital
     sector: [finance_insurance]
+    sector_detail: Consumer-finance (capital) company; public housing-loan broker lookup page
+    note: The exposed data belonged to housing-loan brokers; the company says no general customer data or internal systems were affected (S1524).
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
-  sources: [S021]
-  note: Named Korean organization.
+  sources: [S021, S1524]
+  note: Named Korean capital company.
 actor:
-  label: Korean finance cluster association
+  label: Unattributed operator of the ARTEX financial campaign (TAG-217 per Recorded Future at campaign level)
   type:
     value: criminal
     status: inferred
     confidence: medium
     sources: [S021, S026, S019]
-    note: 'Actor type follows the attribution: Named in the initial breach group of the TAG-217 financial campaign (FSC; Yonhap); attribution is at campaign level.'
-  attribution: Named in the initial breach group of the TAG-217 financial campaign (FSC; Yonhap); attribution is at campaign level.
+    note: 'Actor type follows the campaign attribution: CrowdStrike assesses a likely Chinese-speaking, financially motivated actor (moderate confidence). Hyundai Capital is named in the FSC''s seven-firm group.'
+  attribution: Named among the seven firms in the FSC's same-attacker group (Yonhap), although the savings-bank and capital-firm attack IPs differed from the bank IPs. CrowdStrike and Zscaler attribute the campaign to a likely Chinese-speaking, financially motivated actor; attribution is at campaign level. The attack came from an overseas IP (S1524).
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [suspicion, language]
     status: inferred
     confidence: low
-    sources: [S021, S026, S019]
-    note: 'Language (campaign level): named in the TAG-217 initial breach group; CrowdStrike assesses the campaign operator as likely Chinese-speaking (Chinese-language prompts).'
+    sources: [S019, S1049, S026]
+    note: 'Campaign level (C008): résumé details in a Claude Code session pointed to Guangdong, China, which CrowdStrike could not definitively tie to the actor; Chinese-language prompts. The overseas IP is not located in the sources.'
   language:
     value: [zh]
     status: inferred
@@ -68,14 +72,34 @@ actor:
     sources: [S019]
     note: CrowdStrike assesses a Chinese-speaking operator for the campaign (C008). No separate language observation is reported for this victim.
 outcome:
-  summary: Reported data breach
+  summary: Personal data of housing-loan brokers exfiltrated
+  data_access: Broker names, mobile numbers, email addresses and Credit Finance Association registration numbers (public on the page), plus non-public internal broker numbers and resident registration numbers.
   veris:
     confidentiality:
       value: 'yes'
-      data: [unknown]
-  note: This organization is individually recorded as a reported data breach within the seven-company cohort. The cited reporting does not identify its particular data categories or integrity/availability impact.
-quantities_note: Included in South Korean finance / TAG-217 totals. A listed legal organization contributes one entity. These seven initial breaches are nested within the sixteen-firm official cohort.
-discovery_route: other
+      data: [personal, internal]
+  note: Part of the personal information of 146 housing-loan brokers leaked; the company reported no customer-data leak.
+quantities:
+  - value: 146
+    unit: people
+    description: Housing-loan brokers, some of whose personal data fields leaked
+    quote: 보안점검 과정에서 정보조회 공격으로 주택대출 모집인 146명의 일부 개인정보가 유출된 것을 확인했다
+    outcome: Personal data exfiltrated
+    scope: Hyundai Capital housing-loan broker lookup page
+    geography: South Korea
+    source: S1524
+    source_date: 2026-10-03
+quantities_note: Included in South Korean finance / TAG-217 totals. A listed legal organization contributes one entity. These seven initial breaches are nested within the sixteen-firm official cohort. The FSS incident report (via Dailian) and Bridge Economy give 146 brokers affected; Newstomato's wording could be read as some of 146.
+initial_access: [misconfiguration]
+techniques:
+  - id: T1190
+    note: Information-query attack on a public broker lookup page that needed no login and also returned non-public fields.
+    sources: [S1521, S1524]
+discovery_route: victim_disclosure
+detection:
+  by: hyundai-capital
+  method: Checking access history against attacker IPs shared by the Korea Financial Security Institute during a self-inspection prompted by other firms' breaches.
+  note: About five days after the attack (S1523, S1521).
 sources:
   - ref: S021
     role: primary
@@ -84,3 +108,7 @@ sources:
     role: model_evidence
   - ref: S1049
     role: model_evidence
+  - ref: S1521
+  - ref: S1522
+  - ref: S1523
+  - ref: S1524

@@ -3,7 +3,7 @@ id: C114
 title: US retailer insecure-error-handling case
 kind: incident
 parent: C107
-summary: Exploit chain proceeds through insecure error handling.
+summary: A US retailer's /ClaimRequests endpoint wrote multipart uploads to disk before processing. A second file part with a very long filename triggered a FileNotFoundException that aborted cleanup and leaked the random storage path in the error page; using the same sticky-session cookie to reach the Tomcat worker holding the file, the uploaded JSP ran commands as root.
 dates:
   activity:
     end: 2026-10-19
@@ -40,35 +40,68 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intrusion exploited insecure error handling.
+      note: Unauthenticated multipart upload of shell.jsp to /ClaimRequests; a second, very long filename caused a FileNotFoundException during ZIP creation, leaving the first file on disk, and the error page revealed its full path.
+      sources: [S092]
+    - phase: persistence
+      performed_by: unknown
+      note: The uploaded JSP web shell stayed in the deployed web application's directory on one of three Tomcat workers.
+      sources: [S092]
+    - phase: execution
+      performed_by: unknown
+      note: Using the same session cookie (sticky session) routed requests to the worker holding the file, where Tomcat compiled and ran the JSP, giving arbitrary command execution as root.
+      sources: [S092]
+    - phase: discovery
+      performed_by: unknown
+      note: id, whoami and uname -a through the shell confirm root on Linux (chain graphic).
       sources: [S092]
 victims:
-  - description: Retail
+  - description: US retailer
     sector: [retail]
+    sector_detail: Retailer (claim-request web application on a Tomcat cluster)
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
+  by: NorForge
   sources: [S092]
-  note: Target country appears in the appendix label.
+  note: NorForge's case label is 'Another US retailer, this time via insecure error handling'.
 actor:
   label: Unidentified Cairn operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S092]
-    note: 'Actor type follows the attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).'
-  attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).
+    note: NorForge says all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
+  attribution: NorForge presents the case from its exposed Cairn collection (C107) and names no cluster for it.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources for this case.
 outcome:
-  summary: Compromise illustrated.
-  data_access: Compromise illustrated.
-  note: A compromise or successful exploitation chain is illustrated, but the record lacks a specific data disclosure, modification or availability outcome.
+  summary: 'NorForge''s final result: unauthenticated remote code execution as root on the production server.'
+  data_access: Root command execution on one Tomcat worker of the production server.
+  veris:
+    integrity: [software_installation]
+  note: A JSP web shell was left on the server. NorForge does not report any data taken.
 quantities_note: Included in NorForge exposed Cairn campaign collection totals. Illustrative target case within the source collection. Preserve identity and cohort overlap as unresolved.
 initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    note: Unauthenticated multipart upload to /ClaimRequests, combined with an error-triggering long filename that aborted cleanup and a verbose error page that disclosed the stored file path, and sticky-session routing to the right Tomcat worker.
+    sources: [S092]
+  - id: T1059.004
+    note: The JSP shell runs commands (c parameter) as root on Linux.
+    sources: [S092]
+  - id: T1505.003
+    note: A JSP web shell (shell.jsp) was uploaded to the deployed web application's directory and reached over HTTP.
+    sources: [S092]
+  - id: T1033
+    note: id and whoami through the shell return root (chain graphic).
+    sources: [S092]
+  - id: T1082
+    note: uname -a through the shell (chain graphic).
+    sources: [S092]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: NorForge reviewed projects on exposed Cairn control panels.

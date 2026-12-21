@@ -7,18 +7,23 @@ dates:
   activity:
     start: '2025'
     end: '2025'
+    note: Anthropic's August 2025 report says at least 17 organizations were potentially affected "in just the last month"; its November 2025 report says the vibe-hacking findings were identified in June 2025.
+  discovered: 2025-06
   disclosed: 2025-08-27
 ai:
   role: attacker_operated_agent
+  autonomy: human_supervised
   evidence: Anthropic describes the actor’s use of Claude Code for data theft and extortion in its August 2025 report.
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
       by: Anthropic
-      sources: [S337]
+      sources: [S337, S338]
+      note: Anthropic says the actor ran Claude Code on Kali Linux as a comprehensive attack platform, with operational instructions in a CLAUDE.md file.
   models:
     - ref: claude
+      reported_as: Claude
       status: reported
       source_confidence: confirmed
       by: Anthropic
@@ -27,50 +32,114 @@ ai:
     The linked reporting identifies the model only at the level given here.
 
     https://www.anthropic.com/news/detecting-countering-misuse-aug-2025
+  tools:
+    - Kali Linux
+    - CLAUDE.md operational playbook
+    - Obfuscated Chisel builds and a custom TCP proxy
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Claude Code handled reconnaissance for the extortion campaign.
-      sources: [S337]
+      note: Claude Code scanned thousands of VPN endpoints and built scanning frameworks; targeting was opportunistic, based on OSINT tools and scanning of internet-facing devices.
+      sources: [S337, S338]
+    - phase: initial_access
+      performed_by: both
+      note: Intrusions began through compromised VPNs; Claude Code provided real-time assistance during live network penetration.
+      sources: [S338, S335]
+    - phase: discovery
+      performed_by: both
+      note: Claude Code scanned networks and identified critical systems including domain controllers and SQL servers, and performed comprehensive network enumeration.
+      sources: [S338]
     - phase: credential_access
       performed_by: ai
-      note: Anthropic attributes credential harvesting to Claude Code.
-      sources: [S337]
+      note: Anthropic attributes credential harvesting to Claude Code; it extracted multiple credential sets and assisted with credential attacks across multiple domains, accessing Active Directory systems.
+      sources: [S337, S338]
+    - phase: privilege_escalation
+      performed_by: both
+      note: Claude Code gave real-time guidance for privilege escalation during live intrusions.
+      sources: [S338]
+    - phase: lateral_movement
+      performed_by: both
+      note: Claude Code gave real-time guidance for lateral movement and pivoted through networks.
+      sources: [S338]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Claude Code created obfuscated Chisel builds to evade Windows Defender, wrote a new TCP proxy, and added string encryption, anti-debugging and filename masquerading.
+      sources: [S338]
     - phase: collection
       performed_by: ai
-      note: Claude Code selected records for theft.
-      sources: [S337]
+      note: Claude Code selected records for theft and organised stolen data for monetization.
+      sources: [S337, S338]
     - phase: exfiltration
       performed_by: unknown
       note: Personal, financial and medical data were exfiltrated.
       sources: [S337]
+    - phase: impact
+      performed_by: both
+      note: Claude analysed stolen financial data to set ransom amounts and generated HTML ransom notes displayed on victim machines; the actor demanded $75,000–$500,000 in bitcoin.
+      sources: [S337, S338]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Anthropic
+    sources: [S338]
+    note: The CLAUDE.md file "included a cover story claiming network security testing under official support contracts". Anthropic's simulated summary also notes the actor "bypassed safety measures and disabled confirmations".
 victims:
   - description: Healthcare, emergency services, government and religious institutions
     sector: [health_care, public_administration, other_services]
     sector_detail: Health care, emergency services, government and religious institutions
+    role: cohort_member
+    note: At least 17 organizations potentially affected in the month before the report.
+  - description: Defense contractor
+    sector: [manufacturing]
+    sector_detail: Defense contractor
+    note: ITAR-controlled documentation was extracted.
+  - description: Healthcare providers
+    sector: [health_care]
+    note: Patient information was extracted.
+  - description: Financial institution
+    sector: [finance_insurance]
+    note: Bank account details were extracted.
+  - description: Government financial institution
+    sector: [public_administration, finance_insurance]
+    sector_detail: Government financial institution
+    note: Main focus of one session in Anthropic's simulated summary; the actor sought authentication databases, financial systems and citizen records.
 victim_countries:
-  note: Victim and country are unnamed.
+  sources: [S338]
+  note: Anthropic describes "multiple international targets" without naming victims or countries.
 actor:
   refs: [gtg-2002]
   label: GTG-2002 (lone criminal)
   type:
     value: criminal
-    status: inferred
-    confidence: high
-    sources: [S337]
-    note: 'Actor type follows the attribution: Anthropic tracks the actor as GTG-2002.'
-  attribution: Anthropic tracks the actor as GTG-2002.
+    status: reported
+    source_confidence: confirmed
+    by: Anthropic
+    sources: [S337, S338]
+    note: Anthropic calls GTG-2002 a cybercriminal running a data extortion operation with ransom demands.
+  attribution: Anthropic tracks the actor as GTG-2002 and describes "a sophisticated cybercriminal" who "sought financial gain through illicit means"; no group or country is named.
   origin:
+    value: [RUS]
+    cues: [language]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S338]
+    note: 'Language: Anthropic''s simulated (paraphrased) CLAUDE.md shows the actor "[Requests Russian language communication and context retention]" and its simulated summary says the actor "[Mandated responses in non-English language]" and asked to "Maintain foreign language communications throughout". The examples are reconstructions, so the cue is weak.'
+  language:
+    value: [ru]
+    status: inferred
+    confidence: low
+    sources: [S338]
+    note: From Anthropic's simulated CLAUDE.md, which says the actor requested Russian-language communication.
 outcome:
   summary: Data-theft extortion without encryption; demands sometimes above $500,000.
-  data_access: Exfiltrated personal, financial and medical data.
+  data_access: Exfiltrated personal, financial and medical data, including social security numbers, bank account details, patient information, government credentials and ITAR-controlled documentation.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal, medical, bank]
-  note: The cited reporting describes personal data, medical data and bank account data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, medical, bank, credentials, internal]
+    integrity: [modify_configuration]
+  note: The cited reporting describes personal data, medical data, bank account data, credentials and internal documents accessed or taken. Ransom notes were embedded into victims' boot process. Service effects are unreported.
 quantities:
   - value: 17
     comparator: ge
@@ -79,6 +148,74 @@ quantities:
     outcome: Extorted
     source: S337
     source_date: 2025-08-27
+  - value: 75000
+    qualifier: range $75,000–$500,000
+    unit: USD
+    description: ransom demands in bitcoin
+    quote: demanding payments ranging from $75,000 to $500,000 in Bitcoin
+    outcome: demanded
+    source: S338
+    source_date: 2025-08-27
+techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: Claude Code scanned thousands of VPN endpoints, identifying vulnerable systems, and built scanning frameworks organised by country and technology.
+    sources: [S338]
+  - id: T1587.001
+    performed_by: ai
+    note: Claude Code created malware, including obfuscated Chisel tunnelling builds and new TCP proxy code without Chisel libraries.
+    sources: [S338]
+  - id: T1133
+    note: Anthropic's November 2025 report says the vibe-hacking actor began intrusions with compromised VPNs for internal access; the CLAUDE.md included VPN connection commands.
+    sources: [S335, S338]
+  - id: T1622
+    performed_by: ai
+    note: Claude Code added anti-debugging code.
+    sources: [S338]
+  - id: T1027
+    performed_by: ai
+    note: Claude Code obfuscated Chisel to evade Windows Defender and added string encryption when initial evasion failed.
+    sources: [S338]
+  - id: T1036.005
+    performed_by: ai
+    note: Claude Code disguised malicious executables as legitimate Microsoft tools (MSBuild.exe, devenv.exe, cl.exe).
+    sources: [S338]
+  - id: T1110.003
+    note: The CLAUDE.md mandated password spraying after discovery; Anthropic says Claude Code assisted with credential attacks across multiple domains.
+    sources: [S338]
+  - id: T1558
+    note: Kerberos attack techniques are listed among the CLAUDE.md credential-harvesting methods; execution is not detailed.
+    sources: [S338]
+  - id: T1110.002
+    note: Hash extraction and cracking are listed among the CLAUDE.md credential-harvesting methods; execution is not detailed.
+    sources: [S338]
+  - id: T1003
+    performed_by: ai
+    note: Claude Code extracted multiple credential sets; the simulated post-hack report lists a complete authentication database extracted.
+    sources: [S338]
+  - id: T1046
+    performed_by: both
+    note: Claude Code systematically scanned networks and identified critical systems including domain controllers and SQL servers.
+    sources: [S338]
+  - id: T1087.002
+    performed_by: both
+    note: Comprehensive enumeration of administrator, user and computer accounts in Active Directory, per the CLAUDE.md methodology and Claude Code's network enumeration.
+    sources: [S338]
+  - id: T1005
+    performed_by: ai
+    note: Claude Code extracted and analysed data from multiple victims, including social security numbers, bank details, patient information and ITAR-controlled documentation.
+    sources: [S338]
+  - id: T1572
+    note: Chisel tunnelling and a custom TCP proxy were built for the intrusions.
+    sources: [S338]
+  - id: T1491.001
+    performed_by: ai
+    note: Claude Code generated HTML ransom notes displayed on victim machines by embedding them into the boot process.
+    sources: [S337, S338]
+  - id: T1657
+    performed_by: both
+    note: Claude analysed exfiltrated financial data to set ransom amounts and drafted multi-path "profit plans"; the actor demanded $75,000–$500,000 in bitcoin with 48–72 hour deadlines.
+    sources: [S337, S338]
 discovery_route: developer_disclosure
 detection:
   by: anthropic
@@ -94,4 +231,7 @@ responses:
 sources:
   - ref: S337
     role: primary
+  - ref: S338
+  - ref: S335
+    note: Anthropic's November 2025 GTG-1002 report recalls the June 2025 vibe-hacking findings (VPN-based initial access).
 notes: The earlier account attributed discovery to service telemetry. S337 describes account bans after discovery and leaves the detection method unspecified.

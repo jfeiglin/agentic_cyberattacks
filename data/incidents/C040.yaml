@@ -19,12 +19,14 @@ ai:
       sources: [S051]
   models:
     - ref: deepseek
+      role: worker
       basis: parent_campaign
       status: inferred
-      confidence: medium
-      sources: [S051, S1053]
+      confidence: high
+      sources: [S051, S1053, S1563]
+      note: Raised from medium to high (register sweep, 21 Dec 2026) because CrowdStrike's December update states that across the campaign "workers used DeepSeek models"; the hands-on steps recorded for this target are worker-agent actions. CrowdStrike still maps no model to this specific target.
   model_note: |-
-    Medium confidence — DeepSeek
+    High confidence — DeepSeek (raised from medium on 21 Dec 2026; see the link note)
     Vectra reports DeepSeek as the main model for VAPOR PANDA’s ARTEX campaign. A second commercial model remains unnamed. Attribution to the first US pharmaceutical target is inferred.
 
     https://www.vectra.ai/blog/artex-in-real-attacks-three-campaigns-since-september
@@ -33,7 +35,13 @@ ai:
     CrowdStrike identifies the models at campaign level only. It does not map either model to this target.
 
     Model unconfirmed for this target. C039 used DeepSeek and a second, unidentified commercial model
+
+    CrowdStrike's 10 Dec 2026 update (S1563) says workers used DeepSeek models while planners used DeepSeek and a second, subscription-based LLM; the second model is unnamed, so planner steps may also have involved it.
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent chained an unsigned SAML assertion with an XML external entity (XXE) flaw.
+      sources: [S051]
     - phase: credential_access
       performed_by: ai
       note: The agent obtained a privileged cloud role through instance metadata.
@@ -65,11 +73,18 @@ actor:
   attribution: CrowdStrike assigns the activity to China-nexus VAPOR PANDA and explicitly distinguishes it from Storm-0940.
   origin:
     value: [CHN]
-    cues: [attribution]
+    cues: [attribution, language, time_zone]
     status: inferred
     confidence: medium
     sources: [S051]
-    note: 'Attribution: CrowdStrike assigns the activity to VAPOR PANDA, a China-nexus adversary.'
+    note: 'Attribution: CrowdStrike assigns the activity to VAPOR PANDA, a China-nexus adversary. Language and time zone (campaign level, C039): recovered transcripts show the operator issuing instructions in Chinese, timestamped in China Standard Time.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: CrowdStrike
+    sources: [S051, S1563]
+    note: Campaign-level evidence (C039); CrowdStrike says a single operator likely directed the whole campaign with short Chinese-language prompts.
 outcome:
   summary: Cloud and enterprise administrator access.
   data_access: Cloud role and enterprise administrator credentials.
@@ -79,10 +94,19 @@ outcome:
       data: [credentials, system]
   note: Instance metadata exposed a cloud role and an enterprise administrator account was recovered. Obtaining or using an account does not itself prove that victim privileges were modified.
 quantities_note: Included in VAPOR PANDA totals. Nested context. Source describes this example separately; count of distinct legal organizations across examples is unallocated.
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: The agent chained an unsigned SAML assertion and an XXE flaw in an internet-facing application (CrowdStrike maps SAML/XXE exploitation to T1190).
+    sources: [S051]
+  - id: T1606.002
+    performed_by: ai
+    note: The agent submitted an unsigned SAML assertion that the application accepted (CrowdStrike maps this to T1606.002).
+    sources: [S051]
   - id: T1552.005
     performed_by: ai
-    note: The agent obtained a privileged cloud role through instance metadata.
+    note: The agent used the XXE flaw to query the cloud Instance Metadata Service and obtained a role able to issue administration commands to thousands of instances.
     sources: [S051]
 discovery_route: vendor_telemetry
 detection:
@@ -91,4 +115,6 @@ sources:
   - ref: S051
     role: primary
   - ref: S1053
+    role: model_evidence
+  - ref: S1563
     role: model_evidence

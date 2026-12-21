@@ -2,7 +2,12 @@
 id: C351
 title: 'Asterix: team suspects jailbroken AI tools behind the ASTX pool drain'
 kind: incident
-summary: On 8 Jun 2026 an attacker drained the pool in 242 automated transactions using an unconstrained token-ID flaw in an early DN404 version.
+relationships:
+  - type: distinct_from
+    record: C350
+    note: Separate exploits of related NFT-token contract designs (Flooring Protocol/BitmapPunks on BT404-style accounting; Asterix on DN404) on 7-8 Jun 2026. SlowMist's founder calls the attacks similar and says attackers are looking for common vulnerabilities; no shared attacker is established.
+    sources: [S356]
+summary: From 03:56 UTC+8 on 8 Jun 2026 an attacker ran a "highly automated campaign" of 242 transactions against Asterix's ASTX Uniswap v4 pool, using a stale approval crafted through an early DN404 version's missing token-ID constraint to sell the same token for ETH repeatedly and pull it back, draining about 30 ETH.
 dates:
   activity:
     start: 2026-06-08
@@ -10,27 +15,30 @@ dates:
   disclosed: 2026-06-08
 ai:
   role: ai_use_stated_unspecified
-  evidence: The team cites only that the code had survived thorough human review.
+  evidence: 'The Asterix team wrote: "While the code held up under thorough human audits, we have reason to suspect jailbroken AI tools were leveraged to break it," adding that such tools can fuzz code for unconventional logic paths. The suspicion rests on the code having passed human audits.'
   harness_note: Operator harness is unreported.
-  model_note: |-
-    No model could be tied to this case in the evidence reviewed.
-
-    https://x.com/SuperSecretRare/status/2064048293651595750
+  model_note: No model or tool is named. The team suspects "jailbroken AI tools" used for fuzzing (S355), but gives no evidence for the jailbreak beyond the suspicion.
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: An early DN404 version did not constrain token IDs (limited internally to 32 bits) for approvals, letting the attacker craft a stale token approval.
+      sources: [S355, S356]
     - phase: impact
       performed_by: unknown
-      note: The attacker drained about 30 ETH.
+      note: In a loop of 242 transactions the attacker sold a token for ETH, settled the trade debt with the forged ID and used the leftover approval to pull the real token back out of the pool, draining about 30 ETH while the ASTX count stayed flat.
+      sources: [S355]
 victims:
   - org: asterix
-    description: Asterix (NFT project); Uniswap ASTX pool
+    description: Asterix (NFT project); ASTX Uniswap v4 liquidity pool
     sector: [finance_insurance]
+    sector_detail: DN404 NFT/token project and its liquidity pool
 victim_countries:
   note: Victims span multiple countries; the source gives no country breakdown. No legal-entity page naming the operator's country was found.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: No actor named.'
-  attribution: No actor named.
+  attribution: No actor named. SlowMist's founder said the attack resembled those on Flooring Protocol and BMP and that "the attackers are looking for common vulnerabilities", without linking them to one actor (S356).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -53,9 +61,14 @@ quantities:
     scope: Pool balance
     source: S355
     source_date: 2026-06-08
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    note: Exploitation of the missing token-ID constraint on approvals in an early DN404 version used by the immutable ASTX contract (editorial mapping of an on-chain contract as a public-facing application).
+    sources: [S355, S356]
   - id: T1657
-    note: The attacker drained about 30 ETH.
+    note: About 30 ETH drained from the ASTX Uniswap v4 pool over 242 automated transactions.
+    sources: [S355, S356]
 discovery_route: victim_disclosure
 sources:
   - ref: S355

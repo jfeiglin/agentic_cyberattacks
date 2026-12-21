@@ -14,28 +14,26 @@ dates:
 ai:
   role: attacker_operated_agent
   evidence: Gambit describes the agent's actions from its investigation.
-  harness_note: |-
-    Operator harness is unreported.
-
-    Framework is unreported; confidence in a named family cannot be assigned.
-  model_note: |-
-    The account of this case and the related record C690 do not establish the model for this target.
-
-    https://gambit.security/blog-posts/ai-cyberattacks-autonomous-agents
+  harness_note: Operator harness is unreported. Gambit does not name a framework for this case.
+  model_note: Gambit does not identify a model for this case, and the parent record C690 does not establish one.
   agent:
     capabilities: [web_search]
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The agent searched archived snapshots of a retired endpoint.
+      note: The agent found three Internet Archive snapshots of an endpoint no longer served by the live website, and links in the stolen documents led it to a developer portal.
+      sources: [S1003]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent used a Sanity read token and a partner-portal gateway key found in Internet Archive snapshots, and test environment API keys leaked by a developer portal, to reach the company's data.
       sources: [S1003]
     - phase: credential_access
       performed_by: ai
-      note: The snapshots exposed a token and service key.
+      note: The snapshots exposed a Sanity read token, an API gateway key and a Firebase project configuration; the agent then used 47 employees' email addresses for password spraying, with no stated result.
       sources: [S1003]
     - phase: collection
       performed_by: ai
-      note: The agent used the exposed token to read 122 private documents.
+      note: The agent read 122 private documents, 2,159 support tickets from travel agencies and passenger names and order totals from the production customer API.
       sources: [S1003]
 victims:
   - description: Transportation company
@@ -61,44 +59,65 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [internal, personal, credentials]
-  note: Gambit reports documents, employee details, support tickets and passenger data read. System changes are unreported. Service effects are unreported.
+  note: Gambit reports documents, employee details, support tickets and passenger data read. System changes are unreported. Service effects are unreported. The outcome of the password spraying is not stated.
 quantities:
   - value: 122
     unit: documents
     description: 122 private documents
+    quote: Using the read access token, the agent gained access to 122 private documents as well as the email addresses and roles of 47 employees
     outcome: Private documents read
     scope: Included in C690; may be the same victim as C361 (large US transportation company); Gambit does not say.
     geography: United States
     source: S1003
-    source_section: Incident report and relevant case sections
+    source_section: 'Example: Credentials found in the Wayback Machine'
     source_date: 2026-12-06
   - value: 2159
     unit: support tickets
     description: 2,159 support tickets
+    quote: a developer portal that leaked test environment API keys, which gave it 2,159 support tickets from travel agencies
     outcome: Read from a developer portal
     scope: Included in C690; may be the same victim as C361 (large US transportation company); Gambit does not say.
     geography: United States
     source: S1003
-    source_section: Incident report and relevant case sections
+    source_section: 'Example: Credentials found in the Wayback Machine'
     source_date: 2026-12-06
   - value: 47
     unit: employees
     description: 47 employees
+    quote: the email addresses and roles of 47 employees, which the agent used for password spraying
     outcome: emails and roles read
     scope: Employees in the private document store
     source: S1003
     source_date: 2026-12-06
 quantities_note: Included in C690; may be the same victim as C361 (large US transportation company); Gambit does not say.
+initial_access: [exposed_credentials]
 techniques:
   - id: T1593
     performed_by: ai
-    note: The agent searched archived snapshots of a retired endpoint.
+    note: The agent searched Internet Archive snapshots of a retired endpoint of the company's website.
+    sources: [S1003]
+  - id: T1589.002
+    performed_by: ai
+    note: With the Sanity read token the agent obtained the email addresses and roles of 47 employees.
     sources: [S1003]
   - id: T1552
     performed_by: ai
-    note: The snapshots exposed a token and service key.
+    note: The archived snapshots exposed a Sanity read token, an API gateway key and a Firebase project configuration; a developer portal leaked test environment API keys.
+    sources: [S1003]
+  - id: T1110.003
+    performed_by: ai
+    note: The agent used the 47 employee email addresses for password spraying; Gambit does not say whether it succeeded.
+    sources: [S1003]
+  - id: T1550.001
+    performed_by: ai
+    note: The agent used the Sanity read token, the developer-portal test keys and a partner-portal gateway key (which worked on the production customer API) to read data.
+    sources: [S1003]
+  - id: T1213
+    performed_by: ai
+    note: The agent read 122 private documents from the Sanity CMS, 2,159 travel-agency support tickets and passenger names and order totals from the production customer API.
     sources: [S1003]
 discovery_route: incident_response
 sources:
   - ref: S1003
     role: primary
+    section: 'Example: Credentials found in the Wayback Machine'

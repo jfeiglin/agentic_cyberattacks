@@ -2,81 +2,143 @@
 id: C446
 title: 'TVING: CEO presumes AI behind the leak of 39.5 million accounts'
 kind: incident
-summary: In late May 2026 the attacker used a developer's stolen credentials to copy 361 software projects, found production cloud keys in them and sent account data abroad.
+summary: Between 29 and 31 May 2026 an attacker used a stolen developer access key to enter TVING's development environment and take 361 software projects, used production access keys hardcoded in the source code and plaintext database credentials to reach the production cloud, and, after a first extraction attempt tripped a database-load alert, created a virtual server, copied the user database to it, sent it to an overseas account and deleted the server. All 39.54 million accounts were leaked. CEO Choi Ju-hee told a parliamentary hearing the company presumes an AI-based attack.
 dates:
   activity:
     start: 2026-05-29
-    end: 2026-05-29
-  disclosed: 2026-10-13
+    end: 2026-05-31
+    note: The government investigation dates the key theft and development-environment access to 29–31 May, the blocked first extraction to 30 May and the mass exfiltration to 31 May 2026.
+  discovered: 2026-05-30
+  disclosed: 2026-06-03
+  note: A database overload alert on 30 May revealed the unauthorized access; it reached TVING's security team at 10:10 on 31 May and was reported to KISA at 15:08 on 1 Jun. TVING announced the leak on 3 Jun (Digital Daily). The AI presumption was first stated publicly on 13 Oct 2026.
 ai:
   role: ai_use_stated_unspecified
-  evidence: CEO Choi Ju-hee told a parliamentary hearing the company presumes an AI-based attack.
+  evidence: At the National Assembly audit on 13 Oct 2026, asked whether the TVING hack was also AI-based, CEO Choi Ju-hee answered "we presume so" (그렇게 추정하고 있다, Newsis), adding that the initial intrusion route was still under police investigation (Yonhap, Newsis). The government investigation (Sep 2026) remarks only that attackers increasingly use AI. No AI artefacts are described.
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
     https://www.yna.co.kr/view/AKR20261013173300530
   phases:
-    - phase: initial_access
-      performed_by: unknown
-      note: The attacker used a developer’s stolen credentials.
-    - phase: collection
-      performed_by: unknown
-      note: The attacker copied 361 software projects.
     - phase: credential_access
       performed_by: unknown
-      note: The copied projects contained production cloud keys.
+      note: The attacker obtained a developer's development-environment access key in advance; forensic analysis of the developer's device could not determine how. Production access keys hardcoded in source code (43 found, 2 used) and plaintext database credentials were then taken.
+      sources: [S504, S505]
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker used the stolen developer key to access the development environment without authorization.
+      sources: [S504, S505]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker took 14 development projects and then all 361 (30.35 GB, incl. recommendation and search algorithms, authentication, payment and paid-service code).
+      sources: [S504, S505]
+    - phase: discovery
+      performed_by: unknown
+      note: With the production credentials the attacker explored internal systems and found tools usable for data exfiltration.
+      sources: [S504]
     - phase: exfiltration
       performed_by: unknown
-      note: The attacker transferred account data abroad.
+      note: A first extraction on 30 May through a cloud storage link and direct database queries pushed database CPU to 100%, triggering an alert, and was blocked. On 31 May, with a different production key, the attacker created a virtual server, copied 24 GB of user data to it and sent it to an external server abroad, keeping CPU below 10%.
+      sources: [S504, S505]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The attacker deleted the virtual server after the transfer to remove traces.
+      sources: [S504, S505]
 victims:
   - org: tving
     description: TVING (streaming service)
     sector: [media_internet]
+    sector_detail: Online video streaming (OTT) service
+  - description: Holders of all 39.54 million TVING accounts (active, dormant, withdrawn and test), plus 527,000 records of users who joined through a KT compensation coupon
+    sector: [individuals]
+    sector_detail: Streaming service users, incl. CJ ONE and social-login accounts
+    role: downstream
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
-  sources: [S502]
-  note: Country named in the cited reporting.
+  by: Ministry of Science and ICT
+  sources: [S502, S504]
+  note: TVING is a South Korean OTT platform investigated by Korea's Ministry of Science and ICT and Personal Information Protection Commission.
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: TVING names no actor; the government investigation (3 Sep 2026) traces the breach to stolen developer access keys without naming an attacker.'
-  attribution: TVING names no actor; the government investigation (3 Sep 2026) traces the breach to stolen developer access keys without naming an attacker.
+    note: 'Actor type follows the attribution: TVING names no actor; the government investigation traces the breach to a stolen developer access key without identifying the attacker.'
+  attribution: TVING names no actor. The public-private joint investigation team (results announced 3 Sep 2026) could not identify the attacker and confirmed only that the data was sent to an overseas account; police are investigating, and the country and server location were not disclosed.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The overseas destination of the data is not named.
 outcome:
-  summary: Mass data theft.
-  data_access: Data of about 39.5 million accounts.
+  summary: Mass theft of account data and source code.
+  data_access: About 39.54 million accounts (22.06M active, 17.37M inactive, 0.11M test) with up to 20 categories (70 items) including IDs, one-way-hashed passwords, names, birth dates, phone numbers, emails and CI; phone numbers and emails were effectively plaintext because the encryption key leaked with them. Also 361 development projects (30.35 GB) of source code, and 527,000 records of KT-coupon users.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal]
-  note: The cited reporting describes personal data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, credentials, source_code, secrets]
+  note: 'The cited reporting describes personal data, hashed passwords, source code and access keys taken. System changes: a virtual server was created and deleted in TVING''s cloud. No user harm or dark-web sale had been confirmed by Sep 2026.'
 authorization: Owner reports unauthorized access.
 quantities:
-  - value: 39500000
+  - value: 39540000
     comparator: approx
     unit: accounts
-    description: approximately 39500000 accounts
+    description: approximately 39.54 million accounts
     outcome: Account data sent abroad
+    scope: Active, inactive and test accounts; includes duplicates (one person held up to 13 accounts)
     geography: South Korea
-    source: S502
-    source_date: 2026-10-13
+    source: S505
+    source_date: 2026-09-03
+  - value: 361
+    unit: projects
+    description: 361 development projects (30.35 GB)
+    outcome: stolen
+    scope: Source code and technical assets
+    source: S505
+    source_date: 2026-09-03
+  - value: 527000
+    unit: records
+    description: 527,000 records of users who joined via KT compensation coupons
+    outcome: leaked
+    scope: Not included in the 39.54 million account count
+    source: S505
+    source_date: 2026-09-03
 initial_access: [valid_accounts]
 techniques:
   - id: T1078
-    note: The attacker used a developer’s stolen credentials.
-  - id: T1213.003
-    note: The attacker copied 361 software projects.
+    note: The attacker used a developer's stolen development-environment access key to enter the development environment; how the key was stolen could not be determined.
+    sources: [S504, S505]
+  - id: T1078.004
+    note: The attacker used the stolen production keys to access TVING's production cloud environment.
+    sources: [S504, S505]
+  - id: T1578.002
+    note: On 31 May the attacker created a virtual server in the production environment and copied the user database (24 GB) to it.
+    sources: [S504, S505]
+  - id: T1578.003
+    note: The attacker deleted the virtual server after the transfer to remove traces.
+    sources: [S504, S505]
   - id: T1552.001
-    note: The copied projects contained production cloud keys.
+    note: 43 production access keys were hardcoded in the copied source code and database credentials were stored in plaintext; the attacker used two of the keys and the database credentials.
+    sources: [S504, S505]
+  - id: T1213.003
+    note: The attacker took 14 and then all 361 development projects containing source code from the development environment.
+    sources: [S504, S505]
+  - id: T1537
+    note: The data was sent from the virtual server to an external server abroad; the government says it went to an overseas account. A first attempt via a cloud storage link on 30 May was blocked.
+    sources: [S504, S505]
 discovery_route: victim_disclosure
+detection:
+  by: tving
+  method: A database CPU overload alert on 30 May 2026 during the first extraction attempt; TVING's monitoring relied on CPU load, so the second, low-load transfer raised no alert.
+responses:
+  - type: regulatory_action
+    date: 2026-09-03
+    note: The Ministry of Science and ICT announced a fine of up to 30 million won for reporting the breach more than 24 hours after recognising it, and ordered a corrective action plan; the Personal Information Protection Commission said it aimed to decide its sanction within 2026.
+    sources: [S504, S505, S502]
 sources:
   - ref: S502
     role: primary
   - ref: S503
   - ref: S504
+    section: Joint investigation results (attack chain, root causes)
   - ref: S505
+  - ref: S1659
+    section: TVING's 3 Jun 2026 breach notice

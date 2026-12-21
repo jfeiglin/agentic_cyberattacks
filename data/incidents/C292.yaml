@@ -7,46 +7,78 @@ dates:
   activity:
     start: 2026-11
     end: 2026-11
+    note: GIL gives "three days in early November 2026" and shows journal times only as relative days.
   disclosed: 2026-11-21
 ai:
   role: attacker_operated_agent
-  evidence: GIL reconstructs the intrusion from the operator's engagement journals.
-  harness_note: Operator harness is unreported.
+  evidence: GIL reconstructs the intrusion from the operator's engagement journals. It says an unauthorised operator used "an AI pentest agent to drive the work", with "a persistent journal", and that the chain took three days of mostly automated work, initial access to root in under an hour.
+  harness_note: GIL calls it only "an AI pentest agent"; the harness is not named.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
     https://gil.consulting/intel/reports/GIL-TR-2026-064-P
+  agent:
+    capabilities: [persistent_memory, exploitation_tools]
+    note: The operator drove the intrusion through an AI agent that kept a persistent engagement journal (GIL indicator table).
   phases:
     - phase: initial_access
       performed_by: ai
       note: The agent abused an authorization flaw in the management API.
+      sources: [S306]
     - phase: collection
       performed_by: ai
       note: The agent viewed other tenants' database, instance and billing information.
+      sources: [S306]
     - phase: lateral_movement
       performed_by: ai
       note: The agent reached internal services.
+      sources: [S306]
+    - phase: discovery
+      performed_by: ai
+      note: URL-fetch features of the PaaS orchestration layer were used as an internal port scanner and to reach the database tier.
+      sources: [S306]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Group-writable nginx configuration files gave root code execution on internal hosts; a bulk-upload path traversal gave root file writes.
+      sources: [S306]
+    - phase: execution
+      performed_by: ai
+      note: Code execution through a WAR deployment on an application-server console with default credentials, and through PostgreSQL COPY ... TO PROGRAM with a leaked superuser.
+      sources: [S306]
+    - phase: credential_access
+      performed_by: ai
+      note: A database superuser credential was taken from a connection pool.
+      sources: [S306]
+    - phase: persistence
+      performed_by: ai
+      note: Dashboard accounts were taken over through an unverified e-mail change, and dashboard accounts were self-provisioned while sign-up was disabled.
+      sources: [S306]
 victims:
-  - description: Cloud hosting provider and its tenants
+  - description: Cloud hosting provider
     sector: [software_it]
-    sector_detail: Cloud hosting
+    sector_detail: Cloud hosting / PaaS
+    note: Management API, PaaS orchestration layer, internal hosts and dashboard accounts compromised. GIL notified the provider privately on 18 Nov 2026 and the provider acknowledged the report.
+  - description: Tenants of the cloud hosting provider
+    sector: [unknown]
+    role: downstream
+    note: Other tenants' databases, instances, volumes and billing were visible; one customer's environment was fully exposed. Applicant PII was readable and modifiable through an unauthenticated sign-up prospect IDOR.
 victim_countries:
   status: reported
   source_confidence: confirmed
-  sources: [S306]
+  sources: [S305]
   note: |-
     The source names the region only.
 
-    The source identifies the region only; no country is named.
+    The source identifies the region only; no country is named. The region comes from GIL's report index (S305), which lists this report as "South Asia · Cloud hosting"; the public edition (S306) does not name the region. Corrected 21 Dec 2026 from S306 to S305.
   regions: [south_asia]
 actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: GIL names no actor; details come from the operator''s exposed files.'
-  attribution: GIL names no actor; details come from the operator's exposed files.
+  attribution: GIL names no actor; details come from the operator's exposed files. GIL calls the operator "unauthorised".
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The operator used an operator server, a relay on a compromised third-party host and three residential proxy exits; their locations are withheld.
 outcome:
   summary: Provider and tenants compromised.
   data_access: Other tenants' resources visible; root on internal hosts in under an hour; one customer environment fully exposed.
@@ -56,10 +88,47 @@ outcome:
       data: [internal, system]
   note: The cited reporting describes internal data and system data accessed or taken. System changes are unreported. Service effects are unreported.
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Cloud provider management API
+    note: Organisation ID taken from the query string rather than the session (BOLA), combined with open self-registration, exposed other tenants' resources.
+  - product: PaaS orchestration layer
+    note: Unauthenticated SSRF in URL-info and app-manifest fetchers.
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent abused an authorization flaw in the management API.
+    note: The agent abused an authorization flaw in the management API (organisation-ID BOLA), an unauthenticated sign-up prospect IDOR, and unauthenticated SSRF in the PaaS orchestration layer's URL fetchers.
+    sources: [S306]
+  - id: T1078.001
+    performed_by: ai
+    note: An application-server console left on default credentials was used to deploy a WAR file for code execution.
+    sources: [S306]
+  - id: T1574
+    performed_by: ai
+    note: Group-writable nginx configuration files on internal hosts were used for root code execution (GIL maps T1574 / T1548).
+    sources: [S306]
+  - id: T1059
+    performed_by: ai
+    note: The leaked PostgreSQL superuser was used to run commands with COPY ... TO PROGRAM.
+    sources: [S306]
+  - id: T1136.003
+    performed_by: ai
+    note: The agent self-registered on the platform through open sign-up (GIL maps this with the BOLA step as T1136).
+    sources: [S306]
+  - id: T1098
+    performed_by: ai
+    note: Dashboard accounts were taken over through an unverified e-mail change followed by token sign-in, and dashboards were self-provisioned while sign-up was disabled.
+    sources: [S306]
+  - id: T1552.001
+    performed_by: ai
+    note: A database superuser credential was read from a connection-pool configuration.
+    sources: [S306]
+  - id: T1046
+    performed_by: ai
+    note: The orchestration layer's URL-fetch features were used as an internal port scanner and to reach the database tier.
+    sources: [S306]
+  - id: T1090.002
+    note: The operator's traffic came through residential proxy exits and a relay on a compromised third-party host.
+    sources: [S306]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: GIL reconstructed the activity from the operator's engagement journals.
@@ -67,3 +136,4 @@ sources:
   - ref: S306
     role: primary
   - ref: S305
+    role: location_basis

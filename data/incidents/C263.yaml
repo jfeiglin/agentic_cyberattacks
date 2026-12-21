@@ -10,37 +10,70 @@ dates:
   note: Microsoft first disclosed the case on 1 December 2026 (S294). Dark Reading published the account used for the count on 2 December (S255).
 ai:
   role: attacker_operated_agent
-  evidence: Microsoft linked infrastructure used in the intrusion to a CyberStrikeAI console and assesses that AI helped coordinate parts of the operation, without proof of full autonomy.
+  evidence: Microsoft linked infrastructure used in the operation (2[.]26[.]80[.]51, internet-money[.]xyz) to a threat actor-controlled CyberStrikeAI console. It calls the activity "consistent with AI-assisted orchestration" and assesses that "AI capabilities assisted portions of the operation", but says the evidence does not establish complete autonomy or a continuous end-to-end command-and-control session, and that the console link does not show how each action was performed.
   harnesses:
     - ref: cyberstrikeai
       status: reported
       source_confidence: assessed
       by: Microsoft
       sources: [S294]
+      note: When Microsoft analyzed the incident, the web interface at the address the compromised hosts contacted, and its domain internet-money[.]xyz, was a CyberStrikeAI console.
+  harness_note: Within the month before Microsoft's report, the operator replaced the CyberStrikeAI console on the same infrastructure with a modified ARTEX build rebranded "Hounded". Microsoft says this does not by itself link the operation to other ARTEX activity, and it does not say Hounded was used in this intrusion, so ARTEX is not linked.
   model_note: |-
-    Reporting identifies CyberStrikeAI as the tool or framework; no model is tied to the reported activity.
+    Reporting identifies CyberStrikeAI as the tool or framework; no model is tied to the reported activity. Microsoft names no LLM.
 
+    https://www.microsoft.com/en-us/security/blog/2026/12/01/threat-actors-use-ai-assisted-framework-to-target-linux-systems-cyberstrike/
     https://www.darkreading.com/vulnerabilities-threats/fast-but-noisy-cyberstrikeai-attack-isp
+  tools:
+    - PHP web shells
+    - Oracle listener probe script
+    - Custom network-management client
+    - Native executables contacting local listeners
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intruders exploited a custom PHP application.
+      note: The operation gained command execution on a Linux server through a custom PHP application. Microsoft does not describe the entry vulnerability.
+      sources: [S294]
+    - phase: discovery
+      performed_by: unknown
+      note: The first recovered commands established host context, account, kernel, PHP restrictions and relevant application files; later an Oracle listener probe collected version information.
+      sources: [S294]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders recovered database access material.
+      note: The operation read the application's security configuration, credential-decoding routines and database connection settings and recovered database credentials from the application configuration.
+      sources: [S294]
     - phase: collection
       performed_by: unknown
-      note: The intruders queried subscriber records.
+      note: About seven minutes after the first recovered command, the operation used the application's own database helper with the recovered credentials to query subscriber records on another host, joining subscriber, service and device records.
+      sources: [S294]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Within about 13 minutes the operation inspected a peer's upload handler and reused the path to upload PHP shells to three peer servers, then staged native executables on peers.
+      sources: [S294]
     - phase: persistence
       performed_by: unknown
-      note: The intruders placed PHP web shells on three more servers.
+      note: PHP web shells were placed on three peer servers.
+      sources: [S294]
     - phase: command_and_control
       performed_by: unknown
-      note: The intruders set up an internal relay.
+      note: When two peers could not reach an external destination directly, the operation configured a peer with working connectivity as an internal relay and redirected them through it within minutes.
+      sources: [S294]
+  artifacts:
+    - value: internet-money[.]xyz
+      type: domain
+      source: S294
+      note: Domain of the CyberStrikeAI console at 2[.]26[.]80[.]51 that compromised hosts communicated with; later serving a modified ARTEX build rebranded "Hounded".
+  failures: Microsoft notes the operation kept probing after workable paths had been established, ran multiple listeners toward the same external destination and duplicated some checks and infrastructure; direct outbound connections from two peers failed.
 victims:
   - description: Internet service provider (Linux servers)
     sector: [telecommunications]
     sector_detail: Internet service provider
+    note: Microsoft does not name the provider or its country.
+  - description: The ISP's subscribers, whose records were queried
+    sector: [individuals]
+    sector_detail: ISP subscribers (phone numbers, account IDs, names, addresses, connection locations, network identifiers)
+    role: downstream
+    note: The number of subscribers affected is unpublished.
 victim_countries:
   note: The victim's country is unpublished.
 actor:
@@ -53,7 +86,7 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Microsoft published detections and indicators for this and seven similar intrusions (C264).
-  data_access: Subscriber records queried; transfer to an external destination not established.
+  data_access: Subscriber records queried, including phone numbers, account IDs, names, addresses, connection locations and network identifiers; transfer to an external destination not established.
   veris:
     confidentiality:
       value: potentially
@@ -72,18 +105,37 @@ quantities_note: Anchor case; the seven pattern-similar intrusions are recorded 
 initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
-    note: The intruders exploited a custom PHP application.
-  - id: T1213.006
-    note: The intruders queried subscriber records.
+    note: The operation ran commands through a custom PHP application on the first Linux server. Microsoft lists T1190 for the report as a whole but does not describe the entry vulnerability for this case.
+    sources: [S294]
   - id: T1505.003
-    note: The intruders placed PHP web shells on three more servers.
+    note: PHP web shells were placed on three peer servers within about 13 minutes of the first recovered command.
+    sources: [S294]
+  - id: T1552.001
+    note: Database credentials were recovered from the application configuration, after reading its credential-decoding routines.
+    sources: [S294]
+  - id: T1082
+    note: The first recovered commands established host context, kernel and PHP restrictions.
+    sources: [S294]
+  - id: T1083
+    note: The operation located relevant application files, security configuration and database connection settings.
+    sources: [S294]
+  - id: T1046
+    note: A script probed Oracle listeners for version information.
+    sources: [S294]
+  - id: T1570
+    note: The shells were uploaded to peers by reusing a peer's upload handler, and native executables were staged on peers.
+    sources: [S294]
+  - id: T1213.006
+    note: About seven minutes after the first recovered command, the operation queried subscriber records in a database on another host using the application's own database helper.
+    sources: [S294]
   - id: T1090.001
-    note: The intruders set up an internal relay.
+    note: After direct outbound connections from two peers failed, a peer with working connectivity was configured as an internal relay.
+    sources: [S294]
 discovery_route: incident_response
 sources:
-  - ref: S255
-    role: primary
   - ref: S294
+    role: primary
+  - ref: S255
   - ref: S256
   - ref: S257
 notes: The previous record used the Microsoft publication date for a measurement attributed to Dark Reading. The two dates are recorded separately.

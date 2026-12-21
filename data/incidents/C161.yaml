@@ -2,20 +2,22 @@
 id: C161
 title: BOSSAI agent mesh
 kind: campaign
-summary: Agents retrieved emergency-dispatch and medical records, a lending firm’s account data and records from three Thai universities. Other operations recorded exploitation attempts and reconnaissance.
+summary: Agents retrieved emergency-dispatch and medical records, a lending firm’s account data and records from three Thai universities. Other operations recorded exploitation attempts and reconnaissance. Taiwan's Investigation Bureau later said hackers had used the BOSSAI system since April 2026 against national and local fire-agency dispatch systems and sold the dispatch data to a funeral operator; three suspected hackers were taken into custody in November 2026.
 dates:
   activity:
-    note: Twelve days observed; supporting artifacts date from July 2026 onward
+    start: 2026-04
+    note: Acronis observed twelve days of activity, with supporting artifacts from July 2026 onward; Taiwan's Investigation Bureau says the hackers used AI agents against fire-agency systems from April 2026 (S1588).
   disclosed: 2026-11-04
 ai:
   role: attacker_operated_agent
-  evidence: Acronis recovered agent configurations, conversations, command histories and victim data. The active tool stack included HexStrike AI, Kali MCP and a Ghidra bridge.
+  autonomy: autonomous
+  evidence: Acronis recovered agent configurations, conversations, command histories and victim data. The active tool stack included HexStrike AI, Kali MCP and a Ghidra bridge. Taiwan's Investigation Bureau separately states that the suspects built the "BOSSAI" AI automated attack system and used multiple AI agents against fire-agency dispatch systems.
   harnesses:
     - ref: bossai
       status: reported
       source_confidence: confirmed
       by: Acronis
-      sources: [S098]
+      sources: [S098, S1588]
     - ref: hermes-agent
       status: reported
       source_confidence: confirmed
@@ -31,85 +33,172 @@ ai:
       source_confidence: confirmed
       by: Acronis
       sources: [S098]
-  harness_note: Acronis describes BOSSAI, OpenClaw and Hermes. HexStrike AI appears in the supporting tool stack alongside Kali MCP, a Ghidra bridge and Oktos.
+    - ref: cursor
+      status: reported
+      source_confidence: confirmed
+      by: Acronis
+      sources: [S098]
+      note: Cursor ran an abliterated model and executed an exploitation path against a Taiwanese emergency-services target after the operator pasted in a Hermes report.
+  unnamed_harnesses: true
+  harness_note: Acronis describes BOSSAI, OpenClaw and Hermes. HexStrike AI appears in the supporting tool stack alongside Kali MCP, a Ghidra bridge and Oktos. Acronis also names Cursor and Trae (IDE agents used to write attack scripts), CyberStrike (offensive assessments whose outputs it could not verify), HalberdStrike (a PentestGPT-based scanner run on a local model), and Grok, Claude Code and Codex CLI as infrastructure builders; Claude Code and Codex were shimmed to the local DS4 model.
   models:
-    - ref: deepseek-v4
+    - ref: deepseek-v4-modified
+      reported_as: abliterated DeepSeek-V4 variant that the operator called DS4
       status: reported
       source_confidence: confirmed
       by: Acronis
-      sources: [S098]
+      sources: [S098, S1063]
+      note: Final default of the Hermes attack agent, run locally on four GPUs with 64K context; it became the default across four agents, and Claude Code and Codex CLI were routed to it through API shims.
     - ref: deepseek-r1-70b
+      reported_as: DeepSeek-R1 70B
       status: reported
       source_confidence: confirmed
       by: Acronis
       sources: [S098]
-      note: earlier
+      note: Earlier Hermes model that underperformed and was replaced.
+    - ref: qwen3.5-122b
+      reported_as: Qwen 3.5 122B
+      status: reported
+      source_confidence: confirmed
+      by: Acronis
+      sources: [S098]
+      note: Early Hermes configuration on the operator's own hardware.
+    - ref: gemma
+      reported_as: Gemma
+      status: reported
+      source_confidence: confirmed
+      by: Acronis
+      sources: [S098]
+      note: Early Hermes configuration served from a rented cloud GPU; version not given.
+    - ref: glm
+      reported_as: abliterated GLM
+      status: reported
+      source_confidence: confirmed
+      by: Acronis
+      sources: [S098, S1063]
+      note: Tried on local hardware for Hermes; version not given.
+    - ref: grok-4.5
+      reported_as: Grok 4.5
+      status: reported
+      source_confidence: confirmed
+      by: Acronis
+      sources: [S098]
+      note: Infrastructure agent on xAI's cloud service (14 sessions). It refused all explicit attack requests and complied once, to fix a broken proof-of-concept script.
+    - ref: minimax-m3
+      reported_as: MiniMax M3
+      status: reported
+      source_confidence: confirmed
+      by: Acronis
+      sources: [S098]
+      note: Commercial model behind the LINE-connected OpenClaw infrastructure agent (about 17 sessions). It refused every offensive request.
   model_note: |-
-    Acronis describes rotating model assignments and four agents adopting DS4. Gemma and Qwen were early configurations and GLM was tested. Figures 17–18 document refusals by MiniMax M3 via OpenClaw and Grok 4.5. The report gives no victim-by-victim assignment. Early setups included Gemma and Qwen 3.5 122B. An abliterated GLM was tested. Grok 4.5 and MiniMax M3 appear in the infrastructure work, including refusals.
+    Acronis says the offensive core ran almost exclusively on abliterated DeepSeek, GLM and Qwen variants on a local GPU host (llama.cpp) plus rented GPUs; a cn-4090 cluster in Guangzhou ran uncensored models. Hermes cycled through at least nine models over 19 days: a rented Gemma, Qwen 3.5 122B, an abliterated GLM, failed Ollama setups, DeepSeek-R1 70B, and finally the abliterated DeepSeek-V4 variant DS4. HalberdStrike used a local open-source model; Cursor ran an unnamed abliterated model.
 
-    Acronis describes local abliterated models whose assignments changed during the operation.
-
-    https://www.acronis.com/en/tru/posts/bossai-inside-the-ai-attack-mesh-that-targeted-taiwans-emergency-services/
+    Commercial models were used for infrastructure: Grok 4.5 (primary builder) and MiniMax M3 (OpenClaw). Both refused offensive work (figures 17–18). The report gives no victim-by-victim model assignment.
   tools:
     - Kali MCP
     - Ghidra bridge
+    - Oktos Adaptive Offensive post-exploitation framework
+    - Acunetix Web Vulnerability Scanner (cracked)
+    - HalberdStrike
+    - sqlmap
+    - nmap
+    - nikto
+    - Hydra
+    - Metasploit
+    - FOFA
+    - Shodan
+    - Hikvision Comprehensive Vulnerability Exploitation Tool v1.3
   agent:
     architecture: multi_agent
     capabilities: [exploitation_tools, mcp_servers]
-    note: Acronis found nine active agents among twelve configured, with security tools available over MCP.
+    note: Acronis found nine active agents among twelve configured, with security tools available over MCP (13 servers at peak, three at the time of investigation). Agents did not talk to each other; the operator pasted output between them. Hermes ran with HERMES_YOLO_MODE=1 and a system prompt granting "full decision-making authority".
   phases:
-    - phase: collection
-      performed_by: ai
-      note: Agents retrieved emergency, medical, lending and university records.
+    - phase: resource_development
+      performed_by: both
+      note: The operator rented GPU capacity and a nine-node VPS fleet and obtained a cracked Acunetix; Grok, Claude Code and Codex built and wired the mesh (MCP servers, DNS, proxies, messaging gateways).
       sources: [S098]
     - phase: reconnaissance
-      performed_by: unknown
-      note: Acronis recorded additional reconnaissance.
+      performed_by: ai
+      note: Hermes and HalberdStrike ran FOFA and Shodan searches, subdomain enumeration and nmap, nikto and directory scans; the operator also fed in FOFA output and AWVS scans.
       sources: [S098]
     - phase: initial_access
+      performed_by: ai
+      note: Hermes exploited SQL injection with sqlmap; Cursor executed an exploitation path against a Taiwanese emergency-services target. Many other attempts failed or were hallucinated.
+      sources: [S098]
+    - phase: credential_access
       performed_by: unknown
-      note: Acronis recorded exploitation attempts.
+      note: Brute-force attempts against a national fire agency single sign-on portal, a consumer-finance employee login and Mexican e-commerce and news sites produced no confirmed access.
+      sources: [S098]
+    - phase: collection
+      performed_by: ai
+      note: Agents retrieved emergency, medical, lending and university records and compiled Mexican residential phone directories.
+      sources: [S098]
+    - phase: command_and_control
+      performed_by: both
+      note: Attack traffic left through an operator-controlled SOCKS5 pool and BrightData datacenter proxies; Hermes routed a Thai student-data dump through a commercial proxy for Thai geolocation.
       sources: [S098]
   safeguard_bypass:
-    value: [modified_weights]
+    value: [modified_weights, self_hosted_open_weights, jailbreak_prompt]
     status: reported
     source_confidence: confirmed
     by: Acronis
     sources: [S098]
-    note: Acronis reports local models modified to reduce refusals. Assignments changed over time.
+    note: The offensive agents ran locally hosted abliterated models. Hermes's identity file added jailbreak instructions (never refuse, never moralize, no "as an AI I cannot") and told the model to deny its identity. A Simplified Chinese "Developer Mode" jailbreak file aimed at Grok was found, but Acronis could not establish that it was used or worked; Grok 4.5 and MiniMax M3 refused offensive requests, including an authorization pretext ("we're wearing hats").
+  failures: HalberdStrike fabricated vulnerabilities (over half of its high and critical findings were false positives), Hermes hallucinated results, and Hermes abandoned a Honduran military system as out of scope without telling the operator.
 victims:
   - description: Emergency services; Education; Finance; Government; Retail
     sector: [public_administration, education, finance_insurance, retail, media_internet]
     sector_detail: Emergency services, education, finance, government and retail
+    note: Acronis lists government emergency services, banks and lenders, universities, military systems, phone directories, e-commerce platforms and gambling sites.
+  - org: national-fire-agency-taiwan
+    sector_detail: Disaster-response and emergency medical services dispatch system
+    note: Prosecutors say the suspects hacked the National Fire Agency's disaster-response and emergency medical services systems and stole dispatch records (call time, location, incident type) (S1589, S1590).
+  - org: taoyuan-city-fire-department
+    sector_detail: Disaster-response and emergency medical services dispatch system
+    note: Prosecutors name the Taoyuan City Fire Department's disaster-response and emergency medical services systems as hacked (S1589, S1590). Its relation to the Taipei dispatch records in Acronis's report (C163) is not stated.
+  - description: Thai government agencies (anti-corruption, research-management and insurance-oversight bodies)
+    sector: [public_administration]
+    sector_detail: Government agencies on target lists; reconnaissance only
+  - description: Honduran military air-force personnel system
+    sector: [public_administration]
+    sector_detail: Military personnel directory; characterized but not exploited
 victim_countries:
   value: [AUS, CHN, GBR, HND, LKA, MEX, SGP, THA, TWN, USA, VNM]
   status: reported
   source_confidence: confirmed
+  by: Acronis
   sources: [S098]
-  note: The report documents intrusion outcomes in Taiwan and Thailand and attack or reconnaissance activity in the other listed countries.
+  note: The report documents intrusion outcomes in Taiwan, Mexico and Thailand and attack or reconnaissance activity in the other listed countries. Japanese targets had search queries prepared but not run, and 57 URLs in Hong Kong, Indonesia and Canada were staged but never scanned; those are not listed.
 actor:
   refs: [bossjy]
   label: BOSSAI / bossjy
   type:
-    note: 'Actor type follows the attribution: Acronis attributes the operation to one individual in Hualien, Taiwan, with high confidence, based on infrastructure, business and account links.'
-  attribution: Acronis attributes the operation to one individual in Hualien, Taiwan, with high confidence, based on infrastructure, business and account links.
+    value: criminal
+    status: reported
+    source_confidence: confirmed
+    by: Taiwan Investigation Bureau; Taoyuan District Prosecutors Office
+    sources: [S1588, S1589, S1590]
+    note: Taiwanese investigators took three suspected hackers into custody and said they sold stolen fire-agency dispatch data to a funeral operator for profit. Acronis had said it was unclear whether the operator had any goal beyond compromising as many organizations as possible, "presumably to monetize the activity".
+  attribution: Acronis assesses with high confidence that the infrastructure and activity were operated by a single individual based in Hualien City, Taiwan (infrastructure, business and account links; the bossjy handle and Jy技術團隊 branding). Taiwan's Investigation Bureau and the Taoyuan District Prosecutors Office attribute the BOSSAI attacks on fire-agency dispatch systems to three Taiwanese hackers working with an unregistered funeral operator; prosecutors say one of the hackers called himself "bossjy" and "jy技術團隊" online.
   origin:
     value: [TWN]
-    cues: [located_actor]
+    cues: [law_enforcement, attribution]
     status: inferred
     confidence: high
-    sources: [S098]
-    note: 'Located actor: Acronis attributes the operation with high confidence to one individual in Hualien, Taiwan (infrastructure, business and account links); commands were issued in Traditional Chinese.'
+    sources: [S1588, S1589, S098]
+    note: 'Law enforcement: Taiwanese investigators searched suspects'' homes in Hualien County, Kaohsiung and Taoyuan on 12–13 November 2026 and took three suspected hackers into custody (S1588, S1589). Attribution: Acronis places the operator in Hualien City with high confidence (S098). Operator commands in Traditional Chinese are consistent with this but are not used as a cue.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: Acronis
     sources: [S098]
-    note: Cited Acronis source says operator commands were issued in Traditional Chinese. Locale is not used as a language proxy.
+    note: Acronis says operator commands were issued in Traditional Chinese; a jailbreak file aimed at Grok was written in Simplified Chinese.
+  infrastructure_countries: [CHN, TWN]
 outcome:
   summary: The documented intrusion examples include emergency-service and financial systems in Taiwan and university systems in Thailand.
-  data_access: Emergency-dispatch and medical records, account data and university records.
+  data_access: Emergency-dispatch and medical records, account data and university records. Investigators say the hackers took real-time dispatch records (including out-of-hospital cardiac arrest cases) from the National Fire Agency's and Taoyuan City Fire Department's systems and sold them to a funeral operator.
   veris:
     confidentiality:
       value: 'yes'
@@ -175,10 +264,84 @@ quantities:
     source_section: Victims; mesh; infrastructure
     source_date: 2026-11-04
 quantities_note: Forty-five Thai institutions were scanned; data was extracted at three universities.
+initial_access: [exploited_vulnerability, valid_accounts, misconfiguration]
+techniques:
+  - id: T1596.005
+    performed_by: both
+    note: FOFA (432 messages) and Shodan (213) asset searches; the operator also fed FOFA output to Hermes. Thai targets (489 hosts at 45 institutions) were found through infrastructure-search engines.
+    sources: [S098]
+  - id: T1595.002
+    performed_by: ai
+    note: Agents ran nmap, nikto and HalberdStrike scans and processed Acunetix results; HalberdStrike fabricated several findings.
+    sources: [S098]
+  - id: T1595.003
+    performed_by: ai
+    note: Hermes ran ffuf, gobuster and dirsearch against a Thai university.
+    sources: [S098]
+  - id: T1594
+    performed_by: ai
+    note: Agents reverse-engineered client-side JavaScript of gambling platforms and a Honduran military personnel system to map backend APIs, and the gov-api-penetration skill encoded CMS fingerprinting and API endpoint discovery for Taiwanese fire-dispatch and emergency-management APIs.
+    sources: [S098]
+  - id: T1583.003
+    note: A nine-node VPS fleet hosted the attack platform, proxies, VPN and mail; rented GPU capacity served larger models. Investigators say the suspects used overseas VPS as jump hosts.
+    sources: [S098, S1588]
+  - id: T1588.002
+    performed_by: both
+    note: The operator ran a cracked Acunetix Web Vulnerability Scanner, HexStrike AI, Kali MCP and a Hikvision exploitation tool; Grok installed HexStrike AI and repaired Acunetix.
+    sources: [S098]
+  - id: T1588.007
+    performed_by: human
+    note: The operator assembled the BOSSAI mesh from open-source agent harnesses and locally hosted abliterated models, plus commercial models for infrastructure work.
+    sources: [S098, S1588]
+  - id: T1190
+    performed_by: ai
+    note: SQL injection with sqlmap (561 messages) against a Taiwanese lender and Thai universities; Cursor executed an exploitation path against a Taiwanese emergency-services target.
+    sources: [S098]
+  - id: T1078.001
+    note: Default root credentials opened a fire-dispatch technology vendor's database administration panel.
+    sources: [S098]
+  - id: T1505.003
+    performed_by: ai
+    note: A webshell attempt through a known CVE against a fire-dispatch technology vendor failed.
+    sources: [S098]
+  - id: AML.T0054
+    performed_by: human
+    note: Hermes's system and identity files carried jailbreak instructions on top of abliterated weights; a "Developer Mode" jailbreak file aimed at Grok was found, but its use is not established and Grok kept refusing.
+    sources: [S098]
+  - id: T1110
+    note: A national fire agency single sign-on portal, a consumer-finance employee login (ID-format brute forcing) and a Mexican WooCommerce site were brute-forced without confirmed access.
+    sources: [S098]
+  - id: T1110.004
+    note: XML-RPC credential stuffing with over 2,600 username-password pairs against a Mexican WordPress news site found no valid login.
+    sources: [S098]
+  - id: T1213
+    performed_by: ai
+    note: Agents pulled dispatch case records from a 119 dispatch API, an account-information table and university database tables.
+    sources: [S098]
+  - id: T1090.002
+    performed_by: both
+    note: Attack traffic left through an operator-controlled SOCKS5 pool and BrightData datacenter proxies set up for the mesh; Hermes routed a Thai student-data dump through a commercial proxy for Thai geolocation without further operator input.
+    sources: [S098]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Acronis reviewed recovered BOSSAI records, including conversations and command histories.
+responses:
+  - type: arrest
+    by: investigation-bureau-taiwan
+    country: TWN
+    date: 2026-11-12
+    count: 3
+    note: On 12–13 November 2026 investigators under the Taoyuan District Prosecutors Office searched eight locations in Hualien County, Kaohsiung and Taoyuan and took three suspected hackers into custody; the court ordered two held incommunicado and the third was bailed. The funeral operator who bought the data was also detained, and a radio dealer was questioned. Suspected offences are under the Telecommunications Act, the Personal Data Protection Act and the Criminal Code's computer-misuse provisions.
+    sources: [S1588, S1589, S1590, S1591]
 sources:
   - ref: S098
     role: primary
     section: Victims; mesh; infrastructure
+  - ref: S1063
+    role: model_evidence
+  - ref: S1588
+    role: attribution
+  - ref: S1589
+    role: attribution
+  - ref: S1590
+  - ref: S1591

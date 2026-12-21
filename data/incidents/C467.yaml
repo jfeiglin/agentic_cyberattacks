@@ -12,7 +12,9 @@ ai:
     - ref: antifox
       status: reported
       source_confidence: assessed
+      by: Arctic Wolf
       sources: [S538]
+      note: Arctic Wolf ties the sign-ins to an IP address hosting an AntiFox panel and describes AntiFox as an agentic penetration-testing framework forked from ARTEX. It cites rapid execution through intrusion stages, adaptation after failure and SharePoint write tests consistent with automated capability testing as agentic tradecraft.
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -27,24 +29,60 @@ ai:
     https://github.com/rtkwlf/wolf-tools/blob/main/pack_alerts/202612-antifox-tencent-entra-id-m365-sharepoint/README.md
 
     The case reporting identifies AntiFox as a tool or framework but ties no model to the reported activity.
+  tools:
+    - PnP PowerShell client application (abused as the compromised user)
+    - Python requests
+    - Python urllib
+    - curl
   phases:
+    - phase: credential_access
+      performed_by: unknown
+      note: Failed sign-ins with invalid-credential errors came from the AntiFox IP address before a small number of failures gave way to a successful sign-in from the same address. How the valid password was obtained is unknown.
+      sources: [S538]
     - phase: initial_access
       performed_by: unknown
       note: Attackers signed in to Microsoft 365 with a valid password.
       sources: [S538]
     - phase: persistence
       performed_by: unknown
-      note: The intruders enrolled a device and registered an authenticator.
+      note: About three minutes after the first successful sign-in the attackers registered an Authenticator App; after tenant policy blocked a Windows device join, they registered a different Windows device in Entra ID about seven seconds later.
+      sources: [S538]
+    - phase: discovery
+      performed_by: unknown
+      note: Arctic Wolf reports discovery across Exchange, Planner and SharePoint and access to a broad range of Microsoft first-party and public client applications.
       sources: [S538]
     - phase: collection
       performed_by: unknown
-      note: One session issued more than a thousand SharePoint searches.
+      note: One session issued more than a thousand SharePoint searches in under an hour (peak 129 per minute) for infrastructure, credential and financial terms, using Python requests and curl; SharePoint file downloads are confirmed.
       sources: [S538]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: After testing SharePoint write surfaces the attackers deleted most of their probe files in a burst of about ten seconds. Arctic Wolf does not state the purpose.
+      sources: [S538]
+  artifacts:
+    - value: python-requests/2.33.0
+      type: user_agent
+      source: S538
+      note: Listed by Arctic Wolf among user agents of the observed activity, with python-requests/2.34.2, Python-urllib/3.12 and curl/7.88.1.
+    - value: python-requests/2.34.2
+      type: user_agent
+      source: S538
+    - value: Python-urllib/3.12
+      type: user_agent
+      source: S538
+    - value: curl/7.88.1
+      type: user_agent
+      source: S538
+    - value: i<3 digits>probe.aspx
+      type: file_name
+      source: S538
+      note: One of the SharePoint probe-file patterns (also .xml, .xsl, .xhtml, .svg, x.html, plain.aspx, probe.html, probe.js, page.aspx, wikiA.aspx, _probe.txt, tmp_test.pdf). Arctic Wolf says the names may be generated dynamically.
 victims:
-  - description: Microsoft 365 / Entra ID tenants
+  - description: Organizations using Microsoft 365 / Entra ID (unnamed)
     sector: [unknown]
+    note: Arctic Wolf names no victim, sector or number of affected tenants.
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victim and country are unnamed; Arctic Wolf gives no country.
 actor:
   label: Unidentified attackers
   type:
@@ -52,27 +90,46 @@ actor:
   attribution: Arctic Wolf names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The AntiFox panel address sits in AS132203 (Tencent), which Arctic Wolf lists only as infrastructure and warns may be reassigned or shared; it is not read as the attacker's location.
 outcome:
-  summary: Persistence in Entra ID.
-  data_access: SharePoint files on infrastructure, credentials and financial data downloaded.
+  summary: Account takeover with persistence in Entra ID (registered authenticator app and device) and SharePoint collection.
+  data_access: Discovery and collection across Exchange, Planner and SharePoint, with confirmed SharePoint file downloads. Searches targeted infrastructure, credential and secret, and financial terms; the content of the downloaded files is not described. Arctic Wolf's guidance also refers to mail and attachment events.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, internal]
-    integrity: [created_account, modify_configuration]
-  note: 'The cited reporting describes credentials and internal data accessed or taken. Reported changes: accounts created and configuration changed. Service effects are unreported.'
+      data: [internal]
+    integrity: [modify_configuration, modify_data]
+  note: 'Confirmed SharePoint file downloads are coded as internal data; the searches for credential and financial terms are not evidence that such data was obtained. Reported changes: an authenticator method and a device registered (configuration), a classic site page edited, probe files uploaded and a test list deleted (data). Corrected 21 Dec 2026: earlier coding listed credentials as taken and an account as created, which the bulletin does not report. Service effects are unreported.'
+quantities:
+  - value: 1000
+    comparator: gt
+    unit: requests
+    description: SharePoint searches in one session in under an hour
+    quote: In one session, threat actors ran over a thousand SharePoint searches in less than an hour, peaking at 129 queries per minute
+    outcome: performed
+    scope: One attacker session
+    source: S538
+    source_date: 2026-12-03
 quantities_note: Arctic Wolf's December bulletin; its November AntiFox reports are C230–C232.
 initial_access: [valid_accounts]
 techniques:
   - id: T1078.004
-    note: Attackers signed in to Microsoft 365 with a valid password.
+    note: Attackers signed in to Microsoft 365 with a valid password and then signed in to SharePoint as the compromised user.
     sources: [S538]
   - id: T1098.005
-    note: The intruders enrolled a device and registered an authenticator.
+    note: An Authenticator App was registered about three minutes after the first successful sign-in; after policy blocked a Windows device join, a different Windows device was added as an Entra registered device about seven seconds later from the same account and IP.
+    sources: [S538]
+  - id: T1070.004
+    note: After uploading probe files in many formats to SharePoint (and editing a classic site page and deleting a test list), the attackers deleted most probe files in about ten seconds. Arctic Wolf calls the write testing consistent with automated capability testing by AI penetration-testing frameworks; the deletion's purpose is not stated.
+    sources: [S538]
+  - id: T1110
+    note: Sign-ins from the AntiFox IP address failed with invalid-credential errors before a sign-in from the same address succeeded after relatively few failures. Arctic Wolf says the source of the valid password is unknown; whether the failures were guessing is not stated.
     sources: [S538]
   - id: T1213.002
-    note: One session issued more than a thousand SharePoint searches.
+    note: Over a thousand SharePoint searches in under an hour (peak 129 per minute) for infrastructure, credential and secret, and financial terms, using Python requests and curl, through the public PnP PowerShell client application with broad site permissions; SharePoint file downloads are confirmed.
+    sources: [S538]
+  - id: T1114.002
+    note: Arctic Wolf reports discovery and collection across Exchange and refers defenders to mail and attachment events to scope exposure; the extent of mailbox collection is not described.
     sources: [S538]
 discovery_route: incident_response
 sources:

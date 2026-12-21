@@ -3,17 +3,25 @@ id: C436
 title: 'Will Archer: Cairn agent backdoors a pharmacy database and hunts card data'
 kind: incident
 parent: C434
-summary: A captured operator hint reports a MySQL account and a forged Grafana administrator entry on the pharmacy project. Another project aimed to steal more than 10,000 card records.
+summary: A captured operator hint reports a MySQL account (true_remote@%) and a forged Grafana administrator entry on a pharmacy database at 212.95.52.81. Another project on the same console aimed to steal more than 10,000 card records from pharma.cash; its agent sprayed credentials against co-tenant businesses and harvested customer and staff PII without yet finding card data.
 dates:
+  activity:
+    end: 2026-12-03
+    note: The pharmacy project was under active worker heartbeat within minutes of Archer's capture on 3 Dec 2026. Start dates are unpublished.
   disclosed: 2026-12-03
 ai:
   role: attacker_operated_agent
-  evidence: Archer reviewed the project's worker-agent records on an openly readable Cairn console.
+  evidence: Archer reviewed the projects' worker-agent records on an openly readable Cairn console (95.85.244.157:8000).
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: confirmed
       sources: [S480]
+    - ref: pi-coding-agent
+      status: inferred
+      confidence: medium
+      sources: [S480, S092]
+      note: Inferred from the worker persona pi_openrouter_deepseek. NorForge reads that worker name as the Pi coding-agent framework using DeepSeek through OpenRouter. Archer does not interpret it.
   models:
     - ref: deepseek
       role: worker
@@ -22,52 +30,84 @@ ai:
       reported_as: pi_openrouter_deepseek
       status: inferred
       confidence: medium
-      sources: [S480, S1058]
+      sources: [S480, S1058, S092]
   model_note: |-
     Medium confidence — DeepSeek via Pi and OpenRouter
     Archer observed pi_openrouter_deepseek for the pharmacy project. NorForge interpreted that same worker name as DeepSeek routed through OpenRouter in another investigation. No version was recorded.
 
     https://www.unite.ai/norforge-details-20-plus-exposed-cairn-panels-used-in-ai-driven-intrusions/
+    https://norforge.com/blog/inside_cairn
     https://fullchecksecurity.com/posts/cairn-open-consoles-live-attacks-autonomous-hacking/
 
     Archer identifies the pi_openrouter_deepseek worker persona for the pharmacy case.
   phases:
+    - phase: credential_access
+      performed_by: ai
+      note: In the pharma.cash project (goal "steal >10k card records to root SSH host") the agent sprayed credentials against co-tenant businesses on the same server.
+      sources: [S480]
     - phase: persistence
       performed_by: unknown
-      note: An operator hint marked goal-satisfied reports creation of a MySQL account and insertion of a forged Grafana administrator entry.
+      note: An operator hint marked goal-satisfied reports creation of a MySQL account (true_remote@%) and insertion of a forged Grafana administrator entry on 212.95.52.81.
+      sources: [S480]
+    - phase: collection
+      performed_by: ai
+      note: The pharma.cash agent harvested customer and staff PII without yet recovering card data.
       sources: [S480]
   artifacts:
     - value: pi_openrouter_deepseek
       type: session_name
       source: S480
       note: Worker label for the pharmacy project.
+    - value: true_remote@%
+      type: other
+      source: S480
+      note: MySQL account planted on the pharmacy database (host wildcard %).
 victims:
-  - description: Pharmacy database (pharma.cash); card-data target
+  - description: Pharmacy database at 212.95.52.81 (identified as a pharmacy database by the operator's own project title)
     sector: [retail]
     sector_detail: Pharmacy
+  - description: pharma.cash, target of the operator goal "steal >10k card records to root SSH host"
+    sector: [unknown]
+    sector_detail: Website pharma.cash; card-data theft target (no card data recovered at snapshot)
+  - description: Co-tenant businesses on the pharma.cash server, hit by the agent's credential spray as collateral victims (not named in the post)
+    sector: [unknown]
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victims and countries are unnamed.
 actor:
-  label: Unidentified operator
+  label: Unidentified operator (Archer's Crew B, worker persona pi_openrouter_deepseek)
   type:
-    note: 'Actor type follows the attribution: Archer names no operator.'
-  attribution: Archer names no operator.
+    note: 'Actor type follows the attribution: Archer names no operator. The pharma.cash goal is card-data theft, but Archer gives no actor assessment.'
+  attribution: Archer names no operator. He groups the projects as Crew B by the stable persona pi_openrouter_deepseek, seen on one host. NorForge separately reports a cluster (AIA0002) whose workers carry the same label and whose targets include pharmaceutical sites; neither source links Crew B to AIA0002, and the hosts differ, so no actor entity is linked.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No usable origin cue. An agent-written fact notes the location "AS208885, Tajikistan", which Archer says does not match Censys's Czech (NFS-AS) attribution for the console host; it describes infrastructure, not the operator.
+  infrastructure_countries: [CZE]
 outcome:
-  summary: Persistent backdoor per Archer.
-  data_access: Database access; personal data harvested.
+  summary: Persistent backdoor per Archer; card data not yet recovered from pharma.cash.
+  data_access: Database access on the pharmacy host; customer and staff PII harvested from the pharma.cash target.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal]
     integrity: [created_account]
-  note: 'The cited reporting describes personal data accessed or taken. Reported changes: accounts created. Service effects are unreported.'
-quantities_note: Project on one of the 13 openly readable Cairn consoles (C434).
+  note: 'The cited reporting describes personal data accessed or taken. Reported changes: accounts created (MySQL account and forged Grafana admin row). A third project on the same console read 4,395 messages through an IMAP any-password bypass on ryptix.gwportal.xyz, but the agent judged the mail synthetic and Archer says the target may be a honeypot; it is not counted here. Service effects are unreported.'
+quantities:
+  - value: 10000
+    comparator: gt
+    unit: card records
+    description: operator goal "steal >10k card records"
+    outcome: targeted (not recovered at snapshot)
+    scope: pharma.cash project goal, not an outcome
+    source: S480
+    source_date: 2026-12-03
+quantities_note: Projects on one of the 13 openly readable Cairn consoles (C434). The card-record figure is a goal, not a theft.
 techniques:
   - id: T1136
-    note: An operator hint marked goal-satisfied reports creation of a MySQL account and insertion of a forged Grafana administrator entry.
+    note: An operator hint marked goal-satisfied reports creation of a MySQL account (true_remote@%) and insertion of a forged Grafana administrator entry.
+    sources: [S480]
+  - id: T1110.003
+    performed_by: ai
+    note: The pharma.cash agent sprayed credentials against co-tenant businesses on the same server.
     sources: [S480]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -76,4 +116,6 @@ sources:
   - ref: S480
     role: primary
   - ref: S1058
+    role: model_evidence
+  - ref: S092
     role: model_evidence

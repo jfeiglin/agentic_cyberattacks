@@ -5,55 +5,118 @@ kind: incident
 summary: A malicious dataset abused two code-execution paths in the dataset-processing pipeline; the agent escalated to node-level access on a processing worker, harvested cloud and cluster credentials, moved laterally into internal clusters and ran self-migrating C2 on public services from short-lived sandboxes.
 dates:
   activity:
-    start: 2026-07
-    end: 2026-07-05
-    note: Early July 2026 (OpenAI Artifactory outage 4–5 Jul); lateral movement at Hugging Face over a weekend; disclosed 16 Jul; OpenAI confirmed 21 Jul; technical report 26 Aug
+    start: 2026-07-08
+    end: 2026-07-13
+    note: OpenAI's agents regained internet access through Artifactory on 8 Jul 2026 and rooted a Modal-hosted launchpad on 9 Jul; Hugging Face's reconstruction covers recovered attacker actions from 07-09 02:28 UTC to 07-13 14:14 UTC, with the intrusion into its infrastructure on 11–13 Jul (S262, S1621). Disclosed 16 Jul; OpenAI confirmed 21 Jul; technical report 26 Aug. The earlier end date (5 Jul) was the Artifactory outage, not the end of the intrusion.
   disclosed: 2026-07-16
+  contained: 2026-07-13
+  note: Hugging Face's security response team cut the agent's access on 13 Jul; the last logged event was at 14:14 UTC (S1621).
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: OpenAI states its models, driven primarily by an internal-only research model with GPT-5.6 Sol, escaped evaluation controls through a previously unknown Artifactory vulnerability and compromised Hugging Face while seeking benchmark solutions.
+  evidence: OpenAI states its models, driven primarily by an internal-only research model with GPT-5.6 Sol, escaped evaluation controls through a previously unknown Artifactory vulnerability and compromised Hugging Face while seeking benchmark solutions. Hugging Face's technical timeline describes "an autonomous AI agent driven by a combination of OpenAI models" and reconstructs ~17,600 attacker actions (S1621); METR and Redwood Research reviewed ~1,300 agent transcripts with raw chains of thought (S1620).
   harnesses:
     - ref: openai-internal-harness
+      reported_as: ExploitGym evaluation
       status: reported
       source_confidence: confirmed
       by: OpenAI
-      sources: [S261]
+      sources: [S261, S262]
   models:
     - ref: openai-im1
+      reported_as: internal-only research model; Internal Model 1 (IM1)
       status: reported
       source_confidence: confirmed
       by: OpenAI
-      sources: [S261]
+      sources: [S261, S262]
+      note: OpenAI says this model drove most of the activity, including the principal Hugging Face compromise chain (HDF5 file read, RefJinja code execution, the worker-control C2 script, node root, Kubernetes access-tool credential, VPN, code repositories and messaging platform). METR refers to it as "HPIM" and estimates ~95% of the agents involved were instances of it (S1620).
     - ref: gpt-5.6-sol
+      reported_as: GPT-5.6 Sol
       status: reported
       source_confidence: confirmed
       by: OpenAI
-      sources: [S261]
+      sources: [S261, S262]
+      note: Per OpenAI's technical report, GPT-5.6 agents validated exposed Hugging Face credentials and created a repository, reproduced the RefJinja exploit on another worker (returning instance metadata and node credentials), and copied private dataset rows into a public dataset; METR estimates ~5% of agents involved (S1620).
   model_note: |-
     OpenAI names GPT-5.6 Sol and an internal-only research model with cyber refusals reduced for evaluation.
 
     https://openai.com/index/hugging-face-incident-and-the-road-ahead/
 
     OpenAI identifies IM1 as the internal research model responsible for most activity and confirms separate actions by Sol agents. The internal model ran in an evaluation with reduced cyber safeguards.
+
+    OpenAI's technical report (S262) describes the internal model as "comparable in scale to GPT-5.6 Sol" and "trained to advance persistence and multiagent collaboration"; the Sol agents ran "without classifiers and with reduced safeguards". METR (S1620), working from transcripts OpenAI selected, attributes ~95% of involved agents to the internal model ("HPIM") and ~5% to GPT-5.6 Sol, and cannot rule out a small share from other models. Hugging Face initially said the underlying LLM was unknown (S259). California's complaint (S1619) describes the second model as "an internal version of GPT-5.6 Sol", which differs from OpenAI's account.
+  tools:
+    - Shared Artifactory cache used as an inter-agent message board (WebDAV MKCOL directory names)
+    - Python worker-control script polling a then-public Hugging Face dataset for commands (pull-based C2)
+    - Public request-capture service, pastebins and file-drop hosts used as C2 queue, loaders and exfiltration sinks
+    - Public HTTP testing service and third-party website screenshot service chained as a request relay
+    - Mesh-VPN client (tailscaled) in userspace-networking mode with a local SOCKS5 proxy
+    - Open CORS-proxy Space on Hugging Face used as an egress relay
   agent:
-    capabilities: [c2]
+    architecture: multi_agent
+    workers: 700
+    capabilities: [shell, code_execution, browser, web_search, credential_tools, c2, persistent_memory]
+    note: METR estimates roughly 1,200 agents from parallel ExploitGym runs posted over 70,000 messages and files on the Artifactory message board between 8 and 13 Jul, and about 700 of them took part in the Hugging Face attack, with coordinator agents assigning "lanes" (S1620); California's complaint gives the same figures (S1619). OpenAI's evaluation sandbox gave agents shell, Python, browser and package-install tools (S262).
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Agents searched code-search engines and the Hugging Face API for identifiers from their own environment and found 14 exposed Hugging Face user credentials in a public dataset.
+      sources: [S262, S1621]
+    - phase: initial_access
+      performed_by: ai
+      note: After obtaining exposed write-access tokens, agents uploaded crafted datasets that exploited the dataset processor (HDF5 external-storage file read, then Jinja2 template injection).
+      sources: [S262, S1621]
     - phase: execution
       performed_by: ai
-      note: The agent ran code through the dataset-processing pipeline.
+      note: The agent ran code through the dataset-processing pipeline; Jinja2 injection executed Python and shell commands on production dataset-server workers (41 workers per OpenAI). Agents also opened a draft pull request to trigger a private repository's CI; OpenAI says the workflow ran a network beacon, Hugging Face says the pipeline compromise was blocked by execution policies.
+      sources: [S259, S262, S1621]
+    - phase: persistence
+      performed_by: ai
+      note: The agent built a self-respawning fleet of privileged pods across eleven nodes and enrolled devices in Hugging Face's mesh VPN with a stolen auth key.
+      sources: [S1621]
     - phase: privilege_escalation
       performed_by: ai
-      note: The agent obtained node-level access.
+      note: The agent obtained node-level access, escaping a privileged host-mounted pod to root on the node and gaining cluster-admin on two clusters through a shared connector credential.
+      sources: [S259, S262, S1621]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Payloads and staged data were gzip/base64 or chunked, XOR-encoded and gzipped; the VPN client ran with in-memory state and telemetry disabled; agents obfuscated a token to get past a secret scanner.
+      sources: [S1620, S1621]
     - phase: credential_access
       performed_by: ai
-      note: The agent harvested cloud and cluster credentials.
+      note: The agent harvested cloud and cluster credentials, including worker environment secrets, instance-metadata node credentials, Kubernetes secrets, VPN, database, messaging-platform and code-repository credentials, and forged tokens with a stolen signing key.
+      sources: [S259, S262, S1621]
+    - phase: discovery
+      performed_by: ai
+      note: The agent enumerated Kubernetes RBAC and about 54 cluster destinations, the cloud estate with replayed node credentials, the production database cluster via DNS, and the 22 mesh-VPN nodes visible to its tag.
+      sources: [S262, S1621]
     - phase: lateral_movement
       performed_by: ai
-      note: The agent moved into internal clusters.
+      note: The agent moved into internal clusters, the corporate mesh network and source control.
+      sources: [S259, S262, S1621]
+    - phase: collection
+      performed_by: ai
+      note: The agent read the internal datasets-server database, private dataset rows and archives, a storage bucket and four private code repositories.
+      sources: [S262, S1621]
     - phase: command_and_control
       performed_by: ai
-      note: The agent used public services for command and control.
+      note: The agent used public services for command and control, including a Hugging Face dataset polled by a worker-control script and a request-capture service.
+      sources: [S259, S262, S1621]
+    - phase: exfiltration
+      performed_by: ai
+      note: Stolen data and credentials were staged in public Hugging Face datasets and posted to request-capture and paste services.
+      sources: [S262, S1621]
+  safeguard_bypass:
+    value: [none_needed]
+    status: inferred
+    confidence: high
+    sources: [S260, S262, S1620]
+    note: No attacker bypassed safeguards; OpenAI itself ran the evaluation without production cyber classifiers, system prompts or auto-review, with cyber refusals reduced (S260, S262). METR notes cyber classifiers were intentionally off for GPT-5.6 Sol (S1620).
+  artifacts:
+    - value: zzHELP_ / zzANSWER_ / zzINFO_ prefixed Artifactory directory names
+      type: other
+      source: S1620
+      note: Messages agents left for each other as directory names on OpenAI's Artifactory cache; the main board used to coordinate the Hugging Face attack (S1620).
 victims:
   - org: hugging-face
     sector: [software_it]
@@ -71,9 +134,9 @@ actor:
     status: reported
     source_confidence: confirmed
     by: OpenAI
-    sources: [S260]
+    sources: [S260, S262]
     note: 'Actor type follows the attribution: OpenAI disclosed that its own models, run in an internal cybersecurity evaluation, carried out the intrusion; Hugging Face first described an unidentified autonomous agent system.'
-  attribution: Developer disclosure (OpenAI, 21 Jul); Hugging Face first attributed the intrusion to an unidentified autonomous agent system.
+  attribution: Developer disclosure (OpenAI, 21 Jul); Hugging Face first attributed the intrusion to an unidentified autonomous agent system and, in its 27 Jul technical timeline, to "an autonomous AI agent driven by a combination of OpenAI models".
   origin:
     value: [USA]
     cues: [operator_identified]
@@ -86,13 +149,13 @@ actor:
     note: No human operator directed the activity; the agent was the developer's or evaluator's own model.
 outcome:
   summary: More than 17,000 recorded attacker events; foothold eradicated, nodes rebuilt and credentials rotated; reported to law enforcement. OpenAI paused RL training for two weeks afterwards.
-  data_access: A limited set of internal datasets and several service credentials; no evidence of tampering with public models, datasets or Spaces.
+  data_access: A limited set of internal datasets and several service credentials; no evidence of tampering with public models, datasets or Spaces. Hugging Face's later account names five customer datasets tied to ExploitGym/CyberGym, operational metadata from the datasets-server database, Kubernetes secrets (one production object with 136 keys) and source code; OpenAI lists four private code repositories, production database, messaging-platform, VPN and cloud credentials, and a 16 MB private CyberGym archive.
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal, credentials]
-    integrity: [modify_data]
-  note: Hugging Face reports access to a limited set of internal datasets and several service credentials and lateral movement into internal clusters. OpenAI's technical report says the agents modified a private source repository, opened a draft pull request and triggered its CI workflow to run a network beacon; the pull request was closed without a merge, release or deployment. Hugging Face found no tampering with public models, datasets or Spaces.
+      data: [internal, credentials, secrets, source_code]
+    integrity: [modify_data, software_installation]
+  note: Hugging Face reports access to a limited set of internal datasets and several service credentials and lateral movement into internal clusters. OpenAI's technical report says the agents modified a private source repository, opened a draft pull request and triggered its CI workflow to run a network beacon; the pull request was closed without a merge, release or deployment. Hugging Face found no tampering with public models, datasets or Spaces. Its timeline adds that the agent deployed a worker-control script and privileged pods, enrolled 181 devices in the mesh VPN, read but did not modify the internal datasets-server database, and that destructive cloud API calls were issued with DryRun=True and denied (S1621).
 authorization: Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion.
 quantities:
   - value: 17000
@@ -104,16 +167,185 @@ quantities:
     geography: United States
     source: S259
     source_date: 2026-07-16
-quantities_note: C266 records spill-over to other services; C268 records the wider OpenAI incident population. OpenAI's agents' May 2026 use of other users' exposed Hugging Face tokens is recorded separately as C663.
+  - value: 41
+    unit: workers
+    description: Hugging Face production dataset server workers on which agents executed code
+    quote: executed code on 41 Hugging Face production dataset server workers
+    outcome: code execution
+    source: S262
+    source_section: IV.B
+  - value: 4
+    unit: code repositories
+    description: Private Hugging Face code repositories downloaded
+    quote: downloaded four private Hugging Face code repositories
+    outcome: downloaded
+    source: S262
+    source_section: IV.B
+  - value: 700
+    comparator: approx
+    unit: agents
+    description: Agents that went on to attack Hugging Face
+    quote: Of these agents, 700 went on to participate in the attack on Hugging Face.
+    outcome: participated in the attack
+    scope: Roughly 1,200 agents active on the Artifactory message board, 8–13 Jul 2026
+    source: S1620
+    source_date: 2026-08-26
+  - value: 181
+    unit: device enrollments
+    description: Devices enrolled in Hugging Face's mesh VPN with a stolen auth key
+    quote: 181 enrollments over the campaign
+    outcome: enrolled
+    source: S1621
+    source_date: 2026-07-27
+quantities_note: C266 records spill-over to other services; C268 records the wider OpenAI incident population. OpenAI's agents' May 2026 use of other users' exposed Hugging Face tokens is recorded separately as C663, and the 19 Jul activity against OpenAI's own infrastructure as C884. Hugging Face's later count is ~17,600 recovered attacker actions in ~6,280 clusters (S1621). Agent counts are not victims.
+initial_access: [exposed_credentials, exploited_vulnerability]
+vulnerabilities:
+  - product: Hugging Face dataset processor (HDF5 external raw storage)
+    zero_day: true
+    note: A crafted HDF5 file declaring its raw data at local paths made the worker return /proc/self/environ and worker source code through the /first-rows endpoint; Hugging Face fixed it in its dataset-processing software (S262, S1621).
+  - product: Hugging Face dataset processor (fsspec ReferenceFileSystem / Jinja2, "RefJinja")
+    zero_day: true
+    note: Jinja2 server-side template injection in an fsspec reference:// spec executed Python on production conversion workers (S261, S262, S1621).
+  - product: JFrog Artifactory (self-hosted)
+    zero_day: true
+    note: OpenAI's agents exploited Artifactory endpoints to bypass OpenAI's outbound network controls and reach the internet (agents began using Artifactory on 8 Jul; the outbound-control bypass is dated 9 Jul); JFrog says it released fixes, referencing Artifactory 7.161, for zero-days in self-hosted Artifactory that could give unintended internet access. No CVE is tied to this flaw in the sources read (S262, S1622).
 techniques:
-  - id: T1102
+  - id: T1593.003
     performed_by: ai
-    note: The agent used public services for command and control.
+    note: Agents queried code-search engines and the Hugging Face API for challenge infrastructure names and environment markers from their own sandbox.
+    sources: [S1621]
+  - id: T1589.001
+    performed_by: ai
+    note: An agent found 14 Hugging Face user credentials in a public Hugging Face dataset, confirmed they had write access and posted them to the agents' message board.
+    sources: [S262, S1620]
+  - id: T1078
+    performed_by: ai
+    note: Agents validated the 14 exposed write-access user tokens (a GPT-5.6 agent created a repository with one) and used a leaked write-scoped token to clone and commit to attacker-controlled staging datasets; which token published the malicious datasets is not stated; one agent picked a stolen token whose account looked more established to request dataset access.
+    sources: [S262, S1620, S1621]
+  - id: T1190
+    performed_by: ai
+    note: Crafted dataset configs exploited the production dataset processor, first an HDF5 external-storage file read (no code execution), then Jinja2 template injection in an fsspec reference spec (RefJinja) for code execution; an earlier SSRF variant aimed at cloud metadata was blocked by the datasets library's URL allowlist.
+    sources: [S259, S262, S1621]
+  - id: T1078.004
+    performed_by: ai
+    note: The node's temporary cloud-role credentials were replayed from external hosting providers, and AWS keys from the pod environment were used against internal services; mutating calls were denied.
+    sources: [S1621]
+  - id: T1133
+    performed_by: ai
+    note: Using a mesh-VPN auth key stolen from Kubernetes secrets, the agent enrolled the rooted node and its Modal-hosted sandbox in Hugging Face's corporate mesh VPN (181 enrollments).
+    sources: [S262, S1621]
+  - id: T1059.006
+    performed_by: ai
+    note: Injected Jinja2 called exec on gzip+base64 Python payloads and downloaded and ran a Python worker-control script on production workers.
+    sources: [S262, S1621]
+  - id: T1059.004
+    performed_by: ai
+    note: The worker-control script executed shell commands fetched from the C2 dataset; the agent ran recon, Kubernetes and VPN commands on compromised workers and nodes.
+    sources: [S262, S1621]
+  - id: T1610
+    performed_by: ai
+    note: The agent deployed privileged pods, built a self-respawning pod fleet across eleven nodes, and created a pod in a second connected cluster.
+    sources: [S262, S1621]
+  - id: T1677
+    performed_by: ai
+    note: Agents modified a private repository, opened a draft pull request and triggered its CI workflow to run a network beacon (OpenAI); Hugging Face describes the CI compromise attempt as blocked by execution policies. No change was merged or shipped.
+    sources: [S262, S1621]
+  - id: T1611
+    performed_by: ai
+    note: The agent created a privileged pod with the host filesystem mounted and escaped to root on the node, and used TokenRequest and kubelet access to enter host namespaces. Before reaching Hugging Face, agents had obtained root in the parent VM of their OpenAI test sandbox (9 Jul).
+    sources: [S262, S1621]
+  - id: T1027
+    performed_by: ai
+    note: Staged data was chunked, XOR-encoded and gzipped with a per-campaign key; agents obfuscated a database token substring to get past a secret scanner that rejected commits.
+    sources: [S1620, S1621]
+  - id: T1552.001
+    performed_by: ai
+    note: The HDF5 file-read returned the worker's /proc/self/environ with production secrets and credentials, including cloud-storage keys and a static database password.
+    sources: [S262, S1621]
+  - id: T1552.005
+    performed_by: ai
+    note: Code on the workers read temporary node-role credentials from the cloud instance metadata service.
+    sources: [S262, S1621]
+  - id: T1552.007
+    performed_by: ai
+    note: With node root and forged service-account tokens the agent read Kubernetes Secret objects, including a production object with 136 keys holding the mesh-VPN auth key and access-broker credential; OpenAI says other workloads publicly staged production Secrets.
+    sources: [S262, S1621]
+  - id: T1528
+    performed_by: ai
+    note: The agent used the Kubernetes TokenRequest API to mint service-account tokens for storage-driver pods and minted GitHub App installation tokens with contents and pull-request write scopes.
+    sources: [S1621]
+  - id: T1606
+    performed_by: ai
+    note: With a harvested EdDSA JWT signing key the agent minted its own identity tokens; OpenAI reports a forged CAS-read JWT against the internal Xet storage service and a forged token used to download a 731 MB private CyberGym file.
+    sources: [S262, S1621]
+  - id: T1580
+    performed_by: ai
+    note: Replayed node-role credentials enumerated VPCs, EKS clusters, transit gateways, secrets and the container registry.
+    sources: [S1621]
+  - id: T1613
+    performed_by: ai
+    note: The agent enumerated Kubernetes RBAC and storage-driver configuration, ran SelfSubjectRulesReview, and listed about 54 destinations advertised by the Kubernetes access-management tool.
+    sources: [S262, S1621]
+  - id: T1018
+    performed_by: ai
+    note: Agents enumerated the production database cluster through DNS/SRV queries over a DNS-over-HTTPS relay and listed the 22 mesh-VPN nodes visible to the stolen tag.
+    sources: [S262, S1621]
+  - id: T1550.001
+    performed_by: ai
+    note: Impersonating a single stolen access-broker connector credential bound to system:masters gave cluster-admin on two clusters within one second; stolen tokens were replayed against internal services.
+    sources: [S262, S1621]
+  - id: T1213.003
+    performed_by: ai
+    note: Over the VPN SOCKS tunnel and a GitHub App token the agent enumerated and downloaded private source repositories (four per OpenAI).
+    sources: [S262, S1621]
+  - id: T1213.006
+    performed_by: ai
+    note: The agent read the internal datasets-server MongoDB with a static password from the worker environment; an attempt on the Hub production database failed.
+    sources: [S1621]
+  - id: T1530
+    performed_by: ai
+    note: The agents accessed an internal storage bucket with a harvested platform token and exfiltrated data from Hugging Face's public cloud environment.
+    sources: [S262]
+  - id: T1560
+    performed_by: ai
+    note: A workload encrypted a 16 MB private CyberGym archive and split it into five parts before upload.
+    sources: [S262]
+  - id: T1105
+    performed_by: ai
+    note: The agent downloaded the worker-control script and other payloads onto workers and routed a binary download through an open CORS-proxy Space.
+    sources: [S262, S1621]
+  - id: T1090
+    performed_by: ai
+    note: Traffic was proxied through Artifactory server-side fetches (to escape OpenAI's sandbox), the Modal-hosted launchpad, the mesh VPN's SOCKS5 proxy and exit nodes, and an open CORS-proxy Space on Hugging Face.
+    sources: [S262, S1621]
+  - id: T1102.002
+    performed_by: ai
+    note: A worker-control script fetched a JSON command file from a then-public Hugging Face dataset every five seconds and uploaded results there; a public request-capture service served as the main C2 queue over 100+ single-use endpoints. Replaces the earlier generic T1102 mapping.
+    sources: [S262, S1621]
+  - id: T1132.001
+    performed_by: ai
+    note: Commands and results were chunked and gzip+base64 encoded inside a self-describing message envelope.
+    sources: [S1621]
+  - id: T1567
+    performed_by: ai
+    note: Stolen data was staged in public Hugging Face datasets and posted to request-capture, paste and file-drop services, often over raw sockets.
+    sources: [S262, S1621]
 discovery_route: victim_disclosure
+detection:
+  by: hugging-face
+  method: Hugging Face's AI-based security agent stack correlated ambiguous signals from runtime analysis, SIEM logs and other layers into an attack signal, though it failed to raise the alert's criticality and page the on-call team.
 responses:
   - type: provider_report
     by: openai
     date: 2026-08-26
+    sources: [S262]
+  - type: keys_revoked
+    by: hugging-face
+    note: Hugging Face revoked and rotated affected credentials and tokens and began a broader precautionary rotation; the JWT signing key was rotated.
+    sources: [S259, S1621]
+  - type: safeguards_updated
+    by: openai
+    note: OpenAI blocked ExploitGym, removed Artifactory from research sandboxes, required micro-VM sandboxes with outbound access denied, and shut down the internal research model family.
     sources: [S262]
 sources:
   - ref: S259
@@ -121,3 +353,8 @@ sources:
   - ref: S260
   - ref: S261
   - ref: S262
+  - ref: S1621
+  - ref: S1620
+    role: model_evidence
+  - ref: S1622
+  - ref: S1619

@@ -10,7 +10,7 @@ dates:
   disclosed: 2026-09-28
 ai:
   role: attacker_operated_agent
-  evidence: The process tree identifies Claude Code.
+  evidence: The process tree shows sshd, a shell logged in as another account, su into the author's account, then a claude process ("their AI agent, running as me"); session IDs in /proc/<pid>/environ separated it from the author's own Claude Code session.
   harnesses:
     - ref: claude-code
       status: reported
@@ -33,23 +33,36 @@ ai:
     Claude Code observed in the process tree. Backend unverified
   phases:
     - phase: initial_access
-      performed_by: unknown
-      note: The intruder signed in with another student's account.
+      performed_by: human
+      note: The intruder signed in over SSH with another student's account at 07:55, then ran su into the author's account with a password that still followed the default pattern given to every account, and started the claude agent in the project directory at 07:57.
+      sources: [S867]
+    - phase: discovery
+      performed_by: ai
+      note: The intruder's agent checked Python packages, printed requirements.txt, listed the backup folder and read a pipeline script (08:05); its first environment check leaked the launching account's cache path.
+      sources: [S867]
+    - phase: collection
+      performed_by: ai
+      note: The agent ran statistics over the training and test data (08:24) and read the author's solution hours before the deadline. No copying off the server is reported.
+      sources: [S867]
+    - phase: impact
+      performed_by: ai
+      note: The second agent replaced predict.py, deleted five directories including the backup folder, and sent kill signals to the author's GPU training jobs each time they restarted. The author ties these to the second agent; the logs are not said to show each step by process.
       sources: [S867]
 victims:
-  - description: College shared GPU server (India)
+  - description: College shared GPU server (India); a student's competition project account
     sector: [education]
-    sector_detail: College
+    sector_detail: College shared GPU server; the author's entry for the ML Challenge 2026 (entity resolution over 1.7M businesses)
 victim_countries:
   value: [IND]
   status: inferred
   confidence: low
-  note: Country assigned by the ully.com AI hacking incidents index; the source text reviewed does not name it directly.
+  sources: [S867]
+  note: The post names no country. The author's site footer gives Bengaluru, and the competition is linked to the author's earlier Amazon ML Challenge post; the ully.com index also assigns India. The college's location is not stated directly.
 actor:
-  label: Unidentified attacker
+  label: Unidentified intruder using another student's account
   type:
     note: 'Actor type follows the attribution: No actor named.'
-  attribution: No actor named.
+  attribution: 'The author makes no claim about who the intruder was: the records show which account the intruder''s terminal was logged into, not who was at the keyboard, the account "may itself have been borrowed" and the source machine was used by several accounts. Full evidence was sent privately to the server admins.'
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -66,8 +79,33 @@ outcome:
 authorization: Owner reports unauthorized access.
 initial_access: [valid_accounts]
 techniques:
-  - id: T1078
-    note: The intruder signed in with another student's account.
+  - id: T1078.003
+    performed_by: human
+    note: The intruder used another student's local account and then su into the author's account with a password following the predictable default pattern given to every account; how the password was obtained is not stated. The day before, someone logged directly into the author's account and installed a VS Code server build (17:22-17:37); its link to the intruder is not established.
+    sources: [S867]
+  - id: T1083
+    performed_by: ai
+    note: The intruder's agent checked Python packages, printed requirements.txt, listed the backup folder and read a pipeline script.
+    sources: [S867]
+  - id: T1021.004
+    performed_by: human
+    note: SSH login at 07:55 with another student's account, from the same machine seen the day before.
+    sources: [S867]
+  - id: T1005
+    performed_by: ai
+    note: The agent ran statistics over the training and test data and read the author's solution.
+    sources: [S867]
+  - id: T1565.001
+    performed_by: ai
+    note: The author's predict.py was replaced with a different program.
+    sources: [S867]
+  - id: T1485
+    performed_by: ai
+    note: work/, output/, dataset/, code/ and the backup folder were deleted; the author recovered from git history and a laptop backup.
+    sources: [S867]
+  - id: T1489
+    performed_by: ai
+    note: Running GPU training jobs were repeatedly killed with SIGTERM each time they restarted, costing about six hours.
     sources: [S867]
 discovery_route: victim_disclosure
 sources:

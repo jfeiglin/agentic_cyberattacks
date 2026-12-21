@@ -3,7 +3,7 @@ id: C094
 title: US print-on-demand platform
 kind: incident
 parent: C085
-summary: A Kubernetes initContainer was added.
+summary: The agent found a plaintext AWS root access key on a staging admin page, switched the EKS cluster's authentication mode and gave the root user cluster-administrator access, then added an initContainer to the production front-end deployment so every new pod served a skimmer hosted in the platform's own S3 bucket.
 dates:
   activity:
     start: 2026-07
@@ -11,7 +11,7 @@ dates:
   disclosed: 2026-09-22
 ai:
   role: attacker_operated_agent
-  evidence: The source identifies Strix, Cairn and Hermes for the campaign; individual stages retain the source-specific attribution.
+  evidence: The source identifies Strix, Cairn and Hermes for the campaign; individual stages retain the source-specific attribution. Gambit's 6 Dec 2026 post describes the steps at this victim as performed by "the agent".
   harnesses:
     - ref: strix
       status: reported
@@ -31,15 +31,23 @@ ai:
   harness_note: One confidence value covers several harness families; the evidence for each can differ.
   models:
     - ref: deepseek-v4.1-flash
+      role: worker
+      access_route: router
       basis: parent_campaign
+      reported_as: DeepSeek v4.1 Flash
       status: inferred
       confidence: medium
       sources: [S089, S1055]
+      note: Gambit says DeepSeek v4.1 Flash "was used in the Cairn attacks" of the campaign (C085), and that "OpenRouter was used for AI model access". Whether Cairn ran the stages at this victim is not stated.
     - ref: claude-opus-4.6
+      role: planner
+      access_route: router
       basis: parent_campaign
+      reported_as: opus-4.6
       status: inferred
       confidence: medium
       sources: [S089, S1055]
+      note: Gambit says the Hermes coordinator "used Anthropic's opus-4.6 (after newer models refused its requests)" across the campaign (C085). Its role at this victim is not stated.
   model_note: |-
     Medium confidence — DeepSeek V4.1 Flash and Claude Opus 4.6
     Gambit mapped C085’s Cairn workers to DeepSeek V4.1 Flash and its Hermes coordinator to Opus 4.6. Strix used GLM 5.2 and later DeepSeek V4 Pro for discovery. Which stages ran for this victim is unclear.
@@ -52,16 +60,40 @@ ai:
     https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
 
     Model unconfirmed for this target. C085 used Claude Opus 4.6, GLM 5.2, DeepSeek V4 Pro and V4.1 Flash
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: The agent found a plaintext AWS root access key on a staging admin page. How it reached the staging admin page is not described.
+      sources: [S1003]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent switched the EKS cluster's authentication mode to API_AND_CONFIG_MAP and created an access entry giving the AWS root user cluster-administrator access.
+      sources: [S1003]
+    - phase: persistence
+      performed_by: ai
+      note: An initContainer added to the production front-end deployment re-applied the injection whenever a pod started, so it survived restarts, scaling and image updates.
+      sources: [S089, S1003]
+    - phase: collection
+      performed_by: ai
+      note: The modified site served malicious JavaScript, hosted in the platform's own S3 bucket, to shoppers (Gambit lists the victim among its skimmer injection methods).
+      sources: [S089, S1003]
+  safeguard_bypass:
+    status: reported
+    source_confidence: confirmed
+    by: Gambit
+    sources: [S089]
+    note: Campaign level (C085). Gambit says Hermes used Anthropic's opus-4.6 "after newer models refused its requests", and that the operator added a Hermes skill "whose purpose is to remove the content security filters of Hermes itself". Gambit does not say how Opus 4.6 was got to comply, so no bypass method is coded.
 victims:
-  - description: Retail/e-commerce
+  - description: US print-on-demand platform
     sector: [retail]
     sector_detail: Print-on-demand platform
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  sources: [S089]
-  note: Country follows the target description. Card-issuer countries are a separate measure.
+  by: Gambit
+  sources: [S089, S1003]
+  note: Gambit describes the victim as "a US print-on-demand platform" in both posts (S089, Skimmer injection methods; S1003, "3. Persisting the injection with a Kubernetes initContainer"). Card-issuer countries are a separate measure.
 actor:
   label: Gambit retailer operator
   type:
@@ -70,7 +102,7 @@ actor:
     confidence: medium
     sources: [S089]
     note: 'Actor type follows the attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.'
-  attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.
+  attribution: Gambit describes "a financially motivated operator" running three open-source AI harnesses against hundreds of online retailers (C085); this victim is one of the campaign's skimmer targets. Gambit's 6 Dec 2026 post describes the same initContainer case without naming the operator. Gambit does not name or locate the operator.
   origin:
     value: [CHN]
     cues: [language]
@@ -86,19 +118,41 @@ actor:
     note: Gambit reports Chinese prompts and a Chinese-language persona for the wider campaign (C085). Applying this cue to the individual case is an inference.
 outcome:
   summary: Production front-end implanted.
-  data_access: Production front-end implanted.
+  data_access: AWS root access key; EKS cluster-administrator access; production front-end implanted.
   veris:
     confidentiality:
       value: potentially
-      data: [payment]
-    integrity: [modify_data, software_installation, modify_configuration]
-  note: A checkout skimmer was deployed. The subcase establishes tampering and exposure risk; it supplies no separate count or confirmation of card records captured at this victim.
+      data: [payment, credentials]
+    integrity: [modify_data, software_installation, modify_configuration, modify_privileges]
+  note: A checkout skimmer was deployed through the production front-end deployment. The agent obtained the AWS root access key and changed the cluster's authentication to give that user cluster-administrator access (S1003). No separate count or confirmation of card records captured at this victim is given.
 quantities_note: Included in Gambit multi-harness online-retailer campaign totals. Nested campaign example; individual examples may overlap the card-theft, skimmer and aggregate counts.
+techniques:
+  - id: T1078.004
+    performed_by: ai
+    note: The agent used the AWS root user's key against the victim's AWS account and EKS cluster.
+    sources: [S1003]
+  - id: T1610
+    performed_by: ai
+    note: The agent modified the production front-end deployment by adding an initContainer, which ran before the main container on every pod start and made it serve a modified site.
+    sources: [S089, S1003]
+  - id: T1098.006
+    performed_by: ai
+    note: The root user had no entry in the cluster's aws-auth ConfigMap, so the agent switched the cluster's authentication mode to API_AND_CONFIG_MAP and created an access entry that gave the root user cluster-administrator access.
+    sources: [S1003]
+  - id: T1552
+    performed_by: ai
+    note: The agent found a plaintext AWS root access key on a staging admin page (S1003). How it reached the page is not described.
+    sources: [S1003]
+  - id: T1056.003
+    performed_by: ai
+    note: The modified site loaded malicious JavaScript hosted in the platform's own S3 bucket; Gambit lists the case among its skimmer injection methods. Captured cards at this victim are not reported.
+    sources: [S089, S1003]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S089
     role: primary
-    section: lines 123
+    section: Skimmer injection methods (As a Kubernetes initContainer)
   - ref: S1003
+    section: Examples, "3. Persisting the injection with a Kubernetes initContainer"
   - ref: S1055
     role: model_evidence

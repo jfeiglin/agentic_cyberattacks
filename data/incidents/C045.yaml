@@ -19,23 +19,44 @@ ai:
   models:
     - ref: deepseek-v4.1-flash
       access_route: relay_gateway
+      reported_as: DeepSeek-V4.1-Flash
       status: reported
       source_confidence: confirmed
       by: Check Point
       sources: [S053]
+      note: Check Point says the console "ran about five days on DeepSeek-V4.1-Flash behind a third-party relay"; the relay is not named.
   model_note: |-
     Check Point’s gaming-account case identifies the model on the operator’s console for this five-day activity.
 
     https://research.checkpoint.com/2026/hacking-on-autopilot-inside-artex-cybercrime-campaigns/
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agents reverse engineered various APKs related to the account shops, after which they found that some backend verifier shops stored credentials in unprotected static files.
+      sources: [S053]
     - phase: credential_access
       performed_by: ai
       note: The agents found static credential files and hardcoded administrator credentials.
       sources: [S053]
+    - phase: collection
+      performed_by: ai
+      note: The agents recovered more than 190,000 sets of Honor of Kings credentials, including one unprotected 21.5 MB plaintext file in a web root.
+      sources: [S053]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: reported
+    source_confidence: confirmed
+    by: Check Point
+    sources: [S053]
+    note: The model was reached "behind a third-party relay". Check Point also says the Chinese models in the exposed ARTEX instances showed no signs of guardrails under ARTEX's "Pentest" framing, so the relay may not have been needed to get round refusals.
 victims:
   - description: Game-account rental / gray market
     sector: [retail]
     sector_detail: Backend credential servers of gray-market resellers of hacked Chinese mobile game accounts
+  - description: Holders of Honor of Kings game accounts whose QQ-Connect credentials were stored on the backends; 29 sampled accounts were confirmed usable, and Check Point extrapolates about 6,000
+    sector: [individuals]
+    sector_detail: Mobile game account holders (Honor of Kings, QQ-Connect)
+    role: downstream
 victim_countries:
   value: [CHN]
   status: inferred
@@ -46,14 +67,25 @@ actor:
   label: Unnamed gaming-account operator
   type:
     value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Check Point
+    sources: [S053]
+    note: The operator collected and tested credentials from gaming-account resellers, with every task a variation on "get all the credentials". Check Point classifies the goals of all observed campaigns as "opportunistic, financially motivated cybercrime" and describes this one as stealing gaming accounts from grey-market infrastructure. Changed from inferred (low) to reported (21 Dec 2026). Check Point does not name the operator.
+  attribution: Check Point recovered ARTEX task and database artifacts. It does not name or link the operator to any known group.
+  origin:
+    value: [CHN]
+    cues: [language, targeting]
     status: inferred
     confidence: low
     sources: [S053]
-    note: The operator collected and tested credentials from gaming-account resellers. This is indirect evidence of criminal intent. Check Point does not name the operator.
-  attribution: Check Point recovered ARTEX task and database artifacts.
-  origin:
+    note: 'Weak guess. Language: the agent messages Check Point quotes are in Chinese, which suggests Chinese task instructions, but the operator''s own task text is only given in English paraphrase and Check Point reports no further operator prompts. Targeting: the operator went after the Chinese mobile-gaming gray market (数据号 shops, QQ-Connect tokens, Honor of Kings).'
+  language:
+    value: [zh]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S053]
+    note: Inferred from the Chinese-language agent outputs quoted by Check Point (重大发现…; 已实证有效…); the operator's own wording is not published, and ARTEX is itself a Chinese tool, so agent output language may partly reflect the framework rather than the operator.
 outcome:
   summary: Credential collection and successful validation of 29 accounts. Check Point extrapolates approximately 6,000 usable accounts.
   data_access: Approximately 190,000 credentials collected from thirteen backends; 29 tested accounts worked.
@@ -92,10 +124,15 @@ quantities:
     source_section: Campaign 3, lines 177 onward
     source_date: 2026-11-05
 quantities_note: Credentials and extrapolated usable-account estimates are artifacts, distinct from backend and organization counts.
+initial_access: [misconfiguration]
 techniques:
   - id: T1552.001
     performed_by: ai
-    note: The agents found static credential files and hardcoded administrator credentials.
+    note: The agents found credentials stored as static, unprotected files in web roots (one file held 21.5 MB of plaintext credentials) and hardcoded administrative credentials in frontend JavaScript bundles and HTML source.
+    sources: [S053]
+  - id: T1550.001
+    performed_by: ai
+    note: The agents tested a stratified sample of the stolen QQ-Connect credentials (access tokens are what such accounts require) and confirmed 29 accounts live, able to read game lists, playtime, rank, bans and in-game currency balances. Editorial mapping.
     sources: [S053]
 discovery_route: exposed_operator_infrastructure
 detection:

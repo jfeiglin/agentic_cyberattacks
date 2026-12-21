@@ -16,36 +16,43 @@ ai:
       status: reported
       source_confidence: suspected
       sources: [S142]
+      note: CyberStrikeAI web interface on port 8080 of the source IP 43.240.29.11 with a self-signed certificate issued 15 Sep 2026; two neighbouring IPs (43.240.29.28, 43.240.29.33) served the same fingerprint but do not appear in the AWS telemetry.
   model_note: |-
-    Elastic reports an infrastructure association with CyberStrikeAI and says its evidence cannot establish that an LLM made the decisions.
+    Elastic reports an infrastructure association with CyberStrikeAI and says its evidence cannot establish that an LLM made the decisions. It names no model, and no model string or LLM API traffic is reported for this intrusion.
 
     https://www.elastic.co/security-labs/threat-command/cyberstrikeai-aws-cloudtrail-intrusion
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intruders used credentials for eight cloud identities.
+      note: The intruders used credentials for eight cloud identities (five IAM users and three EC2 instance roles) across four AWS accounts. The role sessions were named after instance IDs, so the role credentials came from the instances; Elastic does not know how any of the credentials were obtained.
+      sources: [S142]
+    - phase: discovery
+      performed_by: unknown
+      note: On 30 Sep the intruders validated four IAM users in three accounts with GetCallerIdentity within 51 minutes (three calls in the same second) and requested session tokens; on 16 Oct they validated a user in a fourth account and revalidated two others.
       sources: [S142]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders read secrets from AWS Secrets Manager.
+      note: The intruders read Secrets Manager secrets on 30 Sep and 1 Oct, retrieved EC2 user data 58 times (56 requests in 141 milliseconds) and on 2 Oct decrypted an SSM SecureString parameter.
       sources: [S142]
     - phase: execution
       performed_by: unknown
-      note: The intruders issued a cloud management command.
+      note: On 2 Oct the intruders issued an SSM SendCommand 29 seconds after the parameter read; the command and its result are not in the audit log.
       sources: [S142]
 victims:
-  - description: Cloud infrastructure
+  - description: Organization operating four AWS accounts (aliased A to D by Elastic)
     sector: [unknown]
+    sector_detail: Not stated; AWS cloud environment
 victim_countries:
-  note: The affected organization is unnamed; victim countries are unpublished. The operator server was hosted in Hong Kong SAR.
+  note: The affected organization is unnamed; victim countries are unpublished. The operator server's Hong Kong SAR hosting says nothing about the victim's location.
 actor:
   label: Unidentified operator
   type:
-    note: 'Actor type follows the attribution: One source server links the AWS events. Actor identity and nationality are unpublished.'
-  attribution: One source server links the AWS events. Actor identity and nationality are unpublished.
+    note: 'Actor type follows the attribution: Elastic links the AWS events through one source server running CyberStrikeAI and names no actor, motive or nationality.'
+  attribution: Elastic links all alerts to one source IP, 43.240.29.11, which served a CyberStrikeAI web interface; it names no actor and says "We cannot prove an LLM agent was making the decisions, and we do not know how the attacker obtained the credentials."
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The source server was hosted on AS133199 (SonderCloud Limited, Hong Kong SAR), and Elastic notes earlier reporting that placed most CyberStrikeAI servers in China, Singapore and Hong Kong; rented hosting and tool context are not used as origin (S142).
+  infrastructure_countries: [HKG]
 outcome:
   summary: Elastic recorded 78 alerts across four active days. A remote command was issued; its content and result are unpublished. The original credential-acquisition method is unpublished.
   data_access: Secrets Manager values, EC2 user data and a decrypted SSM parameter.
@@ -58,13 +65,19 @@ quantities_note: 'Four AWS accounts and eight identities are reported. The numbe
 initial_access: [valid_accounts]
 techniques:
   - id: T1078.004
-    note: The intruders used credentials for eight cloud identities.
-    sources: [S142]
-  - id: T1555.006
-    note: The intruders read secrets from AWS Secrets Manager.
+    note: The intruders used credentials for five IAM users and three EC2 instance roles across four AWS accounts. Elastic supplies this mapping.
     sources: [S142]
   - id: T1651
-    note: The intruders issued a cloud management command.
+    note: An instance role issued an SSM SendCommand 29 seconds after the parameter decryption; the audit log does not show the command or whether it succeeded. Elastic supplies this mapping.
+    sources: [S142]
+  - id: T1552.005
+    note: An instance role retrieved EC2 user data 58 times, including 56 requests in 141 milliseconds about 2.5 ms apart. Elastic maps the user-data retrieval to this technique.
+    sources: [S142]
+  - id: T1555.006
+    note: Instance roles read AWS Secrets Manager secrets on 30 Sep and 1 Oct, and on 2 Oct one decrypted an SSM SecureString parameter. Elastic maps the secret reads to this technique.
+    sources: [S142]
+  - id: T1087.004
+    note: GetCallerIdentity calls validated four IAM users in three accounts within 51 minutes on 30 Sep (three in the same second), and a new user plus two known ones on 16 Oct; GetSessionToken was requested for two users. Elastic supplies this mapping.
     sources: [S142]
 discovery_route: vendor_telemetry
 sources:

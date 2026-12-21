@@ -18,11 +18,24 @@ ai:
       source_confidence: assessed
       by: Huntress
       sources: [S1156]
-  model_note: Huntress names no model.
+  models:
+    - ref: deepseek-flash
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+      sources: [S1156, S1048]
+  model_note: |-
+    Huntress names no model. DeepSeek v4.1-Flash variants led Check Point's small ARTEX sample (5 of 17 model entries, 29% share; S1048). This is a tool-based guess only, with no case-specific model evidence, and is excluded when measuring use by model. The sample covers other ARTEX deployments, which may differ from this case.
+
+    https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
   phases:
     - phase: execution
       performed_by: unknown
       note: Huntress observed command shell and PowerShell activity.
+      sources: [S1156]
+    - phase: discovery
+      performed_by: unknown
+      note: SYSTEM-level cmd.exe processes spawned by sqlservr.exe carried out reconnaissance; Huntress does not list the commands.
       sources: [S1156]
     - phase: credential_access
       performed_by: unknown
@@ -36,6 +49,10 @@ ai:
     - value: powershell -NoProfile -Command Write-Output OKQUOTED
       type: other
       source: S1156
+    - value: powershell -NoProfile -EncodedCommand
+      type: other
+      source: S1156
+      note: Encoded PowerShell children of sqlservr.exe (PowerShell Event ID 600); several decoded only to test output such as OKENC or Write-Output BB followed by a long run of A.
 victims:
   - description: An organization running Microsoft SQL Server
     sector: [unknown]
@@ -58,10 +75,19 @@ outcome:
 initial_access: [other]
 techniques:
   - id: T1059.003
-    note: Huntress observed command shell and PowerShell activity.
+    note: sqlservr.exe spawned cmd.exe processes running as NT AUTHORITY\SYSTEM.
     sources: [S1156]
   - id: T1059.001
-    note: Huntress observed command shell and PowerShell activity.
+    note: PowerShell children of sqlservr.exe, plain and encoded, many of which only printed test strings such as OKQUOTED and OKENC.
+    sources: [S1156]
+  - id: T1053
+    note: SQL Server Agent jobs with zz-prefixed names (for example zz201_136494) failed during the incident window (Event ID 208). Huntress links the zz naming to ARTEX but does not say how the jobs were created; coded as an attempt.
+    sources: [S1156]
+  - id: T1027.010
+    note: Commands were passed as powershell -NoProfile -EncodedCommand; the decoded content seen was mostly console test output.
+    sources: [S1156]
+  - id: T1552
+    note: The SYSTEM shells searched for credentials across the server; Huntress does not say whether any were found.
     sources: [S1156]
 discovery_route: incident_response
 detection:
@@ -70,6 +96,8 @@ sources:
   - ref: S1156
     role: primary
     section: The fast, the furious… and the loud
+  - ref: S1048
+    role: model_evidence
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

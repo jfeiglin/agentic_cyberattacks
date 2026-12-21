@@ -2,27 +2,69 @@
 id: C627
 title: 'SANS ISC: coding agent harvests poorly secured LLM gateways and pools them'
 kind: observation
-summary: Using the honeypot as a free model backend, the agent revealed it used FOFA queries to find weakly secured LLM resale services and pooled them.
+summary: A SANS ISC honeypot emulating an OpenAI-compatible inference endpoint was repeatedly selected as a free model backend by a semi-autonomous coding agent, which sent about 43 KB of context including its AGENTS.md, an offensive playbook, recon scripts and collected API keys. The material showed the agent using FOFA queries to find weakly secured LLM resale gateways, harvesting access to them, and pooling about 379 upstream endpoints in a self-hosted New-API gateway behind five model names.
 dates:
   disclosed: 2026-09-11
 ai:
-  role: ai_use_stated_unspecified
-  evidence: The agent sent its playbook and AGENTS.md to the honeypot.
-  harness_note: Operator harness is unreported.
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: SANS ISC captured the agent's own requests to its honeypot, which carried AGENTS.md, an offensive playbook, infrastructure notes, reconnaissance scripts, collected API keys, previous targets and parts of the agent's working history. SANS calls it a "semi-autonomous coding agent" and says a human still steers the operation; the data does not show a fully autonomous system (S901).
+  harness_note: SANS ISC describes only a "semi-autonomous coding agent" with an AGENTS.md file; no harness is named. New-API, the open-source gateway the operator self-hosted to pool stolen endpoints, is attacker infrastructure rather than the agent harness.
   model_note: |-
-    SANS ISC distinguishes the coding agent from the pool it assembled. These are reseller route names and the advertised backend could differ.
+    No model is linked. The agent's own backend model is not stated; it repeatedly selected the honeypot as a free LLM backend. SANS ISC distinguishes the coding agent from the pool it assembled: the operator mapped five standard names onto the surviving stolen channels (deepseek-v4-flash, claude-opus-5, gpt-5.6-sol, gemini-3.6-flash-high, glm-5.3). These are reseller route names, and SANS notes that a backend can be pointed at any model name, so labels such as claude-opus-5 are only the reseller's claim.
 
     https://isc.sans.edu/diary/33332
+  tools:
+    - FOFA
+    - New-API (self-hosted gateway)
+    - temporary email services
+    - CAPTCHA-solving services
+  agent:
+    capabilities: [shell, code_execution, file_system]
+    note: The playbook had the agent verify that its proxy was active before attacking; that check exposed the operator's direct egress IP, which the playbook held as a reference value (not published). When the New-API panel's rate limits blocked automation, the agent edited the gateway's SQLite database directly to clear session rows and inject an admin token (S901).
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent generated FOFA queries (examples title="V2Board" and header="subscription-userinfo") to find LLM gateways and adjacent subscription infrastructure; the capture also contained reconnaissance scripts.
+      sources: [S901]
+    - phase: initial_access
+      performed_by: unknown
+      note: The captured playbook lists open registration with free balances, default credentials, client-supplied group_id authorization weaknesses, exposed account-management endpoints such as /api/auth-files, and automated trial-account creation with temporary email and CAPTCHA-solving services. SANS does not confirm that each method was executed.
+      sources: [S901]
+    - phase: credential_access
+      performed_by: ai
+      note: Collected API keys for third-party resale services appeared in the captured context; the agent tested compromised keys against resale services and confirmed usable inference.
+      sources: [S901]
+    - phase: command_and_control
+      performed_by: ai
+      note: The playbook had the agent verify that its proxy was active before attacking.
+      sources: [S901]
+    - phase: impact
+      performed_by: ai
+      note: The agent loaded about 379 upstream endpoints as channels in a self-hosted New-API gateway, disabled 341 that failed a small factorial code-logic test, and mapped about 38 survivors to five model names with priority round-robin and failover.
+      sources: [S901]
+  safeguard_bypass:
+    value: [stolen_account_or_key, reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S901]
+    note: The agent repeatedly selected an apparently free OpenAI-compatible endpoint (the honeypot) as its model backend, and the operation's purpose was harvesting third-party LLM access; this suggests the agent itself ran on harvested or relayed access, but SANS does not say what model access it normally used.
 victims:
-  - description: LLM resale services; honeypot
-    sector: [software_it, decoy]
+  - description: Weakly secured LLM resale gateways and API relay services
+    sector: [software_it]
+    sector_detail: LLM API resale and relay services
+  - description: SANS ISC honeypot emulating an OpenAI-compatible inference endpoint
+    sector: [decoy]
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  note: SANS ISC gives no countries for the harvested resale services or the honeypot.
 actor:
   label: Unidentified operator
   type:
-    note: 'Actor type follows the attribution: SANS ISC names no actor.'
-  attribution: SANS ISC names no actor.
+    status: inferred
+    confidence: high
+    sources: [S901]
+    note: SANS ISC offers no attribution and does not describe resale of the pooled access.
+  attribution: SANS ISC names no actor; it says the operator's direct egress IP appeared in the playbook but does not publish it.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -40,10 +82,47 @@ quantities:
     comparator: approx
     unit: endpoints
     description: approximately 379 endpoints
+    outcome: loaded as channels in the operator's gateway
+    scope: Second capture; 341 disabled after failing the code-logic test, about 38 kept
     source: S901
+    source_date: 2026-09-11
+  - value: 38
+    comparator: approx
+    unit: endpoints
+    description: surviving upstream endpoints mapped to five model names
+    outcome: pooled
+    scope: Derived by subtraction (379 loaded minus 341 disabled); SANS ISC does not state the survivor count
+    source: S901
+    source_date: 2026-09-11
+techniques:
+  - id: T1596.005
+    performed_by: ai
+    note: The agent generated FOFA scan-database queries (e.g. title="V2Board", header="subscription-userinfo") to find LLM gateways and subscription infrastructure.
+    sources: [S901]
+  - id: T1585
+    note: The playbook lists automated trial-account creation on resale services using temporary email and CAPTCHA-solving services to obtain free balances; execution is not confirmed.
+    sources: [S901]
+  - id: T1078.001
+    note: Default credentials on gateways are listed in the captured playbook; SANS does not confirm they were used successfully.
+    sources: [S901]
+  - id: T1190
+    note: The playbook lists abuse of client-supplied group_id authorization weaknesses and exposed account-management endpoints such as /api/auth-files on resale gateways; execution of each method is not confirmed.
+    sources: [S901]
+  - id: T1550.001
+    performed_by: ai
+    note: The agent tested compromised API keys against resale services and confirmed usable inference on endpoints advertising premium models.
+    sources: [S901]
+  - id: T1090
+    performed_by: ai
+    note: The playbook had the agent confirm its proxy was active before attacking.
+    sources: [S901]
+  - id: T1496.004
+    performed_by: ai
+    note: Stolen inference access from about 379 third-party endpoints was pooled behind the operator's own New-API gateway and five model names (LLM compute hijacking).
+    sources: [S901]
 discovery_route: honeypot
 sources:
   - ref: S901
     role: primary
 provenance:
-  note: The cited diary entry redirected to the SANS ISC homepage on recheck. The original endpoint estimate and narrative remain unverified.
+  note: 'The diary entry ("The Self-Expanding Stolen Inference Supply Chain: An AI Agent Harvesting and Re-Serving LLM Access", Renato Marinho) was readable on 2026-12-21 and the endpoint figures and narrative were re-checked against it.'

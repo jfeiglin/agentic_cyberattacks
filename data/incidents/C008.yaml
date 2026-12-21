@@ -12,11 +12,13 @@ dates:
   activity:
     start: 2026-09
     end: 2026-10
-    note: Late Sep–early Oct 2026
-  disclosed: 2026-10-07
+    note: Late Sep–early Oct 2026. Victim-level reporting puts most intrusions between 27 September and 2 October; the earliest reported server access, at Yegaram Savings Bank (C013), was on 16 September (S1521).
+  discovered: 2026-09-30
+  disclosed: 2026-10-01
+  note: Shinhan Bank confirmed its breach on 30 September and published an apology on 1 October (S1515); CrowdStrike's infrastructure report followed on 7 October (S019). Other victims found their intrusions after the Korea Financial Security Institute shared attacker IPs from the Shinhan investigation (S1516).
 ai:
   role: attacker_operated_agent
-  evidence: Multiple-vendor ARTEX attribution
+  evidence: 'Multiple-vendor ARTEX attribution: CrowdStrike recovered an ARTEX instance, Claude Code session histories and ARTEX configuration from operator open directories (S019); Zscaler describes ARTEX agents probing and exploiting the victims'' web applications (S031). The Korea Financial Security Institute traced attack IPs and server logs from Shinhan Bank and found ARTEX evidence, adding that the AI did not act without human involvement (S1516). Genians reported an ''ARTEX — 自主渗透测试控制台'' page title on a server used in the attacks (S1525).'
   harnesses:
     - ref: artex
       status: reported
@@ -31,6 +33,7 @@ ai:
       note: CrowdStrike identifies Claude Code sessions on the campaign infrastructure. No session is assigned to a specific bank.
   models:
     - ref: deepseek-v4.1-flash
+      access_route: relay_gateway
       reported_as: DeepSeek v4.1-flash
       status: reported
       source_confidence: confirmed
@@ -38,35 +41,72 @@ ai:
       sources: [S019]
       note: CrowdStrike identifies this as the primary ARTEX model. It describes access through a reseller proxy as likely.
     - ref: glm-5.3
+      reported_as: GLM-5.3 (Zhipu AI)
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S019]
       note: CrowdStrike identifies this model in additional Claude Code sessions on the campaign infrastructure.
     - ref: grok-4.6
+      reported_as: Grok 4.6
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S019]
       note: CrowdStrike identifies this model in additional Claude Code sessions on the campaign infrastructure.
   model_note: |-
-    CrowdStrike’s ARTEX Infrastructure Analysis identifies all three from configuration and session records. It does not assign a model to each bank. Zscaler also lists DeepSeek V4 Pro for Codex and GLM 5.3 Flash, Grok 4.7 xhigh and Grok 4.7 build-fast in a related workspace (S025, Table 2). These are requested model IDs and do not establish the backend for any bank.
+    CrowdStrike’s ARTEX Infrastructure Analysis identifies all three from configuration and session records. It does not assign a model to each bank. DeepSeek v4.1-flash was the ARTEX instance's primary backend, likely reached through the LLM API proxy/reseller xcai[.]pro; GLM-5.3 and Grok 4.6 were used for additional Claude Code sessions (S019). Zscaler lists the same three backends and gives outbound calls to api.anthropic.com, api.deepseek.com, open.bigmodel.cn or api.x.ai as behavioural indicators (S031). Zscaler also lists DeepSeek V4 Pro for Codex and GLM 5.3 Flash, Grok 4.7 xhigh and Grok 4.7 build-fast in a related workspace (S025, Table 2). These are requested model IDs and do not establish the backend for any bank.
 
     https://www.crowdstrike.com/en-us/blog/unknown-threat-actor-uses-artex-to-target-south-korean-finance/
   agent:
     capabilities: [persistent_memory]
+    note: CrowdStrike recovered Claude memory files, and Recorded Future describes AI working-memory files copied between TAG-217-controlled servers (S019, S020).
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Zscaler says ARTEX agents autonomously identified and probed peripheral internet-facing web applications.
+      sources: [S031]
+    - phase: resource_development
+      performed_by: unknown
+      note: Two-server set-up (a Hong Kong-based primary server and the ARTEX host 38.244.50[.]120), ARTEX deployment and LLM access through a likely reseller.
+      sources: [S019]
     - phase: initial_access
       performed_by: ai
-      note: Zscaler describes agents exploiting web applications serving loan brokers and employees.
+      note: Zscaler describes LLM-driven agents exploiting SQL injection and authentication bypass in web applications serving loan brokers and employees.
       sources: [S031]
     - phase: collection
       performed_by: unknown
-      note: The attackers extracted personal information.
+      note: Personal information was extracted by querying the exposed services (names, phone numbers, annual income, loan limits); the Financial Security Institute says the attacker did not take over systems.
+      sources: [S031, S1516]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Nine proxy IP addresses during the ARTEX activity (CrowdStrike) and rotation of IPs when blocked (FSI; FSC via Yonhap).
+      sources: [S019, S026, S1516]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: reported
+    source_confidence: assessed
+    by: CrowdStrike
+    sources: [S019]
+    note: CrowdStrike says the threat actor likely accessed DeepSeek through the likely LLM API proxy/reseller xcai[.]pro.
+  artifacts:
+    - value: ARTEX — 自主渗透测试控制台
+      type: other
+      source: S1525
+      note: HTML page title reported by Genians on a server used in the attacks.
+    - value: .claude/CLAUDE.md
+      type: file_name
+      source: S019
+      note: Claude Code markdown document with a Chinese-language pentesting prompt, served from the ARTEX host at port 18899.
+    - value: xcai[.]pro
+      type: domain
+      source: S019
+      note: Likely LLM API proxy/reseller used to reach DeepSeek.
 victims:
-  - description: Financial institutions; Loan-broker services; Employee-facing systems
+  - description: 'South Korean banks, savings banks and a capital company. Attacks hit peripheral internet-facing systems rather than core banking: loan-broker inquiry services, employee mobile work-support and sales-support systems, and homepage services.'
     sector: [finance_insurance]
-    sector_detail: Financial institutions and loan brokers
+    sector_detail: Banks, savings banks and consumer-finance (capital) companies; loan-broker and employee-facing services
+    note: Named victims are recorded in C009–C014 and C017. The FSI says Woori Bank and NH NongHyup Bank were targeted without a breach (S1516).
 victim_countries:
   value: [KOR]
   status: reported
@@ -83,20 +123,22 @@ actor:
     by: CrowdStrike
     sources: [S019]
     note: 'Actor type follows the attribution: Recorded Future assigns TAG-217; CrowdStrike assesses a Chinese-speaking financially motivated operator with moderate confidence.'
-  attribution: Recorded Future assigns TAG-217; CrowdStrike assesses a Chinese-speaking financially motivated operator with moderate confidence.
+  attribution: 'Recorded Future assigns TAG-217 and describes activity "likely in opportunistic pursuit of financial gain"; CrowdStrike assesses with moderate confidence that the threat actor "is likely a Chinese speaker and financially motivated" and says the activity "has not been attributed to a named adversary". Zscaler: "financially motivated, Chinese-speaking threat actor" (moderate confidence).'
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [suspicion, language, tooling]
     status: inferred
     confidence: low
-    sources: [S019]
-    note: 'Language: CrowdStrike assesses a likely Chinese-speaking, financially motivated operator (moderate confidence), citing Chinese-language prompts; Recorded Future tracks TAG-217. The Hong Kong IP address is infrastructure only.'
+    sources: [S019, S1049, S031]
+    note: 'Suspicion: a résumé prompt in a Claude Code session gave a location in Maoming, Guangdong, China, but CrowdStrike says the available information cannot definitively associate those details with the actor (S019; Yonhap S1049). Language: Chinese-language prompts and CLAUDE.md pentesting prompt (CrowdStrike, Zscaler). Tooling: ARTEX is Chinese-developed (weak). The Hong Kong IP address and the multi-country IPs are infrastructure only.'
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: CrowdStrike
     sources: [S019]
+    note: Chinese-language prompts, including the CLAUDE.md pentesting prompt.
+  infrastructure_countries: [HKG, KOR, USA, JPN, SGP, VNM, THA, GBR]
 outcome:
   summary: Reported financial-institution breaches and personal-data exposure; international targets in related prompts are tasking evidence with case-specific outcomes.
   data_access: Zscaler reports approximately 67,000 people affected; Recorded Future relays later reporting of at least 68,000 across seven institutions. Retain these as separately attributed estimates.
@@ -173,11 +215,28 @@ quantities:
 quantities_note: The regulator’s 16-company report of 14 October and 37-company/40-incident report of 3 November cover broader reporting populations. Named-bank outcomes and the separate police investigation have overlapping populations. Nine of the 16 FSC-listed companies have no victim-level link to TAG-217 and are recorded under C738, not here; the 16-company count is kept as context and is not additive.
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: ARTEX agents autonomously identified and probed peripheral internet-facing web applications (Zscaler).
+    sources: [S031]
+  - id: T1583.003
+    note: 'Mapping supplied by CrowdStrike: the actor acquired infrastructure at multiple IP addresses, including a Hong Kong-based primary server and the ARTEX host 38.244.50[.]120.'
+    sources: [S019]
+  - id: T1588.007
+    performed_by: human
+    note: 'Mapping supplied by CrowdStrike: the actor obtained and deployed ARTEX, a Chinese-developed open-source agentic pentesting tool, with DeepSeek v4.1-flash as backend.'
+    sources: [S019, S031]
   - id: T1190
     performed_by: ai
-    note: Zscaler describes agents exploiting web applications serving loan brokers and employees.
-    sources: [S031]
-discovery_route: exposed_operator_infrastructure
+    note: Zscaler describes LLM-driven agents exploiting SQL injection and authentication bypass in web applications serving loan brokers and employees. The FSC sorted the breaches into inquiry services that skipped identity verification, employee support services with missing mobile-device access control or unremediated web flaws, and homepage services exploited through known vulnerabilities (Yonhap).
+    sources: [S031, S026]
+  - id: T1005
+    note: In the homepage-service cases the FSC says the hacker installed malicious code through known vulnerabilities and took log files containing customer information; the firms concerned are not named.
+    sources: [S026]
+  - id: T1090
+    note: 'Mapping supplied by CrowdStrike: nine proxy IP addresses during the ARTEX activity. Recorded Future describes traffic routed through residential internet connections; the FSI says the attacker switched to another IP whenever one was blocked, and the FSC says the attacker kept changing IPs.'
+    sources: [S019, S020, S026, S1516]
+discovery_route: victim_disclosure
 sources:
   - ref: S019
     role: primary
@@ -193,3 +252,10 @@ sources:
   - ref: S022
   - ref: S023
   - ref: S031
+  - ref: S1516
+    role: attribution
+  - ref: S1515
+  - ref: S1521
+  - ref: S1525
+  - ref: S1049
+    role: attribution

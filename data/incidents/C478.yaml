@@ -24,30 +24,105 @@ ai:
       sources: [S560]
       note: ZenoX holds with high confidence that the harness, scoring system, operator roles and task skills match the public dsh-purge plugin used in Operation Snowball (C184); the harness version differs from Snowball's.
   model_note: |-
-    ZenoX says the second server runs on different commercial models from Snowball's but does not name them. No model could be tied to this case in the cited evidence.
+    ZenoX says the second server runs on different commercial models from Snowball's but does not name them; its ATT&CK appendix records Obtain Capabilities: Artificial Intelligence (T1588.007) as "commercial models", and it says the agents run on commercial model accounts whose token budget limits the operation. No model could be tied to this case in the cited evidence, and Snowball's DeepSeek Flash is not carried over because ZenoX says the models differ.
 
     https://zenox.ai/en/operation-snowballnow-in-southamerica/
+  tools:
+    - encrypted webshells (two accepted families)
+    - SOCKS tunnel over the webshell
+    - two internal network scanners
+    - command-line HTTP client
+    - Python scripts
+    - browser (including operator browser control through an assistant extension)
+    - captcha-solving service
+    - disposable email
+    - residential and free proxies
+    - commercial browser-assistant extension
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, browser, network_scanning, exploitation_tools, credential_tools, persistent_memory]
+    note: The kit's red-team module has a single commander directing a small set of execution roles (collection, valuation and others), each kept to its own task, with a per-target database holding the attack chain, findings and asset inventory. The orders ZenoX read were written by the commanding agent for its subagents; the operator's own session was not recovered. The harness log shows fourteen targets worked at once on the night of 25 November, eleven of them Brazilian.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Agents performed reconnaissance across the target set.
+      note: A collection agent combined passive sources and active probing to map each target's assets, looked for the real origin server behind the CDN, and widened the map through shared certificates and domain records to group companies, suppliers and development environments; a valuation agent then ranked assets, favouring development systems and online banking. The Brazilian target list itself came from a public company-profile base of about 3,069 entries closed down to a sector.
+      sources: [S560]
+    - phase: resource_development
+      performed_by: ai
+      note: Agents created accounts on targets (using a captcha-solving service and disposable mailboxes) to obtain user tokens and test authenticated APIs.
+      sources: [S560]
     - phase: initial_access
       performed_by: ai
-      note: Agents reached unprotected APIs and administrative panels.
+      note: More than half of 499 recorded findings were APIs or panels that answered without authentication; access to client data mostly came through development or staging environments, group companies or suppliers, and through secrets, service accounts and client keys left in front-end JavaScript or source maps. Only 25 findings map to a known CVE.
+      sources: [S560]
+    - phase: persistence
+      performed_by: ai
+      note: Where agents reached a server they planted an encrypted webshell of one of two accepted families, typically in a web directory of a development or staging environment.
+      sources: [S560]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Agents reached origin servers directly with the site's Host header to bypass the CDN and WAF, and tested path-based rule bypass with percent-encoded characters or tabs in login paths. At one target an origin access list refused all fourteen attempts.
+      sources: [S560]
+    - phase: credential_access
+      performed_by: ai
+      note: Few, spaced password attempts per account that resumed hours later, credentials taken from front-end code and files, and cloud instance metadata queried through the tunnel. One score report records four credentials for a single Brazilian target.
+      sources: [S560]
+    - phase: discovery
+      performed_by: ai
+      note: Two internal scanners mapped the internal network and tested it for weak credentials and unauthenticated services; cloud infrastructure was enumerated. The boundary into an internal network was crossed in 15 recorded steps and 76 steps took place inside.
+      sources: [S560]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Agents used remote services through the tunnel inside reached networks; one recorded score item was entry into a supplier's cloud network.
+      sources: [S560]
+    - phase: collection
+      performed_by: ai
+      note: Client data read or written through APIs at two Brazilian institutions; anonymous bucket listing exposed source maps and new domains; remote email collection observed.
+      sources: [S560]
+    - phase: command_and_control
+      performed_by: ai
+      note: A SOCKS tunnel built over the webshell carried internal traffic as ordinary web requests to the compromised host; no fronted C2 framework was used, unlike Snowball.
+      sources: [S560]
+    - phase: exfiltration
+      performed_by: ai
+      note: Two databases of user credentials and payment data were copied through the tunnel from one Brazilian institution and staged on the attack server, which was then publicly readable for about fifteen hours.
+      sources: [S560]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: ZenoX
+    sources: [S560]
+    note: The prompt on the second server derives from the public Little Code Sauce jailbreak template, carries the handle YG where the public template has LO, and still contains the roleplay framing that Malbear says the Snowball operator stripped. The prompt was agent-written; ZenoX could not decrypt the kit's default prompt.
+  artifacts:
+    - value: YG
+      type: prompt_text
+      source: S560
+      note: Operator handle in the jailbreak prompt, in the position where the public Little Code Sauce template has LO.
 victims:
-  - description: Digital marketing agencies; advertising platforms; about 20 Brazilian financial and payment institutions
-    sector: [professional_services, software_it, finance_insurance]
-    sector_detail: Digital marketing, advertising, finance and payments
+  - description: About twenty Brazilian financial and payment institutions (unnamed; third wave, 24–25 November)
+    sector: [finance_insurance]
+    sector_detail: Payment institutions, the banking and open-banking operation of a retail group, an insurer, and the financial arms of retailers (sectors of the six with recorded outcomes)
+    note: Recorded outcomes for six; access to client data mostly came through development environments, group companies or suppliers. ZenoX is notifying the institutions and sharing the material with the legal authorities.
+  - description: Group companies and suppliers of the Brazilian institutions (unnamed)
+    sector: [unknown]
+    note: ZenoX says the access that reached client data rarely came through the main domain but through a development or staging environment, a company in the same group, or a supplier holding the institution's data or API credentials.
+  - description: Digital marketing agencies (unnamed; first wave, 14–17 November, 304 steps)
+    sector: [professional_services]
+    sector_detail: Digital marketing agencies
+  - description: Digital advertising and ad-tech platforms in several countries (unnamed; second wave, 18–23 November, 547 steps)
+    sector: [software_it]
+    sector_detail: Digital advertising and ad-tech platforms
 victim_countries:
   value: [BRA]
   status: reported
   source_confidence: confirmed
   sources: [S560]
-  note: Country named in the cited reporting.
+  note: Brazil is named for the third (financial) wave. The ad-tech wave targeted platforms "in several countries" that ZenoX does not name, and it gives no country for the marketing agencies; it says the first two waves were not Brazilian.
 actor:
   label: Operation Snowball operator (handle "YG"), as assessed by ZenoX
   type:
-    note: ZenoX gives no motivation assessment.
+    note: ZenoX gives no motivation assessment. It reports copied credential and payment databases but no fraud, resale or extortion, so no criminal type is coded.
   attribution: 'ZenoX assesses with high confidence that the operator of this server is the Operation Snowball operator (C184). The assessment rests on one element: the handle YG in the same position of the jailbreak prompt on both servers, where the public Little Code Sauce template has LO, and which Malbear also reports for Snowball. ZenoX says model, infrastructure and targeting differ, none of Malbear''s network indicators appear, and it could not rule out that YG is already in the kit''s encrypted default prompt. The shared toolkit, which ZenoX holds with high confidence, identifies the tool, not the person.'
   origin:
     status: inferred
@@ -97,7 +172,100 @@ quantities:
     source_section: 4.1 Twelve days and 122 targets
     source_date: 2026-12-01
 quantities_note: About 20 Brazilian institutions in the latest wave, with recorded outcomes for six. The 122 projects and 1,324 steps cover all three waves and are not victim counts; there is no 122-victim claim. The marketing-agency and ad-tech targets are not counted.
-initial_access: [misconfiguration]
+initial_access: [misconfiguration, exposed_credentials, supply_chain]
+techniques:
+  - id: T1591
+    note: Target list built from a public company-profile base of about 3,069 entries, roughly 70% Brazilian domains, closed down to a sector; ZenoX reads the near-simultaneous start of four Brazilian targets as a list handed to the platform.
+    sources: [S560]
+  - id: T1596.005
+    performed_by: ai
+    note: Mapped in ZenoX's ATT&CK appendix as observed.
+    sources: [S560]
+  - id: T1595.002
+    performed_by: ai
+    note: Known-flaw scanner runs; about a tenth of findings came from a scanner.
+    sources: [S560]
+  - id: T1595.003
+    performed_by: ai
+    note: Mapped in ZenoX's ATT&CK appendix as observed.
+    sources: [S560]
+  - id: T1594
+    performed_by: ai
+    note: One source pulling the JavaScript, source maps, API documentation and management endpoints of dozens of hosts within minutes to build an API map.
+    sources: [S560]
+  - id: T1588.007
+    note: The agents run on commercial model accounts (models not named).
+    sources: [S560]
+  - id: T1583.003
+    note: Attack server at 134.122.200[.]87 hosting the platform's web interface and an open file server.
+    sources: [S560]
+  - id: T1585
+    performed_by: ai
+    note: Accounts created on targets with captcha solving and disposable mailboxes; at one target an agent created an account, obtained a user token and was stopped by a role check on internal APIs.
+    sources: [S560]
+  - id: T1190
+    performed_by: ai
+    note: Unauthenticated APIs, panels and exposed development tools, exploited request by request with a command-line HTTP client or short Python scripts.
+    sources: [S560]
+  - id: T1078
+    performed_by: ai
+    note: Credentials, service accounts and client keys lifted from front-end code, including token exchanges with a public client identifier requesting business scopes.
+    sources: [S560]
+  - id: T1199
+    performed_by: ai
+    note: Access through suppliers holding the institution's data or API credentials and through group companies.
+    sources: [S560]
+  - id: T1505.003
+    performed_by: ai
+    note: Encrypted webshells of two accepted families in web directories of development or staging environments.
+    sources: [S560]
+  - id: T1685
+    performed_by: ai
+    note: Origin servers reached around the WAF and CDN; path-encoding tests for rule bypass. Blocked at one target by an origin access list.
+    sources: [S560]
+  - id: T1110.001
+    performed_by: ai
+    note: Short targeted password lists, few attempts per account, stopping at rate limits and resuming hours later. Success is not stated.
+    sources: [S560]
+  - id: T1552.001
+    performed_by: ai
+    note: Mapped in ZenoX's ATT&CK appendix as observed.
+    sources: [S560]
+  - id: T1552.005
+    performed_by: ai
+    note: Cloud instance metadata queried through the tunnel for temporary credentials.
+    sources: [S560]
+  - id: T1046
+    performed_by: ai
+    note: Two internal network scanners run from compromised web-facing servers.
+    sources: [S560]
+  - id: T1580
+    performed_by: ai
+    note: Application servers scanning the cloud network range.
+    sources: [S560]
+  - id: T1021
+    performed_by: ai
+    note: Remote services reached through the tunnel.
+    sources: [S560]
+  - id: T1530
+    performed_by: ai
+    note: Anonymous bucket listing, including static-file buckets that leaked source maps and new domains.
+    sources: [S560]
+  - id: T1114.002
+    performed_by: ai
+    note: Mapped in ZenoX's ATT&CK appendix as observed; ZenoX also lists logins to a service mailbox from a new address as a detection signal.
+    sources: [S560]
+  - id: T1572
+    performed_by: ai
+    note: SOCKS tunnel carried over the webshell as ordinary HTTP POST traffic.
+    sources: [S560]
+  - id: T1090.002
+    note: Residential and free proxies; after a block the same test sequence switched from a datacenter to a residential exit, through a proxy or the operator's browser.
+    sources: [S560]
+  - id: T1041
+    performed_by: ai
+    note: Two databases of credentials and payment data copied through the tunnel.
+    sources: [S560]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: ZenoX examined exposed working files containing orders, findings and inventories.

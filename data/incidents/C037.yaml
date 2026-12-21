@@ -12,7 +12,7 @@ dates:
   disclosed: 2026-10-21
 ai:
   role: attacker_operated_agent
-  evidence: Microsoft attribution; corroborating Wiz reporting
+  evidence: Microsoft assesses Storm-0940 was responsible for the ConnectWise supply-chain compromise and says that "Following the unauthorized access, Storm-0940 used ARTEX to attempt to sign-in to more than 2,250 tenants" (S040). ARTEX is tied to the use of the compromised application identities; no source says how the upstream access was gained or that an agent performed it.
   harnesses:
     - ref: artex
       status: reported
@@ -32,22 +32,29 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/
 
-    Microsoft attributes the activity to ARTEX. No model is tied to this campaign in the reviewed reporting. DeepSeek configurations reported in other ARTEX deployments cannot establish this one.
+    Microsoft attributes the activity to ARTEX. No model is tied to this campaign in the reviewed reporting. DeepSeek configurations reported in other ARTEX deployments cannot establish this one. ConnectWise's statements do not mention AI (S1552).
 
     https://www.microsoft.com/en-us/security/blog/2026/10/21/storm-0940-uses-artex-agentic-ai-connectwise-supply-chain-compromise/
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: ConnectWise confirmed unauthorized access within Cloud Backup.
+      note: ConnectWise investigated "attempts of unauthorized access associated with the ConnectWise Cloud Backup environment" and confirmed such access; the route is unpublished.
+      sources: [S1552, S040]
+    - phase: credential_access
+      performed_by: unknown
+      note: The actor acquired control of the identities of multiple ConnectWise cloud applications; ConnectWise says it remediated "identified compromised credentials and identities" and revoked the certificates used for affected application connections.
+      sources: [S040, S1552]
 victims:
   - org: connectwise
     sector: [software_it]
+    sector_detail: Cloud Backup (formerly SkyKick), SaaS Security and Cloud Management services for managed service providers
+    note: ConnectWise says there is "no indication" backup data was compromised; Cloud Backup, SaaS Security and Cloud Management were suspended (S1552). Inforcer identifies the abused apps' publisher tenant as ConnectWise S-K LLC (S042).
 victim_countries:
   value: [USA]
   status: inferred
   confidence: medium
   sources: [S040, S045]
-  note: Named operating organizations identify the US and Australia. Additional UK/US/EU/ANZ tenant-region evidence retains its separate unit.
+  note: ConnectWise is a US company; the downstream tenants in other countries are recorded on C036.
 actor:
   refs: [storm-0940, unc7228]
   label: Storm-0940 / overlapping UNC7228 campaign
@@ -57,15 +64,15 @@ actor:
     source_confidence: assessed
     by: Microsoft
     sources: [S040]
-    note: 'Actor type follows the attribution: Microsoft assigns China-state-aligned Storm-0940. Mandiant identifies overlapping UNC7228 activity. Okta identifies a defined matching subset.'
-  attribution: Microsoft assigns China-state-aligned Storm-0940. Mandiant identifies overlapping UNC7228 activity. Okta identifies a defined matching subset.
+    note: 'Actor type follows the attribution: Microsoft assesses China-state-aligned Storm-0940 was responsible; Google GTIG tracks overlapping UNC7228 activity (corrected from "Mandiant"). Okta links only a subset of the activity it saw.'
+  attribution: 'Microsoft: "Microsoft assesses that Storm-0940 was responsible for the recently disclosed ConnectWise supply chain compromise"; Storm-0940 is "a China-state aligned actor" (S040). Google GTIG tracks overlapping activity as UNC7228 (S046). ConnectWise did not respond to questions about who was behind the attack (S1552); GCIT reports ConnectWise later said Microsoft''s assessment appears right (S044).'
   origin:
     value: [CHN]
     cues: [attribution]
     status: inferred
     confidence: medium
     sources: [S040]
-    note: 'Attribution: Microsoft assigns the activity to Storm-0940, a China-state-aligned actor; Mandiant tracks overlapping UNC7228 activity.'
+    note: 'Attribution: Microsoft assigns the activity to Storm-0940, a China-state-aligned actor; Google GTIG tracks overlapping UNC7228 activity.'
 outcome:
   summary: Upstream service compromise in the broader Storm-0940 / ConnectWise chain.
   data_access: Source confirms Cloud Backup unauthorized access; downstream data-access outcome varies by tenant.
@@ -73,7 +80,7 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [credentials]
-  note: Cloud Backup was compromised and its application credentials were used in the downstream campaign. The upstream record does not detail other data or completed system changes.
+  note: Cloud Backup was compromised and its application credentials were used in the downstream campaign. ConnectWise says there is no indication that backup data was compromised (S1552). The upstream record does not detail other data or completed system changes.
 quantities:
   - value: 1
     unit: named upstream service operator
@@ -85,11 +92,21 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-10-21
 quantities_note: Included in Storm-0940 / ConnectWise totals. One upstream company, nested in Storm-0940 / ConnectWise. SkyKick Cloud Backup is the same affected service.
+techniques:
+  - id: T1195
+    note: Compromise of the ConnectWise Cloud Backup environment, whose application identities were then used against customers' tenants (Microsoft's mapping for the supply-chain compromise). The upstream route is unpublished.
+    sources: [S040, S1552]
 discovery_route: victim_disclosure
 sources:
   - ref: S040
     role: primary
   - ref: S045
+  - ref: S1552
+    note: ConnectWise statements on the unauthorized access and remediation.
+  - ref: S046
+    role: attribution
+  - ref: S044
+  - ref: S042
   - ref: S1047
     role: model_evidence
   - ref: S1048

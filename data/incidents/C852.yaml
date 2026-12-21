@@ -46,7 +46,7 @@ ai:
       by: Wiz Research (investigator)
       sources: [S1278]
       checked: 2026-12-21
-  model_note: Wiz names both models without saying which ran which steps or how they were reached.
+  model_note: Wiz names both models ("Grok Build with composer-2.5 (xhigh effort) and grok-4.6") without saying which ran which steps or how they were reached. Wiz says it reviewed the files of "several actors who used Agentic Offensive Frameworks" against NemesIIS; only this operator's models are named.
   tools:
     - public NemesIIS proof-of-concept (published on GitHub 9 Dec 2026)
     - scheduled-task beacon disguised as a Windows update health check
@@ -74,9 +74,17 @@ ai:
       performed_by: ai
       note: Scheduled-task beacon on 508 hosts.
       sources: [S1278]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The scheduled-task beacon was disguised as a Windows update health check.
+      sources: [S1278]
     - phase: collection
       performed_by: ai
       note: SQL server logins, searches for wallets and mnemonics, configuration files from healthcare, telecom billing and payment-processing servers.
+      sources: [S1278]
+    - phase: command_and_control
+      performed_by: ai
+      note: Beacons installed on 508 hosts; only a handful ever called back.
       sources: [S1278]
   artifacts:
     - value: Scheduled task disguised as a Windows update health check
@@ -115,7 +123,7 @@ actor:
     cues: [language]
     status: inferred
     confidence: low
-    note: Language only. The operator's prompts were in Chinese (Wiz gives them "translated from Chinese").
+    note: Language only. Wiz calls the operator "Chinese-speaking" and gives the prompts "translated from Chinese". Wiz names no location; the scanning ran from "three rented servers" (the operator's "jump hosts") whose hosting country is not given. The operator was active between 15:33 and 23:21 UTC, but Wiz draws no time-zone inference and none is made here.
   language:
     value: [zh]
     status: reported
@@ -194,14 +202,45 @@ vulnerabilities:
     zero_day: false
     note: NemesIIS, patched by Microsoft on 8 Dec 2026; the operator used a public proof-of-concept published on 9 Dec.
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: The agents tested 6,392 IIS URLs from the operator's target library for NemesIIS (584 vulnerable), then queued more than 25,000 US /16 ranges and neighbouring /24s across three rented servers ("our jump hosts"), reporting 203 vulnerable US IP addresses by 23:21.
+    sources: [S1278]
+  - id: T1588.005
+    note: A public proof-of-concept published on GitHub at 11:10 UTC on 9 Dec was used; Wiz says "The operator wrote no exploit code" and that "A public proof-of-concept and a few sentences of instruction were enough for their agents", but not whether the operator or the agents fetched it.
+    sources: [S1278]
   - id: T1190
     performed_by: ai
-  - id: T1552.001
+    note: NemesIIS (CVE-2026-142748) unauthenticated RCE on IIS; code execution verified on 570 hosts.
+    sources: [S1278]
+  - id: T1078
     performed_by: ai
-    note: Database credentials from IIS configuration files.
+    note: The harvested credentials were used to log in to SQL servers at a securities firm, a payment integrator, an automotive ERP provider and an insurance portal operator, among others.
+    sources: [S1278]
   - id: T1053.005
     performed_by: ai
-    note: Scheduled-task beacon.
+    note: Scheduled-task beacon installed on 508 hosts.
+    sources: [S1278]
+  - id: T1036.004
+    performed_by: ai
+    note: The scheduled task was disguised as a Windows update health check.
+    sources: [S1278]
+  - id: T1552.001
+    performed_by: ai
+    note: Database credentials harvested from IIS configuration files.
+    sources: [S1278]
+  - id: T1046
+    performed_by: ai
+    note: '"Take shells on all 570, then attack all the internal networks": the agents ran internal-network reconnaissance. Wiz does not describe the tools or whether lateral movement followed.'
+    sources: [S1278]
+  - id: T1213.006
+    performed_by: ai
+    note: Operator orders to "Read every database" and "Run table statistics for every SA; which high-value data belongs to real companies", followed by the agents' SQL logins; later the order to "Query every machine's projects and databases". Wiz does not say what data was read or taken.
+    sources: [S1278]
+  - id: T1005
+    performed_by: ai
+    note: Configuration files pulled from healthcare, telecom billing and payment-processing servers after the operator asked "What payment configs are there?" and for details of VoIP, medical, airline and shipping systems. The operator also ordered searches for wallets, wallet keys, mnemonics and card-shop sites; Wiz does not say whether any were found.
+    sources: [S1278]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Wiz Research examined prompt histories, agent memory and terminal logs on the operator's publicly exposed server.

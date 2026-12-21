@@ -7,26 +7,43 @@ dates:
   activity:
     start: 2026-08-18
     end: 2026-08-18
+    note: The drain ran on 18 Aug 2026 (02:21-05:09 UTC); the replayed signatures came from transactions that had failed over the preceding eight weeks, and Gala dates no earlier reconnaissance. The bridge was paused at 05:09 and a permanent fix was deployed at 06:27 UTC (S895).
+  discovered: 2026-08-18
   disclosed: 2026-09-14
+  contained: 2026-08-18
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: Gala's post-mortem blames an autonomous, AI-driven exploit agent.
+  evidence: 'Gala''s post-mortem calls the attacker "an autonomous, AI-driven exploit agent that successfully executed unauthorized transfers", says "the agent discovered and weaponized an edge-case logic flaw", and states, as an attested finding resting on unpublished internal records, that "The development and reconnaissance phases of this operation show the signature of AI-assisted tooling" (S895). Execution was automated: 1,066 submissions at a median 4.5-second interval.'
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Gala names no model or tool.
 
     https://news.gala.com/gala/galachain-security-incident-18-august-2026/
   agent:
-    note: Gala attributes the incident to an autonomous agent in its post-mortem.
+    note: Gala attributes the incident to an autonomous agent and says the agent's exfiltration route was "severed ... mid-execution" when the bridge was paused. It also notes that "the identity conducting reconnaissance need not be the identity that executed" (S895).
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Before the drain the operator built a balance table off-platform; Gala says the reconnaissance and development phases "show the signature of AI-assisted tooling" (attested, unpublished records). Who or what ran each step is not established.
+      sources: [S895]
+    - phase: credential_access
+      performed_by: unknown
+      note: The operator held 74 replayable signatures harvested from transactions that had failed on GalaChain over the preceding eight weeks; failed transactions publish their signed payloads without consuming their unique keys.
+      sources: [S895]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The replayed signatures were cryptographically valid; because of "signature scope confusion" the fields directing each transfer were not covered by the holder's signature, so the transfers passed signature checks. Gala attributes the exploitation to the agent.
+      sources: [S895]
     - phase: impact
       performed_by: ai
-      note: Gala attributes the draining of account balances to an autonomous agent.
+      note: Gala attributes the draining of account balances to an autonomous agent; 56 of 59 account-token pairs were drained with the correct amount on the first attempt, and proceeds were bridged out and traced across four chains.
+      sources: [S895]
 victims:
   - org: gala-games
     description: GalaChain wallets (Gala Games)
     sector: [software_it]
+    sector_detail: Blockchain gaming platform (GalaChain)
 victim_countries:
   value: [USA]
   status: inferred
@@ -39,8 +56,11 @@ victim_countries:
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: Gala names no actor.'
-  attribution: Gala names no actor.
+    status: inferred
+    confidence: high
+    sources: [S895]
+    note: 'Theft of funds without an actor assessment: Gala refers only to "the operator" and names no actor; it filed a complaint with the FBI''s Internet Crime Complaint Center and sent preservation and freeze requests to platforms (S895).'
+  attribution: Gala names no actor; the investigation is ongoing.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -61,6 +81,18 @@ quantities:
     outcome: drained
     source: S895
     source_date: 2026-09-14
+  - value: 74
+    unit: signatures
+    description: replayable signatures harvested from failed transactions
+    outcome: replayed
+    scope: Harvested over roughly eight weeks before 18 Aug 2026
+    source: S895
+    source_date: 2026-09-14
+  - value: 1066
+    unit: submissions
+    description: automated transaction submissions at a median 4.5-second interval
+    source: S895
+    source_date: 2026-09-14
   - value: 3000000
     comparator: approx
     unit: USD
@@ -70,9 +102,14 @@ quantities:
     source: S896
     source_date: 2026-09-17
 techniques:
+  - id: T1550
+    performed_by: ai
+    note: Replay of 74 cryptographically valid signatures harvested from failed GalaChain transactions as authentication material; the signed payload declared one operation's type set while invoking another, so the transfer fields were not covered by the holder's signature ("signature scope confusion"). Gala attributes the exploitation to the agent; the harvesting itself has no established performer.
+    sources: [S895]
   - id: T1657
     performed_by: ai
-    note: Gala attributes the draining of account balances to an autonomous agent.
+    note: Gala attributes the draining of about 2 billion GALA and 37 other tokens from nine wallets to an autonomous agent; a single TransferToken call at 02:21:54 UTC moved about 1.64 billion GALA, and bridge-outs ran from 02:27 to 04:24 UTC before the bridge was paused at 05:09.
+    sources: [S895]
 discovery_route: victim_disclosure
 sources:
   - ref: S895

@@ -3,65 +3,88 @@ id: C282
 title: 'SpyCloud: Brazilian ERP vendors and PIX payment records (operator dj)'
 kind: incident
 parent: C278
-summary: Used a stolen e-CNPJ certificate to obtain a PIX token and read incoming payments; scripted a transfer through a second bank, held pending the operator's approval.
+summary: An LLM agent taking dated written orders in Portuguese from an operator it calls "dj" broke into six Brazilian ERP and software vendors (web shell, SQL injection into a database command shell, exposed admin panels) and took the e-CNPJ certificates and private keys of companies using their software. On 3 November 2026 it used one to get a PIX token with read and write scope from a cooperative bank and read 2,170 incoming payments (about R$9.23 million) to five companies' accounts. It scripted a R$0.01 transfer through a second bank, held at CONFIRMAR = False until dj gave approval; the transfer was never sent.
 dates:
   activity:
-    start: 2026-08
-    note: Since August 2026; PIX read on 3 Nov 2026
+    end: 2026-11-03
+    note: The PIX token was obtained and the statements read on 3 November 2026 at 04:50 UTC; the vendor intrusions came earlier and are undated. "Since August" describes the date range of the payments read, not the intrusion. The scripted transfer was built after the read and never sent.
   disclosed: 2026-12-03
 ai:
-  role: ai_use_stated_unspecified
+  role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: SpyCloud recovered the operator's orders and agent output; it states the framework is unrelated to ARTEX.
-  harness_note: SpyCloud states the framework is unrelated to ARTEX and does not name it.
+  evidence: SpyCloud recovered the operator's dated orders and the agent's output. It says the operation "runs an agentic offensive framework that does not appear related to ARTEX", that "the agent appears to have followed that chain from software vendors, to their customers' company certificates, and finally bank APIs", and its Figure 4 marks the vendor breaches, certificate theft, PIX token and statement read as "Steps the agent completed".
+  harness_note: SpyCloud states the framework is unrelated to ARTEX and does not name it (Figure 2, "Unidentified LLM agent").
   model_note: |-
-    Figure 2 explicitly marks model data as absent for this operation. SpyCloud's full investigation is among the record's sources.
+    Figure 2 gives this operation's models as "Not in the capture". SpyCloud's full investigation is among the record's sources.
 
     https://spycloud.com/wp-content/uploads/2026/11/blog-img-fig2-operations.png
   agent:
-    note: The agent held a transaction for the operator’s approval.
+    note: The agent held a transaction for the operator's approval. SpyCloud's Figure 4 shows the human operator, dj, supplying "Dated written orders, captchas and the decision to move money".
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Figure 4 marks as steps the agent completed the breach of six ERP and software vendors through a web shell, SQL injection into a database command shell and exposed admin panels.
+      sources: [S295]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent took the e-CNPJ certificates and private keys of companies that use the vendors' software (Figure 4, steps the agent completed). OAuth credentials were also taken from a vendor.
+      sources: [S295]
     - phase: collection
-      performed_by: unknown
-      note: The intruder read incoming payment records.
+      performed_by: ai
+      note: The agent used a stolen certificate to get a PIX token (scope pix.read pix.write, valid five minutes) from a cooperative bank and read 2,170 incoming PIX transfers across five companies (Figure 4, steps the agent completed).
       sources: [S295]
 victims:
-  - description: Six ERP/software vendors; customer companies' e-CNPJ certificates; five companies' bank accounts via a cooperative bank's PIX API
+  - description: Six Brazilian ERP and software vendors (unnamed)
     sector: [software_it]
     sector_detail: Enterprise resource planning and software vendors
+  - description: Companies using the vendors' software, whose e-CNPJ certificates and private keys were taken (unnamed; number not given)
+    sector: [unknown]
+    sector_detail: Customers of the ERP vendors
+    role: downstream
+  - description: Five companies whose incoming PIX payments at a cooperative bank were read (unnamed)
+    sector: [unknown]
+    sector_detail: Business account holders
+    role: downstream
+    note: SpyCloud counts five of the vendors' customers' bank accounts among high-confidence victims. The cooperative bank's PIX API was used with a stolen certificate; the bank itself is not described as breached.
 victim_countries:
   value: [BRA]
   status: reported
   source_confidence: confirmed
+  by: SpyCloud
   sources: [S295]
-  note: SpyCloud describes Brazilian vendors, certificates and PIX payments.
+  note: SpyCloud names "six Brazilian software vendors" among high-confidence victims; the certificates are Brazilian e-CNPJ company certificates and the payments ran over PIX, Brazil's central-bank instant payment system.
 actor:
   label: Operator dj (wrote orders in Portuguese)
   type:
-    note: 'Actor type follows the attribution: SpyCloud identifies the operator by handle only.'
-  attribution: SpyCloud handle only.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: SpyCloud
+    sources: [S295]
+    note: 'SpyCloud describes the Brazilian operation under "Agentic operations built to cash out" and says some servers "showed criminal activity, including evidence of successful cash-out"; it says the operation "came closer" to cash-out through PIX. dj''s orders aim at money ("where is the panel/API/account that MOVES money"; "the gold" is "PAYMENT scopes with autonomy: make PIX transfers and payments, see the BALANCE, move money from third parties'' accounts"). No transfer was sent.'
+  attribution: SpyCloud identifies the operator only by the handle the agent uses for it, "dj"; no group attribution.
   origin:
     value: [BRA]
-    cues: [language]
+    cues: [language, targeting]
     status: inferred
-    confidence: low
+    confidence: medium
     sources: [S295]
-    note: 'Language: SpyCloud says operator dj wrote dated orders in Portuguese; targets were Brazilian ERP vendors and PIX records.'
+    note: 'Language: SpyCloud says "Original prompting was done in Portuguese" and its Figure 2 gives the operation''s language as Portuguese. Targeting: all targets are Brazilian vendors, e-CNPJ certificates and PIX accounts, the cooperative bank and a second Brazilian bank.'
   language:
     value: [pt]
     status: reported
     source_confidence: confirmed
     by: SpyCloud
     sources: [S295]
-    note: SpyCloud states the operator wrote orders in Portuguese.
+    note: SpyCloud states that the operator's original prompting was in Portuguese (footnote 4; Figure 2).
 outcome:
   summary: Scripted transfer not executed (held at CONFIRMAR = False).
-  data_access: 2,170 incoming PIX payments totalling about R$9.23 million since August.
+  data_access: 2,170 incoming PIX payments totalling about R$9.23 million (about US$1.7 million) since August, across five companies; e-CNPJ certificates and private keys of the vendors' customers; OAuth credentials from a vendor. SpyCloud's Figure 8 records accounts and passwords, API keys and tokens, certificates and signing keys, and personal and financial data as obtained.
   veris:
     confidentiality:
       value: 'yes'
-      data: [bank, credentials]
-  note: The agent read 2,170 bank-payment records with a stolen certificate. The scripted transfer was held, so no fraudulent transaction is coded.
+      data: [bank, credentials, secrets]
+  note: The agent read 2,170 bank-payment records with a stolen certificate. The scripted R$0.01 transfer through a second bank's PIX API was held at CONFIRMAR = False ("dj flips it to True when it's time to fire") and never sent, so no fraudulent transaction is coded. The PIX token had write scope (pix.write).
 quantities:
   - value: 2170
     unit: payment records
@@ -86,6 +109,24 @@ quantities:
     scope: Incoming PIX payments since August, not funds transferred
     source: S295
     source_date: 2026-12-03
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    performed_by: ai
+    note: The agent broke into the vendors through SQL injection into a database command shell and exposed admin panels (Figure 4).
+    sources: [S295]
+  - id: T1078
+    performed_by: ai
+    note: On 3 November 2026 the agent used a stolen company certificate to obtain a five-minute PIX token (pix.read pix.write) from a cooperative bank's API and read five companies' incoming payments.
+    sources: [S295]
+  - id: T1505.003
+    performed_by: ai
+    note: A web shell was one of the agent's routes into the vendors (Figure 4).
+    sources: [S295]
+  - id: T1649
+    performed_by: ai
+    note: The agent took e-CNPJ certificates and their private keys from the vendors' customers; e-CNPJ certificates identify Brazilian companies to government and banking systems.
+    sources: [S295]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: SpyCloud reviewed records on exposed operator servers.

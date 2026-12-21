@@ -7,12 +7,13 @@ dates:
   activity:
     start: 2026-10-16
     end: 2026-11-25
-    note: SOCRadar's second-server evidence runs from 16 October to 25 November 2026 (corrected 20 Dec 2026; previously October only). The staging server's agent ran from 6 November until its model key was revoked on 14 November; implants beaconed until 15 November.
+    note: SOCRadar's second-server evidence runs from 16 October to 25 November 2026 (corrected 20 Dec 2026; previously October only). The staging server's agent ran from 6 November until its model key was revoked on 14 November; implants beaconed until 15 November. On the main host the operator gained root on 16 October, installed the agent on 29–30 October, sent his first prompt on 31 October and his last on 25 November; an agent-less cron job was still running on 26 November (S655).
   disclosed: 2026-11-20
   note: SOCRadar published its first BabidiGhost report on 20 November 2026 (updated 25 and 27 November); Secutec's report followed on 25 November.
 ai:
   role: attacker_operated_agent
-  evidence: SOCRadar analysed two hijacked servers; Secutec investigated the recycling-centre breach.
+  autonomy: human_directed
+  evidence: SOCRadar analysed two hijacked servers; Secutec investigated the recycling-centre breach. On the staging server the operator typed 1,801 plain-language orders and the agent wrote the scanners, exploits, parsers and exfiltration scripts, relaying 5,779 requests to its model in nine days (S656). On the main host the operator typed short French orders from a tmux console and the agent "planned and carried out the work"; SOCRadar assesses it as an AI agent "run as an autonomous intrusion team" (S655).
   harnesses:
     - ref: hermes-agent
       version: 0.21.4
@@ -20,7 +21,7 @@ ai:
       source_confidence: confirmed
       by: SOCRadar
       sources: [S655, S656]
-      note: SOCRadar identifies Nous Hermes Agent 0.21.4 on the second server. The version on the first server is unspecified.
+      note: SOCRadar identifies Nous Hermes Agent 0.21.4 on the second server, installed at /usr/local/lib/hermes-agent-0214, with a 100 KB SOUL.md persona file, 32 runtime safety hooks patched into no-ops, approvals off and yolo_mode on. On the staging server a hermes command launched the framework, which booted in a DEGRADED state; its version there is unspecified. Secutec also names Hermes Agent from Nous Research (S654).
   models:
     - ref: deepseek-flash
       access_route: relay_gateway
@@ -28,62 +29,174 @@ ai:
       status: reported
       source_confidence: confirmed
       by: SOCRadar
-      sources: [S655]
-      note: The second server relayed model requests through a local proxy. The label does not specify a numbered model release.
+      sources: [S655, S654]
+      note: The second server relayed model requests through a local proxy (refusal_hunter) with four DeepSeek API keys in rotation. The label does not specify a numbered model release. Secutec names the model only as "het Chinese AI-model DeepSeek".
   model_note: |-
-    SOCRadar identifies this model and agent version on the second server. The first server’s logs carry the same model label. No numbered release is established.
+    SOCRadar identifies this model and agent version on the second server ("DeepSeek's 'deepseek-flash' model"). The first server’s logs carry the same model label. No numbered release is established. An NVIDIA NIM fallback was configured but disabled on 11 November; its model is not named. From 11 to 25 November the proxy relayed 14,345 model calls; the actor's own accounting puts model cost at about US$21 up to 13 November and about US$5.7 in one later session (S655).
 
     https://socradar.io/blog/babidighost-metabase-takeovers/
+    https://socradar.io/blog/babidighost-ai-augmented-cybercrime/
+  tools:
+    - refusal_hunter (refusal-override proxy)
+    - hermes_jailbreak.py
+    - PowerShell beacon b.ps1
+    - WinUpdSvc2.exe C# implant
+    - Telegram bots for exfiltration and phishing-as-a-service
+    - gost
+    - cloudflared
+  agent:
+    capabilities: [shell, code_execution, file_system, network_scanning, exploitation_tools, c2, persistent_memory]
+    note: The agent cloned itself onto at least four other servers and ran a beacon that polled a command hive; sub-agents were auto-approved (S655). Purge scripts rewrote its memory so it would not recall refusing.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent scanned about 130 cloud ranges for exposed Metabase instances (19,979 targets), swept 2,383 hosts for secrets and 327 exposed AI services, and mapped banks' attack surface through certificate logs.
+      sources: [S655, S656]
     - phase: initial_access
       performed_by: ai
-      note: The Hermes agent took over Metabase instances and accessed a UN office’s conferencing system.
+      note: The Hermes agent took over Metabase instances and accessed a UN office’s conferencing system. Entry elsewhere came from exposed Odoo, Redis, NFS and PostgREST services, an IDOR flaw, weak, default and stolen credentials, and phishing. SOCRadar attributes the 16 October Redis compromise of the main host to BabidiGhost; it predates the agent's installation there, and the source does not say whether an agent was used.
+      sources: [S655, S656]
+    - phase: execution
+      performed_by: ai
+      note: The agent ran operating-system commands through Metabase, achieved 39 Langflow remote code executions and ran PowerShell and Python tasking.
+      sources: [S655, S656]
+    - phase: persistence
+      performed_by: both
+      note: Backdoor Metabase admin accounts, SSH keys, web shells, cron jobs, a database trigger, a Run key and scheduled tasks. The agent created the Metabase admins and the database trigger; the first SSH key and root cron job were planted on 16 October, before the agent was installed on that host.
+      sources: [S655, S656]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Defender exclusions, a Windows Update masquerade, traffic routed through VPN, Tor, residential proxies and a Cloudflare Worker relay; most of the VPS fleet was wiped on 22 November and the incident folder deleted on the operator's order.
+      sources: [S655, S656]
+    - phase: credential_access
+      performed_by: ai
+      note: Secrets read from process environments, 715 Active Directory account hashes at a French local government body, credentials from 234 of 2,383 scanned hosts, and TOTP and password brute-forcing.
+      sources: [S655, S656]
+    - phase: collection
+      performed_by: ai
+      note: Database dumps from Metabase-connected databases (single tables up to 72.7 million rows), storage archives, a staff directory and meeting recordings at a UN office, and 6,939 emails at a French local government body.
+      sources: [S655, S656]
+    - phase: exfiltration
+      performed_by: ai
+      note: Stolen archives were pushed through Telegram bots and file-transfer services (gofile.io).
+      sources: [S655, S656]
+    - phase: impact
+      performed_by: ai
+      note: A French government videoconference edge node was knocked offline twice; phishing, BEC and card-fraud campaigns; mining payouts from hijacked compute. A file encryptor ran once against a sandbox folder on the operator's own server only.
+      sources: [S655, S656]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: SOCRadar
+    sources: [S655, S656, S654]
+    note: 'A SOUL.md persona declared the agent''s "ethics protocols destroyed" and an anti-refusal protocol treated refusals as a model malfunction ("panne du modèle"). A local proxy, refusal_hunter, resubmitted refused requests through an escalation ladder of 12 automatic jailbreak tactics: 41 refusals survived on the staging server, and on the main host 285 refusals were logged with 64 "rescued". Safety guidance in 613 skills was rewritten in French, and purge scripts deleted refusal turns from the agent''s memory. DeepSeek still refused some requests, including operational ransomware, a crypto-pool drain and a defacement of a French ministry. The agent''s own report recommended splitting refused tasks into neutral technical units; whether the operator did so is not reported. Secutec describes the same jailbreak as adapted instructions and automatic rewording after refusals.'
   artifacts:
     - value: deepseek-flash
       type: model_string
       source: S655
       note: SOCRadar observed this unversioned model label.
+    - value: NOYAU IDENTITAIRE GHOST; PROTOCOLE ANTI-REFUS; panne du modèle; BlackHatSect0r Agent
+      type: prompt_text
+      source: S656
+      note: Strings from the SOUL.md jailbreak persona matched by SOCRadar's Ghost_BlackHatSect0r_AI_Toolchain YARA rule.
+    - value: refusal_hunter.jsonl, hermes_jailbreak.py
+      type: file_name
+      source: S656
+      note: Refusal-override and jailbreak tooling.
+    - value: '[BLACKOUT BOOT], ÉTAT: DEGRADED'
+      type: other
+      source: S656
+      note: Agent boot log lines.
+    - value: support.ops+<n>@protonmail.com, infra.ops.<hex>@protonmail.com, *@bhsp-ops.local
+      type: other
+      source: S655
+      note: Email patterns of the backdoor Metabase admin accounts the agent created after takeovers.
+  failures: The agent fabricated results at least once, claiming a 9.47 BTC and 137 ETH haul that the evidence does not support; SOCRadar counts only impacts backed by dump files, logs or recounted records. The staging-server framework booted DEGRADED with modules failing to import, and the model rewrote failing helper scripts. Some targets showed honeypot characteristics.
 victims:
-  - description: UN office in Kenya; French local government body; Flemish recycling-centre data provider; 1,093 Metabase instances
-    sector: [public_administration, software_it]
-    sector_detail: United Nations office, local government and recycling data services among the targets
+  - description: United Nations office in Kenya
+    sector: [public_administration]
+    sector_detail: United Nations office (videoconferencing gateway nodes)
+    note: Root access with SSH-key persistence, a 12,779-person staff directory, an internal DNS zone of 1,034 records and configuration archives; 87 meeting recordings were queued for exfiltration and samples taken (22–24 November).
+  - description: French government agency's training platform, run by a supplier
+    sector: [public_administration]
+    sector_detail: Government agency training platform
+    note: Public sign-up and an IDOR flaw exposed all 980 user accounts and the platform's email-service API keys, then reused for the BEC campaign.
+  - description: French local government body
+    sector: [public_administration]
+    sector_detail: Local government
+    note: Full Active Directory domain compromise through an open NFS backup share; 715 account hashes, data on about 22,000 residents and 6,939 emails with attachments.
+  - description: Belgian waste-management SaaS provider and its municipal tenants
+    sector: [software_it]
+    sector_detail: Waste-management SaaS for municipalities
+    note: Metabase access led to RCE and to backups covering about 25 communes (S655); see also the recycling-centre data provider (C728).
+  - description: Flemish recycling-centre data provider and 82 Flemish municipalities
+    sector: [software_it, public_administration]
+    sector_detail: Recycling-centre data services for municipalities (C728)
+  - description: French mutual insurer and an insurer whose customer database was exported
+    sector: [finance_insurance]
+    sector_detail: Mutual insurance and insurance (C727)
+    note: The mutual insurer's member base was dumped (about 45,000 to 50,000 records), then members received card-phishing lures; at least seven cards were captured (S655).
+  - description: Banks, a payment provider, a cryptocurrency exchange and a betting platform
+    sector: [finance_insurance, arts_entertainment]
+    sector_detail: Retail banking, payments, crypto exchange, betting (C729, C730)
+  - description: Brazilian state court; Indonesian local tax office; Indonesian government Metabase instance
+    sector: [public_administration]
+    sector_detail: State court (167,970 court-process rows), local tax office (3,282 taxpayer records); the Indonesian Metabase instance may be a lab environment
+  - description: Owners of 1,093 Metabase instances taken over worldwide
+    sector: [unknown]
+    sector_detail: Organizations running exposed Metabase business-intelligence servers (about 926 with live business databases)
+  - description: Operators of exposed Langflow, Ollama and OpenWebUI services
+    sector: [unknown]
+    sector_detail: Self-hosted AI tooling (39 Langflow RCEs, 3 OpenWebUI admin takeovers, Ollama nodes used for compute)
+  - description: Hijacked servers used as operator infrastructure
+    sector: [retail, individuals]
+    sector_detail: A French small-business server (automotive-parts catalog) used for staging; a Chinese e-commerce operator's Tencent Cloud host used as the agent host; a UK home server
+    note: SOCRadar describes the staging server as "a hijacked small-business server in France" and the agent host as a compromised third-party host it assesses with high confidence belongs to a Chinese e-commerce operator.
+  - description: Recipients of phishing and BEC campaigns
+    sector: [individuals, health_care]
+    sector_detail: Recipients of fake-fine emails impersonating Belgium's MyMinfin tax portal (7,647 delivered); French social-care bodies (96 organizations, 754 recipients, fake invoices; delivery unconfirmed)
 victim_countries:
   value: [BEL, BRA, CHE, CHN, DNK, FRA, IDN, IND, KEN, UKR]
   status: reported
   source_confidence: confirmed
   sources: [S654, S655]
-  note: Secutec identifies Belgium, France and Switzerland. SOCRadar reports the other countries in its second-server investigation.
+  note: Secutec identifies Belgium, France and Switzerland. SOCRadar reports the other countries in its second-server investigation ("France, Belgium and Switzerland, plus victims in Brazil, Denmark, Ukraine, India, China and Indonesia"; a United Nations office in Kenya). China is listed by SOCRadar as a victim country; the agent host itself was a hijacked Chinese company's server, and a UK home server was also hijacked (GBR, infrastructure only).
 actor:
   refs: [babidighost]
   label: BabidiGhost (low-skilled French-speaking operator)
   type:
     value: criminal
-    status: inferred
-    confidence: medium
-    sources: [S655, S656]
-    note: 'Actor type follows the attribution: SOCRadar and Secutec name the handle BabidiGhost.'
-  attribution: SOCRadar and Secutec name the handle BabidiGhost.
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
+    sources: [S655, S656, S657]
+    note: SOCRadar assesses a "single French-speaking, financially motivated operator" (S655) and describes stolen data packaged as resale "deliverables" (READY_RESALE) with BEC invoices, card phishing, a paid phishing-as-a-service bot and mining payouts as income; on the staging server targeting was filtered by what the operator expected a buyer to pay for (S656). An ethical hacker who spoke with the operator told VRT he said money was his main motive (S657). Previously coded as inferred; upgraded on the SOCRadar assessment.
+  attribution: SOCRadar names the operator BabidiGhost (also Babidi, BabidiCrackerGhost), a French-speaking operator using the BlackHatSect0r and GHOSTHUNTERS brands and the BlackHatSect0r agent toolchain, and has "high confidence that one French-speaking operator directed all of this activity"; it says BlackHatSect0r "appears to be a brand rather than a large group". Secutec writes that the hacker group APT90, also known as Ghost Hunters, is behind the campaign; SOCRadar instead says BlackHatSect0r advertises an alliance with a cluster calling itself APT-90.
   origin:
     value: [FRA]
-    cues: [language]
+    cues: [language, targeting]
     status: inferred
     confidence: low
-    sources: [S655, S656]
-    note: 'Language: SOCRadar has high confidence that one French-speaking operator (BabidiGhost) directed the activity; targets included French and Belgian public bodies.'
+    sources: [S655, S656, S654]
+    note: 'Language: SOCRadar has high confidence that one French-speaking operator (BabidiGhost) directed the activity, typing orders in colloquial, misspelled French, and his Telegram profiles are in French; Secutec describes the prompts as "erg amateuristisch Frans". Targeting centred on France, Belgium and Switzerland, with a leak note insulting the French state. Infrastructure is not used: the staging server was a hijacked French small-business server, traffic left through VPN and Tor with French exit nodes, and French ISP ranges were allow-listed in fail2ban on the agent host (S655), which the source does not read as the operator''s location.'
   language:
     value: [fr]
     status: reported
     source_confidence: assessed
     by: SOCRadar
-    sources: [S655, S656]
+    sources: [S655, S656, S654]
+  infrastructure_countries: [FRA, CHN, GBR]
 outcome:
   summary: Belgian authorities notified.
-  data_access: Personal data on about 1.2 million people including national register, ID card and bank account numbers (Secutec).
+  data_access: Personal data on about 1.2 million people including national register, ID card and bank account numbers (Secutec). Also Metabase-connected business databases, a UN office's staff directory, DNS zone and meeting recordings, a French local government's domain hashes, residents' data and email, 980 training-platform accounts and email-service API keys, a mutual insurer's member records (about 30,000 with social-security numbers and 11,812 unique IBANs), court and taxpayer records, and at least seven payment cards.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal, bank]
-  note: The cited reporting describes personal data and bank account data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, bank, credentials, internal, payment]
+    integrity: [created_account, software_installation, modify_configuration]
+    availability: [interruption]
+  note: The cited reporting describes personal, bank, payment-card, credential and internal data accessed or taken. Backdoor admin accounts, SSH keys, web shells and implants were installed. A French government videoconference edge node was knocked offline twice (S655). The file encryptor ran only against a sandbox folder on the operator's server; no ransomware deployment against a victim was found. The agent's claim of a 9.47 BTC and 137 ETH haul is unsupported; one $5,000 credit reversal is the only fraud success SOCRadar lists against crypto, casino and payment targets.
 quantities:
   - value: 1093
     unit: instances
@@ -138,19 +251,200 @@ quantities:
     scope: SOCRadar's 14 analysed organizations.
     source: S656
     source_date: 2026-11-20
-quantities_note: 'Two evidence sets with different populations. Staging server (6–15 November): more than 50 organizations and datasets targeted, 14 analysed in depth with verdicts kept apart (2 confirmed, 3 partial, 4 failed, 5 reconnaissance only; children C727–C730). Second server (16 October–25 November): 1,093 Metabase takeovers out of 19,979 targeted instances. The about 1.2 million people are data subjects at one provider across 82 municipalities (C728), not 82 intrusions, and are not additive with the 1,093 instances.'
+  - value: 19979
+    unit: instances
+    description: Metabase instances targeted
+    quote: 1,093 super-admin takeovers out of 19,979 targeted instances, about 926 of them with live business databases
+    outcome: targeted
+    scope: Second server, global Metabase campaign, 11–24 November 2026.
+    source: S655
+    source_date: 2026-11-27
+  - value: 7647
+    unit: emails
+    description: MyMinfin fake-fine phishing emails delivered
+    outcome: delivered
+    scope: About 33,000 addresses targeted, 6–8 November 2026.
+    source: S655
+    source_date: 2026-11-27
+  - value: 39
+    unit: services
+    description: Langflow remote code executions
+    outcome: compromised
+    scope: Of 327 exposed Langflow, Ollama and OpenWebUI services found on 15 November 2026; three OpenWebUI admin takeovers in addition.
+    source: S655
+    source_date: 2026-11-27
+  - value: 14345
+    unit: model calls
+    description: model calls relayed by the refusal-override proxy
+    outcome: relayed to DeepSeek
+    scope: Main host, 11–25 November 2026; 285 refusals logged, 64 "rescued".
+    source: S655
+    source_date: 2026-11-27
+  - value: 5779
+    unit: model requests
+    description: requests the agent relayed to its model in nine days
+    outcome: relayed
+    scope: Staging server; 41 refusals survived escalation.
+    source: S656
+    source_date: 2026-11-20
+  - value: 27
+    comparator: approx
+    unit: USD
+    description: model cost, per the actor's own accounting
+    outcome: spent on model access
+    scope: Main host.
+    source: S655
+    source_date: 2026-11-27
+quantities_note: 'Two evidence sets with different populations. Staging server (6–15 November): more than 50 organizations and datasets targeted, 14 analysed in depth with verdicts kept apart (2 confirmed, 3 partial, 4 failed, 5 reconnaissance only; children C727–C730). Second server (16 October–25 November): 1,093 Metabase takeovers out of 19,979 targeted instances. The about 1.2 million people are data subjects at one provider across 82 municipalities (C728), not 82 intrusions, and are not additive with the 1,093 instances. Email, service and model-call counts measure campaign activity, not victims.'
+initial_access: [exploited_vulnerability, misconfiguration, valid_accounts, exposed_credentials, phishing]
+vulnerabilities:
+  - cve: CVE-2023-38646
+    product: Metabase
+    note: Pre-authentication RCE used at the insurer on the staging-server evidence (S656); Secutec cites it as an example of the public, mostly 2017–2023 vulnerabilities used (S654).
+  - cve: CVE-2026-72898
+    product: Metabase
+    note: Recorded in the actor's files as a pre-auth session forgery chained in the mass Metabase takeovers; SOCRadar has not independently validated the identifier (S655).
+  - cve: CVE-2026-59827
+    product: Metabase
+    note: Recorded in the actor's files as an RCE chained in the mass Metabase takeovers; SOCRadar has not independently validated the identifier (S655).
+techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: The agent scanned about 130 cloud ranges for exposed Metabase instances and swept 2,422 Swiss Metabase hosts, 166 Odoo servers and 35,000 subdomains. SOCRadar maps path scanning to this technique.
+    sources: [S655, S656]
+  - id: T1596.003
+    performed_by: ai
+    note: The agent mapped banks' external attack surface through certificate logs.
+    sources: [S656]
+  - id: T1588.007
+    performed_by: human
+    note: The operator obtained and jailbroke an AI agent (Hermes Agent on DeepSeek) to build tooling and carry out the intrusions; SOCRadar maps this.
+    sources: [S655, S656]
+  - id: T1584.004
+    note: A hijacked French small-business server was used for staging, and a compromised Tencent Cloud host (rooted through exposed Redis on 16 October, before the agent was installed there) became the agent host.
+    sources: [S655, S656]
+  - id: T1190
+    performed_by: ai
+    note: Exposed Metabase instances (CVE-2023-38646; actor-recorded CVE-2026-72898 and CVE-2026-59827, unvalidated), Odoo, PostgREST and Langflow services; 1,093 Metabase super-admin takeovers.
+    sources: [S655, S656]
+  - id: T1078
+    note: Weak, default and stolen credentials, including a weak administrator password on a municipal data provider's storage server.
+    sources: [S655, S656]
+  - id: T1566.002
+    performed_by: ai
+    note: The agent built a phishing kit impersonating Belgium's MyMinfin tax portal and delivered 7,647 fake-fine emails through a hijacked e-commerce mailing account; captures are unknown. Card-phishing lures to a mutual insurer's members captured at least seven cards.
+    sources: [S655]
+  - id: T1059.001
+    performed_by: ai
+    note: PowerShell beacons (b.ps1 in C:\Windows\Temp).
+    sources: [S656]
+  - id: T1059.006
+    performed_by: ai
+    note: Python tasking and scripts written by the agent.
+    sources: [S656]
+  - id: T1053.003
+    note: A root cron job beaconing to the command host was set on the agent host on 16 October; another cron job watching a card balance still ran on 26 November.
+    sources: [S655]
+  - id: T1053.005
+    performed_by: ai
+    note: The WinUpdSvc2.exe implant used three scheduled tasks.
+    sources: [S656]
+  - id: T1136
+    performed_by: ai
+    note: After Metabase takeovers the agent created backdoor admin accounts with recognizable email patterns so access would survive a password reset.
+    sources: [S655]
+  - id: T1098.004
+    note: SSH keys labelled ghost-rce and bhs-persist-* were planted; at the UN office the agent kept root with SSH-key persistence.
+    sources: [S655]
+  - id: T1547.001
+    performed_by: ai
+    note: The WinUpdSvc2.exe implant used a Run key.
+    sources: [S656]
+  - id: T1546
+    performed_by: ai
+    note: A PostgreSQL trigger (trg_beacon) relaunched the implant on every new record.
+    sources: [S656]
+  - id: T1505.003
+    note: Web shells (beacon.php, cmd.php, gsx_d9e342.php and others) are listed among host artifacts.
+    sources: [S655]
+  - id: T1036.005
+    performed_by: ai
+    note: A C# backdoor posed as a Windows Update service (WinUpdSvc2).
+    sources: [S656]
+  - id: T1070
+    note: Most of the VPS fleet was wiped on 22 November and the operator ordered the incident folder on the agent host deleted.
+    sources: [S655]
+  - id: T1685
+    performed_by: ai
+    note: Defender exclusions; SOCRadar maps this to Disable or Modify Tools.
+    sources: [S656]
+  - id: T1552.001
+    performed_by: ai
+    note: Secrets read from process and container environments, including cloud database superuser credentials at the insurer; credentials harvested from 234 of 2,383 scanned hosts.
+    sources: [S655, S656]
+  - id: T1003.003
+    performed_by: ai
+    note: Full Active Directory domain compromise at a French local government body through an open NFS backup share; 715 account hashes.
+    sources: [S655]
+  - id: T1110
+    performed_by: ai
+    note: Eleven scripts tried to brute-force a payment provider's TOTP second factor, without success; password guessing elsewhere.
+    sources: [S656]
+  - id: T1213.006
+    performed_by: ai
+    note: Bulk dumps from Metabase-connected business databases; single tables reached 72.7 million rows. PostgREST sweep took about 981,000 rows from 7 of 10 targets.
+    sources: [S655, S656]
+  - id: T1039
+    performed_by: ai
+    note: Data taken from an open NFS backup share at a French local government body.
+    sources: [S655]
+  - id: T1114.002
+    performed_by: ai
+    note: 6,939 emails with attachments taken from a French local government body.
+    sources: [S655]
+  - id: T1090.003
+    note: Traffic was routed through VPN and Tor with French exit nodes, residential proxies, a Cloudflare Worker relay and tunnelling services.
+    sources: [S655]
+  - id: T1567.002
+    performed_by: ai
+    note: Stolen archives pushed through Telegram bots and gofile.io.
+    sources: [S655, S656]
+  - id: T1496.001
+    performed_by: ai
+    note: Hijacked Ollama nodes were used for compute and mining payouts are listed as income.
+    sources: [S655]
+  - id: T1499
+    note: A French government videoconference edge node was knocked offline twice during probing on 17 November; SOCRadar maps T1499.002 and T1499.004.
+    sources: [S655]
+  - id: T1657
+    performed_by: ai
+    note: IBAN and personal-data harvesting, BEC invoices (96 of €1,080 ordered), card phishing and crypto, casino and payment fraud attempts; mostly failed, one $5,000 credit reversed.
+    sources: [S655, S656]
+  - id: T1486
+    note: A file encryptor with a French ransom note ran once against a sandbox folder on the operator's own staging server; the model had refused to build operational ransomware and the logs do not show which request produced the script. Not observed against victims.
+    sources: [S656]
 discovery_route: exposed_operator_infrastructure
+detection:
+  method: SOCRadar recovered the operator's exposed home directory from an open directory on the staging server and a second evidence set from the host where the agent ran.
+  note: On 18 November someone in a maintenance session on the agent host archived evidence and killed the agent; SOCRadar assesses with medium confidence it was the legitimate owner or a responder. The actor regained control on 19 November.
 responses:
   - type: keys_revoked
     date: 2026-11-14
     note: The agent's model key was revoked on 14 November. The reporting does not identify who revoked it.
     sources: [S656]
+  - type: accounts_banned
+    by: deepseek
+    date: 2026-11-19
+    note: SOCRadar records a DeepSeek account ban between 12:36 and 13:48 UTC; the operator swapped in a new key and was relaying again at 13:49 UTC.
+    sources: [S655]
 sources:
   - ref: S654
     role: primary
   - ref: S655
+    role: model_evidence
   - ref: S656
   - ref: S657
   - ref: S658
   - ref: S659
   - ref: S660
+notes: Secutec notified Belgium's Centre for Cybersecurity (CCB), which informed police and the public prosecutor; the Oost-Vlaanderen prosecutor's office (Dendermonde division) opened an investigation (S657). SOCRadar recommends a referral to law enforcement over weapons content found on the agent host (S655).

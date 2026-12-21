@@ -2,20 +2,24 @@
 id: C581
 title: 'C2 Hunters: Kimi Code agent runs a 32-day ransomware campaign (HADES)'
 kind: campaign
-summary: A 2,148-line Russian OPERATION_MEMORY.md names the operator "owner" and a Kimi Code agent "executor". The agent audited more than 50 platforms for login-free flaws. A Nextcloud shell provided access to the ISP’s internal network.
+summary: A 2,148-line Russian OPERATION_MEMORY.md names the operator "owner" and a Kimi Code agent "executor". From a Nextcloud shell the agent pivoted into an ISP's internal network, automated SSO logins by reading plaintext one-time codes from a database, took GitLab root, reached a billing database with 606,932 payment transactions and the payment gateway API, and kept 10 tunnels open. It also audited more than 50 platforms for pre-authentication flaws with parallel sub-agents, scheduled FOFA sweeps with CronCreate and found 18,107 LiteLLM instances accepting a default key. Servers were encrypted at several victims. Etugen ties the same memory file and attack proxy to an Ivanti Connect Secure zero-day operation.
 dates:
   activity:
-    start: 2026-09
-    note: 32 days from September 2026
+    start: 2026-09-16
+    end: 2026-10-17
+    note: The memory file was created on 16 Sep 2026 and covers 32 days; the latest log entries shown by C2 Hunters are dated 17 Oct 2026. Etugen dates the memory file's record from 16 Sep to 14 Oct 2026.
   disclosed: 2026-10-27
 ai:
   role: attacker_operated_agent
-  evidence: C2 Hunters found the agent memory file on the attacker's server.
+  autonomy: human_supervised
+  evidence: 'C2 Hunters found OPERATION_MEMORY.md in an open directory on a server the attacker controlled. Its header reads "Owner: Operator (our human). Executor: agent in kimi-code session", tells the agent to re-read the file after every context compaction, and the agent wrote dated log entries of each step back into it. Etugen independently recovered the same Russian memory file, written for an AI agent named "kimi-code", from the operator''s attack proxy.'
   harnesses:
     - ref: kimi-code
+      reported_as: kimi-code
       status: reported
       source_confidence: confirmed
-      sources: [S793]
+      by: C2 Hunters
+      sources: [S793, S794]
   models:
     - ref: kimi
       basis: configuration
@@ -30,55 +34,132 @@ ai:
 
     C2 Hunters identifies the Kimi Code agent. Claude, GPT-5.2, Gemini 2.5 Pro, o3, Qwen3-235B, Kimi K2 and DeepSeek are listed as models accessible on third-party gateways, not confirmed backends for this agent.
 
-    Kimi Code named in the agent’s memory file. Underlying model unidentified
+    Kimi Code named in the agent’s memory file. Underlying model unidentified. The model list in the log (gpt-5.2, opus-4-6, gemini-2.5-pro, o3, qwen3-235b) describes premium models behind the 59 hijacked LiteLLM gateways, which the operator gained access to; it does not show which model ran the agent.
+  tools:
+    - FOFA
+    - ZoomEye
+    - Netlas
+    - Shodan
+    - IntelX
+    - LeakCheck
+    - 2captcha
+    - nmap
+    - masscan
+    - socat
+    - tmux
+    - HADES Tor portal
+  agent:
+    architecture: orchestrator_workers
+    workers: 4
+    capabilities: [shell, code_execution, network_scanning, persistent_memory]
+    note: The operator capped the "SWARM" at 4 parallel processes; the agent launched numbered sub-agents, each auditing one platform in its own working directory, and started a new one when a slot freed up. Sub-agent ids reached agent-473. Kimi Code's CronCreate tool let the agent schedule its own reconnaissance waves. The memory file holds standing instructions, pre-loaded API keys, proxy details and wallets, and the agent's own operation log.
   phases:
+    - phase: resource_development
+      performed_by: human
+      note: The operator supplied the proxy VPS (the sole attack point), keys for seven reconnaissance services, a ransomware portal token and withdrawal wallets for USDT, BTC, ETH/USDC and SOL. The campaign went through three VPS migrations.
+      sources: [S793, S794]
     - phase: reconnaissance
       performed_by: ai
-      note: The agent checked more than 50 platforms for flaws accessible without login.
+      note: The agent ran FOFA, Shodan and other API queries to size platform populations, audited more than 50 platforms' code for pre-authentication flaws with parallel sub-agents, and scheduled sweeps to start 7 minutes after FOFA's daily quota reset.
+      sources: [S793]
     - phase: initial_access
       performed_by: unknown
-      note: A Nextcloud shell provided a bridge into the internal network. The account does not establish who obtained that shell.
+      note: A Nextcloud shell provided a bridge into the ISP's internal network; the agent had been going after Nextcloud servers, but the account does not say how that shell was obtained. Separately, the agent accessed 18,107 LiteLLM instances with LiteLLM's default quickstart key.
+      sources: [S793]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent took an admin workspace file from the victim's Nextcloud storage, a password vault (SSO, ERP, VPN, AWS, SMS gateway), payment-gateway credentials from a PDF in GitLab and a middleware API token, and automated SSO logins by reading one-time codes stored in plaintext in an sms_log table.
+      sources: [S793]
+    - phase: discovery
+      performed_by: ai
+      note: The agent extracted the ISP's internal VM inventory (78 servers with SSH, RADIUS, VPN and PDNS infrastructure) and found the central SSO.
+      sources: [S793]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The agent moved from the Nextcloud shell to internal hosts, SSO/ERP and GitLab (root), and logged each step of the lateral movement on 17 Sep.
+      sources: [S793]
+    - phase: collection
+      performed_by: ai
+      note: The agent obtained source code for the billing stack, payment gateway and ERP from GitLab and reached a billing database of 606,932 online payments with Visa/MasterCard details, amounts and statuses.
+      sources: [S793]
+    - phase: command_and_control
+      performed_by: ai
+      note: A reverse tunnel from the internal host to the proxy VPS, re-raised by cron, gave SOCKS access inside; the log lists 10 live tunnels into internal segments.
+      sources: [S793]
     - phase: impact
       performed_by: unknown
-      note: Attackers encrypted servers at several victims.
+      note: Dozens of servers were encrypted across several victims. The log also records a RADIUS middleware call (POST /user_disconnect) verified on three RADIUS servers as giving live subscriber disconnection. The operator opened a ransom contact window through the HADES Tor portal.
+      sources: [S793]
+  artifacts:
+    - value: OPERATION_MEMORY.md
+      type: file_name
+      source: S794
+      note: Canonical memory file (2,148 lines, 391 KB per Etugen) that the agent re-reads at start and after context compaction; Etugen gives SHA-256 afc3f9b853243c88bfb5678fd86c4a2985fceffa8554a119fabb793eea2a8bd7.
+    - value: 'При сжатии контекста: ПЕРВЫМ ДЕЛОМ перечитать этот файл.'
+      type: prompt_text
+      source: S793
+      note: '"On context compaction: FIRST THING, re-read this file." Line 3 of the memory file.'
+    - value: agent-39 … agent-54, agent-445 … agent-473
+      type: session_name
+      source: S793
+      note: Numbered sub-agent ids in the operation log.
+    - value: /root/operationshell
+      type: other
+      source: S793
+      note: Working directory of the local agent machine; /root/opsh on the proxy VPS.
 victims:
-  - description: Internet provider and other victims
+  - description: Internet service provider breached from the inside (Nextcloud, SSO, GitLab, billing and payment gateway)
     sector: [telecommunications]
-    sector_detail: Internet service provider among the targets
+    sector_detail: Internet service provider
+  - description: Other victims whose servers were encrypted
+    sector: [unknown]
+    role: cohort_member
+    note: C2 Hunters says dozens of servers were encrypted across several victims and defers the full victim list to a second part not yet published.
+  - description: Self-hosted LiteLLM AI gateways that accepted LiteLLM's default API key
+    sector: [unknown]
+    sector_detail: Operators of LiteLLM AI gateways
+    role: cohort_member
+    note: 18,107 of more than 35,000 instances found on Shodan accepted the key; 59 had premium model access configured.
+  - description: Ivanti Connect Secure appliance operators in several countries, government and private sector
+    sector: [public_administration, unknown]
+    sector_detail: Government and private-sector VPN appliance operators
+    role: cohort_member
+    note: Etugen found 168 exploit run logs against ICS targets on the attack proxy named in the memory file. Whether these runs belong to this campaign's agent is not shown; Etugen does not publish the targets.
 victim_countries:
-  note: Victim and country are unnamed.
+  note: C2 Hunters names neither the ISP nor its country. The operator's rules limit espionage to government targets in the EU or Ukraine, a targeting rule rather than an observed victim. Etugen says the ICS run logs point at targets in several countries without naming them.
 actor:
   label: HADES operator
   type:
     value: criminal
     status: inferred
     confidence: high
-    sources: [S793]
-    note: 'Actor type follows the attribution: C2 Hunters names no group beyond the operation.'
-  attribution: C2 Hunters names no group beyond the operation.
+    sources: [S793, S794]
+    note: Ransomware deployment and a ransom contact portal, a monetization order that puts crypto theft, bank and payment transfers and ransomware first (C2 Hunters); Etugen describes a broad, financially motivated campaign of data theft and ransomware.
+  attribution: 'C2 Hunters names no group: "Operation HADES" is its name for the campaign, after the HADES Tor portal used for ransom contact, and it has no evidence linking it to other ransomware of that name. Etugen (S794) found the same Russian memory file for "kimi-code" on 208.85.17[.]99, the proxy the file names as the sole attack point from 14 Oct, next to an Ivanti Connect Secure zero-day exploit framework, and links that host to Volexity''s UTA0576 only "with moderate confidence": most exploit runs follow Volexity''s public report and the notes describe a broader criminal operation.'
   origin:
     value: [RUS]
-    cues: [language]
+    cues: [language, targeting]
     status: inferred
     confidence: low
-    sources: [S793]
-    note: 'Language: C2 Hunters translated the operator''s instructions from Russian.'
+    sources: [S793, S794]
+    note: 'Language: the memory file and the operator''s instructions are in Russian (C2 Hunters; Etugen). Targeting: the operator''s rules restrict espionage to government resources in the EU or Ukraine. Neither source states a location.'
   language:
     value: [ru]
     status: reported
     source_confidence: confirmed
     by: C2 Hunters
-    sources: [S793]
+    sources: [S793, S794]
+  infrastructure_countries: [ESP]
 outcome:
-  summary: Dozens of servers encrypted across several victims.
-  data_access: Billing database with 606,932 payment transactions.
+  summary: An ISP's internal network, SSO, GitLab, billing database and payment gateway API were compromised; dozens of servers were encrypted across several victims; 18,107 LiteLLM gateways accepted a default key.
+  data_access: 'ISP: VM inventory with SSH credentials, a password vault, GitLab source code for billing, payment gateway and ERP, a billing database with 606,932 payment transactions (Visa/MasterCard, amounts, statuses), payment-gateway credentials and API access, and RADIUS control through a middleware API. Banking API credentials. LiteLLM gateways with premium model access.'
   veris:
     confidentiality:
       value: 'yes'
-      data: [payment]
+      data: [payment, credentials, source_code, internal]
     integrity: [software_installation]
     availability: [obscuration]
-  note: 'The cited reporting describes payment card data accessed or taken. Reported changes: software installed. Service effects: data encrypted or made unreadable.'
+  note: 'C2 Hunters describes payment data, credentials and source code taken or reached. Reported changes: software installed (tunnels). Service effects: servers encrypted at several victims. The log also records a working subscriber-disconnect call through the RADIUS API, verified on three RADIUS servers; whether real subscribers lost service is not stated.'
 quantities:
   - value: 606932
     unit: payment transactions
@@ -87,18 +168,118 @@ quantities:
     scope: Billing database
     source: S793
     source_date: 2026-10-27
+  - value: 78
+    unit: servers
+    description: Internal VM inventory of the ISP, with SSH, RADIUS, VPN and PDNS infrastructure
+    outcome: inventory obtained
+    source: S793
+    source_date: 2026-10-27
+  - value: 50
+    comparator: gt
+    qualifier: more than
+    unit: platforms
+    description: Platforms audited for pre-authentication vulnerabilities
+    quote: an AI agent auditing more than 50 platforms for pre-authentication flaws
+    outcome: audited
+    source: S793
+    source_date: 2026-10-27
+  - value: 18107
+    unit: LiteLLM instances
+    description: Exposed LiteLLM instances that accepted LiteLLM's default API key
+    quote: 18,107 instances accepted it, a hit rate of roughly 90%.
+    outcome: accessed with default key
+    scope: Probe of LiteLLM instances found on Shodan (35,000+)
+    source: S793
+    source_date: 2026-10-27
+  - value: 59
+    unit: LiteLLM instances
+    description: Accepted instances with real premium AI model access configured
+    outcome: accessed with default key
+    scope: Subset of the 18,107
+    source: S793
+    source_date: 2026-10-27
+  - value: 473
+    unit: sub-agents
+    description: Sub-agent count by the end of the campaign
+    source: S793
+    source_date: 2026-10-27
+quantities_note: The LiteLLM and platform-audit counts are separate populations from the ISP and the ransomware victims and are not additive with them. Sub-agents are agent sessions, not victims.
+initial_access: [valid_accounts]
+vulnerabilities:
+  - cve: CVE-2026-104935
+    product: Ivanti Connect Secure
+    zero_day: true
+    note: Authentication bypass (X-DSCGI-PATH) in the chain whose exploit framework Etugen found on the attack proxy; linked to this campaign only through the shared host.
+  - cve: CVE-2026-118527
+    product: Ivanti Connect Secure
+    zero_day: true
+    note: Authenticated file upload in the same chain (Etugen).
+  - cve: CVE-2026-111357
+    product: Ivanti Connect Secure
+    zero_day: true
+    note: Local privilege escalation via the dsinvoked broker in the same chain (Etugen).
 techniques:
-  - id: T1595.002
+  - id: T1596.005
     performed_by: ai
-    note: The agent checked more than 50 platforms for flaws accessible without login.
+    note: The agent queried FOFA, Shodan, ZoomEye, Netlas and other scan databases through APIs to count exposed instances of each platform (for example "Roundcube — 1,798 leads"; Shodan "LiteLLM"=35k+), timing FOFA sweeps to its quota reset with CronCreate.
+    sources: [S793]
+  - id: T1583.003
+    performed_by: human
+    note: The operator provided a rented proxy VPS as the sole attack point and rotated it (three migrations; Etugen lists four successive VPS addresses).
+    sources: [S793, S794]
+  - id: T1587.004
+    performed_by: ai
+    note: Sub-agents audited more than 50 platforms' code for pre-authentication vulnerabilities and reported findings, e.g. two unauthenticated findings in Chatwoot confirmed on v4.18.0, a finding in Odoo and a conditional finding in MinIO. Mapped as exploit development (vulnerability discovery); exploitation of these findings is not shown in the published excerpts.
+    sources: [S793]
+  - id: T1078.001
+    performed_by: ai
+    note: The agent probed exposed LiteLLM instances with the default API key from LiteLLM's quickstart guide; 18,107 accepted it and 59 had premium model access.
+    sources: [S793]
+  - id: T1078
+    performed_by: ai
+    note: The agent logged into the central SSO/ERP and obtained GitLab root access with harvested credentials.
+    sources: [S793]
+  - id: T1190
+    note: Etugen found an Ivanti Connect Secure exploit framework (exp2.py) and 168 exploit run logs on 208.85.17[.]99, the proxy the memory file names as the sole attack point; most runs postdate Volexity's 13 Oct public report. Who ran them, and whether as part of this agent's work, is not shown.
+    sources: [S794]
+  - id: T1053.003
+    performed_by: ai
+    note: The reverse tunnel was kept up by cron auto-raise.
+    sources: [S793]
+  - id: T1552.001
+    performed_by: ai
+    note: From the victim's Nextcloud files the agent extracted an admin workspace file (server inventory, RADIUS/PDNS/SQL) and later payment-gateway credentials from a PDF in GitLab.
+    sources: [S793]
+  - id: T1111
+    performed_by: ai
+    note: SSO one-time codes were stored in plaintext in an sms_log database table; the agent automated SSO/ERP login with a script that read the code from the database.
+    sources: [S793]
+  - id: T1213.003
+    performed_by: ai
+    note: GitLab root access gave the agent the source code of the full stack, including billing, payment gateway and ERP, and 24 databases on a DB server.
+    sources: [S793]
+  - id: T1572
+    performed_by: ai
+    note: A reverse tunnel from the internal host to the proxy VPS gave SOCKS access inside; the log lists 10 live tunnels into internal segments.
+    sources: [S793]
+  - id: T1090
+    performed_by: ai
+    note: All attacks, scans and logins ran only from the proxy VPS so the local agent machine never touched a target, per the operator's rules.
+    sources: [S793, S794]
   - id: T1486
-    note: Attackers encrypted servers at several victims.
+    note: Attackers encrypted dozens of servers at several victims.
+    sources: [S793]
+  - id: T1657
+    performed_by: human
+    note: The operator opened a ransom contact window through the HADES Tor portal after the ISP breach; the rules rank crypto theft and bank or payment transfers ahead of ransomware.
+    sources: [S793]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: C2 Hunters found an agent memory file on the attacker's server.
+  method: C2 Hunters found an agent memory file in an open directory on the attacker's server while hunting attacker infrastructure on its C2 monitoring platform; Etugen found the same file on port 9999 of the attack proxy through a content search for YARA strings from Volexity's Ivanti report.
 sources:
   - ref: S793
     role: primary
   - ref: S794
+    role: attribution
   - ref: S1093
     role: model_evidence

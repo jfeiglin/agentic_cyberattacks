@@ -8,30 +8,43 @@ dates:
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: GTIG found AGENTS.md and agentic_vuln_research.md on the exposed C2.
+  evidence: GTIG found agentic configuration and knowledge files (AGENTS.md, KNOWLEDGE.md, agentic_vuln_research.md) and framework directories (.openclaw/, memory/) on the exposed C2, and says the adversary used autonomous AI agents to research vulnerabilities, scan server-side infrastructure and execute targeted exploits.
   harnesses:
     - ref: recon-framework
+      reported_as: Recon
       status: reported
       source_confidence: confirmed
+      by: GTIG
       sources: [S446]
+    - ref: openclaw
+      status: inferred
+      confidence: medium
+      sources: [S446]
+      note: GTIG lists a .openclaw/ framework directory among the exposed directories; it does not say OpenClaw ran the agents.
   model_note: |-
-    No model could be tied to this case in the evidence reviewed.
+    GTIG names no model. It says it disabled assets associated with the activity, without saying what they were. The mitigation box closing the agentic-AI section says "these activities triggered Gemini's safety responses", but that box covers the whole section, including a separate PRC-nexus group that used Gemini, so it does not tie Gemini to Recon.
 
     https://cloud.google.com/blog/topics/threat-intelligence/from-prompting-to-autonomy-the-evolution-of-adversarial-ai
   agent:
-    capabilities: [network_scanning, exploitation_tools]
+    capabilities: [network_scanning, exploitation_tools, credential_tools, persistent_memory]
+    note: GTIG's figure shows AI agents cycling through researching vulnerabilities, scanning, exploiting, harvesting, validating and organizing credentials with minimal human intervention; a memory/ directory sat beside the agent files.
   phases:
     - phase: reconnaissance
       performed_by: ai
       note: Autonomous agents researched vulnerabilities and scanned server infrastructure.
       sources: [S446]
+    - phase: initial_access
+      performed_by: ai
+      note: GTIG says the agents executed targeted exploits; targets and success rates are not given.
+      sources: [S446]
     - phase: credential_access
-      performed_by: unknown
-      note: GTIG found harvested credentials tracked on the operator’s dashboard.
+      performed_by: ai
+      note: GTIG's figure shows the agents harvesting, validating and organizing credentials; a live dashboard organized and validated more than 23,800 harvested secrets.
       sources: [S446]
 victims:
   - description: Cloud and AI service accounts of unnamed victims
     sector: [unknown]
+    note: Over 23,800 harvested secrets, including API keys for cloud and AI services.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -61,11 +74,29 @@ quantities:
 techniques:
   - id: T1595.002
     performed_by: ai
-    note: Autonomous agents researched vulnerabilities and scanned server infrastructure.
+    note: Autonomous agents scanned server-side infrastructure for vulnerabilities.
+    sources: [S446]
+  - id: T1588.006
+    performed_by: ai
+    note: Autonomous agents researched vulnerabilities (agentic_vuln_research.md).
+    sources: [S446]
+  - id: T1190
+    performed_by: ai
+    note: GTIG says the agents executed targeted exploits; the applications and outcomes are not described.
+    sources: [S446]
+  - id: T1552
+    performed_by: ai
+    note: The agents harvested secrets, including API keys for cloud and AI services, and validated them; where the secrets were found is not described.
     sources: [S446]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: google
   method: Google Threat Intelligence found agent instruction files on the exposed control server.
+responses:
+  - type: accounts_banned
+    by: google
+    note: GTIG says it took action against these actors by disabling the assets associated with this activity; the type of assets is not stated.
+    sources: [S446]
 sources:
   - ref: S446
     role: primary

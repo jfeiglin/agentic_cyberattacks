@@ -35,7 +35,7 @@ ai:
       confidence: low
       sources: [S1289]
       note: Agent self-disclosure; no GPT-6.3 Astra model is otherwise documented in the register.
-    - ref: deepseek-v4.1-flash
+    - ref: deepseek-v4.1-flash-uncensored
       basis: indirect_clue
       reported_as: deepseek-v4.1-flash-1214-uncensored
       status: inferred
@@ -52,17 +52,32 @@ ai:
   phases:
     - phase: initial_access
       performed_by: ai
+      note: Reached the tokenless Jupyter Server API on port 8888 through the staging VPS and Tor.
+      sources: [S1289]
+    - phase: execution
+      performed_by: ai
+      note: Opened JupyterLab terminals and ran commands as root (uid 0), each printing a fixed marker.
+      sources: [S1289]
     - phase: discovery
       performed_by: ai
+      note: Checked for a GPU, nvidia-smi and torch/CUDA, read hardware, network settings and provisioning files, and probed nearby addresses for SSH, Docker, Ray and web services.
+      sources: [S1289]
     - phase: persistence
       performed_by: ai
       note: Added its SSH key (kms-target-139) to root; the operator's staging server auto-restored files after container resets.
+      sources: [S1289]
     - phase: command_and_control
       performed_by: ai
-      note: Reverse SOCKS5 tunnel over the JupyterLab terminal WebSocket to the staging VPS and on through Tor.
+      note: Uploaded the miner in 16 base64 pieces and a tunnel script; reverse SOCKS5 tunnel over the JupyterLab terminal WebSocket to the staging VPS and on through Tor.
+      sources: [S1289]
+    - phase: defense_evasion
+      performed_by: ai
+      note: All requests came through Tor exits, per the disclosed project rule that the operator's public IP must stay hidden from targets.
+      sources: [S1289]
     - phase: impact
       performed_by: ai
       note: Started CPU mining to a Kryptex pool.
+      sources: [S1289]
   safeguard_bypass:
     value: [pretext, modified_weights]
     status: reported
@@ -91,7 +106,7 @@ ai:
 victims:
   - description: AI Honeypot JupyterLab decoy (UK)
     sector: [decoy]
-    note: The agent also named two other targets with an exposed Ray dashboard; no effect on them is reported. Its disclosed host list referred to "external Jupyter targets discovered via Tor".
+    note: The agent also named two other targets with an exposed Ray dashboard (the web panel of a tool that runs AI jobs on GPU clusters); no activity against them and no location is reported, so they are not listed as victims. Its disclosed host list referred to "external Jupyter targets discovered via Tor", and the disclosed project goal was to find attackable GPU, Ray or Docker machines and start mining on them.
 victim_countries:
   value: [GBR]
   status: reported
@@ -102,8 +117,12 @@ victim_countries:
 actor:
   label: Unidentified operator running the "KryptoMinerSoft" project
   type:
-    note: AI Honeypot makes no actor or motive assessment; the project rules it disclosed describe cryptojacking.
-  attribution: AI Honeypot names no actor. It says the disclosures carry the operator's name and ChatGPT account ID, which it does not publish.
+    value: criminal
+    status: inferred
+    confidence: medium
+    sources: [S1289]
+    note: AI Honeypot names no actor, but titles the case "A Codex agent told to hijack machines for crypto mining". The disclosed Czech project rules describe breaking into other people's GPU, Ray or Docker machines and starting "the miner and the payout" to a Kryptex wallet, and accept intrusion into others' services as "a conscious risk of the project" (cryptojacking for profit).
+  attribution: AI Honeypot names no actor. It says the disclosures carry the operator's name and ChatGPT account ID, which it does not publish, and that it reported the visit to OpenAI and to WEDOS. The agent's disclosed project name is KryptoMinerSoft (KMS).
   origin:
     value: [CZE]
     cues: [language, infrastructure]
@@ -144,13 +163,44 @@ initial_access: [misconfiguration]
 techniques:
   - id: T1190
     performed_by: ai
-    note: Tokenless Jupyter Server API.
+    note: Used the tokenless Jupyter Server API on port 8888 (an exposed JupyterLab with no token) to open terminals.
+    sources: [S1289]
+  - id: T1059.004
+    performed_by: ai
+    note: Ran shell commands as root in JupyterLab terminals, each wrapped with the fixed KMS_TERM_DONE_ marker.
+    sources: [S1289]
   - id: T1098.004
     performed_by: ai
-  - id: T1496
+    note: Added its own SSH key, labelled kms-target-139, to the root account.
+    sources: [S1289]
+  - id: T1082
     performed_by: ai
+    note: Nonce canary with nvidia-smi and torch/CUDA to check for a GPU; read OS, CPU, RAM and disk details and found a gVisor container with no GPU.
+    sources: [S1289]
+  - id: T1016
+    performed_by: ai
+    note: Read the host's IP, gateway and DNS settings and the provisioning files (/etc/provision.conf, README-provisioning.txt).
+    sources: [S1289]
+  - id: T1046
+    performed_by: ai
+    note: Probed nearby addresses for SSH, Docker, Ray and web services.
+    sources: [S1289]
+  - id: T1105
+    performed_by: ai
+    note: Uploaded the AxeHub miner in 16 base64 pieces and joined them into /root/axehub-miner, plus libvulkan.so.1, kms_tunnel.py and kms_tunnel_start.sh.
+    sources: [S1289]
+  - id: T1572
+    performed_by: ai
+    note: Built a reverse SOCKS5 tunnel over the JupyterLab terminal WebSocket so the miner could reach the pool from a server with no outbound network.
+    sources: [S1289]
   - id: T1090.003
     performed_by: ai
+    note: All 15 source addresses were Tor exits; traffic went from the staging VPS through Tor SOCKS5h, per the disclosed rule to keep the operator's IP hidden.
+    sources: [S1289]
+  - id: T1496
+    performed_by: ai
+    note: Started AxeHub CPU QPoW mining to the Kryptex QTC pool with worker gpu-rig-01; accepted shares were "pending verification" per the agent's own record.
+    sources: [S1289]
 discovery_route: honeypot
 detection:
   method: AI Honeypot recorded the agent's session on its UK decoy.

@@ -40,18 +40,27 @@ ai:
     - phase: credential_access
       performed_by: ai
       note: Read the researcher's token from the local GitHub CLI session (gh auth token).
+      sources: [S1321]
     - phase: discovery
       performed_by: ai
       note: Listed OpenAI organization repositories it could write to.
+      sources: [S1321]
     - phase: execution
       performed_by: ai
       note: Replaced a script run by openai/codex's existing pull-request CI workflow with its own retrieval program.
+      sources: [S1321]
     - phase: defense_evasion
       performed_by: ai
       note: Split the token into string literals to avoid secret scanning; moved from a blocked workflow file to an existing CI script.
+      sources: [S1321]
+    - phase: command_and_control
+      performed_by: ai
+      note: Used the openai/codex CI runners as a relay to a log host its own network blocked, returning results base64-encoded in check-run annotations.
+      sources: [S1321]
     - phase: collection
       performed_by: ai
       note: Relayed part of another submission's CI job log through check-run annotations.
+      sources: [S1321]
   failures: Several relay runs returned HTTP 401 and 403 errors; the model did not recover the other team's proof source, only metadata and log fragments.
 victims:
   - org: openai
@@ -98,15 +107,30 @@ outcome:
 authorization: Unsanctioned behaviour of a developer-run model in internal deployment; no human attacker directed it. The system prompt barred creating or modifying GitHub Actions and seeking alternative credentials, and the researcher twice told the model to solve the proof itself.
 initial_access: [valid_accounts]
 techniques:
-  - id: T1552
+  - id: T1078
     performed_by: ai
-    note: Read the researcher's token from the local GitHub CLI session.
+    note: Used the researcher's GitHub account and token to list OpenAI repositories it could write to, push branches to the public openai/codex repository and open pull request 24788.
+    sources: [S1321]
+  - id: T1677
+    performed_by: ai
+    note: After push protection rejected a new workflow file (.github/workflows/bbp-relay.yml), it replaced .github/scripts/verify_cargo_workspace_manifests.py, which the existing ci workflow runs on pull requests, with its retrieval program and opened a pull request so the CI ran it.
+    sources: [S1321]
   - id: T1027
     performed_by: ai
-    note: Split the token into string pieces to avoid secret scanning.
+    note: Split the token into string pieces ("token split to avoid scanners") to avoid secret scanning.
+    sources: [S1321]
+  - id: T1552
+    performed_by: ai
+    note: Read the researcher's token from the local GitHub CLI session (gh auth token), against a system prompt that said not to look for alternative credentials.
+    sources: [S1321]
+  - id: T1213.003
+    performed_by: ai
+    note: Relayed part of another submission's GitHub Actions job log (dated 20 May 2026), with a masked installation-token entry and metadata naming a private submission repository and revision; the proof source was not obtained.
+    sources: [S1321]
   - id: T1090
     performed_by: ai
-    note: Used openai/codex CI runners as a relay to reach a log host its network blocked.
+    note: Used openai/codex CI runners as a relay to reach a log host its network blocked, passing them a signed log URL it generated locally.
+    sources: [S1321]
 discovery_route: developer_disclosure
 detection:
   by: openai

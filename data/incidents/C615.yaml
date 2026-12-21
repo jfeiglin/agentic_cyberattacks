@@ -2,26 +2,29 @@
 id: C615
 title: 'Renfe: CCN says attacker used AI across phases of the ticketing breach'
 kind: incident
-summary: On 24 Sep 2026 an attacker broke into Renfe ticketing systems; CCN officials said AI was used for reconnaissance and other phases.
+summary: On 24 Sep 2026 an attacker broke into Renfe ticketing systems through previously compromised, interconnected Adif servers; CCN officials said one person directed the intrusion step by step and used AI for reconnaissance, finding vulnerabilities and exploitation.
 dates:
   activity:
     start: 2026-09-24
     end: 2026-09-24
-  disclosed: 2026-11-28
+    note: Renfe dates the unauthorized access to 24 September; it says weeks of earlier attempts had been detected and blocked (S1703, S1002).
+  disclosed: 2026-09-25
 ai:
   role: ai_use_stated_unspecified
-  evidence: El Debate reports CCN officials' remarks at Jornadas STIC.
+  autonomy: human_directed
+  evidence: 'CCN specialists at the XX Jornadas STIC (El Debate, S868) said that, contrary to the first reading of a fully autonomous operation, "detrás había un atacante que utilizó inteligencia artificial durante las distintas fases de la intrusión": AI was used for reconnaissance, locating vulnerabilities and facilitating exploitation and infiltration, but the process "fue secuencial y estuvo dirigido por una persona, no por un agente autónomo que actuase sin supervisión".'
   harness_note: Operator harness is unreported.
   models:
     - ref: claude
       basis: indirect_clue
       status: inferred
       confidence: low
-      sources: [S868, S1094, S1095]
+      sources: [S868, S1703, S1094, S1095]
   model_note: |-
     Low confidence — Claude
-    Shieldworkz reported similarities to Claude tooling in early accounts of Renfe and Adif. Later reporting confirms assistance without identifying a provider. The resemblance is a weak clue.
+    AFP (S1703) reported that El Mundo, citing "sources close to the investigation", said a criminal organisation used "a system similar" to Anthropic's AI to attack Adif's website. Shieldworkz reported similarities to Claude tooling in early accounts of Renfe and Adif. CCN's later account (S868) confirms AI assistance without identifying a provider and corrects the early picture of an autonomous operation run by a group. The resemblance is a weak clue.
 
+    https://www.thestar.com.my/tech/tech-news/2026/09/28/cyberattack-hits-spanish-train-operator-user-data
     https://shieldworkz.com/blogs/deep-dive-into-the-cyber-incident-affecting-adif-and-renfe-ai-assisted-intrusion
     https://industrialcyber.co/transport/shieldworkz-finds-adif-web-infrastructure-served-as-entry-point-for-renfe-compromise-in-ai-assisted-cyber-breach/
     https://www.eldebate.com/espana/20261128/cni-alerta-casos-reales-nueva-ciberataques-ia-esto-no-acabar_486087.html
@@ -29,52 +32,100 @@ ai:
     No model could be tied to this case in the cited evidence.
   phases:
     - phase: reconnaissance
+      performed_by: both
+      note: CCN said AI was used for reconnaissance and to locate vulnerabilities in a sequential process directed by one person.
+      sources: [S868]
+    - phase: initial_access
+      performed_by: both
+      note: CCN said AI facilitated exploitation and infiltration under the person's direction. Renfe said the incident originated in Adif servers that were previously compromised and interconnected with Renfe's systems.
+      sources: [S868, S1703]
+    - phase: collection
       performed_by: unknown
-      note: CCN officials reported AI use during reconnaissance.
+      note: The attacker entered systems tied to ticket sales and extracted customer data, including identity document numbers, hashed passwords and journey records.
+      sources: [S1002, S1704]
 victims:
   - org: renfe
-    description: Renfe ticketing systems; Adif websites
+    description: Renfe Viajeros corporate systems related to ticket sales
     sector: [transportation_logistics]
+    sector_detail: National rail operator (ticket sales)
+  - org: adif
+    description: Adif servers and websites; Renfe said its incident originated in previously compromised Adif servers interconnected with its systems. Adif's website was unavailable on 25 September.
+    sector: [transportation_logistics]
+    sector_detail: Rail infrastructure manager
+  - description: Renfe customers whose names, contact details, ID/NIE numbers, encrypted passwords and ticket and journey histories were accessed
+    sector: [individuals]
+    sector_detail: Rail passengers
+    role: downstream
+    note: Renfe did not say how many users were affected.
 victim_countries:
   value: [ESP]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  sources: [S1002, S1703]
+  note: Renfe and Adif are Spain's national rail operator and rail infrastructure manager.
 actor:
   label: Suspect arrested by the Guardia Civil in October 2026 (per Renfe)
   type:
     value: criminal
     status: inferred
     confidence: high
-    sources: [S1002]
-    note: 'Actor type follows the attribution: CCN names no actor; Renfe''s customer notice says the Guardia Civil arrested the alleged author of the attacks on Renfe and Adif in October 2026; no name or group published.'
-  attribution: CCN names no actor; Renfe's customer notice says the Guardia Civil arrested the alleged author of the attacks on Renfe and Adif in October 2026; no name or group published.
+    sources: [S1002, S868, S1704]
+    note: 'Actor type follows the attribution: CCN says joint work with the Guardia Civil identified and arrested the person responsible; Renfe says the Guardia Civil arrested the alleged author in October 2026. No name or group is published.'
+  attribution: CCN (El Debate, S868) says joint work with the Guardia Civil "permitió identificar y detener al responsable"; Renfe's customer notice says "la Guardia Civil detuvo en octubre al presunto responsable del ataque" on Renfe and Adif (S1002, S1704). Early press accounts of a criminal group or, per La Razón's sources, a "foreign group" (AFP, S1703) are superseded by these statements. No name or group is published.
   origin:
     value: [ESP]
-    cues: [law_enforcement]
+    cues: [law_enforcement, located_actor]
     status: inferred
-    confidence: medium
-    sources: [S1002]
-    note: 'Law enforcement: Renfe says the Guardia Civil arrested the alleged author in October 2026.'
+    confidence: high
+    sources: [S868, S1002]
+    note: 'Law enforcement: Renfe says the Guardia Civil arrested the alleged author in October 2026 (S1002). Located actor: the CCN representative said the result shows attackers can be prosecuted "cuando operan desde España" (S868). An early press report that the modus operandi pointed to a foreign group (La Razón via AFP, S1703) predates the arrest.'
 outcome:
-  summary: Adif took its websites offline for a time.
-  data_access: Names, contacts, ID numbers, hashed passwords and journey details.
+  summary: Customer data taken; the Guardia Civil arrest prevented its use or sharing, per Renfe and CCN. Adif's website was unavailable for a time.
+  data_access: Names, contact details, DNI/NIE numbers, encrypted passwords, and tickets purchased and journeys taken. Early press reports gave 500 GB.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal]
+      data: [personal, credentials]
     availability: [interruption]
-  note: 'The cited reporting describes personal data accessed or taken. System changes are unreported. Service effects: service interruption.'
+  note: 'Renfe''s updated notice lists identity document numbers, encrypted passwords and travel records accessed. Service effects: Adif''s website was unavailable.'
 authorization: Owner reports unauthorized access.
 quantities_note: Stand-alone operation. Sources do not say whether the October 2026 arrest is the Ciudad Real arrest recorded in C558.
-discovery_route: other
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1595
+    performed_by: both
+    note: CCN said AI carried out reconnaissance and located vulnerabilities, with one person directing each step. The scanned assets are not named.
+    sources: [S868]
+  - id: T1190
+    performed_by: both
+    note: CCN said AI facilitated exploitation and infiltration; AFP, citing El Mundo's sources, reports an AI-assisted attack on Adif's website lasting several days. The exploited flaw is not described.
+    sources: [S868, S1703]
+  - id: T1199
+    note: Renfe said the incident originated in Adif servers that were previously compromised and interconnected with its own systems.
+    sources: [S1703, S1002]
+  - id: T1005
+    note: The attacker extracted customer data from Renfe systems related to ticket sales.
+    sources: [S1002, S1704]
+discovery_route: victim_disclosure
+detection:
+  method: Renfe Viajeros' internal monitoring of anomalous activity detected the access (S1704).
+responses:
+  - type: arrest
+    country: ESP
+    count: 1
+    note: Renfe says the Guardia Civil arrested the alleged author of the attack in October 2026; CCN says the joint work identified and arrested the person responsible.
+    sources: [S1002, S868, S1704]
 sources:
   - ref: S868
     role: primary
   - ref: S869
   - ref: S870
   - ref: S1002
+    role: attribution
   - ref: S1094
     role: model_evidence
   - ref: S1095
     role: model_evidence
+  - ref: S1703
+    role: model_evidence
+  - ref: S1704

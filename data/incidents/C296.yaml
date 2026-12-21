@@ -5,6 +5,7 @@ kind: incident
 summary: A CyberStrikeAI agent sought the admin back end and database access; the ARTEX workspace held about 250 agent tasks and folders named after six of the provider's repositories.
 dates:
   disclosed: 2026-11-20
+  note: GIL issued a private victim notification on 15 Nov 2026 and published the redacted public edition on 20 Nov 2026. The report gives only relative days; the campaign ran about a month, and the operator began deleting task folders and agent databases on Day 28, when the server was found.
 ai:
   role: attacker_operated_agent
   evidence: GIL read the agent databases and ARTEX workspace on the operator's server.
@@ -31,23 +32,43 @@ ai:
     https://gil.consulting/intel/reports/GIL-TR-2026-007-P
 
     Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
+  agent:
+    note: The operator configured the CyberStrikeAI agent on Day 1 at 09:29 UTC and tasked it at 09:37 UTC to find the admin back end and obtain database access (agent database). The ARTEX workspace recorded about 250 agent tasks over weeks 1 to 4. GIL did not take agent claims of success at face value and reports only recorded findings as observed.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: A CyberStrikeAI agent searched for the administrative backend.
+      note: The CyberStrikeAI agent, tasked to find the administrative back end and database access, analysed public front-end code and probed test-environment hosts and login-simulation endpoints referenced in it (agent database).
+      sources: [S310]
+    - phase: resource_development
+      performed_by: unknown
+      note: A C2 listener named after the target was set up on the operator's server; no session was ever recorded.
+      sources: [S310]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent recorded a stored XSS in the profile-update API of a commercial billing system's customer centre, storing script content that administrators would later view. GIL found no evidence that an administrator triggered it and no server foothold.
+      sources: [S310]
+    - phase: collection
+      performed_by: unknown
+      note: Folders named after six of the provider's source-code repositories in the ARTEX workspace lead GIL to assess, with medium-high confidence, that source code was obtained. How it was obtained is not described.
+      sources: [S310]
 victims:
   - description: Cloud hosting provider
     sector: [software_it]
-    sector_detail: Cloud hosting
+    sector_detail: Cloud hosting; customer centre of a commercial billing system
+    note: GIL's index lists one organisation, reported to the affected organisation. The organisation is not named.
 victim_countries:
   status: reported
   source_confidence: confirmed
+  by: GIL
   sources: [S305]
   note: GIL’s index gives the region in entry GIL-TR-2026-007-P. The public case report withholds the victim’s country.
   regions: [east_asia]
 actor:
   label: Unidentified operator
   type:
+    status: inferred
+    confidence: high
+    sources: [S310]
     note: 'Actor type follows the attribution: GIL names no actor; details come from the operator''s exposed files.'
   attribution: GIL names no actor; details come from the operator's exposed files.
   origin:
@@ -59,7 +80,7 @@ outcome:
   veris:
     confidentiality:
       value: potentially
-      data: [internal]
+      data: [internal, source_code]
   note: Internal data exposed to the attacker; reading or taking it is unconfirmed. System changes are unreported. Service effects are unreported.
 quantities:
   - value: 250
@@ -70,8 +91,24 @@ quantities:
     scope: ARTEX workspace
     source: S310
     source_date: 2026-11-20
+techniques:
+  - id: T1594
+    performed_by: ai
+    note: The CyberStrikeAI agent analysed the provider's public front-end JavaScript and used test-environment hosts and login-simulation endpoints it referenced (agent database, Day 1 to Day 2).
+    sources: [S310]
+  - id: T1595.002
+    note: Portainer, Chatwoot and container-registry services were probed; GIL recommends patching them but reports no access through them.
+    sources: [S310]
+  - id: T1189
+    performed_by: ai
+    note: Stored XSS through the billing customer centre's profile-update API, aimed at administrators who later view the profile. The agent recorded it as its one confirmed finding; whether an administrator triggered a payload is not reported.
+    sources: [S310]
+  - id: T1213.003
+    note: 'Assessed, not observed: six ARTEX workspace folders were named after the provider''s source-code repositories, which GIL reads as probable source-code theft (medium-high confidence).'
+    sources: [S310]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: global-intelligence-laboratory
   method: GIL analysed files on exposed operator infrastructure.
 sources:
   - ref: S310

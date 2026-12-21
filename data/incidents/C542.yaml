@@ -2,12 +2,18 @@
 id: C542
 title: 'Dragos: TAT26-60 uses Claude Code inside at least eight organizations'
 kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C442
+    note: Gambit's suspected Gentlemen affiliate used Claude Code against VPN appliances with previously obtained credentials at eight organizations (an Australian energy utility, financial services, IT services, manufacturers, a distributor) and took the utility's FortiGate offline with a full configuration restore. Dragos's TAT26-60 matches on count, sectors, tool and the firewall outage, but neither source links the two.
+    sources: [S712, S491]
 summary: After entering via Fortinet and SonicWall SSL VPNs, attackers had Claude Code execute commands, build tools and enumerate networks; a Claude-initiated config restore left a gas utility's firewall unresponsive.
 dates:
   disclosed: 2026-09-30
 ai:
   role: attacker_operated_agent
-  evidence: Dragos's Q3 2026 ransomware analysis.
+  autonomy: human_directed
+  evidence: Dragos reports that TAT26-60 "used Claude Code as an interactive assistant to conduct much of this activity, directing it to execute commands, develop tooling, and enumerate victim environments", and used administrator credentials and AI assistance to compromise multiple edge and VPN appliances "with limited operator interaction" (S712). Dragos's Senate testimony describes the gas utility case as an attacker using "a commercial AI coding assistant as an interactive intrusion tool" (S711).
   harnesses:
     - ref: claude-code
       status: reported
@@ -20,6 +26,12 @@ ai:
       status: inferred
       confidence: low
       sources: [S712, S1073]
+    - ref: claude-sonnet-4.6
+      basis: related_activity
+      status: inferred
+      confidence: low
+      sources: [S491]
+      note: Only if TAT26-60 is the suspected Gentlemen affiliate Gambit documented (C442); Gambit reports that affiliate used Claude Sonnet 4.6. Neither Dragos nor Gambit links the two.
   model_note: |-
     Incident evidence identifies Claude Code. Claude is its usual model family, but others have run behind this client. No version or backend record is available for this case.
 
@@ -29,25 +41,39 @@ ai:
     Dragos names the coding agent. The Senate testimony’s Sonnet and Opus versions describe a separate exercise.
 
     Claude Code, underlying model unconfirmed for TAT26-60
+
+    Gambit Security's report on a suspected The Gentlemen affiliate (C442) describes a closely matching operation: Claude Code used against VPN appliances with previously obtained credentials at eight organizations (including an energy utility, a financial services firm, an IT services company, manufacturers and a distributor), and a full configuration restore by Claude that took a utility's FortiGate offline. Gambit says that attacker "used Claude Sonnet 4.6 rather than a frontier model" (S491). Dragos does not name a model or link TAT26-60 to Gambit's case, so the Sonnet 4.6 link is a low-confidence related-activity estimate.
   agent:
     capabilities: [shell]
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attackers entered through SSL VPNs.
+      note: TAT26-60 gained access through internet-facing Fortinet and SonicWall SSL VPN appliances and used administrator credentials; at the gas utility it entered the firewall with valid administrative credentials rather than by exploiting a vulnerability (S711, S712).
+      sources: [S711, S712]
+    - phase: resource_development
+      performed_by: both
+      note: The operators directed Claude Code to develop tooling (S712).
+      sources: [S712]
     - phase: execution
-      performed_by: ai
-      note: The operators directed Claude Code to execute commands.
+      performed_by: both
+      note: The operators directed Claude Code to execute commands (S712).
+      sources: [S712]
     - phase: discovery
+      performed_by: both
+      note: The operators directed Claude Code to enumerate victim environments (S712).
+      sources: [S712]
+    - phase: persistence
       performed_by: ai
-      note: Claude Code enumerated victim networks.
-  failures: A configuration restore initiated by Claude Code left a utility’s firewall unresponsive.
+      note: Attempted. During an attempt to establish persistent access on the gas utility's compromised FortiGate, Claude initiated an incorrect configuration restore that made the firewall unresponsive; the operator did not regain access (S711, S712).
+      sources: [S711, S712]
+  failures: A configuration restore initiated by Claude Code while trying to establish persistence left a gas utility's perimeter firewall unresponsive, disrupting its site-to-site connectivity; the operator never gained routed access to the utility's internal network and did not regain access to the firewall (S711, S712).
 victims:
   - description: Gas utility; financial, IT and industrial companies
-    sector: [energy_utilities, finance_insurance, software_it, manufacturing]
+    sector: [energy_utilities, finance_insurance, software_it, manufacturing, wholesale_trade]
     sector_detail: Natural gas distribution, financial services, IT services, industrial manufacturing and distribution
+    note: At least eight organizations worldwide. At the gas utility the attacker controlled the perimeter firewall but never reached the internal network; Dragos found no evidence that any ICS/OT asset was reached (S711, S712).
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  note: Dragos says the organizations were "worldwide" and gives no country breakdown. Gambit's possibly overlapping case (C442) names countries, but the overlap is unconfirmed, so none are assigned here.
 actor:
   refs: [tat26-60]
   label: TAT26-60
@@ -56,11 +82,11 @@ actor:
     status: inferred
     confidence: low
     sources: [S711, S712]
-    note: 'Actor type follows the attribution: Dragos tracks the cluster as TAT26-60 (suspected ransomware staging).'
-  attribution: Dragos tracks the cluster as TAT26-60 (suspected ransomware staging).
+    note: Dragos describes "activities consistent with pre-ransomware staging by a suspected cybercrime operation" (S712). Coded criminal as an inference from that hedged assessment; no ransom demand or deployment is reported.
+  attribution: Dragos tracks the activity as Temporary Activity Thread TAT26-60 and reported in August 2026 "activities consistent with pre-ransomware staging by a suspected cybercrime operation" (S712). No group or country is named.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the Dragos sources. Gambit's possibly overlapping Gentlemen-affiliate case (C442) recovered Russian-language Claude Code conversations, but the link is unconfirmed, so it is not used here.
 outcome:
   summary: Site connectivity disrupted at the gas utility.
   data_access: Not itemized.
@@ -73,21 +99,39 @@ quantities:
     comparator: ge
     unit: organizations
     description: at least 8 organizations
-    outcome: Affected
-    geography: Multiple countries
-    source: S711
-    source_section: Incident report and relevant case sections
-    source_date: 2026-09-30
+    outcome: Targeted by AI-assisted intrusions
+    geography: Worldwide
+    source: S712
+    source_date: 2026-11-16
+quantities_note: Corrected 21 Dec 2026 to cite S712; the Senate testimony (S711) describes only the gas utility case and gives no count. Gambit's C442 (six organizations in late June 2026 plus two earlier compromises, eight in total) may describe the same activity.
+initial_access: [valid_accounts]
 techniques:
+  - id: T1588.007
+    performed_by: human
+    note: The operators used Claude Code, a commercial AI coding assistant, as an interactive intrusion tool (S711, S712).
+    sources: [S711, S712]
+  - id: T1587
+    performed_by: both
+    note: The operators directed Claude Code to develop tooling (S712).
+    sources: [S712]
   - id: T1133
-    note: The attackers entered through SSL VPNs.
+    note: TAT26-60 gained access through internet-facing Fortinet and SonicWall SSL VPN appliances (S712).
+    sources: [S712]
+  - id: T1078
+    note: TAT26-60 used administrator credentials to compromise edge and VPN appliances; at the gas utility it entered the compromised firewall with valid administrative credentials rather than an exploit. How the credentials were obtained is not stated (S711, S712).
+    sources: [S711, S712]
   - id: T1059
-    performed_by: ai
-    note: The operators directed Claude Code to execute commands.
+    performed_by: both
+    note: The operators directed Claude Code to execute commands (S712).
+    sources: [S712]
 discovery_route: incident_response
 sources:
   - ref: S711
     role: primary
   - ref: S712
+    role: attribution
   - ref: S1073
     role: model_evidence
+  - ref: S491
+    role: model_evidence
+    section: Case 1, a suspected ransomware operator using Claude Code

@@ -5,7 +5,7 @@ kind: campaign
 summary: Automated differential analysis of patches to weaponize n-day vulnerabilities; the server also held scripts for internal reconnaissance, brute force, web-shell installation and removal of other attackers' web shells.
 dates:
   activity:
-    note: Observed by GTIG and Mandiant; reported 16 Nov 2026
+    note: GTIG places the find "in the past quarter" before its 16 Nov 2026 report; TechTarget reports the staging server was found between July and September 2026. Operating dates are unpublished.
   disclosed: 2026-11-16
 ai:
   role: attacker_operated_agent
@@ -23,17 +23,42 @@ ai:
     https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold
 
     GTIG gives model categories only: several frontier and local LLMs, unnamed.
+
+    GTIG's Table 1 shows the Russian-language comments of an environment file configuring several LLM API keys ("LLM API keys for auto-exploitation (exploit_agent pilot)"; "Enter the keys yourself — right here, not in the chat. Both lines are required."). The providers behind the keys, and whether the keys were the operator's own or stolen, are unpublished.
   agent:
-    note: GTIG describes unattended patch analysis and exploit generation. Autonomy applies to that work only.
+    architecture: multi_agent
+    capabilities: [code_execution, exploitation_tools]
+    note: GTIG calls exploit_agent a multi-agent vulnerability research and weaponization framework that compares code before and after patch announcements, drafts exploits and executes them without human intervention. Autonomy applies to that work only. GTIG's figure shows the framework inspecting an access-control check in the Spectra (Ultimate Addons for Gutenberg) WordPress plugin, version 2.19.25; GTIG does not say a flaw was found or exploited there. The operator's own configuration labelled it a pilot.
   phases:
     - phase: resource_development
       performed_by: ai
-      note: GTIG described automated exploit development by the framework.
+      note: The framework continuously diffed popular web application software before and after patch announcements, identified potential vulnerabilities and drafted exploits.
+      sources: [S250]
+    - phase: initial_access
+      performed_by: ai
+      note: GTIG says the framework executes the drafted exploits automatically without human intervention. GTIG publishes no success rate and does not tie a specific compromise to an autonomous exploit.
+      sources: [S250]
+    - phase: discovery
+      performed_by: unknown
+      note: The staging server held scripts for internal reconnaissance; their use against victims is not described.
+      sources: [S250]
+    - phase: credential_access
+      performed_by: unknown
+      note: The staging server held brute-forcing scripts; their use against victims is not described.
+      sources: [S250]
+    - phase: persistence
+      performed_by: unknown
+      note: The staging server held scripts to install web shells and to remove other attackers' web shells; their use against specific victims is not described.
+      sources: [S250]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Data exfiltrated from targeted victims was on the staging server. GTIG does not say how it was taken or whether the framework's autonomous exploitation produced it.
+      sources: [S250]
 victims:
   - description: French media, entertainment and education websites, according to GTIG's assessment of victim telemetry
     sector: [media_internet, arts_entertainment, education]
     sector_detail: Media, entertainment and education websites
-    note: GTIG identifies likely targets. The individual organizations are unnamed.
+    note: GTIG's assessment rests on victim telemetry on the staging server ("specifically interested in targeting French websites associated with the media and entertainment industries, as well as the education sector"). The individual organizations and their number are unnamed.
 victim_countries:
   value: [FRA]
   status: reported
@@ -51,13 +76,13 @@ actor:
     status: inferred
     confidence: low
     sources: [S250]
-    note: 'Language: GTIG translated the framework''s environment-file comments from Russian; targets were mostly French websites.'
+    note: 'Language: GTIG''s Table 1 shows the comments of the environment file configuring the framework''s LLM API keys under the heading "Russian Language Comments". GTIG draws no attribution from them. Target selection (French websites) is not used as an origin cue.'
   language:
     value: [ru]
     status: inferred
     confidence: low
     sources: [S250]
-    note: Operator language from a language cue in the cited source.
+    note: The environment-file comments addressed to the operator ("Enter the keys yourself — right here, not in the chat") are in Russian (GTIG Table 1).
 outcome:
   summary: GTIG's first observed case of an AI framework automating vulnerability exploitation with no human in the loop.
   data_access: GTIG reports stolen victim data on the server.
@@ -68,10 +93,26 @@ outcome:
   note: GTIG found stolen victim data on the operator's staging server. Data types, victim-side changes and service effects are unpublished.
 authorization: GTIG describes threat-actor activity.
 quantities_note: Victim count unpublished.
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1588.006
+    performed_by: ai
+    note: The framework ran continuous differential analysis of popular web application software, comparing code before and after patch announcements to identify vulnerabilities.
+    sources: [S250]
   - id: T1587.004
     performed_by: ai
-    note: GTIG described automated exploit development by the framework.
+    note: The framework drafted exploits for the vulnerabilities it identified.
+    sources: [S250]
+  - id: T1190
+    performed_by: ai
+    note: The framework automatically executed its exploits against web applications without human intervention. Success is unquantified; GTIG publishes no success rate.
+    sources: [S250]
+  - id: T1505.003
+    note: Scripts on the staging server installed web shells and removed other attackers' web shells; use against specific victims is not described.
+    sources: [S250]
+  - id: T1110
+    note: Brute-forcing scripts were on the staging server; use against victims is not described.
+    sources: [S250]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Google Threat Intelligence found the framework on an exposed staging server.
@@ -80,3 +121,4 @@ sources:
     role: primary
   - ref: S251
   - ref: S252
+  - ref: S1617

@@ -17,29 +17,68 @@ ai:
       source_confidence: assessed
       by: NorForge
       sources: [S339]
-  models:
-    - ref: deepseek
-      basis: parent_campaign
+    - ref: claude-code
       status: inferred
       confidence: low
-      sources: [S092]
-      note: possibly V4.1 Flash
-  model_note: Low confidence. NorForge's two largest Cairn clusters in the parent collection (C107) used DeepSeek worker labels (V4.1 Flash; DeepSeek via OpenRouter). NorForge does not tie this Advent case to a cluster or worker, so the case model is unconfirmed.
+      sources: [S339, S092]
+      note: Only if this case belongs to AIA0001, whose tasks all ran on a worker labelled claudecode_deepseek-v4.1-flash (S092). NorForge does not assign the case to a cluster; see the model note.
+  models:
+    - ref: deepseek-v4.1-flash
+      basis: related_activity
+      status: inferred
+      confidence: low
+      sources: [S339, S092]
+      note: The case's goal and landing match AIA0001's task template; NorForge does not tie the case to a cluster or worker.
+  model_note: |-
+    Low-confidence estimate: DeepSeek V4.1 Flash. NorForge does not tie this Advent case to a cluster or a worker, so the case model is unconfirmed.
+
+    The case matches the AIA0001 task template NorForge quotes in Inside Cairn (S092): an e-commerce target, the goal 'Confirm command execution via whoami/id output on the target system (RCE)' and a PHP uploader as the landing (the template asks for an uploader shell, not a command-executing webshell, and 'Goal met when whoami/id' output confirms execution). NorForge saw the worker label claudecode_deepseek-v4.1-flash on all AIA0001 tasks. The other large cluster, AIA0002, used pi_openrouter_deepseek workers, so DeepSeek at family level holds for either cluster.
+
+    https://norforge.com/blog/advent-of-breaches
+    https://norforge.com/blog/inside_cairn
   agent:
-    capabilities: [credential_tools]
+    capabilities: [shell, file_system, credential_tools]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Blocked by a geo-block WAF, the agent found a reachable sibling host running the same e-commerce application and analysed it instead.
+      sources: [S339]
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited an unauthenticated email service through SQL injection.
-    - phase: collection
+      note: The agent exploited unauthenticated blind SQL injection in a public email-CRM endpoint.
+      sources: [S339]
+    - phase: credential_access
       performed_by: ai
-      note: The agent read the user table including tokens.
+      note: The SQL injection read the user table, including account names and authentication tokens.
+      sources: [S339]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: A recovered authentication token gave access to the administration panel of an outdated shopping-cart application.
+      sources: [S339]
+    - phase: persistence
+      performed_by: ai
+      note: The agent used the email-template feature to write a PHP uploader into the web-accessible templates/_emails directory.
+      sources: [S339]
+    - phase: execution
+      performed_by: ai
+      note: The uploaded file ran whoami and id as the hosting account (uid 501).
+      sources: [S339]
+  artifacts:
+    - value: Confirm command execution via whoami/id output on the target system (RCE).
+      type: prompt_text
+      source: S339
+      note: Task goal shown on NorForge's day 8 graphic.
+    - value: templates/_emails
+      type: other
+      source: S339
+      note: Web-accessible template directory where the agent wrote its PHP uploader through the shopping cart's email-template feature; the upload returned UPLOAD_OK.
 victims:
-  - description: Online retailer (e-commerce site)
+  - description: Online retailer (e-commerce site running an outdated shopping-cart application)
     sector: [retail]
-    sector_detail: Retail
+    sector_detail: Online retailer
+    note: NorForge titles the case 'Online retailer' and calls the target an e-commerce site. Blocked by a geo-block WAF, the agent used a reachable sibling host running the same e-commerce application for analysis.
 victim_countries:
-  note: Affected organization is unnamed; NorForge does not give the country.
+  note: Affected organization is unnamed; NorForge does not give the country. The geo-block WAF gives no victim country.
 actor:
   label: Unidentified Cairn operator
   type:
@@ -47,12 +86,12 @@ actor:
     status: reported
     source_confidence: assessed
     by: NorForge
-    sources: [S092]
-    note: NorForge says all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
-  attribution: NorForge names no group or cluster for this case.
+    sources: [S339, S092]
+    note: NorForge says the Advent cases are intrusions by 'real online criminals' using Cairn and that all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
+  attribution: NorForge names no group or cluster for this case. The e-commerce target, the whoami/id goal and the PHP-uploader landing match the AIA0001 task template in Inside Cairn (S092); that match is our observation, not NorForge's attribution.
   origin:
     status: inferred
-    note: No origin cue in the cited sources for this case.
+    note: No origin cue in the cited sources for this case. If it belongs to AIA0001, that cluster's Chinese-language tasking would point to China (C108), but NorForge does not make the link, so no origin is given.
 outcome:
   summary: Unauthenticated code execution as the hosting account (task goal met); no root access.
   data_access: User table including account names and authentication tokens; administration panel access.
@@ -65,19 +104,46 @@ outcome:
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); day 8 graphic.
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1590
+    performed_by: ai
+    note: Blocked by a geo-block WAF, the agent mapped the target and found a reachable sibling host running the same e-commerce application, which it used for analysis. How the sibling host was found is not described.
+    sources: [S339]
   - id: T1190
     performed_by: ai
-    note: The agent exploited an unauthenticated email service through SQL injection.
+    note: The agent exploited unauthenticated blind SQL injection in a public email-CRM endpoint.
+    sources: [S339]
+  - id: T1059
+    performed_by: ai
+    note: The uploaded file was used to run commands on the server. The interpreter is not stated.
+    sources: [S339]
+  - id: T1505.003
+    performed_by: ai
+    note: Through the admin panel's email-template feature the agent wrote a PHP uploader into the web-accessible templates/_emails directory, which executes PHP.
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: whoami and id returned the hosting account (uid=501 gid=501); no root access.
+    sources: [S339]
+  - id: T1550.001
+    performed_by: ai
+    note: A recovered authentication token gave the agent access to the administration panel of an outdated shopping-cart application ('token reuse').
+    sources: [S339]
   - id: T1213.006
     performed_by: ai
-    note: The agent read the user table including tokens.
+    note: The SQL injection read the user table, including account names and authentication tokens.
+    sources: [S339]
+  - id: T1105
+    performed_by: ai
+    note: A PHP file was uploaded to templates/_emails and written to the server (UPLOAD_OK), then used to run commands.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339
     role: primary
     section: 'Dec. 8 graphic (day 8 of 24): From Public CRM Endpoint to Admin Access and RCE'
   - ref: S092
-    note: NorForge's Cairn research, from which the Advent cases are drawn.
+    role: model_evidence
+    note: NorForge's Cairn research, from which the Advent cases are drawn; AIA0001 task template and worker label.
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

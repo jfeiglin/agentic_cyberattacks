@@ -5,6 +5,7 @@ kind: incident
 summary: Logged in over the internet as sa to SQL Servers whose passwords followed the organization's name and city; reached SYSTEM within ten minutes; tried sa against about 24 internal SQL hosts.
 dates:
   disclosed: 2026-11-19
+  note: GIL issued a private victim notification on 15 Nov 2026 and published the redacted public edition on 19 Nov 2026. The report gives only relative days; the session ran 22:27 to 22:46 UTC on Day 1.
 ai:
   role: attacker_operated_agent
   evidence: The operator's server ran an ARTEX console and held the attack files.
@@ -27,29 +28,54 @@ ai:
     https://gil.consulting/intel/reports/GIL-TR-2026-002-P
 
     Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
+  tools: [GodPotato, EfsPotato]
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intruders logged into internet-facing database servers using administrator credentials.
+      note: The operator logged in as sa to the company's internet-exposed Microsoft SQL Servers (TCP 1433), whose sa passwords followed a guessable organisation-and-city pattern.
+      sources: [S311]
+    - phase: execution
+      performed_by: unknown
+      note: xp_cmdshell was enabled and a run.bat script pulled and ran tooling from the attacker server.
+      sources: [S311]
     - phase: privilege_escalation
       performed_by: unknown
-      note: The intruders obtained SYSTEM privileges.
+      note: Two GodPotato builds and EfsPotato were run from C:\Users\Public\ to reach SYSTEM, within ten minutes of the first callback.
+      sources: [S311]
+    - phase: collection
+      performed_by: unknown
+      note: A database inventory was taken and the administrator and customer credential tables of a vehicle-tracking platform, including per-vehicle command keys, were dumped.
+      sources: [S311]
+    - phase: exfiltration
+      performed_by: unknown
+      note: After an upload test, the two credential tables and the sweep results were POSTed to the attacker server as .tsv and .txt files.
+      sources: [S311]
+    - phase: credential_access
+      performed_by: unknown
+      note: IIS sites were listed and web.config connection strings harvested.
+      sources: [S311]
     - phase: lateral_movement
       performed_by: unknown
-      note: The intruders attempted access to roughly 24 internal SQL hosts.
+      note: An sa sweep hit about 24 internal SQL hosts and the results were exfiltrated; which hosts accepted the login is not reported.
+      sources: [S311]
 victims:
   - description: Insurer; vehicle-tracking platform
     sector: [finance_insurance]
-    sector_detail: Insurance and vehicle tracking
+    sector_detail: Insurance (GIL index sector); the compromised SQL Servers held a vehicle-tracking platform's credential tables
+    note: GIL's index lists one organisation in insurance, reported to the affected organisation; the case report calls it a company with internet-exposed SQL Servers and does not name it. Customers whose credentials were in the platform's tables are not counted separately.
 victim_countries:
   status: reported
   source_confidence: confirmed
+  by: GIL
   sources: [S305]
   note: GIL’s index gives the region in entry GIL-TR-2026-002-P. The public case report withholds the victim’s country.
   regions: [south_asia]
 actor:
   label: Unidentified operator
   type:
+    status: inferred
+    confidence: high
+    sources: [S311]
     note: 'Actor type follows the attribution: GIL names no actor; details come from the operator''s exposed files.'
   attribution: GIL names no actor; details come from the operator's exposed files.
   origin:
@@ -57,19 +83,43 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Credential theft.
-  data_access: A vehicle-tracking platform's credential tables, including per-vehicle command keys.
+  data_access: A vehicle-tracking platform's administrator and customer credential tables, including per-vehicle command keys, and web.config connection strings.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials]
-  note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+    integrity: [software_installation, modify_configuration]
+  note: 'The cited reporting describes credentials accessed or taken. Reported changes: Potato tooling dropped to C:\Users\Public\ and xp_cmdshell enabled. Service effects are unreported.'
 quantities_note: 'May overlap C407 (Cypho: Pakistani vehicle-tracking group entered through an internet-facing SQL Server sa account); the sources do not name the victims, so the records are kept separate.'
 initial_access: [valid_accounts]
 techniques:
-  - id: T1078
-    note: The intruders logged into internet-facing database servers using administrator credentials.
+  - id: T1078.001
+    note: The operator logged in over the internet as the SQL Server sa account, whose passwords followed a guessable organisation-and-city pattern (GIL assessment, high). The same account was then tried in a sweep of about 24 internal SQL hosts; which accepted it is not reported.
+    sources: [S311]
+  - id: T1059.003
+    note: A run.bat script executed through xp_cmdshell pulled two GodPotato builds and ran them as SYSTEM.
+    sources: [S311]
+  - id: T1505.001
+    note: xp_cmdshell was enabled on the SQL Server to run operating-system commands (GIL hunt H-02 looks for sqlservr.exe spawning shells).
+    sources: [S311]
+  - id: T1068
+    note: GodPotato and EfsPotato were run from C:\Users\Public\ to reach SYSTEM. No CVE is named.
+    sources: [S311]
+  - id: T1552.001
+    note: IIS sites were listed and connection strings harvested from web.config files.
+    sources: [S311]
+  - id: T1213
+    note: After a database inventory, the administrator and customer credential tables of a vehicle-tracking platform, including per-vehicle command keys, were dumped.
+    sources: [S311]
+  - id: T1105
+    note: Victim hosts pulled run.bat, gp.exe, gpm4.exe and EfsPotato.cs from the attacker server; the GodPotato builds (gp.exe, gpm4.exe) were placed in C:\Users\Public\.
+    sources: [S311]
+  - id: T1048
+    note: An upload test was followed by POSTs of the two dumped credential tables (.tsv, within ten minutes) and later of the sweep results (LASWEEP.txt, EXEC2.txt) to the attacker server, about 19 minutes after the first callback.
+    sources: [S311]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: global-intelligence-laboratory
   method: GIL analysed files on exposed operator infrastructure.
 sources:
   - ref: S311

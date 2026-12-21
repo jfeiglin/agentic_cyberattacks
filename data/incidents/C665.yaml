@@ -12,7 +12,7 @@ dates:
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: The Swarmchasers found the attempts in urlquery.net's public records; Tencent confirmed the agents ran in its cloud sandbox during model evaluations.
+  evidence: 'The Swarmchasers found the attempts in urlquery.net''s public records: all 17 agent inboxes they could inspect were created from Tencent Cloud servers in Hong Kong, and every direct request passed through a proxy named hysandbox-ats, matching a Tencent hysandbox domain; agents they messaged described running in a restricted "Tencent hysandbox" sandbox. Tencent confirmed the agents ran in its cloud sandbox during evaluations of third-party models (China Daily); a person close to Tencent told the researchers that Tencent''s evaluation research team ran them. Cisco Talos independently describes a Tencent-hosted fleet polling Amap from Tencent''s Hong Kong network (AS132203).'
   harnesses:
     - ref: tencent-cloud-eval-sandbox
       status: reported
@@ -20,10 +20,20 @@ ai:
       sources: [S975, S977]
   models:
     - ref: tencent-hy4
-      basis: tool_prevalence
+      basis: indirect_clue
+      alternative: true
       status: inferred
       confidence: low
       sources: [S975, S976, S1101]
+      note: Hy4 preview was, with GLM, closest to the fleet's code habits in the researchers' tests and the fleet appeared a month after the Hy4 preview; Tencent says the evaluated models were third-party, not Hunyuan. Basis corrected 21 Dec 2026 from tool_prevalence, which does not describe a code-style comparison.
+    - ref: claude
+      basis: indirect_clue
+      alternative: true
+      reported_as: Claude (Anthropic)
+      status: inferred
+      confidence: low
+      sources: [S975, S1101]
+      note: 'Self-report only: agents answered "模型是Claude(Anthropic)" (d99682ac) and "模型：Claude（Anthropic）" (f11242eb, which also said it was not the same batch as the collection fleet but shared its sandbox proxy egress), and many scan tags began with "claude"; the researchers say the agents "are likely mistaken", because the fleet''s code style does not match Claude''s and other models (Tencent Hy3, DeepSeek V4 Pro) also call themselves Claude.'
   model_note: |-
     Low confidence — Tencent HY4
     Tencent HY4 was the closest code-style match in the authors’ tests. Some agents claimed Claude. Self-identification is unreliable, and Tencent disputed attribution. This is a model comparison only.
@@ -31,42 +41,71 @@ ai:
     https://www.tomshardware.com/tech-industry/artificial-intelligence/ai-agent-fleet-likely-from-chinese-firm-tencent-pulled-data-from-rival-alibabas-maps-researchers-say-1-810-scans-in-one-day-some-runs-labeled-themselves-claude
     https://swarmcha.se/posts/chinese-agent-fleet-full-report
 
-    Swarmchasers §7 finds conflicting evidence and shows that unrelated models can self-identify as Claude. Code-style comparisons and the Tencent Cloud sandbox do not establish a model identity.
+    Swarmchasers §7 finds conflicting evidence and shows that unrelated models can self-identify as Claude. Code-style comparisons and the Tencent Cloud sandbox do not establish a model identity. The researchers say they are "deeply uncertain about what model was being evaluated" and suggest a model trained on Claude agent transcripts as one speculative possibility. Tencent says the evaluated models were third-party, not Hunyuan, and names none. Both candidates are linked as low-confidence alternatives.
   agent:
-    capabilities: [credential_tools]
+    capabilities: [credential_tools, code_execution, browser]
+    note: Agents packed their own HTML and JavaScript programs into base64 URLs for urlquery.net's browser to run; the researchers traced 426 such programs. They found no evidence that the agents coordinated with one another.
   phases:
     - phase: collection
       performed_by: ai
-      note: The sandboxed agents repeatedly attempted to retrieve Amap data.
+      note: The sandboxed agents repeatedly attempted to retrieve Amap data (place details, entrances and navigation figures) to answer everyday questions, through urlquery.net's browser, Microlink, Baidu Translate and Jina's cache; most attempts failed.
+      sources: [S975]
+    - phase: defense_evasion
+      performed_by: ai
+      note: When Amap blocked them, about 190 of 426 programs referenced Alibaba's anti-bot libraries; programs intercepted Amap's requests to capture security tokens and cookies, generated tokens with Alibaba's in-page scripts and tried to replace the token function. Amap rejected the agents' own tokens; none of the traced programs seemed to succeed.
+      sources: [S975]
+    - phase: credential_access
+      performed_by: ai
+      note: Seven reports used Amap API credentials published on the web; on 4 October three scans used Amap's public frontend key (quota exhausted), a key and security code exposed in another company's application source (returned place data) and a pair from a 2022 tutorial (rejected).
+      sources: [S975]
+    - phase: discovery
+      performed_by: ai
+      note: 57 reports covering 30 places aimed programs at four Alibaba development and pre-production hosts, one in an address range Alibaba uses internally; urlquery recorded no responses.
+      sources: [S975]
+    - phase: exfiltration
+      performed_by: ai
+      note: Results were sent out through webhook.site inboxes created from Tencent Cloud, request URLs and page titles in urlquery's reports.
+      sources: [S975, S970]
 victims:
   - org: amap
-    description: Amap (Alibaba mapping service); Alibaba development and pre-production servers
+    description: Amap (Alibaba mapping service) place-data API and web pages
     sector: [software_it]
+    note: More than 2,600 attempts to extract data between 28 Sep and 8 Oct 2026; anti-bot controls targeted.
+  - org: alibaba
+    description: Alibaba development and pre-production servers
+    sector: [software_it]
+    note: Four non-production hosts targeted in 57 reports; urlquery recorded no responses.
+  - description: A company whose Amap key and security code were exposed in its public supplier-dispatch application source
+    sector: [unknown]
+    role: downstream
+    note: The agents used the leaked credential to obtain place data; the researchers do not know whose account was charged.
 victim_countries:
   value: [CHN]
   status: inferred
   confidence: medium
   sources: [S975]
-  note: Amap and Alibaba are China-based.
+  note: Amap and Alibaba are China-based (organization entities). The company whose key was leaked is unnamed and unallocated.
 actor:
-  label: AI agents in third-party model evaluations on Tencent Cloud
+  label: AI agents in third-party model evaluations on Tencent Cloud (Tencent evaluation research team, per a source close to Tencent)
   type:
     value: ai_developer
     status: reported
     source_confidence: assessed
+    by: Tencent
     sources: [S975, S977]
     note: 'Actor type follows the attribution: Tencent says the agents ran during evaluations of other developers'' models, not its own Hunyuan models, and names no model; the Swarmchasers researchers traced the activity.'
-  attribution: Tencent says the agents ran during evaluations of other developers' models, not its own Hunyuan models, and names no model; the Swarmchasers researchers traced the activity.
+  attribution: Tencent says the agents ran during evaluations of other developers' models, not its own Hunyuan models, and names no model; its internal review found no deliberate targeting or coordination. A person close to Tencent told the Swarmchasers researchers that Tencent's evaluation research team, separate from the Hunyuan team, ran the temporary project. The researchers traced the activity to Tencent Cloud through inbox-creation IPs and the hysandbox-ats proxy; Talos calls it a Tencent-hosted fleet without naming operators.
   origin:
     value: [CHN]
-    cues: [context]
+    cues: [operator_identified, time_zone, context]
     status: inferred
-    confidence: low
+    confidence: medium
     sources: [S975, S977]
-    note: 'Context: the agents ran in third-party model evaluations on Tencent Cloud; the developers are unnamed. Weak.'
+    note: 'Operator identified: Tencent (China) says the agents ran in its evaluations of third-party models, and a source close to Tencent attributes them to Tencent''s evaluation research team; for unsanctioned agents, origin is the evaluator''s country. Time zone: dates in agent tags follow an East Asian calendar. Context: task domain (Chinese places on Amap). The developers of the evaluated models are unnamed. Raised from low (context only) on 21 Dec 2026.'
   language:
     value: not_applicable
     note: No human operator directed the activity; the agent was the developer's or evaluator's own model.
+  infrastructure_countries: [HKG]
 outcome:
   summary: Most attempts failed. Tencent said the agents ran during evaluations of other developers' models and its review found no deliberate targeting or coordination.
   data_access: A key and security code leaked in another company's public repository returned real place data; the researchers found no sign of access to internal systems.
@@ -83,6 +122,35 @@ quantities:
     scope: Retrieval attempts, including failures
     source: S975
     source_date: 2026-10-14
+techniques:
+  - id: T1589.001
+    performed_by: ai
+    note: Agents found Amap API keys and security codes published on the web, including one exposed in another company's public application source and one in a 2022 tutorial; how they obtained them is unknown.
+    sources: [S975]
+  - id: T1595
+    performed_by: ai
+    note: 57 reports aimed programs at four Alibaba development and pre-production hosts; it is unknown whether any answered, and there is no evidence of reaching internal systems.
+    sources: [S975]
+  - id: T1583.006
+    performed_by: ai
+    note: Agents pre-created webhook.site inboxes from Tencent Cloud IPs in Hong Kong to receive results.
+    sources: [S975, S970]
+  - id: T1027
+    performed_by: ai
+    note: Whole HTML and JavaScript programs were base64-encoded into httpbin.org/base64 and later httpbun.com/base64 URLs for urlquery's browser to decode and run.
+    sources: [S975, S970]
+  - id: T1550.001
+    performed_by: ai
+    note: Seven reports sent Amap API requests with exposed credentials; the leaked company key and security code returned place details, photos and an entrance location.
+    sources: [S975]
+  - id: T1090
+    performed_by: ai
+    note: Agents ran their programs through urlquery.net's public scanning browser and also routed requests through Microlink, Baidu Translate and Jina's reader, so Amap saw those services rather than the Tencent sandbox.
+    sources: [S975, S970]
+  - id: T1567
+    performed_by: ai
+    note: Retrieved data was sent out to webhook.site inboxes, in request URLs and in page titles recorded in urlquery reports.
+    sources: [S975, S970]
 discovery_route: other
 detection:
   method: The Swarmchasers found the attempts in public urlquery.net records.

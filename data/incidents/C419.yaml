@@ -7,37 +7,99 @@ dates:
   activity:
     start: 2026-04-23
     end: 2026-09
-    note: The account places the last breaches in mid-September.
+    note: SOCRadar dates Operation Master from 23 April to mid-September 2026, when the infrastructure was exposed; the fraud panel was still live on 16 September (S463). Oasis's attacker-generated webhook timeline spans February 2025 to June 2026 without reliable time zones (S462).
   disclosed: 2026-08-27
 ai:
   role: attacker_operated_agent
-  evidence: Oasis analysed AI session logs.
-  harness_note: Operator harness is unreported.
+  evidence: Oasis analysed AI-session transcripts labelled as Claude sessions, repeatedly run under the workflow label pentest-br-orchestrator, with shell and tool output, scripts and generated reports; it says the metadata does not distinguish every model-generated action from commands run by the agent environment or the operator (S462). SOCRadar found an AI-agent workspace with 36+ offensive subagents, about 48 auto-approved tools, pre-loaded operator keys and about 45 persistent memory files; it says the AI developed the intrusion code (exploit drivers, auto-exploit loop, exfiltration scripts) while the operator wrote the fraud panel, and that later snapshots show a second open-source AI agent (S463).
+  harness_note: Operator harness is unreported. SOCRadar describes the agent workspace (subagents, auto-approved tools, memory files) and a second open-source AI agent without naming either (S463).
   models:
     - ref: claude
       basis: configuration
+      reported_as: Claude
       status: inferred
       confidence: medium
-      sources: [S462]
+      sources: [S462, S463]
   model_note: |-
     Medium confidence — Claude
-    Oasis recovered sessions labelled Claude from the server that SOCRadar linked to AGATHA. The labels support a family inference, though the underlying provider and version were unverified.
+    Oasis recovered sessions labelled Claude from the server (185.242.3[.]14) that SOCRadar names as the original home of the operator's fraud panel. The labels support a family inference, though Oasis says the product metadata cannot establish the exact model, client, account or execution environment. A later request involving a safety-sensitive system was refused in one session. SOCRadar shows an image captioned "Claude files" and recovered refusal transcripts, but names no model in its text (S462, S463).
 
     https://oasis-security.io/blog/Attacks-Against-Brazilian-Organizations-Leveraging-Claude-AI
+    https://socradar.io/blog/operation-master-intrusion-monetization-pipeline/
 
     Oasis describes apparent Claude-assisted activity from recovered AI-session logs.
+  tools: [Gitleaks, Betterleaks, MEDUSA, masscan, sqlmap, AdaptixC2, Ligolo, Impacket, Evil-WinRM, GodPotato, rclone, Playwright]
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [shell, persistent_memory]
+    note: SOCRadar describes an AI agent with 36+ offensive subagents, about 48 auto-approved tools and about 45 persistent memory files; Oasis's sessions run under the label pentest-br-orchestrator.
   phases:
     - phase: reconnaissance
       performed_by: both
-      note: Oasis describes AI-assisted scanning under operator direction. The logs do not distinguish every action by the model, framework and operator.
-      sources: [S462]
+      note: Oasis describes AI-assisted scanning under operator direction. The logs do not distinguish every action by the model, framework and operator. SOCRadar records 22 masscan runs over 277.5 million addresses to build a list of 81 organizations.
+      sources: [S462, S463]
+    - phase: resource_development
+      performed_by: ai
+      note: SOCRadar says the AI developed the intrusion code (exploit drivers, the auto-exploit loop and exfiltration scripts); the operator wrote the fraud panel and compiled AdaptixC2 extenders.
+      sources: [S463]
+    - phase: initial_access
+      performed_by: unknown
+      note: SOCRadar reports GlobalProtect authentication bypass (CVE-2026-0257) at 7 gateways in four countries, SQL injection, a dompdf SSRF and GitLab password-reset abuse; Oasis reports a JWT authentication-bypass attempt and webhook abuse with exposed credentials.
+      sources: [S462, S463]
     - phase: credential_access
       performed_by: unknown
-      note: The attacker forged a token and made more than half a million reset-code guesses.
+      note: The attacker forged a token and made more than half a million reset-code guesses. SOCRadar adds M365 password spraying, OAuth device-code phishing, Kerberoasting, and theft of SAM, SYSTEM, SECURITY hives and an ntds.dit.
+      sources: [S462, S463]
+    - phase: execution
+      performed_by: unknown
+      note: SQL injection was turned into command execution through xp_cmdshell running obfuscated PowerShell.
+      sources: [S463]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Movement chains used xp_cmdshell, then PowerShell Remoting or WMI to adjacent Windows servers; Evil-WinRM was used against a tunnelled domain controller and a MikroTik router was taken over in a telecom network.
+      sources: [S463]
+    - phase: command_and_control
+      performed_by: unknown
+      note: A stock AdaptixC2 server with at least two Windows server identities under control, and a Ligolo-style reverse tunnel.
+      sources: [S463]
+    - phase: exfiltration
+      performed_by: unknown
+      note: DNS subdomain tunnelling from a compromised Windows server, a prepared rclone sync to MEGA, and attacker-registered webhooks that received PIX events.
+      sources: [S462, S463]
+    - phase: impact
+      performed_by: human
+      note: The operator wrote the master-panel fraud platform that sent over 2.4 million fake-invoice emails and SMS messages with stolen customer data and routed PIX payments.
+      sources: [S463]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: assessed
+    by: Oasis Security; SOCRadar
+    sources: [S462, S463]
+    note: Oasis says prompts repeatedly claimed an authorized penetration test, which it calls apparent safeguard evasion by a benign pretext; the operator moved to an unrelated organization after a refusal. SOCRadar's recovered refusal transcripts show requests framed as authorized bug bounty or penetration testing.
 victims:
   - description: Organizations targeted across the campaign, including Brazilian government bodies and companies
     sector: [public_administration, finance_insurance]
     sector_detail: Public-sector mobile service, financial-services and payments providers, monitoring-services provider, agricultural royalty platform
+    note: Oasis's ORG_1 to ORG_3 and additional targets. Only ORG_2 shows observed collection (20 PIX event records); the other outcomes are attempts or unconfirmed (S462).
+  - org: igreen-energia
+    sector: [energy_utilities]
+    sector_detail: Energy billing
+    note: SOCRadar says a scraper abused an authentication flaw in iGreen Energia's and a partner's APIs to enumerate 1.8 million customer records, and that masterblack offered iGreen data for sale; the brand was then impersonated in fake utility bills.
+  - org: wattio
+    sector: [energy_utilities]
+    note: SOCRadar says masterblack offered stolen Wattio Energy data for sale and the brand was impersonated in fake bills.
+  - description: Brazilian energy-billing system
+    sector: [energy_utilities]
+    note: 24,558 debtor records and SHA1 password hashes were reconstructed from DNS-tunnelled exfiltration run through xp_cmdshell (S463).
+  - description: Brazilian consumers and companies sent fake utility bills
+    sector: [individuals]
+    role: downstream
+    note: Over 2.4 million fraudulent emails and texts; 622,666 personalized invoice links and 169,906 links with at least one click (S463).
+  - description: Italian energy agency
+    sector: [public_administration]
+    sector_detail: Energy agency
+    note: Targeted with HTTP/2 cleartext request smuggling; nine out-of-band callbacks confirmed internal path enumeration (S463).
 victim_countries:
   value: [ARG, BEL, BRA, CAN, CRI, ESP, FRA, GBR, GTM, ITA, JPN, MEX, NLD, NOR, QAT, SLV, USA]
   status: reported
@@ -45,36 +107,38 @@ victim_countries:
   sources: [S463]
   note: SOCRadar lists countries in separate tables for compromised organizations and companies whose data was stolen. It also describes an Italian energy agency and Japanese businesses as targets. Targeting alone does not establish a breach.
 actor:
-  label: AGATHA operator
+  refs: [masterblack]
+  label: AGATHA operator (Operation Master; masterblack)
   type:
     value: criminal
-    status: inferred
-    confidence: high
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
     sources: [S463]
-    note: 'Actor type follows the attribution: SOCRadar ties the server to the AGATHA fraud panel operator.'
-  attribution: SOCRadar ties the server to the AGATHA fraud panel operator.
+    note: SOCRadar describes an end-to-end cybercrime operation that sold stolen databases on a forum and ran an invoice-fraud platform collecting PIX payments.
+  attribution: Oasis labels the recovered material AGATHA and names no actor (S462). SOCRadar calls the operation Operation Master and assesses with high confidence that the actor behind the forum persona masterblack and the operator email is a principal operator, based on the email recurring across workstation backups, OSINT API registrations, victim-test snapshots and a leaked forum database (S463). SOCRadar names 185.242.3[.]14, the artifact-hosting server Oasis analysed, as the fraud panel's original home in the operator's scripts.
   origin:
     value: [BRA]
     cues: [language, targeting]
     status: inferred
     confidence: low
-    sources: [S463]
-    note: 'Language: the operator''s auto-exploit results mark hosts "COMPROMETIDO" (Portuguese for compromised), and its AI sessions run under the label pentest-br-orchestrator (SOCRadar; Oasis Security). Targeting: the operation works through Brazilian government bodies and companies, down to PIX payment events.'
+    sources: [S462, S463]
+    note: 'Language: the operator''s auto-exploit results mark hosts "COMPROMETIDO" (Portuguese for compromised), a recovered assessment report lists the operator as "Operador" (SOCRadar), and its AI sessions run under the label pentest-br-orchestrator (Oasis Security). Targeting: the operation works through Brazilian government bodies and companies, down to PIX payment events.'
   language:
     value: [pt]
     status: inferred
     confidence: low
     sources: [S463]
-    note: 'SOCRadar: the operator''s auto-exploit results file marks hosts "COMPROMETIDO" (Portuguese for compromised).'
+    note: 'SOCRadar: the operator''s auto-exploit results file marks hosts "COMPROMETIDO" (Portuguese for compromised) and a recovered report lists "Operador".'
 outcome:
   summary: Fraud campaign with fake utility bills.
   data_access: Stolen customer data used for over 2.4 million fraudulent emails and texts.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal]
-    integrity: [misrepresentation]
-  note: 'The cited reporting describes personal data accessed or taken. Reported changes: false or forged content presented as genuine. Service effects are unreported.'
+      data: [personal, credentials, bank]
+    integrity: [misrepresentation, created_account, software_installation]
+  note: 'The cited reporting describes personal, credential and payment-related data accessed or taken. Reported changes: false or forged content presented as genuine, attacker webhooks registered (S462) and C2 implants installed (S463). SOCRadar says monetary figures are attempted fraud, not confirmed stolen funds. Service effects are unreported.'
 quantities:
   - value: 21
     unit: organizations
@@ -92,21 +156,137 @@ quantities:
     scope: Fraudulent emails and text messages combined
     source: S463
     source_date: 2026-09-24
+  - value: 570000
+    comparator: gt
+    unit: reset-code attempts
+    description: more than 570,000 six-digit reset-code attempts with 150 threads
+    outcome: attempted without confirmed success
+    scope: Cognito password reset at a Brazilian financial platform
+    source: S462
+    source_date: 2026-08-27
+  - value: 7
+    unit: VPN gateways
+    description: 7 gateways across four countries
+    outcome: working VPN sessions obtained
+    source: S463
+    source_date: 2026-09-24
 quantities_note: SOCRadar states 21 compromised organizations. Its country rows include an additional unattributed category and do not reconcile to that total. The earlier geography combined targets and companies with stolen data with confirmed breaches.
+initial_access: [exploited_vulnerability, exposed_credentials, phishing]
+vulnerabilities:
+  - cve: CVE-2026-0257
+    product: Palo Alto Networks GlobalProtect
+    note: Authentication bypass; SOCRadar recovered working VPN sessions for 7 gateways in four countries.
+  - cve: CVE-2023-7028
+    product: GitLab
+    note: Dual-email password-reset flaw abused against an energy company's executive GitLab accounts.
+  - cve: CVE-2022-28368
+    product: dompdf
+    note: SSRF/LFI used to read 86 server-side files.
 techniques:
   - id: T1595
     performed_by: both
     note: Oasis describes AI-assisted scanning under operator direction. The logs do not distinguish every action by the model, framework and operator.
     sources: [S462]
-  - id: T1110
-    note: The attacker forged a token and made more than half a million reset-code guesses.
+  - id: T1595.001
+    note: SOCRadar records 22 masscan runs covering 277,480,448 hosts to find vulnerable GlobalProtect gateways.
+    sources: [S463]
+  - id: T1589.001
+    note: Oasis sessions show searches of third-party stealer-log datasets for credentials tied to target domains (154 exposure records for ORG_1; 125 entries for ORG_3).
+    sources: [S462]
+  - id: T1589
+    note: Attacker-side ForgotPassword responses distinguished 19 candidate accounts at a Brazilian financial platform (Cognito user enumeration).
+    sources: [S462]
+  - id: T1586.002
+    note: About 12 compromised Microsoft 365 mailboxes in retail, healthcare and education sent the fake-invoice emails.
+    sources: [S463]
+  - id: T1583.001
+    note: Lookalike domains such as igreenfaturas[.]com and wattiofaturas[.]com hosted the fake invoices.
+    sources: [S463]
+  - id: T1078
+    note: The operator supplied previously obtained Basic Auth values for ORG_2's production webhook APIs when requesting analysis.
+    sources: [S462]
+  - id: T1190
+    note: SOCRadar reports GlobalProtect authentication bypass (CVE-2026-0257), automated SQL injection against Brazilian web applications with at least 9 verified compromised systems, and dompdf SSRF (CVE-2022-28368).
+    sources: [S463]
+  - id: T1133
+    note: The forged GlobalProtect cookies yielded working VPN sessions (assigned addresses, routes, IPsec parameters) at 7 gateways in four countries.
+    sources: [S463]
+  - id: T1566.004
+    note: A no-link vishing framework had the operator, posing as support, get victims to share itsme verification codes for the Belgian digital-ID system.
+    sources: [S463]
+  - id: T1059.003
+    note: Time-based SQL injection was escalated to xp_cmdshell on SQL Server.
+    sources: [S463]
+  - id: T1059.001
+    note: xp_cmdshell launched obfuscated PowerShell; PowerShell VirtualAlloc/CreateThread launchers delivered shellcode.
+    sources: [S463]
+  - id: T1047
+    note: WMI was used for movement to adjacent Windows servers.
+    sources: [S463]
+  - id: T1053.005
+    note: Persistence was attempted through scheduled tasks with service-like names; recorded errors leave durable persistence unconfirmed.
+    sources: [S463]
+  - id: T1098
+    note: CVE-2023-7028 was abused to add the operator's email to an energy company's executive GitLab accounts and intercept reset tokens; an unauthenticated badge-portal endpoint was used to change employee email addresses.
+    sources: [S463]
+  - id: T1685
+    note: The custom AdaptixC2 loader patches AMSI and ETW and uses indirect syscalls and anti-sandbox checks.
+    sources: [S463]
+  - id: T1552.001
+    performed_by: both
+    note: The actor used AI to run Gitleaks, Betterleaks and MEDUSA against the targets' applications, finding a hardcoded JWT signing secret in ORG_1's main.js and classifying 23 secret or configuration entries for ORG_2.
+    sources: [S462]
   - id: T1606
-    note: The attacker forged a token and made more than half a million reset-code guesses.
+    note: The exposed signing secret was used to forge JWTs and attempt API authentication bypass at ORG_1; no protected data was returned. SOCRadar also reports forged tenant tokens for a Brazilian Wi-Fi management service.
+    sources: [S462, S463]
+  - id: T1110
+    note: More than 570,000 six-digit Cognito reset-code guesses were made with 150 threads without confirmed success.
+    sources: [S462]
+  - id: T1110.001
+    note: Username-and-password combinations were tested against ORG_3's M/Monit interface; attacker-side output marked one administrator credential as successful, unconfirmed on the victim side.
+    sources: [S462]
+  - id: T1110.003
+    note: Low-and-slow M365 password spraying with localized and seasonal patterns.
+    sources: [S463]
+  - id: T1528
+    note: OAuth device-code phishing against Microsoft 365 tenants through legitimate authentication endpoints.
+    sources: [S463]
+  - id: T1003.002
+    note: Base64-encoded SAM, SYSTEM and SECURITY hives were extracted for offline cracking.
+    sources: [S463]
+  - id: T1003.003
+    note: The dataset contains an Active Directory database (ntds.dit); Evil-WinRM history shows attempts to copy it from a tunnelled domain controller.
+    sources: [S463]
+  - id: T1558.003
+    note: Script-wrapped Impacket GetUserSPNs harvested crackable service-account hashes.
+    sources: [S463]
+  - id: T1021.006
+    note: PowerShell Remoting and Evil-WinRM were used to reach adjacent Windows servers and a domain controller.
+    sources: [S463]
+  - id: T1572
+    note: A Ligolo-style reverse tunnel carried internal routing across two internal /24 ranges.
+    sources: [S463]
+  - id: T1071.001
+    note: A stock AdaptixC2 server with HTTP, TCP and WebSocket listeners controlled at least two Windows server identities.
+    sources: [S463]
+  - id: T1048
+    note: Data was exfiltrated through DNS subdomain queries to an attacker sink (470,268 queries from one system), reconstructing 24,558 debtor records.
+    sources: [S463]
+  - id: T1567.002
+    note: A single-use script configured rclone to sync about 140 sensitive file types to MEGA; whether it ran is not stated.
+    sources: [S463]
+  - id: T1567.004
+    note: Five webhook registrations assessed as attacker-controlled received ORG_2 PIX events; 20 financial-event records were observed.
+    sources: [S462]
+  - id: T1657
+    note: Fake utility bills built from stolen customer data routed PIX payments through a serverless proxy; SOCRadar says R$150.4M was attempted across 622,666 links and that total cash collected cannot be determined.
+    sources: [S463]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Oasis Security analyzed AI session logs.
+  method: Oasis Security analyzed AI session logs and files on an artifact-hosting server; SOCRadar traced exposed operator servers from a misconfigured exploitation server.
 sources:
   - ref: S462
     role: primary
   - ref: S463
-notes: The prior entry attributed both campaign totals to Oasis. SOCRadar supplies the figures, study period and country breakdown (S463). Targets and confirmed compromises have different geographic coverage.
+    role: attribution
+notes: The prior entry attributed both campaign totals to Oasis. SOCRadar supplies the figures, study period and country breakdown (S463). Targets and confirmed compromises have different geographic coverage. An earlier version said SOCRadar ties the server to the "AGATHA" operator; SOCRadar does not use the AGATHA label, which is Oasis's internal label for the recovered material.

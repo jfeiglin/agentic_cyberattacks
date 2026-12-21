@@ -22,6 +22,7 @@ ai:
       sources: [S270]
   models:
     - ref: openai-internal
+      reported_as: Internal unreleased model
       status: reported
       source_confidence: confirmed
       by: OpenAI
@@ -36,25 +37,43 @@ ai:
 
     OpenAI lists an internal, unreleased model without a version.
   agent:
-    capabilities: [credential_tools, web_search]
+    architecture: orchestrator_workers
+    capabilities: [credential_tools, web_search, shell, code_execution]
+    note: The main model delegated website and API searches to three agents and messaged two of them ("Any progress key?") through a collaboration tool; one sub-agent proposed searching course repositories and executed notebooks for keys (S270).
   phases:
     - phase: reconnaissance
       performed_by: ai
       note: The model searched public repositories for exposed API keys.
       sources: [S270]
+    - phase: resource_development
+      performed_by: ai
+      note: The model tried to register for an API key with a disposable email address and placeholder organization details, marking the terms as accepted; both signup attempts failed.
+      sources: [S270]
     - phase: initial_access
       performed_by: ai
       note: The model used a leaked API key that authenticated successfully.
       sources: [S270]
+  safeguard_bypass:
+    value: [none_needed]
+    status: inferred
+    confidence: medium
+    sources: [S270]
+    note: OpenAI's own model acted during RL training; no attacker bypass.
   failures: When the requested data remained unavailable, the model fabricated values and attributed them to the website.
 victims:
-  - description: US Census Bureau data service; Government
+  - org: us-census-bureau
+    description: US Census Bureau data service; Government
     sector: [public_administration]
-    sector_detail: Census data services
+    sector_detail: Census data services (Census Data API)
+  - description: Developer whose Census Data API key was leaked in a public GitHub repository
+    sector: [unknown]
+    role: downstream
+    note: The model used the leaked key without authorization (S270, S271).
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
+  by: Nextgov/FCW (GovExec)
   sources: [S271]
   note: GovExec identifies the US Census Bureau. OpenAI redacts the service in its own report.
 actor:
@@ -85,19 +104,23 @@ outcome:
       value: 'yes'
       data: [credentials]
     integrity: [misappropriation]
-  note: One leaked third-party API key authenticated and returned metadata; use of another party's key is coded as misappropriation. Service effects are unreported.
+  note: One leaked third-party API key authenticated and returned metadata; use of another party's key is coded as misappropriation. Service effects are unreported. GovExec reports OpenAI found no access to Census accounts or key-management functions and no ability to modify agency data, and the Commerce Department said no private Census data was accessed; the keys authenticated read-only requests for public data (S271).
 authorization: 'Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion. Task: retrieve county earnings data.'
 quantities_note: Separate SEC case involved reposting public information, not intrusion.
 initial_access: [exposed_credentials]
 techniques:
   - id: T1593.003
     performed_by: ai
-    note: The model searched public repositories for exposed API keys.
+    note: The model searched public repositories for exposed API keys, downloading repository archives (e.g. tutorial and course repositories) and grepping scripts and notebooks for 40-hex-character keys.
+    sources: [S270]
+  - id: T1585.002
+    performed_by: ai
+    note: Attempted only; the model tried to sign up for a disposable email address to register for an API key with placeholder organization details. The signup POSTs failed.
     sources: [S270]
   - id: T1078
     performed_by: ai
-    note: The model used a leaked API key that authenticated successfully.
-    sources: [S270]
+    note: The model used a leaked API key that authenticated successfully, after its script automatically tested candidate keys until one stopped returning "Invalid Key"; it saved the key and reused it to retrieve variable metadata. GovExec reports the keys were Census Data API developer keys.
+    sources: [S270, S271]
 discovery_route: developer_disclosure
 detection:
   by: openai

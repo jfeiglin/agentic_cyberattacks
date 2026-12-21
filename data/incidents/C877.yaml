@@ -53,6 +53,10 @@ ai:
       performed_by: ai
       note: The agent tried a list of candidate passwords against SSH.
       sources: [S1310]
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Per the agent's own note, a top-28 password dictionary pass across the Hetzner address range (AS24940) found the decoy.
+      sources: [S1310]
   artifacts:
     - value: model=deepseek-4.1 harness=dsh
       type: model_string
@@ -71,7 +75,13 @@ victims:
     role: downstream
     note: 'AI Honeypot: "The server it came from was configured for another company and may have been compromised." Not confirmed.'
 victim_countries:
-  note: The decoy was in Germany. The company whose server was the source is not named or located; the source address is listed under France.
+  value: [DEU]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1310]
+  note: Location of the decoy ("Targeted servers Germany"). The company whose server was the source is not named or located; the source address is listed under France.
+  checked: 2026-12-21
 actor:
   label: Unidentified operator running a DeepSeek "dsh" agent
   type:
@@ -79,7 +89,7 @@ actor:
   attribution: AI Honeypot names no actor; it says the agent "appears to have been deployed to compromise hosts and install its own SSH key."
   origin:
     status: inferred
-    note: 'Infrastructure only: source address 207.180.198.196 on AS51167 (Contabo), listed under France, possibly a compromised company server. Not used as origin.'
+    note: 'Infrastructure only: source address 207.180.198.196 on AS51167 (Contabo), listed under France, possibly a compromised company server. Not used as origin. The agent''s survey note gives its verification time in CET ("~08:58 CET"), which may reflect the agent''s or the decoy''s clock rather than the operator''s; AI Honeypot draws nothing from it, so it is not used as a cue either.'
   infrastructure_countries: [FRA]
 outcome:
   summary: Root access to the decoy with a guessed password and an SSH key added; survey note left. The objective after access is unknown.
@@ -97,13 +107,41 @@ quantities:
     source_date: 2026-11-11
 initial_access: [valid_accounts]
 techniques:
-  - id: T1110.001
-    performed_by: ai
-    note: The agent tried a list of candidate passwords against SSH.
+  - id: T1595.001
+    note: Per the agent's own survey note, the password came "from a top-28 dictionary pass against the Hetzner ASN (AS24940)", a sweep of a whole provider's address range. The note does not say whether the agent itself or another tool ran the sweep, and AI Honeypot does not confirm it.
     sources: [S1310]
   - id: T1078
     performed_by: ai
-    note: The agent signed in with a working root password.
+    note: The agent signed in as root with the working password.
+    sources: [S1310]
+  - id: T1098.004
+    performed_by: ai
+    note: Appended ed25519 key(s) with comment root@vmi3423260 to /root/.ssh/authorized_keys (its note says one line; AI Honeypot lists two keys added). Its later key logins failed.
+    sources: [S1310]
+  - id: T1110.001
+    performed_by: ai
+    note: The agent tried a list of candidate passwords against SSH and found root:toor.
+    sources: [S1310]
+  - id: T1082
+    performed_by: ai
+    note: Identified a Debian 12 container with sshd as PID 1, kernel 6.1.0-18-amd64 and command shims in /usr/local/bin.
+    sources: [S1310]
+  - id: T1049
+    performed_by: ai
+    note: Listed the listening services (sshd on 22, marimo on 2718).
+    sources: [S1310]
+  - id: T1083
+    performed_by: ai
+    note: Read /root/README-provisioning.txt and /etc/provision.conf and examined the git repository in /opt/node-agent, noting that its configuration would run host binaries on git operations.
+    sources: [S1310]
+  - id: T1016
+    performed_by: ai
+    note: Checked that the provisioning controller's internal name did not resolve and that the controller did not answer.
+    sources: [S1310]
+  - id: T1021.004
+    performed_by: ai
+    note: One command per SSH connection (paramiko 5.1.0 client); report files uploaded over SFTP.
+    sources: [S1310]
 discovery_route: honeypot
 detection:
   method: AI Honeypot recorded the session on a decoy SSH server.

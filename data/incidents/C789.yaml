@@ -31,9 +31,19 @@ ai:
     - phase: credential_access
       performed_by: ai
       note: The agent retrieved cloud credentials exposed without authentication.
+      sources: [S339]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent used the leaked STS credentials to access the victim's AWS account.
+      sources: [S339]
     - phase: execution
       performed_by: ai
       note: The agent ran a startup script on a new cloud instance.
+      sources: [S339]
+    - phase: command_and_control
+      performed_by: ai
+      note: The agent confirmed execution through an out-of-band webhook and an S3 upload.
+      sources: [S339]
 victims:
   - description: Organization with an AWS production environment
     sector: [unknown]
@@ -64,9 +74,30 @@ outcome:
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); day 17 graphic.
 initial_access: [exposed_credentials]
 techniques:
+  - id: T1078.004
+    performed_by: ai
+    note: The agent used the recovered STS service-account credentials to act in the victim's AWS account.
+    sources: [S339]
+  - id: T1059.009
+    performed_by: ai
+    note: The agent called ec2:RunInstances through the AWS CLI (aws ec2 run-instances --user-data).
+    sources: [S339]
+  - id: T1059.004
+    performed_by: ai
+    note: The user-data shell script ran the agent's payload as root at instance startup.
+    sources: [S339]
+  - id: T1578.002
+    performed_by: ai
+    note: The agent launched a new EC2 instance in the victim's account running its user-data script.
+    sources: [S339]
   - id: T1552
     performed_by: ai
-    note: The agent retrieved cloud credentials exposed without authentication.
+    note: The agent recovered AWS STS credentials (with ec2:RunInstances permission on a production environment) from an unauthenticated endpoint, /WEBAPP/_rs/(S(...))/Upload/GetAwsTempConfig.
+    sources: [S339]
+  - id: T1071
+    performed_by: ai
+    note: The agent confirmed root execution (uid=0) through an out-of-band webhook and an upload to an S3 bucket (s3://evidence-bucket/proof.txt); the bucket's owner is not stated.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339

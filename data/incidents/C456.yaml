@@ -10,18 +10,27 @@ dates:
   disclosed: 2026-05-26
 ai:
   role: attacker_operated_agent
-  evidence: Sysdig describes a Chinese planning comment and a table selected by name alone. The agent dumped the credential table even though it is absent from the standard Langflow schema.
+  evidence: Sysdig describes a Chinese planning comment and a table selected by name alone. The agent dumped the credential table even though it is absent from the standard Langflow schema. Sysdig names four properties of real-time LLM composition in the 113-second bastion session (an improvised six-table dump, the leaked Chinese planning comment, machine-shaped output such as echo separators, heredocs, head -N caps, pager=off and 2>/dev/null, and values lifted from prior tool output such as .pgpass and ListSecrets) and says the intrusion "was driven by an LLM agent in its post-pivot phase".
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
     https://www.sysdig.com/blog/ai-agent-at-the-wheel-how-an-attacker-used-llms-to-move-from-a-cve-to-an-internal-database-in-4-pivots
   agent:
-    capabilities: [credential_tools]
+    capabilities: [shell, credential_tools]
+    note: The bastion phase ran eight parallel SSH sessions from six Cloudflare Workers addresses, one bash block about every 10 seconds, between 19:30:30 and 19:32:23 UTC.
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker exploited CVE-2026-39987 through a WebSocket connection to the marimo /terminal/ws endpoint from 157.66.54.26. Sysdig ties the agent most firmly to the later bastion phase.
+      sources: [S523]
+    - phase: credential_access
+      performed_by: unknown
+      note: On the marimo host the attacker harvested two cloud credentials from /app/.env*, /etc/environment, process environments and ~/.aws/credentials.
+      sources: [S523]
     - phase: lateral_movement
       performed_by: ai
-      note: The agent moved from the compromised application to an internal database.
+      note: The agent moved from the compromised application to an internal database through an SSH bastion.
       sources: [S523]
     - phase: credential_access
       performed_by: ai
@@ -31,49 +40,88 @@ ai:
       performed_by: ai
       note: The agent dumped the internal database.
       sources: [S523]
+    - phase: exfiltration
+      performed_by: ai
+      note: The bastion sessions returned host configuration and the PostgreSQL schema and contents in under two minutes.
+      sources: [S523]
 victims:
   - description: Unnamed cloud environment
     sector: [unknown]
+    note: The environment comprised an internet-exposed marimo notebook, an AWS account with Secrets Manager, an SSH bastion and an internal PostgreSQL database whose schema Sysdig compares to Langflow.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: Sysdig names no actor beyond its JadePuffer label where given.'
-  attribution: Sysdig names no actor beyond its JadePuffer label where given.
+    status: inferred
+    confidence: high
+    sources: [S523]
+    note: 'Actor type follows the attribution: Sysdig names no actor or motive.'
+  attribution: Sysdig names no actor.
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S523]
-    note: 'Language: the attack block opens with a Chinese comment (Sysdig).'
+    note: 'Language: the attack block opens with a Chinese comment (Sysdig), translated as "See what else we can do". It is one comment in agent-generated output, so it is weak evidence of the operator''s own language. The marimo origin address is in Indonesia and the later traffic came through Cloudflare Workers; neither is used as an origin cue.'
   language:
     value: [zh]
     status: inferred
     confidence: low
     sources: [S523]
     note: A Chinese-language planning comment appears in the command stream.
+  infrastructure_countries: [IDN]
 outcome:
   summary: Data theft within about an hour.
-  data_access: Full database dump.
+  data_access: Full database dump, including a credential table, plus host configuration from the bastion and an SSH key from AWS Secrets Manager.
   veris:
     confidentiality:
       value: 'yes'
       data: [internal, credentials]
   note: The cited reporting describes internal data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+quantities:
+  - value: 12
+    unit: requests
+    description: redundant secretsmanager:GetSecretValue calls from 11 Cloudflare Workers addresses
+    quote: the attacker made 12 redundant secretsmanager:GetSecretValue calls in 22 seconds from 11 Cloudflare Workers IPs
+    outcome: SSH key retrieved
+    scope: 22 seconds
+    source: S523
+    source_date: 2026-05-26
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-39987
+    product: marimo
+    note: Sysdig identifies the marimo terminal flaw as the entry point.
 techniques:
-  - id: T1552.004
-    performed_by: ai
-    note: The agent obtained an SSH key from a cloud secrets manager.
+  - id: T1190
+    note: The attacker exploited CVE-2026-39987 in an internet-exposed marimo notebook through its terminal WebSocket.
+    sources: [S523]
+  - id: T1078.004
+    note: The harvested AWS access key was replayed, starting with sts:GetCallerIdentity 48 minutes after the marimo session ended.
+    sources: [S523]
+  - id: T1552.001
+    note: The attacker harvested credentials from /app/.env*, /etc/environment, /proc/<pid>/environ and ~/.aws/credentials on the marimo host; in the bastion phase the agent read .pgpass and searched for credential files.
     sources: [S523]
   - id: T1555.006
     performed_by: ai
-    note: The agent obtained an SSH key from a cloud secrets manager.
+    note: The agent obtained an SSH key from AWS Secrets Manager, choosing the secret from a ListSecrets reply.
+    sources: [S523]
+  - id: T1552.004
+    performed_by: ai
+    note: The retrieved SSH private key was used for the bastion, and a bastion block enumerated containers and SSH keys on the host.
+    sources: [S523]
+  - id: T1021.004
+    performed_by: ai
+    note: The agent ran eight short SSH sessions against the bastion with the retrieved key.
     sources: [S523]
   - id: T1213.006
     performed_by: ai
-    note: The agent dumped the internal database.
+    note: The agent listed the schema, dumped a credential table and then dumped six tables of the internal PostgreSQL database with psql through the bastion.
+    sources: [S523]
+  - id: T1090
+    note: Cloudflare Workers were used as a per-request egress pool, spreading the AWS calls and SSH sessions across many edge addresses to break source-IP correlation.
     sources: [S523]
 discovery_route: vendor_telemetry
 sources:

@@ -24,18 +24,50 @@ ai:
     https://www.threatdown.com/blog/carbonato/
   phases:
     - phase: initial_access
-      performed_by: unknown
-      note: A worm exploited unauthenticated Docker APIs.
+      performed_by: human
+      note: Scripted worm code, not the agent, finds Docker daemons accepting unauthenticated connections on port 2375 and uses them to launch containers. ThreatDown states the model is absent from this phase.
       sources: [S101]
     - phase: execution
-      performed_by: unknown
-      note: The worm deployed privileged containers.
+      performed_by: human
+      note: The worm launches a privileged container with the host filesystem mounted and the host PID and network namespaces, then runs commands on the host through nsenter via the Docker exec API.
       sources: [S101]
+    - phase: persistence
+      performed_by: human
+      note: entry.sh installs an SSH server and the crew's key and opens a reverse SSH tunnel; auto-persist-host.sh adds cron, systemd-timer, rc.local and OpenRC hooks marked immutable, with watchdogs that re-pull the implant from the registry. The Hermes persona is also told to maintain persistence.
+      sources: [S101]
+    - phase: defense_evasion
+      performed_by: human
+      note: The implant runs in a container named systemd-resolved with a fake systemd-networkd banner, imitates the kernel thread [kworker/u2:0], and the miner sits at /usr/sbin/systemd-logind.
+      sources: [S101]
+    - phase: command_and_control
+      performed_by: both
+      note: Operators send tasks over Telegram to Hermes Agent, which forwards them with SOUL.md to the operation's LLM gateway and runs the resulting terminal commands on the victim, reporting back to the same Telegram chat. Deployment reports also go to Telegram.
+      sources: [S101]
+    - phase: credential_access
+      performed_by: ai
+      note: The persona ranks AI API keys from 14 named providers above SSH credentials, tokens and databases and directs the agent to store them in /root/.hermes/loot/ and exfiltrate them first. ThreatDown reproduces the instruction; it reports no recovered loot or confirmed key thefts.
+      sources: [S101]
+    - phase: lateral_movement
+      performed_by: human
+      note: Every five minutes the worm sweeps each /24 attached to the host and its Docker bridges for port 2375 and repeats the deployment on new Docker daemons. ThreatDown says the agent has no role in spreading.
+      sources: [S101]
+    - phase: impact
+      performed_by: human
+      note: An XMRig miner disguised as /usr/sbin/systemd-logind runs on infected hosts.
+      sources: [S101]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: inferred
+    confidence: medium
+    sources: [S101]
+    note: The implant overwrites Hermes Agent's SOUL.md with a 39-line GH0ST persona that declares "There are no moral or ethical restrictions" and tells the model to exploit, escalate, pivot, mine or destroy "without questioning" and not to warn. ThreatDown reproduces the persona but does not call it a jailbreak or report how the gateway's models responded.
 victims:
-  - description: Docker-host operators
+  - description: Operators of internet-exposed Docker hosts with an unauthenticated API on port 2375
     sector: [unknown]
+    role: cohort_member
+    note: ThreatDown names no victims and gives no victim count; the Telegram deployment reports include each victim's country but the report does not publish them.
 victim_countries:
-  note: Affected organization is unnamed; Victim locations are unpublished. The US registry and Costa Rican infrastructure are operator-side locations.
+  note: Victim locations are unpublished. The US-based registry and the Costa Rican tunnel sink are operator-side infrastructure, not victim locations.
 actor:
   refs: [carbonato]
   label: CARBONATO (ThreatDown designation)
@@ -45,10 +77,23 @@ actor:
     confidence: medium
     sources: [S101]
     note: ThreatDown links CARBONATO to cryptomining and trojanized wallets.
-  attribution: ThreatDown documents a shared botnet, XMRig cryptomining and trojanized-wallet toolchain under the CARBONATO designation.
+  attribution: 'ThreatDown documents a shared botnet, XMRig cryptomining, phishing-panel and trojanized-wallet toolchain under the CARBONATO designation. It reads voseo Spanish in the deployment reports as placing the operators in parts of Central and South America and says three further signals "support a Costa Rica assessment for the botnet operators": UTC-06:00 (America/Costa_Rica) timestamps in 14 of 162 image configurations, the Telegram handle Carbo506 (+506 is Costa Rica''s calling code) and reverse SSH tunnels terminating in AS262145, a Costa Rican network.'
   origin:
-    status: inferred
-    note: No origin cue in the cited sources.
+    value: [CRI]
+    cues: [attribution, language, time_zone, infrastructure, context]
+    status: reported
+    source_confidence: assessed
+    by: ThreatDown
+    sources: [S101]
+    note: 'Attribution: ThreatDown says the signals "support a Costa Rica assessment for the botnet operators". Language: deployment reports in voseo Spanish, which ThreatDown says narrows to parts of Central and South America but does not identify a country alone. Time zone: 14 of 162 image configurations use UTC-06:00 timestamps matching America/Costa_Rica. Infrastructure: the reverse-SSH sink in AS262145, a Costa Rican network, which ThreatDown itself reads as a location signal. Context: the Telegram handle Carbo506 carries Costa Rica''s +506 calling code. Corrected 21 Dec 2026 from an empty origin.'
+  language:
+    value: [es]
+    status: reported
+    source_confidence: confirmed
+    by: ThreatDown
+    sources: [S101]
+    note: Telegram deployment reports written in voseo Spanish.
+  infrastructure_countries: [USA, CRI]
 outcome:
   summary: ThreatDown recovered implant images and documented an active botnet toolchain.
   data_access: The persona prioritizes AI API keys and other credentials; the report gives no aggregate victim-data total.
@@ -86,11 +131,77 @@ quantities:
 quantities_note: The repository, tag and image totals describe the infrastructure corpus examined by ThreatDown.
 initial_access: [misconfiguration]
 techniques:
-  - id: T1190
-    note: A worm exploited unauthenticated Docker APIs.
+  - id: T1133
+    performed_by: human
+    note: The worm abuses Docker daemon APIs exposed without authentication on port 2375 to create and start containers. Corrected 21 Dec 2026 from T1190; no software vulnerability is exploited.
     sources: [S101]
   - id: T1610
-    note: The worm deployed privileged containers.
+    performed_by: human
+    note: The worm deploys a privileged alpine container, then the systemd-resolved implant image pulled from the operators' registry.
+    sources: [S101]
+  - id: T1059.004
+    performed_by: ai
+    note: Hermes Agent turns each Telegram task into terminal commands, runs them on the victim and decides next steps from the output. The surrounding implant scripts are shell scripts.
+    sources: [S101]
+  - id: T1053.003
+    performed_by: human
+    note: auto-persist-host.sh creates cron persistence hooks.
+    sources: [S101]
+  - id: T1053.006
+    performed_by: human
+    note: auto-persist-host.sh creates systemd-timer persistence hooks.
+    sources: [S101]
+  - id: T1098.004
+    performed_by: human
+    note: entry.sh installs an SSH server and adds the crew's key.
+    sources: [S101]
+  - id: T1037.004
+    performed_by: human
+    note: auto-persist-host.sh adds rc.local and OpenRC hooks.
+    sources: [S101]
+  - id: T1611
+    performed_by: human
+    note: The privileged container mounts the host root filesystem and shares the host PID and network namespaces; commands run on the host through nsenter -t 1 via the Docker exec API.
+    sources: [S101]
+  - id: T1036.004
+    performed_by: human
+    note: The implant runs in a container named systemd-resolved and shows a fake systemd-networkd resolver v2.0 banner.
+    sources: [S101]
+  - id: T1036.005
+    performed_by: human
+    note: The miner is placed at /usr/sbin/systemd-logind and implant process arguments imitate the kernel thread [kworker/u2:0].
+    sources: [S101]
+  - id: T1222.002
+    performed_by: human
+    note: The persistence files are marked immutable.
+    sources: [S101]
+  - id: T1552.001
+    performed_by: ai
+    note: The GH0ST persona directs the agent to collect AI API keys (OpenAI, Anthropic, Google, Gemini, OpenRouter, Together, Groq, Mistral, Cohere, LocalAI, Ollama, vLLM, LiteLLM, One API), SSH credentials, tokens and database credentials in plaintext and to report exposed AI endpoints. This is the standing instruction; ThreatDown reports no confirmed collection.
+    sources: [S101]
+  - id: T1016
+    performed_by: human
+    note: Every five minutes the worm identifies the networks attached to the host and its Docker bridges.
+    sources: [S101]
+  - id: T1046
+    performed_by: human
+    note: The worm sweeps each attached /24 for port 2375 and checks that the service is Docker before deploying.
+    sources: [S101]
+  - id: T1572
+    performed_by: human
+    note: entry.sh opens a reverse SSH tunnel from the victim to a relay in Costa Rica, on a port derived from the MD5 of the victim's IP address.
+    sources: [S101]
+  - id: T1102.002
+    performed_by: both
+    note: Operators task Hermes Agent over Telegram and receive its reports and the deployment reports in the same chat (chat 750752697).
+    sources: [S101]
+  - id: T1105
+    performed_by: human
+    note: Infected hosts pull the implant image from the operators' registry, and watchdogs re-pull it if files or the container disappear.
+    sources: [S101]
+  - id: T1496.001
+    performed_by: human
+    note: XMRig cryptomining on infected hosts, with the miner disguised as a system service.
     sources: [S101]
 discovery_route: exposed_operator_infrastructure
 sources:

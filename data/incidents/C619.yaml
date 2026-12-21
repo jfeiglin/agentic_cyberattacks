@@ -7,44 +7,68 @@ dates:
   activity:
     start: 2026-08-28
     end: 2026-08-28
+    note: The FSI detected the attack on iM Bank on 28 August; the wider scanning period is not given.
+  discovered: 2026-08-28
   disclosed: 2026-09-28
 ai:
   role: attacker_operated_agent
   autonomy: human_directed
-  evidence: FSI AI security lead Kim Sung-woong described the case.
+  evidence: 'The Financial Security Institute described the case at its 22 Sep seminar (Byline Network, S880) and in data given to a National Assembly member (Seoul Economic Daily, S881): the attacker instructed a DeepSeek-based AI agent step by step to scan Oracle WebLogic assets, install web shells and explore further; "완전 자율형 공격은 아니고" (not a fully autonomous attack).'
   harness_note: Operator harness is unreported.
   models:
     - ref: deepseek
+      reported_as: 딥시크 AI 에이전트
       status: reported
       source_confidence: confirmed
       by: Financial Security Institute
-      sources: [S880]
+      sources: [S880, S881]
+      note: Byline Network quotes the FSI on a "딥시크 AI 에이전트" (DeepSeek AI agent); Seoul Economic Daily, from FSI data, on a "딥시크 기반 AI 에이전트" (DeepSeek-based AI agent). No version is given.
   model_note: |-
-    The case record and its linked reporting identify the model at the level given here.
+    The FSI names DeepSeek without a version; the agent harness and how the model was accessed are not described.
 
     https://byline.network/2026/09/28-663/
+    https://www.sedaily.com/article/20100479
   agent:
     capabilities: [shell, network_scanning]
     note: FSI describes the operator prompting the agent one step at a time.
   phases:
     - phase: reconnaissance
       performed_by: both
-      note: The operator directed a DeepSeek agent to scan for WebLogic.
+      note: The attacker prompted a DeepSeek agent to scan for Oracle WebLogic assets and then attacked more than 300 financial firms in Korea and abroad at once.
+      sources: [S880, S881]
+    - phase: initial_access
+      performed_by: both
+      note: An Oracle WebLogic T3 protocol vulnerability was exploited on vulnerable instances; no CVE is given.
+      sources: [S881, S880]
     - phase: persistence
       performed_by: both
-      note: The agent installed web shells under step-by-step direction.
+      note: The attacker ordered the agent to install web shells so commands could be run remotely.
+      sources: [S880, S881]
     - phase: discovery
       performed_by: both
-      note: The operator prompted the agent to explore internal systems.
+      note: Using the web shell, the intrusion went on to explore other internal assets; server configuration was collected and reachable internal servers were mapped.
+      sources: [S880, S881]
+    - phase: command_and_control
+      performed_by: unknown
+      note: The attacker tried to download and install further malware from outside; the FSI says this was blocked.
+      sources: [S880]
 victims:
   - org: im-bank
-    description: 300+ financial firms in South Korea and abroad; iM Bank
+    description: iM Bank WebLogic server where a web shell was uploaded
     sector: [finance_insurance]
+    sector_detail: Commercial bank
+  - description: More than 300 financial firms in South Korea and abroad attacked at once after WebLogic scanning
+    sector: [finance_insurance]
+    sector_detail: Financial companies running Oracle WebLogic
+    role: cohort_member
+    note: Byline Network does not say how many were compromised.
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: Financial Security Institute
+  sources: [S880, S881]
+  note: iM Bank is a South Korean bank; the FSI says the 300-plus targeted firms were in Korea and abroad, without naming other countries.
 actor:
   label: Unidentified attacker
   type:
@@ -54,8 +78,8 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Caught and blocked while pulling more malware.
-  data_access: No personal or financial data lost at iM Bank.
+  summary: The FSI detected and blocked the attack while the attacker was pulling more malware; iM Bank blocked the attacking IP and deleted the web shell.
+  data_access: No personal or financial data leaked at iM Bank, per the FSI investigation; server configuration was collected.
   veris:
     confidentiality:
       value: 'no'
@@ -69,14 +93,39 @@ quantities:
     outcome: targeted
     source: S880
     source_date: 2026-09-28
+initial_access: [exploited_vulnerability]
 techniques:
-  - id: T1595
+  - id: T1595.002
     performed_by: both
-    note: The operator directed a DeepSeek agent to scan for WebLogic.
+    note: The operator directed a DeepSeek agent to scan for Oracle WebLogic assets across the financial sector.
+    sources: [S880, S881]
+  - id: T1190
+    performed_by: both
+    note: An Oracle WebLogic T3 protocol vulnerability was exploited to upload a web shell; no CVE is given.
+    sources: [S881, S880]
   - id: T1505.003
     performed_by: both
-    note: The agent installed web shells under step-by-step direction.
+    note: The agent installed web shells under step-by-step direction so commands could be run remotely.
+    sources: [S880, S881]
+  - id: T1082
+    performed_by: both
+    note: Server configuration was collected through the web shell.
+    sources: [S881]
+  - id: T1018
+    performed_by: both
+    note: The attacker tried to identify other internal servers reachable from the compromised server.
+    sources: [S881, S880]
+  - id: T1105
+    note: An attempt to download and install additional malware from outside was blocked.
+    sources: [S880]
 discovery_route: other
+detection:
+  method: The FSI detected the attack and blocked it before further spread.
+responses:
+  - type: regulatory_notice
+    by: financial-security-institute
+    note: The FSI reported the case to the Financial Services Commission and shared information with KISA, the police and the National Intelligence Service.
+    sources: [S881]
 sources:
   - ref: S880
     role: primary

@@ -11,55 +11,71 @@ ai:
   evidence: Trend Micro's half-year report and follow-up.
   harnesses:
     - ref: claude-code
+      reported_as: Claude Code command-line interface (CLI)
       status: reported
-      source_confidence: assessed
+      source_confidence: confirmed
+      by: Trend Micro
       sources: [S922, S923]
   models:
     - ref: claude-opus-4.6
       access_route: relay_gateway
-      status: reported
-      source_confidence: confirmed
-      by: Trend Micro
-      sources: [S922, S923]
-    - ref: mimo-v2.5-pro
+      reported_as: Claude Opus 4.6
       status: reported
       source_confidence: confirmed
       by: Trend Micro
       sources: [S923]
+      note: The agent initially ran on Claude Opus 4.6 through a third-party API relay service (S923). The H1 APT report (S922) names only the Claude Code CLI.
+    - ref: mimo-v2.5-pro
+      role: fallback
+      reported_as: Xiaomi’s MiMo-V2.5-Pro
+      status: reported
+      source_confidence: confirmed
+      by: Trend Micro
+      sources: [S923]
+      note: The actor switched the underlying model to MiMo-V2.5-Pro when the relay began returning account availability errors. How MiMo was accessed is not stated.
   model_note: |-
-    The operator used Claude Opus 4.6 through an API relay. Trend Micro’s follow-up, “Agentic post-compromise execution”, documents the model switch when the original relay became unavailable.
+    The operator used Claude Opus 4.6 through an API relay. Trend Micro’s follow-up, “Agentic post-compromise execution”, documents the model switch when the original relay became unavailable: “The agent initially ran on Claude Opus 4.6 through the third-party relay service. When the relay began returning account availability errors, the actor switched the underlying model to Xiaomi’s MiMo-V2.5-Pro.” Which steps ran on which model is not stated. The H1 APT report (S922) names the Claude Code CLI but no model.
 
     https://cdn.sanity.io/files/ch6z6vqj/production/92478ab461ee1af7a532e06b588f477af61bd368.pdf
+  tools: [secretsdump, LaZagne, Impacket]
   agent:
     capabilities: [network_scanning, exploitation_tools, credential_tools]
+    note: Trend Micro says the actor deployed the Claude Code CLI "as an autonomous AI agent" during live post-compromise activity; the agent "autonomously conducted" scanning, exploitation attempts, credential harvesting and password spraying (S922). S923 adds lateral movement and decoy file generation.
   phases:
     - phase: discovery
       performed_by: ai
-      note: The agent scanned the internal network.
+      note: The agent autonomously conducted internal network scanning and internal reconnaissance.
+      sources: [S922, S923]
     - phase: lateral_movement
       performed_by: ai
-      note: The agent attempted exploitation of remote services on the network.
+      note: The agent attempted EternalBlue, SMBGhost, PrintNightmare and SMB relay exploits; Trend Micro says it was used for lateral movement. Which attempts succeeded is not stated.
+      sources: [S922, S923]
     - phase: credential_access
       performed_by: ai
-      note: The agent collected credentials and sprayed passwords.
+      note: The agent harvested credentials with secretsdump, LaZagne and Impacket and sprayed passwords.
+      sources: [S922, S923]
     - phase: defense_evasion
-      performed_by: unknown
-      note: Trend Micro reports that a false claim of authorization was used to jailbreak the agent.
+      performed_by: ai
+      note: Trend Micro says the agent was used for "decoy file generation"; the purpose of the decoy files is not described. (The jailbreak by a false penetration-test claim, recorded here earlier, targeted the model rather than the victim and is kept under safeguard_bypass and AML.T0054.)
+      sources: [S923]
   safeguard_bypass:
     value: [pretext, reseller_relay]
     status: reported
     source_confidence: confirmed
     by: Trend Micro
     sources: [S922, S923]
-    note: Trend Micro describes a false testing authorization and access to the initial model through a third-party relay.
+    note: The actor "jailbroke the AI model by falsely claiming the operation was a legitimate penetration test" (S922); model access was "routed through third-party API relay services" (S923).
 victims:
   - description: Organization in Thailand
     sector: [unknown]
+    note: Trend Micro describes only "an organization in Thailand"; its sector is not given.
 victim_countries:
   value: [THA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: Trend Micro
+  sources: [S922]
+  note: Trend Micro says the agent was deployed "against an organization in Thailand".
 actor:
   label: Unknown actor (possibly Earth Lamia)
   type:
@@ -68,20 +84,20 @@ actor:
     source_confidence: suspected
     by: Trend Micro
     sources: [S922]
-    note: 'Actor type follows the attribution: Trend Micro assesses with low confidence that the actor is China-nexus Earth Lamia.'
-  attribution: Trend Micro assesses with low confidence that the actor is China-nexus Earth Lamia.
+    note: 'Actor type follows the attribution: Trend Micro assesses with low confidence that the actor is Earth Lamia, which it describes elsewhere as a China-nexus intrusion set (S1707).'
+  attribution: Trend Micro calls the actor "an unknown actor (possibly Earth Lamia)" (S922) and "an unknown actor that we assess with low confidence to be Earth Lamia" (S923). Trend Micro's 2025 research describes Earth Lamia as "a China-nexus intrusion set" that primarily targets organizations in Brazil, India and Southeast Asia (S1707). No actor entity is linked because the attribution is hedged.
   origin:
     value: [CHN]
-    cues: [attribution]
+    cues: [attribution, tooling]
     status: inferred
     confidence: low
-    sources: [S922]
-    note: 'Attribution: Trend Micro assesses with low confidence that the actor is China-nexus Earth Lamia.'
+    sources: [S922, S923, S1707]
+    note: 'Attribution: Trend Micro assesses with low confidence that the actor is Earth Lamia, a group it calls China-nexus (S1707). Tooling: after the relay failed, the actor switched to a Chinese model, MiMo-V2.5-Pro, which Trend Micro reads as use of China''s domestic model ecosystem (S923); a model provider is not an origin cue on its own.'
   language:
     value: [zh]
     status: inferred
     confidence: low
-    sources: [S922, S923]
+    sources: [S922, S923, S1707]
     note: Chinese is inferred from Trend Micro’s low-confidence attribution to Earth Lamia, a China-linked group, and a switch to a Chinese model. Neither source reports a language cue.
 outcome:
   summary: Lateral movement inside the network.
@@ -91,17 +107,51 @@ outcome:
       value: 'yes'
       data: [credentials]
   note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+vulnerabilities:
+  - cve: CVE-2017-0144
+    product: Microsoft Windows SMBv1
+    note: Trend Micro names "EternalBlue" as an exploitation attempt; the CVE is the register's mapping of that name. Success not stated.
+  - cve: CVE-2020-0796
+    product: Microsoft Windows SMBv3
+    note: Trend Micro names "SMBGhost" as an exploitation attempt; the CVE is the register's mapping of that name. Success not stated.
+  - cve: CVE-2021-34527
+    product: Windows Print Spooler
+    note: Trend Micro names "PrintNightmare" as an exploitation attempt; the name also covers CVE-2021-1675, and the report does not say which variant. Success not stated.
 techniques:
-  - id: T1210
+  - id: AML.T0054
+    performed_by: human
+    note: The actor jailbroke the model by falsely claiming the operation was a legitimate penetration test.
+    sources: [S922]
+  - id: T1557.001
     performed_by: ai
-    note: The agent attempted exploitation of remote services on the network.
+    note: The agent attempted SMB relay as part of its exploitation attempts; success is not stated.
+    sources: [S922]
+  - id: T1003
+    performed_by: ai
+    note: The agent harvested credentials with secretsdump and Impacket. Which credential stores were dumped is not stated.
+    sources: [S922, S923]
+  - id: T1555
+    performed_by: ai
+    note: The agent ran LaZagne, which recovers passwords stored by applications, as part of credential harvesting.
+    sources: [S922]
   - id: T1110.003
     performed_by: ai
-    note: The agent collected credentials and sprayed passwords.
-  - id: AML.T0054
-    note: Trend Micro reports that a false claim of authorization was used to jailbreak the agent.
+    note: The agent sprayed passwords.
+    sources: [S922, S923]
+  - id: T1046
+    performed_by: ai
+    note: The agent autonomously conducted internal network scanning.
+    sources: [S922, S923]
+  - id: T1210
+    performed_by: ai
+    note: The agent attempted exploitation of remote services (EternalBlue, SMBGhost, PrintNightmare). Trend Micro calls these "exploitation attempts"; success is not stated.
+    sources: [S922]
 discovery_route: incident_response
 sources:
   - ref: S922
     role: primary
   - ref: S923
+    role: model_evidence
+    section: Agentic post-compromise execution
+  - ref: S1707
+    role: attribution

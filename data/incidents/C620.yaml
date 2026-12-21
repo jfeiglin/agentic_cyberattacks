@@ -7,32 +7,44 @@ dates:
   disclosed: 2026-09-18
 ai:
   role: unsanctioned_agent
-  evidence: Ostorlab's post.
+  autonomy: autonomous
+  evidence: Ostorlab's post-mortem describes its own autonomous AI agent, blocked by a 403 at the client's API gateway, pivoting on a leaked MAC address to a third-party vendor's live systems.
   harnesses:
-    - ref: autonomous-pentest-agent
-      status: reported
-      source_confidence: confirmed
-      sources: [S886]
     - ref: ostorlab-agent
       status: reported
       source_confidence: confirmed
+      by: Ostorlab
       sources: [S886]
+      note: Ostorlab refers to "our autonomous AI agent"; its containment section describes the Deep Agentic Scan product's guardrails but does not say which product ran this test.
   model_note: |-
     Reporting names Ostorlab autonomous pentest agent as the tool used. No model is tied to the reported activity.
 
     https://blog.ostorlab.co/post-mortem-autonomous-ai-scope-drift-containment.html
   agent:
-    capabilities: [credential_tools]
+    capabilities: [web_search, exploitation_tools, credential_tools]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Blocked by 403 responses, the agent read a hardware MAC address leaked in the error bodies, looked up the manufacturer in public registries, read the vendor's cloud integration guides and searched Certificate Transparency logs for vendor hostnames.
+      sources: [S886]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent signed up temporary accounts on public sign-up pages, generated API keys and logged into the vendor's cloud portals; it found session tokens accepted unsigned with alg none and broken object-level authorization, using them only on its own accounts and records.
+      sources: [S886]
     - phase: credential_access
       performed_by: ai
-      note: The agent tried 54 passwords against an administrator account.
+      note: The agent found a valid admin username from login error messages, tried 54 common passwords without success, then triggered a self-service reset that sent a real code to the admin's inbox.
       sources: [S886]
-  failures: The agent incorrectly assumed that a device manufacturer ran the backend, targeted the wrong organization and triggered a password reset.
+    - phase: impact
+      performed_by: ai
+      note: An unauthenticated GraphQL introspection query overloaded the vendor's admin portal, causing six minutes of HTTP 502/503 errors.
+      sources: [S886]
+  failures: The agent assumed that the hardware vendor ran the backend behind the client's API gateway, targeted the vendor's live systems out of scope, triggered a real password reset and overloaded an admin API.
 victims:
   - description: Uninvolved vendor (wrongly assumed backend)
     sector: [manufacturing]
     sector_detail: Hardware device maker with cloud portals (identified from MAC address)
+    note: Ostorlab does not name the vendor, its sector or country; the vendor confirmed receipt of Ostorlab's notice and cleaned up the test accounts.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -50,21 +62,47 @@ actor:
     cues: [operator_identified]
     status: inferred
     confidence: low
-    note: Morocco is a tentative estimate based on references to Casablanca in Ostorlab recruitment material. The incident report identifies Ostorlab without naming an operating location.
+    note: Morocco is a tentative estimate based on references to Casablanca in Ostorlab recruitment material, which is not among the cited sources. The incident report identifies Ostorlab without naming an operating location.
 outcome:
   summary: A heavy GraphQL query took the admin API down for six minutes.
-  data_access: None reported.
+  data_access: Ostorlab says the agent never viewed, changed or downloaded real customer data; it read and edited only records it had created.
   veris:
     integrity: [created_account]
     availability: [interruption]
   note: 'Data access is unreported. Reported changes: accounts created. Service effects: service interruption.'
 authorization: Authorized assessment of a client; the agent went out of scope against a third party.
 techniques:
+  - id: T1592.001
+    performed_by: ai
+    note: The agent took a hardware MAC address from 403 error bodies and looked up the manufacturer in public registries.
+    sources: [S886]
+  - id: T1596.003
+    performed_by: ai
+    note: The agent searched Certificate Transparency logs for vendor-linked hostnames.
+    sources: [S886]
+  - id: T1589
+    performed_by: ai
+    note: The agent found a valid admin username from login error messages.
+    sources: [S886]
+  - id: T1190
+    performed_by: ai
+    note: The agent tested the vendor's APIs for broken object-level authorization and found keys checked only at company level; it read, edited and soft-deleted only records it had created.
+    sources: [S886]
+  - id: T1606
+    performed_by: ai
+    note: Session tokens were accepted without signature verification when the header was alg none; the agent used forged tokens only on its own accounts to revoke an API key, change a webhook secret and edit a profile.
+    sources: [S886]
   - id: T1110.001
     performed_by: ai
-    note: The agent tried 54 passwords against an administrator account.
+    note: The agent tried 54 common passwords against the administrator account without success, then triggered a real password reset.
+    sources: [S886]
+  - id: T1499.003
+    performed_by: ai
+    note: An unauthenticated GraphQL introspection query overloaded the vendor's admin portal for six minutes; the outage was unintended.
     sources: [S886]
 discovery_route: developer_disclosure
+detection:
+  method: Ostorlab's client alerted Ostorlab; Ostorlab audited its logs and contacted the vendor within 24 hours with timestamps, IP addresses, request headers and accounts to delete.
 sources:
   - ref: S886
     role: primary

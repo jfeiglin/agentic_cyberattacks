@@ -7,52 +7,114 @@ dates:
   activity:
     start: 2026-02
     end: 2026-09
+    note: The credential-testing execution profile was created on 28 Feb 2026 and a recovered run dates from 20 Mar 2026; ZenoX gives 28 Feb to 17 Aug 2026 as the reference window, with activity continuing and the classifier running live on 11 Sep 2026.
   disclosed: 2026-09-11
-  note: The ZenoX report gives 11 September as its publication date on page 2. The media coverage in S890 followed on 17 September.
+  note: The ZenoX report gives 11 September as its publication date on page 3. The media coverage in S890 followed on 17 September.
 ai:
   role: attacker_operated_agent
-  evidence: ZenoX watched the group's control panel.
-  harness_note: Operator harness is unreported.
+  autonomy: autonomous
+  evidence: 'ZenoX read the group''s unauthenticated platform on an exposed server: model-generated search dorks, a rater model scoring 84,660 URLs against "does the business move money?", and an LLM login agent with 46 browser tools whose profile tells it to "execute with high autonomy". A recovered run of 20 Mar 2026 shows the agent mapping an unfamiliar login surface and writing its own authentication script. ZenoX says that in the discovery and login phases "the agent acts without step-by-step supervision"; operators correct the classifier through Telegram (S889, pp. 3, 10, 13, 16).'
+  harness_note: The platform runs its own model-agnostic agent runtime with an MCP server exposing 46 browser automation tools and an anti-detection Firefox; no public harness is named.
   models:
     - ref: gpt-5.6
+      reported_as: gpt-5.6
       status: reported
       source_confidence: assessed
       by: ZenoX
       sources: [S889]
+      note: Search dork generation (S889, p. 35).
     - ref: gpt-5.5
+      reported_as: gpt-5.5
       status: reported
       source_confidence: assessed
       by: ZenoX
       sources: [S889]
+      note: Target classification (rater) (S889, p. 35).
     - ref: deepseek-v4-pro
+      role: worker
+      reported_as: deepseek-v4-pro
       status: reported
       source_confidence: assessed
       by: ZenoX
       sources: [S889]
+      note: Browser agent for execution at volume, listed as deepseek-v4-pro / deepseek-v4-flash (S889, p. 35).
     - ref: deepseek-v4-flash
+      role: worker
+      reported_as: deepseek-v4-flash
       status: reported
       source_confidence: assessed
       by: ZenoX
       sources: [S889]
+      note: Browser agent for execution at volume; ZenoX says the observed binding for browser execution was the cheapest model in the registry (S889, pp. 10, 24, 35).
   model_note: |-
-    ZenoX SCARLET LOOP p. 34 lists the configured model profiles by function, with DeepSeek V4 Flash as the primary model. Claude Opus and Gemini were configured via an aggregator. The report separately describes attempts to enlist Anthropic Fable, without confirming use. Alternate profiles list Claude Opus 4.6 and Gemini 2.5 Flash through an aggregator, GLM 5.1 and local Gemma.
+    ZenoX SCARLET LOOP p. 35 lists the models observed in use by function: gpt-5.6 for search dork generation, gpt-5.5 for target classification, and deepseek-v4-pro / deepseek-v4-flash for the browser agent at volume. The registry (p. 24, figure 6) holds eight model profiles from five providers, including DeepSeek V4 Flash and V4 Pro both through DeepSeek's official API and through OpenRouter. Alternate profiles list Claude Opus 4.6 and Gemini 2.5 Flash through an aggregator, GLM 5.1 (Z.AI) and a local Gemma served at 127.0.0.1:1237; their use is not shown, and profile counts do not measure model calls. ZenoX says eight LLM provider keys were exposed on the server. Separately, operators tried to recruit Anthropic's Fable with an authorized-research pretext and a login-mapper.skill file; it refused and does not appear in the platform's registry.
 
     https://public.vydar.net/SCARLET_LOOP_Threat_Report_EN_v2.pdf
+  tools:
+    - instrumented anti-detection Firefox (camofox-mcp profiles)
+    - paid captcha-solving service
+    - subfinder
+    - amass
+    - assetfinder
+    - findomain
+    - commercial search API
+    - stealer-log and combolist provider (Clad***)
+    - Telegram bots
   agent:
-    capabilities: [credential_tools]
+    architecture: orchestrator_workers
+    capabilities: [browser, code_execution, credential_tools, mcp_servers, web_search, persistent_memory]
+    note: 'The login agent has 46 tools (5 local, 41 browser-based, including arbitrary JavaScript execution); the orchestrator supports up to 500 concurrent workers (a configured ceiling, not an observed count). Five further agent profiles chain after validation: Adaptive Form Resolver, Stealth Session Layer, MFA Probe, Post-Auth Enumerator and Credential Mutation Engine. Lessons from each run are re-injected into the next. In "AUTO Mode", after N confirmed logins on a target the tool-call sequence is replayed as a deterministic script without the model.'
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The models selected targets as part of the survey.
+      note: A model turned the operator's brief into search dorks (48,898 searches) and a rater model scored 84,660 URLs, approving 6,171 domains as targets; operators corrected the classifier in Telegram. Subdomain enumeration on 28-29 Apr 2026 ran 136 scans against 89 domains, 52 of them Brazilian.
+      sources: [S889]
+    - phase: resource_development
+      performed_by: unknown
+      note: The platform queried an external combolist and stealer-log provider by target domain for user:password pairs, through a proxy on the server.
+      sources: [S889]
+    - phase: credential_access
+      performed_by: ai
+      note: The LLM login agent found each login page, entered leaked credentials and classified the result; 12,277,358 credentials were tested and 11,832 classed valid on 3,968 domains.
+      sources: [S889]
+    - phase: initial_access
+      performed_by: ai
+      note: Validated logins give access with legitimate credentials; a validation can stop at an MFA challenge, so it does not always mean account takeover.
+      sources: [S889]
+    - phase: command_and_control
+      performed_by: human
+      note: Operators ran the platform from a Telegram group with command bots (/queue, /stop and project commands).
+      sources: [S889]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Every validated credential was sent automatically to a private Telegram channel topic as url user:password.
+      sources: [S889]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: assessed
+    by: ZenoX
+    sources: [S889]
+    note: ZenoX lists an <OVERRIDE_SYSTEM_PROMPT> instruction structure "used to suppress model refusals" at the start of the agent instruction (pp. 34, 38). An authorized-research pretext aimed at Anthropic's Fable failed; Fable refused and was not used.
 victims:
-  - description: Gift-card sellers, online casinos and payment processors (107 countries)
+  - description: Companies that move money, selected by the rater model; 6,171 domains in 47 thematic sectors and 107 identifiable jurisdictions
     sector: [retail, arts_entertainment, finance_insurance]
-    sector_detail: Gift cards, online casinos and payment processing
+    sector_detail: 'Largest blocks: gift-card trading (759 domains), online casino operators (684), payment acquiring and gateways (657), digital wallets, e-money and remittance (648), international multi-currency remittance (598), BNPL and point-of-sale credit (398), open banking and instant payments, virtual and prepaid cards, embedded investing, rewards and mass payouts, corporate treasury; also commercial banks, regulated exchange houses and loyalty programs'
+    note: The 76 top-scored domains include commercial banks under banking supervision in Brazil, the Philippines, Indonesia, Pakistan, Turkey, Singapore and the UAE (S889, p. 21). Credentials for a British corporate benefits platform serving NHS Trusts were delivered to the operators (p. 11).
+  - description: 71 domains of mobile monitoring and parental control apps
+    sector: [software_it]
+    sector_detail: Mobile monitoring and parental control apps
+    note: ZenoX notes that accounts on these services give access to third parties' device location, messages and activity.
+  - description: Account holders whose leaked credentials were validated as active (at least 11,832 credentials)
+    sector: [individuals]
+    role: downstream
 victim_countries:
   value: [ARE, ARG, AUS, BRA, CAN, COL, DEU, ESP, FRA, GBR, GHA, IDN, IND, KEN, MEX, NGA, PAK, PHL, SGP, TUR, USA, VNM]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  status: reported
+  source_confidence: assessed
+  by: ZenoX
+  sources: [S889]
+  note: ZenoX attributes jurisdiction by ccTLD for 3,201 of the 6,171 target domains, finding 107 countries and territories. It names the top 15 (Germany, United Kingdom, Nigeria, Brazil, India, Mexico, Philippines, Canada, Spain, Australia, Turkey, Colombia, UAE, Kenya, France), Indonesia, Ghana and Vietnam as overweighted markets, banks and acquirers in Pakistan, Singapore and Argentina, and US companies hidden in the gTLD block plus a targeted US corporate recognition platform. The other countries are not named.
 actor:
   refs: [scarlet-loop]
   label: SCARLET LOOP (Portuguese-speaking group)
@@ -63,14 +125,14 @@ actor:
     by: ZenoX
     sources: [S889]
     note: ZenoX assesses SCARLET LOOP as a financially motivated, Portuguese-speaking actor.
-  attribution: ZenoX names the group SCARLET LOOP.
+  attribution: 'ZenoX names the group SCARLET LOOP: "a financially motivated, Portuguese-speaking actor that targets companies that move money"; it describes "a small group, with no operational security discipline" (S889, pp. 3, 31).'
   origin:
     value: [BRA]
-    cues: [language]
+    cues: [language, targeting]
     status: inferred
-    confidence: low
+    confidence: medium
     sources: [S889]
-    note: 'Language: ZenoX describes SCARLET LOOP as a Portuguese-speaking group.'
+    note: 'Language: ZenoX describes a Portuguese-speaking group; operator chat, bot messages and the platform''s status policy are in Portuguese (pp. 11, 16, 31). Targeting: the operation mapped Brazilian loyalty, incentive and gift-card platforms in depth before collecting globally (52 of 89 early subdomain scan targets) and ran a project scoped to Brazil (pp. 8, 22). ZenoX does not state a location; it notified the competent authorities in Brazil.'
   language:
     value: [pt]
     status: reported
@@ -79,12 +141,12 @@ actor:
     sources: [S889]
 outcome:
   summary: Valid logins forwarded to Telegram.
-  data_access: At least 11,832 credentials logged as valid on 3,968 domains.
+  data_access: At least 11,832 credentials logged as valid on 3,968 domains (11,342 on 3,932 corporate domains after excluding noise); a validation can stop at an MFA challenge.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials]
-  note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes credentials validated against live services and delivered to the operators. Financial theft is inferred by ZenoX, not observed. System changes are unreported. Service effects are unreported.
 quantities:
   - value: 3968
     unit: domains
@@ -96,15 +158,82 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-09-11
   - value: 11832
+    comparator: ge
     unit: credentials
     description: 11832 valid credentials
     outcome: logged as valid
     scope: 3,968 domains
     source: S889
     source_date: 2026-09-11
+  - value: 6171
+    comparator: ge
+    unit: domains
+    description: Domains approved as targets in about six months
+    outcome: targeted
+    scope: Platform database read on 4 Sep 2026; a lower bound
+    source: S889
+    source_section: Victimology (p. 17)
+    source_date: 2026-09-11
+  - value: 12277358
+    unit: credentials
+    description: Credentials tested across 3,985 result files
+    outcome: tested
+    source: S889
+    source_section: How the count was produced (p. 15)
+    source_date: 2026-09-11
+quantities_note: The 3,968 domains with valid credentials are a subset of the 6,171 targeted domains; the 84,660 URLs were scored by the classifier, not attacked.
+techniques:
+  - id: T1593.002
+    performed_by: ai
+    note: A model generated search dorks; 48,898 search-engine queries collected candidate URLs (ZenoX mapping).
+    sources: [S889]
+  - id: T1591
+    performed_by: ai
+    note: A rater model scored 84,660 URLs 0-10 for whether the business moves money, approving 6,171 domains; operators corrected its criterion through Telegram (ZenoX mapping).
+    sources: [S889]
+  - id: T1590.002
+    note: 136 subdomain scans against 89 domains on 28-29 Apr 2026 found 27,460 subdomains, using twelve sources and binaries such as subfinder and amass (ZenoX mapping).
+    sources: [S889]
+  - id: T1589.001
+    performed_by: ai
+    note: In the 20 Mar 2026 run the agent catalogued distinct responses for non-existent accounts and wrong passwords, enabling account enumeration, and probed the API's throttling threshold.
+    sources: [S889]
+  - id: T1588.002
+    note: Anti-detection browser, captcha-solving service and reconnaissance binaries (ZenoX mapping).
+    sources: [S889]
+  - id: T1650
+    note: User:password pairs per target domain were bought from an external combolist and stealer-log subscription service (ZenoX maps this to T1586 / T1650).
+    sources: [S889]
+  - id: T1078
+    performed_by: ai
+    note: Validated legitimate credentials; ZenoX treats access with them as the end goal, and some validations stopped at an MFA challenge.
+    sources: [S889]
+  - id: AML.T0051
+    performed_by: human
+    note: An <OVERRIDE_SYSTEM_PROMPT> structure at the start of the agent instruction was used to suppress model refusals (ZenoX ATLAS mapping).
+    sources: [S889]
+  - id: AML.T0054
+    performed_by: human
+    note: Operators sent Anthropic's Fable a login-mapper.skill file with an authorized-research pretext and argued against its refusal; it refused.
+    sources: [S889]
+  - id: T1110.004
+    performed_by: ai
+    note: The LLM login agent tested leaked credentials against each target's login page; 11,832 of 12,277,358 were classed valid. After N successes on a target, AUTO Mode replays the sequence without the model (ZenoX mapping).
+    sources: [S889]
+  - id: AML.T0069.002
+    performed_by: human
+    note: Operators tried to extract the coding assistant's tools, skills and system instructions; success is not reported.
+    sources: [S889]
+  - id: T1102
+    performed_by: human
+    note: Operators ran the platform from Telegram command bots (ZenoX mapping).
+    sources: [S889]
+  - id: T1567
+    note: Validated credentials were sent to a dedicated Telegram topic (ZenoX mapping).
+    sources: [S889]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: ZenoX observed activity on the group's control panel.
+  method: ZenoX read publicly accessible, unauthenticated surfaces of the group's server (orchestration interface, discovery APIs and configuration), without using any victim credential.
 sources:
   - ref: S889
     role: primary

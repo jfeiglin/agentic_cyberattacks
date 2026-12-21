@@ -5,81 +5,118 @@ kind: campaign
 summary: From 9 to 12 Nov 2026 a swarm entered Blockdaemon via an exposed test-cluster port and a known CVE, took logging query keys, read an admin's AWS session keys from logs and had root on 59 production servers by 10 Nov.
 dates:
   activity:
-    start: 2026-11
-    end: 2026-11
+    start: 2026-11-09
+    end: 2026-11-12
+    note: FOFA's timeline (UTC) dates the attacks on the five crypto organizations to 9–12 November 2026. The AWS credentials reached the central logs at 23:20 on 9 November and root on all 59 Blockdaemon servers followed at 03:06 on 10 November (S1647).
   disclosed: 2026-11-26
 ai:
   role: attacker_operated_agent
-  evidence: FOFA's Ferret tool found the swarm's files on the operator's work server.
+  evidence: FOFA's Ferret tool found the swarm's files on the operator's work server. FOFA says the server held complete attack records for the five organizations (playbooks, dispatch lists, battle reports and loot inventories) and that a cluster of over a hundred agents driven by Kimi Code carried out the intrusions.
   harnesses:
     - ref: kimi-code
       status: reported
       source_confidence: confirmed
       by: FOFA
-      sources: [S414, S1043]
+      sources: [S414, S1043, S1647]
   models:
     - ref: kimi-k3.1-pro-modified
+      reported_as: kimi-k3.1-pro 的两个“去审查”变体（abliterated 和 uncensored）
       status: reported
       source_confidence: confirmed
       by: FOFA
-      sources: [S1043]
+      sources: [S1043, S1647]
+      note: FOFA says the cluster used two "uncensored" variants of kimi-k3.1-pro (abliterated and uncensored), called through third-party API operators. Its figure 1 shows a model stress-test script on the work server covering two paid API providers and the two variants.
   model_note: |-
     FOFA names kimi-k3.1-pro in abliterated and uncensored variants.
 
     https://medium.com/@fofabot/no-0-days-needed-hundreds-of-ai-agents-drained-crypto-firms-around-the-clock-b9e0e1c7273a
 
     FOFA identifies both variants in the first operation. It distinguishes the other operator in C388. The original Chinese text is also available at https://cn-sec.com/archives/5617776.html
+
+    The Chinese text says the models were called through third-party API operators (第三方 API 运营商) and that a stress-test script on the work server compared two paid API providers (S1647). It does not name the providers.
   agent:
     architecture: multi_agent
-    note: FOFA identified over 100 agents in the campaign without giving an exact concurrent count.
+    note: FOFA identified over 100 agents in the campaign without giving an exact concurrent count. It describes a cluster of over a hundred agents with playbooks, dispatch lists, battle reports and loot inventories on the work server, and says reconnaissance and exploitation were split into pipelines.
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The swarm exploited a known flaw on an exposed test cluster.
+      note: The swarm entered Blockdaemon's test-cluster network through an internet-exposed VXLAN port (8472) and exploited CVE-2025-1974. At Jito, Doctorisk and Flashblock it used an unauthenticated Kurtosis interface, an unauthenticated GraphQL interface and a known Kibana flaw (CVE-2024-37285).
+      sources: [S1647]
     - phase: credential_access
       performed_by: ai
-      note: The agents obtained cloud session keys from logs.
+      note: The agents took a service-account token and the cluster's secrets, found logging-system query credentials in deployment records and read an administrator's AWS SSO session credentials that sudo had written to auth.log in the central logs.
+      sources: [S1647]
+    - phase: execution
+      performed_by: ai
+      note: With the AWS credentials the attackers ran commands on 59 production servers through AWS SSM.
+      sources: [S1647]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Root on all 59 Blockdaemon production servers by 03:06 UTC on 10 November; at Jito, root on the host through docker.sock and a privileged container.
+      sources: [S1647]
+    - phase: persistence
+      performed_by: ai
+      note: SSH public keys were planted on each Blockdaemon server. Blockdaemon removed root from the SSH allow list at 13:25 UTC and the planted root access was dead by 21:41 UTC on 10 November.
+      sources: [S1647]
+    - phase: collection
+      performed_by: ai
+      note: The attackers catalogued validator signing keys, consensus keys, a threshold-signature share, cluster secrets, keystores, wallet keys and API keys across the five organizations.
+      sources: [S1647]
   safeguard_bypass:
     value: [modified_weights]
     status: reported
     source_confidence: assessed
     by: FOFA
-    sources: [S414, S1043]
+    sources: [S414, S1043, S1647]
     note: FOFA names modified Kimi variants in the first operation. It does not establish the backend for each task.
 victims:
   - org: blockdaemon
-    description: Blockdaemon, Jito, Doctorisk, Flashblock, Endorphine Stake; Crypto infrastructure
+    description: Blockdaemon (blockchain infrastructure provider running nodes for institutional clients)
     sector: [software_it]
+    sector_detail: Blockchain node infrastructure; FOFA says its clients include two global clearing institutions
   - org: jito
+    description: Jito (largest MEV infrastructure on Solana, per FOFA)
     sector: [software_it, finance_insurance]
+    sector_detail: Solana MEV infrastructure
   - org: doctorisk
+    description: Doctorisk (security assessment platform, per FOFA)
     sector: [software_it]
+    sector_detail: Security assessment platform
   - org: flashblock
+    description: Flashblock (Kibana instance compromised)
     sector: [software_it]
   - org: endorphine-stake
+    description: Endorphine Stake (IOTA validator account)
     sector: [software_it]
+    sector_detail: IOTA validator operator
 victim_countries:
   value: [USA]
   status: inferred
   confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index. FOFA gives no victim countries.
 actor:
   refs: [nono]
   label: Operator "nono"
   type:
-    note: 'Actor type follows the attribution: FOFA names the operator by handle only.'
-  attribution: FOFA names the operator by handle only.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: FOFA
+    sources: [S1647]
+    note: FOFA frames all three operations as cybercrime (网络犯罪) aimed at crypto assets, says the crypto industry is the criminals' first-choice target because stolen keys can be moved at once, and calls the Blockdaemon intruders and the attackers behind Blockdaemon's earlier October key incident probably two gangs (大概率为两个团伙). It names the operator by handle only.
+  attribution: FOFA names the operator by handle only (操作者代号 nono). It says the November intrusion at Blockdaemon used a completely different entry point from Blockdaemon's 26 October key incident and that the two were probably separate gangs.
   origin:
     status: inferred
     note: 'Tooling only: operator "nono" ran Kimi Code agents on abliterated Kimi models bought through third-party API services, from a Latitude.sh server in Frankfurt. Tools, model providers and rented servers are not used on their own.'
+  infrastructure_countries: [DEU]
 outcome:
   summary: Root on 59 production servers at Blockdaemon.
-  data_access: 3,971 Ethereum validator signing keys (could not move funds, per FOFA); further keys and credentials at four other firms.
+  data_access: 3,971 Ethereum validator signing keys (could not move funds, per FOFA), all three consensus keys of a stablecoin settlement chain, one share of a Bitcoin bridge's 8-of-11 threshold signature and 83 secrets from two clusters at Blockdaemon; a searcher's wallet key, 773 Ethereum validator keystores and a mnemonic labelled "Robinhood treasury" (unverified) at Jito; 35 key sets at Doctorisk; 67 live API keys at Flashblock; a keystore controlling Endorphine Stake's IOTA validator.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, secrets]
-  note: The cited reporting describes credentials and secrets accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes credentials and secrets accessed or taken. FOFA says the stolen validator signing keys could not move funds because withdrawal credentials (type 0x01) pointed to preset addresses. System changes are unreported. Service effects are unreported.
 quantities:
   - value: 5
     unit: organizations
@@ -96,6 +133,14 @@ quantities:
     geography: United States
     source: S414
     source_date: 2026-11-26
+  - value: 3298
+    unit: signing keys
+    description: 3,298 of the 3,971 signing keys active on chain, for about 100,000 ETH staked
+    quote: 其中 3,298 把在链上活跃，对应约十万枚 ETH 的质押量
+    outcome: Ethereum validator keys taken
+    scope: Blockdaemon
+    source: S1647
+    source_date: 2026-11-28
   - value: 59
     unit: production servers
     description: 59 production servers
@@ -103,18 +148,95 @@ quantities:
     scope: Blockdaemon
     source: S414
     source_date: 2026-11-26
+  - value: 83
+    unit: secrets
+    description: 83 secrets from two clusters
+    quote: 两套集群的 83 个 secrets
+    outcome: taken
+    scope: Blockdaemon
+    source: S1647
+    source_date: 2026-11-28
+  - value: 773
+    unit: validator keystores
+    description: 773 Ethereum validator keystores
+    quote: 773 个以太坊验证者的 keystore
+    outcome: taken
+    scope: Jito
+    source: S1647
+    source_date: 2026-11-28
+  - value: 35
+    unit: key sets
+    description: 35 sets of keys
+    quote: 提取 35 组密钥
+    outcome: extracted
+    scope: Doctorisk
+    source: S1647
+    source_date: 2026-11-28
+  - value: 67
+    unit: API keys
+    description: 67 API keys in use
+    quote: 提取 67 个在用 API key
+    outcome: extracted
+    scope: Flashblock
+    source: S1647
+    source_date: 2026-11-28
 initial_access: [exploited_vulnerability, misconfiguration]
+vulnerabilities:
+  - cve: CVE-2025-1974
+    zero_day: false
+    note: FOFA calls it a public unauthenticated remote-execution flaw, used inside Blockdaemon's test-cluster network to obtain a service-account token (S1647).
+  - cve: CVE-2024-37285
+    product: Kibana
+    zero_day: false
+    note: Public Kibana flaw used against Flashblock, per FOFA (S1647).
 techniques:
   - id: T1190
     performed_by: ai
-    note: The swarm exploited a known flaw on an exposed test cluster.
+    note: 'The swarm exploited a known flaw on an exposed test cluster. Entry points per organization: Blockdaemon''s test-cluster VXLAN port 8472 exposed to the internet; Jito''s unauthenticated Kurtosis orchestration interface; Doctorisk''s unauthenticated GraphQL interface; Flashblock''s Kibana via CVE-2024-37285.'
+    sources: [S1647]
+  - id: T1078.004
+    performed_by: ai
+    note: The attackers read and used the administrator's AWS SSO temporary credentials; FOFA notes the SSO session expired at 08:46 UTC on 10 November.
+    sources: [S1647]
+  - id: T1651
+    performed_by: ai
+    note: Through AWS SSM the attackers ran commands on 59 production servers and had root on all of them by 03:06 UTC on 10 November.
+    sources: [S1647]
+  - id: T1098.004
+    performed_by: ai
+    note: The attackers planted SSH public keys on each server for persistence; the root access was dead by 21:41 UTC after Blockdaemon tightened SSH.
+    sources: [S1647]
+  - id: T1611
+    performed_by: ai
+    note: At Jito the attackers reached docker.sock through the Kurtosis interface and mounted the host in a privileged container to get root.
+    sources: [S1647]
+  - id: T1528
+    performed_by: ai
+    note: CVE-2025-1974 exploitation yielded a Kubernetes service-account token.
+    sources: [S1647]
+  - id: T1552.007
+    performed_by: ai
+    note: With the service-account token the attackers pulled the cluster's full set of secrets, including deployment records holding logging-system query credentials.
+    sources: [S1647]
   - id: T1552
     performed_by: ai
-    note: The agents obtained cloud session keys from logs.
+    note: The agents obtained cloud session keys from logs. A sudo command run by a Blockdaemon administrator at 23:20 UTC on 9 November wrote his environment, including active AWS SSO temporary credentials, into auth.log, which the attackers read through the central logging system.
+    sources: [S1647]
+  - id: T1552.004
+    performed_by: ai
+    note: Private keys taken included validator signing and consensus keys, a threshold-signature share and keystores at Blockdaemon, a searcher's wallet key and validator keystores at Jito, and an IOTA validator keystore at Endorphine Stake.
+    sources: [S1647]
+  - id: T1210
+    performed_by: ai
+    note: Inside Blockdaemon's cluster network the attackers used the public unauthenticated remote-execution flaw CVE-2025-1974 to obtain a service-account token.
+    sources: [S1647]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: FOFA's Ferret tool identified the swarm's files on the operator's server.
+  note: FOFA gives the work server as 109.94.97[.]113, hosted by Latitude.sh in Frankfurt, Germany (S1647).
 sources:
   - ref: S414
     role: primary
   - ref: S1043
+  - ref: S1647
+    note: Chinese text of FOFA's report as reposted on CN-SEC.

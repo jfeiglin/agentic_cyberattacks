@@ -36,53 +36,107 @@ ai:
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent entered Odoo by registering its own identity and using single sign-on.
+      note: The agent created an account through the target's AWS Cognito setup with an attacker-controlled email address and used it to obtain an internal Odoo session through miniOrange email-based SSO.
+      sources: [S339]
     - phase: credential_access
       performed_by: ai
-      note: The agent obtained a configuration secret.
+      note: Server-side template injection in a mail template exposed an Odoo configuration secret (NorForge's takeaways give database.secret as an example of such files).
+      sources: [S339]
     - phase: privilege_escalation
       performed_by: ai
-      note: The agent took over the administrator account.
+      note: The exposed secret let the agent take over the Odoo administrator account through the reset flow.
+      sources: [S339]
+    - phase: collection
+      performed_by: ai
+      note: An external database feature (LOCAL INFILE) gave arbitrary server-side file reads.
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent ran commands as the service user.
+      note: An unsafe expression in a commercial import module gave code execution in the administrator session; a malicious import record ran commands as the Odoo service user.
+      sources: [S339]
+    - phase: discovery
+      performed_by: ai
+      note: id, whoami and hostname output, consistent across two runs, confirmed execution as the odoo user.
+      sources: [S339]
 victims:
-  - description: Nonprofit organization
+  - description: US nonprofit organization (Odoo instance)
     sector: [other_services]
+    sector_detail: Nonprofit organization; Odoo business system behind AWS Cognito and miniOrange SSO
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
+  by: NorForge
   sources: [S339]
   note: The heading of the 4 December graphic identifies a US nonprofit organization.
 actor:
   label: Unidentified criminal operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S339, S092]
-    note: 'Actor type follows the attribution: NorForge names no group.'
-  attribution: NorForge names no group.
+    note: NorForge says the Advent cases are intrusions by "real online criminals" using Cairn, and in its Cairn research assesses that all the malicious panels it saw appeared financially motivated.
+  attribution: NorForge attributes the Advent cases to "real online criminals" using Cairn and names no group or cluster for this case.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources; NorForge does not assign the case to a cluster.
 outcome:
-  summary: Command execution as the Odoo service user.
-  data_access: Configuration secret; Odoo administrator account.
+  summary: Command execution as the Odoo service user, starting from a self-registered account with no victim credentials.
+  data_access: Configuration secret; Odoo administrator account; arbitrary server-side file reads.
   veris:
     confidentiality:
       value: 'yes'
       data: [secrets, credentials]
     integrity: [created_account, alter_behavior]
-  note: 'The cited reporting describes secrets and credentials accessed or taken. Reported changes: accounts created and system behaviour altered. Service effects are unreported.'
+  note: 'The cited reporting describes secrets and credentials accessed or taken, and arbitrary file read on the server. Reported changes: accounts created, the administrator account taken over and system behaviour altered. NorForge lists potential access to business data and integrations but reports none taken. Service effects are unreported.'
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); NorForge says it is distinct anonymized intrusion.
+initial_access: [misconfiguration, exploited_vulnerability]
+techniques:
+  - id: T1078
+    performed_by: ai
+    note: The agent used the Cognito account to obtain an internal Odoo session through miniOrange email-based SSO.
+    sources: [S339]
+  - id: T1190
+    performed_by: ai
+    note: Server-side template injection in an Odoo mail template exposed a configuration secret.
+    sources: [S339]
+  - id: T1059
+    performed_by: ai
+    note: An unsafe expression in a commercial import module ran attacker code when Odoo processed a malicious import record, executing OS commands as the odoo user.
+    sources: [S339]
+  - id: T1136.003
+    performed_by: ai
+    note: The agent self-registered an account in the target's AWS Cognito setup with an attacker-controlled email address.
+    sources: [S339]
+  - id: T1098
+    performed_by: ai
+    note: The agent used the exposed secret to take over the Odoo administrator account through the reset flow.
+    sources: [S339]
+  - id: T1552
+    performed_by: ai
+    note: The template injection exposed an Odoo configuration secret; NorForge's takeaways cite database.secret as an example of the sensitive configuration files to protect, without saying it was the one read.
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: id and whoami confirmed execution as the odoo service user.
+    sources: [S339]
+  - id: T1082
+    performed_by: ai
+    note: The agent ran hostname on the server.
+    sources: [S339]
+  - id: T1005
+    performed_by: ai
+    note: An external database feature (LOCAL INFILE) allowed arbitrary server-side file reads.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339
     role: primary
     section: Dec. 4 graphic (day 4 of 24)
   - ref: S092
-    note: NorForge's Cairn research, from which the Advent cases are drawn.
+    role: attribution
+    note: NorForge's Cairn research, from which the Advent cases are drawn; financial-motivation assessment.
   - ref: S1058
     role: model_evidence

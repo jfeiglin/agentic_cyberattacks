@@ -7,7 +7,7 @@ relationships:
     record: C571
     note: 'Profero confirms the TGSEC operation that HackersEye exposed (C571) is one of its six operators: its indicators of compromise "belong to one of the six operators, the TGSEC operation that HackersEye exposed publicly". Which of C571''s targets are among Profero''s 250+ named targets is unresolved.'
     sources: [S082]
-summary: Reconnaissance, exploitation attempts, case reports, retrospective/skill updates.
+summary: Profero analysed the working files of six independent operators whose AI agents attacked real organizations, finding thousands of agent skills, hundreds of per-target case files and more than 250 named target organizations in at least nine countries. The agents mapped subdomains, identity tenants and API endpoints, sprayed accounts without MFA, exploited web and API flaws, rotated proxies against WAF bans and, through a shared SaaS provider, reached data belonging to several of its customers.
 dates:
   activity:
     start: 2026-08
@@ -31,28 +31,65 @@ ai:
     Profero describes six operators using two types of agent setup and gives no model assignment for the operator records.
 
     https://profero.io/blog/inside-the-ai-operator/
+  agent:
+    architecture: multi_agent
+    capabilities: [browser, code_execution, persistent_memory]
+    note: Profero says the agent runtime ran "several agent profiles, each with its own role and memory, on rented servers"; one operator ran three profiles in parallel on a single workstation. The tool layer wrapped commodity scanners, HTTP clients, browser automation and custom scripts the agent wrote on demand, and a skill library of markdown procedures was edited after each engagement.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Profero describes agent reconnaissance under human supervision.
+      note: Profero describes agent reconnaissance under human supervision; the agents enumerated subdomains from certificate logs, mapped employee addresses and fingerprinted frameworks, WAF and CDN behaviour and API styles.
+      sources: [S082]
+    - phase: discovery
+      performed_by: ai
+      note: The agents checked which accounts exist in cloud identity tenants through unauthenticated sign-in flows.
+      sources: [S082]
+    - phase: credential_access
+      performed_by: ai
+      note: The agents mined production JavaScript bundles for API keys, encryption keys and internal hostnames, and sprayed passwords only at accounts whose sign-in responses showed no MFA.
       sources: [S082]
     - phase: initial_access
       performed_by: ai
-      note: Profero records attempts by the agents to exploit public-facing applications.
+      note: Profero records attempts by the agents to exploit public-facing applications (path traversal, IDOR, SQL injection, source-disclosure errors) and a pivot through a shared SaaS provider.
+      sources: [S082]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agents rotated datacenter and residential exit IPs every 50 to 80 requests once a WAF began banning.
+      sources: [S082]
+    - phase: collection
+      performed_by: ai
+      note: The agents pulled exposed records in bulk once an authorization flaw was confirmed; one operator claimed thousands of records from a single IDOR.
+      sources: [S082]
+    - phase: command_and_control
+      performed_by: both
+      note: Operators controlled their agents and received results through a messaging-app bot, often from a phone through a chat-app gateway.
       sources: [S082]
 victims:
-  - description: Multiple
+  - description: More than 250 named target organizations in at least nine countries (Profero withholds every victim)
     sector: [unknown]
+    role: cohort_member
+  - description: A third-party SaaS platform shared by several target organizations
+    sector: [software_it]
+    sector_detail: SaaS provider
+    note: Profero says "the largest data access we saw came through a third-party SaaS platform shared by several organizations, not through any target's own systems".
+  - description: Customers of the shared SaaS provider
+    sector: [unknown]
+    role: downstream
+    note: The agent "pivoted through a shared SaaS provider to reach data belonging to several of its customers" (Profero, Techniques by phase).
 victim_countries:
-  note: Affected organization is unnamed;
+  note: Profero gives "at least nine countries" but names none and withholds every victim. No country is assigned.
 actor:
   label: Six independent operators (Profero)
   type:
-    note: 'Actor type follows the attribution: The responder examined separate collections of operator working files.'
-  attribution: The responder examined separate collections of operator working files.
+    status: inferred
+    confidence: high
+    sources: [S082]
+    note: Profero makes no actor-class or motive assessment for the six operators. One of them is the TGSEC operation (C571), whose actor type is recorded in that record; for the other five Profero gives no class, so the aggregate stays unattributed.
+  attribution: Profero examined separate collections of operator working files from six independent operators and names only one, "the TGSEC operation that HackersEye exposed publicly". The other five "have not been reported".
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue for the aggregate. Profero says the rare human actions "carried the operator's local time zone" but does not name it. The only infrastructure it lists (one operator, TGSEC) is rented commodity hosting in China, the United States and Hong Kong, which is not read as origin.
+  infrastructure_countries: [CHN, USA, HKG]
 outcome:
   summary: More than 250 named organizations across at least nine countries in the examined case files.
   data_access: Most targets yielded reconnaissance records. The largest data access involved a shared third-party SaaS provider; one operator claimed thousands of records from an IDOR flaw.
@@ -92,9 +129,67 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-11-04
 quantities_note: 'Six-operator aggregate. TGSEC (C571) is confirmed as one of the six (S082, Indicators of compromise); its targets may overlap the 250+ named targets here, unresolved. Ultra (C046) is not established as one of the six: Profero says that apart from TGSEC "the other five operators in this research have not been reported", while it had described Ultra in its 31 Oct 2026 post from an incident-response engagement. The 250+ organizations are named targets in case files, not breaches; for most targets the agent took no data.'
+techniques:
+  - id: T1596.003
+    performed_by: ai
+    note: 'Profero mapping: the agents enumerated tens to hundreds of subdomains per target from certificate logs, including staging and UAT hosts.'
+    sources: [S082]
+  - id: T1589.002
+    performed_by: ai
+    note: 'Profero mapping: the agents mapped employee email addresses from certificate data and public sources.'
+    sources: [S082]
+  - id: T1592
+    performed_by: ai
+    note: 'Profero mapping (with T1590): the agents fingerprinted web frameworks, WAF and CDN behaviour, and API styles.'
+    sources: [S082]
+  - id: T1590
+    performed_by: ai
+    note: 'Profero mapping (with T1592): the agents fingerprinted web frameworks, WAF and CDN behaviour, and API styles.'
+    sources: [S082]
+  - id: T1190
+    performed_by: ai
+    note: 'Profero mapping: path traversal, IDOR, SQL injection and source-disclosure errors against web and API backends. Many attempts failed against server-side authorization checks and WAFs.'
+    sources: [S082]
+  - id: T1199
+    performed_by: ai
+    note: 'Profero mapping: the agent pivoted through a shared SaaS provider to reach data belonging to several of its customers.'
+    sources: [S082]
+  - id: T1552.001
+    performed_by: ai
+    note: 'Profero mapping: the agents mined production JavaScript bundles for API keys, encryption keys and internal hostnames.'
+    sources: [S082]
+  - id: T1110.003
+    performed_by: ai
+    note: 'Profero mapping: the agents probed sign-in responses to tell apart "no MFA", "MFA required" and "locked", then sprayed only the accounts without MFA. Profero says MFA and lockout turned many spray results into dead ends.'
+    sources: [S082]
+  - id: T1087.004
+    performed_by: ai
+    note: 'Profero mapping: the agents checked which accounts exist in cloud identity tenants through unauthenticated sign-in flows.'
+    sources: [S082]
+  - id: T1530
+    performed_by: ai
+    note: 'Profero mapping (with T1213): the agents pulled exposed records in bulk once an authorization flaw was confirmed.'
+    sources: [S082]
+  - id: T1213
+    performed_by: ai
+    note: 'Profero mapping (with T1530): bulk collection from information repositories once an authorization flaw was confirmed; one operator claimed thousands of records from a single IDOR.'
+    sources: [S082]
+  - id: T1090.002
+    performed_by: ai
+    note: 'Profero mapping (with T1090.003): the agents rotated datacenter and residential exit IPs every 50 to 80 requests once a WAF began banning.'
+    sources: [S082]
+  - id: T1090.003
+    performed_by: ai
+    note: 'Profero mapping (with T1090.002): multi-hop proxying through datacenter and residential pools; TGSEC''s files list jump hosts for egress rotation.'
+    sources: [S082]
+  - id: T1102
+    performed_by: both
+    note: 'Profero mapping: operators controlled the agent and received results through a messaging-app bot. This is the operator-to-agent channel, not a channel into victims.'
+    sources: [S082]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Profero examined case files from six operators.
 sources:
   - ref: S082
     role: primary
+    section: Techniques by phase; What an AI operator looks like; Indicators of compromise

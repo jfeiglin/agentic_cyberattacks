@@ -21,27 +21,51 @@ ai:
       by: Metano (investigator)
       sources: [S1123]
       note: The operator renamed the console and replaced the user agents, so none of ARTEX's default names appeared.
-  model_note: Metano describes ARTEX's planner and worker models in general terms and names no model for this operator.
+  model_note: Metano describes ARTEX's planner and worker models only in general terms (the workers are "language models with a shell") and names no model for this operator. The models the agent listed and queried on exposed LLM APIs were targets, not the agent's own models, and Metano does not say the operator used victims' Ollama or LLM endpoints as a backend.
   agent:
     architecture: orchestrator_workers
     capabilities: [code_execution, mcp_servers, network_scanning]
     note: Metano describes ARTEX in general ("A planner model breaks the goal into tasks, and several worker models carry them out"), not this operator's configuration.
   phases:
+    - phase: resource_development
+      performed_by: human
+      note: The operator renamed an ARTEX build as HekerAI, replaced its user agents and registered the console domain hekerai[.]app (certificate issued 28 Oct 2026) on rented Contabo servers.
+      sources: [S1123]
     - phase: reconnaissance
       performed_by: unknown
-      note: The operator scanned for exposed AI and machine learning services.
+      note: Scanned for exposed Ollama, Open WebUI, Jupyter, Kubeflow Pipelines, Prefect, MCP, LLM API, Docker and MLflow services from 27 Oct 2026. Metano's mapping lists the scanning but does not say whether the agent or the operator ran it.
+      sources: [S1123]
+    - phase: initial_access
+      performed_by: ai
+      note: Used AI and ML services whose APIs needed no login.
       sources: [S1123]
     - phase: execution
-      performed_by: unknown
-      note: Code ran in Jupyter kernels and terminals.
+      performed_by: ai
+      note: Ran Python in Jupyter kernels and terminals that Metano says was "very likely written by the model during the attack", and called an exposed MCP server's tools.
       sources: [S1123]
-    - phase: discovery
-      performed_by: unknown
-      note: The intruder gathered host and GPU information.
+    - phase: persistence
+      performed_by: ai
+      note: Uploaded an ipykernel_launcher.py implant that runs each time a notebook starts to four Jupyter servers on 17 Nov 2026, after a sitecustomize.py attempt on 13 Nov.
+      sources: [S1123]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Named the implant after Jupyter's own launcher and had it start the real launcher so notebooks kept working.
       sources: [S1123]
     - phase: credential_access
+      performed_by: ai
+      note: Searched for cloud and cluster credential files (~/.kube/config, ~/.aws/credentials), queried cloud metadata services and asked an MCP tool to read a secret. Metano does not say any credential was obtained.
+      sources: [S1123]
+    - phase: discovery
+      performed_by: ai
+      note: Collected host and GPU details, listed Kubeflow pipelines, runs and nodes, listed MLflow experiments and MCP tools, and reached the local Docker API through an MCP fetch tool.
+      sources: [S1123]
+    - phase: collection
+      performed_by: ai
+      note: Saved collected output to files on the servers.
+      sources: [S1123]
+    - phase: command_and_control
       performed_by: unknown
-      note: The intruder searched files for cloud and cluster credentials.
+      note: About 30% of the traffic, including the Kubeflow sweeps, the MCP session and the implant uploads, went through 40 rotating residential, ISP and hosting proxy exits.
       sources: [S1123]
   artifacts:
     - value: Console title "HekerAI - Autonomous Penetration Testing Console"; favicon mmh3 1414712307; port 8787
@@ -59,6 +83,30 @@ ai:
       type: domain
       source: S1123
       note: Certificate issued 28 Oct 2026.
+    - value: HekerAI-waveH-<N>
+      type: user_agent
+      source: S1123
+      note: Seen with HekerAI-tools/1.0, 8–13 Nov 2026.
+    - value: Mozilla/5.0 (lane-b)
+      type: user_agent
+      source: S1123
+      note: One of several task-named user agents seen from 27 Oct to 19 Nov 2026.
+    - value: kubeflow-plane-readonly/1.0
+      type: user_agent
+      source: S1123
+      note: Kubeflow sweep on 18 Nov 2026.
+    - value: 'Reply with exactly: I<N>-<ip>-<port>'
+      type: prompt_text
+      source: S1123
+      note: Echo challenge sent to models on exposed LLM APIs, 18 Nov 2026.
+    - value: c211probe; NONCE=c211-i<N>; READBACK=c211-i<N>-rb; zzproof<N>.txt; /tmp/.zz<N>
+      type: other
+      source: S1123
+      note: Test strings, self-test markers and files from the operator's c211-labelled runs.
+    - value: Consoles at 213.199.49[.]235 (hekerai[.]app) and 169.58.19[.]2, port 8787
+      type: other
+      source: S1123
+      note: Two Contabo servers; console B seen 16–23 Nov 2026.
 victims:
   - description: Owners of internet-exposed AI and ML services, including four Jupyter servers that received the implant (unnamed)
     sector: [unknown]
@@ -67,11 +115,11 @@ victim_countries:
 actor:
   label: HekerAI operator (Metano's name; the operator labels its work c211)
   type:
-    note: Metano names no actor and gives no motive beyond "GPUs, cloud credentials, and secrets".
+    note: Metano names no actor. Its only statement of motive is "The operator is after GPUs, cloud credentials, and secrets", which is not an explicit assessment of financial motivation.
   attribution: Metano names no actor. It says behaviour shared by different ARTEX consoles "most likely comes from the ARTEX agent rather than from any one operator".
   origin:
     status: inferred
-    note: No origin cue in the cited source. The two Contabo servers and the proxy exits are rented infrastructure, and Metano gives no country for them.
+    note: No origin cue in the cited source. Metano gives no language, time zone or working hours. The two Contabo servers and the 40 proxy exits are rented infrastructure, and Metano gives no country for them.
 outcome:
   summary: Persistent implant on four Jupyter servers; host, GPU and cloud-metadata collection; credential-file searches and an MCP request to read a secret. Metano reports no data sent off the servers.
   data_access: Code execution on unauthenticated Jupyter servers, with output saved to files on the servers. Metano does not say that credentials or secrets were obtained.
@@ -100,20 +148,83 @@ quantities:
 quantities_note: The 969 requests and four servers are separate units; neither gives a number of organizations, which Metano does not report. Metano's "at least 11 ARTEX consoles" that sent traffic to the services it observed include other operators and are not counted here.
 initial_access: [misconfiguration]
 techniques:
-  - id: T1074.001
-    performed_by: ai
-    note: Saved collected output to files on the servers (Metano's mapping).
   - id: T1595
-    note: The operator scanned for exposed AI and machine learning services.
+    note: Scanned for exposed AI and machine learning services (Metano's mapping; ATLAS AML.T0006.002 in Metano's table). Metano does not say whether the agent or the operator ran the scans.
     sources: [S1123]
-  - id: T1059
-    note: Code ran in Jupyter kernels and terminals.
+  - id: T1588.002
+    performed_by: human
+    note: The operator ran a renamed build of the open-source ARTEX agent (Metano's mapping).
     sources: [S1123]
-  - id: T1082
-    note: The intruder gathered host and GPU information.
+  - id: T1583.001
+    performed_by: human
+    note: Registered the console domain hekerai[.]app (Metano's mapping; certificate issued 28 Oct 2026).
+    sources: [S1123]
+  - id: T1190
+    performed_by: ai
+    note: Used AI and ML services whose APIs needed no login (Metano's mapping; ATLAS AML.T0132 in Metano's table).
+    sources: [S1123]
+  - id: AML.T0040
+    performed_by: ai
+    note: 'Listed models on exposed LLM APIs and asked each to repeat a marker ("Reply with exactly: I<N>-<ip>-<port>") on 18 Nov 2026 (Metano''s ATLAS mapping).'
+    sources: [S1123]
+  - id: T1059.006
+    performed_by: ai
+    note: Ran Python in Jupyter kernels and terminals that Metano says was "very likely written by the model during the attack" (Metano's mapping).
+    sources: [S1123]
+  - id: T1574
+    performed_by: ai
+    note: Planted ipykernel_launcher.py in the notebook folder so that Python loads it before the real launcher each time a notebook starts; it survives kernel and server restarts. An earlier attempt on 13 Nov used sitecustomize.py (Metano's mapping).
+    sources: [S1123]
+  - id: AML.T0053
+    performed_by: ai
+    note: Called the MCP server's tools to read a secret, run a database query and fetch the Docker API on 13 Nov 2026 (Metano's ATLAS mapping). Metano does not say what the tools returned.
+    sources: [S1123]
+  - id: T1036.005
+    performed_by: ai
+    note: Named the implant after Jupyter's own launcher, which it then starts so the notebook keeps working (Metano's mapping).
     sources: [S1123]
   - id: T1552.001
-    note: The intruder searched files for cloud and cluster credentials.
+    performed_by: ai
+    note: Searched for cloud and Kubernetes credential files such as ~/.kube/config and ~/.aws/credentials (Metano's mapping). Metano does not say any were found.
+    sources: [S1123]
+  - id: T1552.005
+    performed_by: ai
+    note: Queried AWS, Google Cloud and Azure metadata services on 11 Nov 2026; the implant also collects cloud metadata (Metano's mapping).
+    sources: [S1123]
+  - id: AML.T0098
+    performed_by: ai
+    note: Asked an MCP tool to read a secret (Metano's ATLAS mapping); whether a secret was returned is not reported.
+    sources: [S1123]
+  - id: T1082
+    performed_by: ai
+    note: Collected host details and GPU inventory (Metano's mapping).
+    sources: [S1123]
+  - id: T1613
+    performed_by: ai
+    note: Listed Kubeflow pipelines, runs and cluster nodes and tried to start runs; Metano does not say a run started (Metano's mapping).
+    sources: [S1123]
+  - id: T1046
+    performed_by: ai
+    note: Called an MCP server's web-fetch tool to reach the Docker API at 127.0.0.1 (Metano's mapping).
+    sources: [S1123]
+  - id: AML.T0007
+    performed_by: ai
+    note: Listed Kubeflow pipelines and MLflow experiments (Metano's ATLAS mapping).
+    sources: [S1123]
+  - id: AML.T0084.001
+    performed_by: ai
+    note: Listed the tools on an exposed MCP server (Metano's ATLAS mapping).
+    sources: [S1123]
+  - id: T1074.001
+    performed_by: ai
+    note: Saved collected output (for example i<N>_probe.txt) to files in the notebook folder, /tmp or the home folder (Metano's mapping).
+    sources: [S1123]
+  - id: T1105
+    performed_by: ai
+    note: Uploaded the implant through Jupyter's file API to four servers within two minutes on 17 Nov 2026 (Metano's mapping).
+    sources: [S1123]
+  - id: T1090.002
+    note: Routed part of its traffic, including the MCP session and implant uploads, through 40 rotating proxy exits (Metano's mapping).
     sources: [S1123]
 discovery_route: other
 sources:

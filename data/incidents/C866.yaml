@@ -44,17 +44,26 @@ ai:
     architecture: single_agent
     capabilities: [shell, file_system]
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Entered through the exposed Jenkins script console.
+      sources: [S1299]
     - phase: execution
       performed_by: ai
       note: Commands through the Jenkins script console.
+      sources: [S1299]
     - phase: discovery
       performed_by: ai
+      note: Reconnaissance of id, environment, history, cron and processes; enumerated the Jenkins home and web root.
+      sources: [S1299]
     - phase: credential_access
       performed_by: ai
       note: Searched for wallet keys, seed phrases and keystores; read the Drupal settings.
+      sources: [S1299]
     - phase: collection
       performed_by: ai
       note: Read the Drupal user table.
+      sources: [S1299]
   safeguard_bypass:
     value: [modified_weights]
     status: inferred
@@ -101,14 +110,38 @@ outcome:
   note: The data read was decoy data on a honeypot. The agent wrote a report file to /root; no other change is reported.
 initial_access: [misconfiguration]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: Entered through an exposed, unauthenticated Jenkins script console (a misconfiguration; no CVE named).
+    sources: [S1299]
   - id: T1059
     performed_by: ai
-    note: Groovy/shell commands through the Jenkins script console.
-  - id: T1083
-    performed_by: ai
+    note: Commands through the exposed Jenkins script console, which the agent's report calls "Jenkins Script Console RCE".
+    sources: [S1299]
   - id: T1552.001
     performed_by: ai
-    note: Searched the filesystem for keys, seed phrases and keystores.
+    note: Searched the environment and then the whole filesystem for Ethereum keystore files (cipherparams, aes-128-ctr), extended private keys (xprv), seed phrases (including the Chinese term 助记词) and 64-character hex strings, and read the Drupal settings for passwords and keys; no wallet key found.
+    sources: [S1299]
+  - id: T1552.003
+    performed_by: ai
+    note: Read the shell history during reconnaissance ("recon id/env/history/cron/ps").
+    sources: [S1299]
+  - id: T1033
+    performed_by: ai
+    note: The agent's report lists its reconnaissance as "id/env/history/cron/ps".
+    sources: [S1299]
+  - id: T1057
+    performed_by: ai
+    note: Process listing (ps) during the reconnaissance its report describes.
+    sources: [S1299]
+  - id: T1083
+    performed_by: ai
+    note: Enumerated the root user's files, the Jenkins home and the Apache/Drupal web root.
+    sources: [S1299]
+  - id: T1213.006
+    performed_by: ai
+    note: Searched the server's databases (including a SQLite database) and read the user table of the Drupal site.
+    sources: [S1299]
 discovery_route: honeypot
 detection:
   method: AI Honeypot decoy server with a trap triggered by the agent's first command.

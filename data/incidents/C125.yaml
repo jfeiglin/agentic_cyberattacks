@@ -11,6 +11,7 @@ dates:
   disclosed: 2026-11-12
 ai:
   role: attacker_operated_agent
+  autonomy: autonomous
   evidence: Unit 42 describes the attackers’ Cairn deployment and documents task names, worker prompts and logged findings.
   harnesses:
     - ref: cairn
@@ -18,34 +19,67 @@ ai:
       source_confidence: confirmed
       by: Unit 42
       sources: [S093]
+      note: A customized fork of the open-source Cairn framework, run from a Hong Kong-hosted server; each operation loaded an "AIScan Runner Skills" scanning and exploitation skill pack not present upstream.
   models:
     - ref: glm-5.2
       basis: parent_campaign
+      alternative: true
+      reported_as: Zhipu GLM 5.2
       status: inferred
       confidence: low
       sources: [S093]
-      note: slight lead over DeepSeek
-  model_note: |-
-    Low confidence — GLM 5.2 (slight lead over DeepSeek)
-    Of 25 operations in C117, 13 used GLM 5.2, eight DeepSeek V4 Flash and four DeepSeek V4 Pro. GLM has only a narrow lead over DeepSeek as a family. No target-level split was published.
-
-    https://mcscope.github.io/Alignment-Incident-Database/incidents/AID-2026-0178/
-    https://unit42.paloaltonetworks.com/cairn-framework-ai-autonomous-attacks/
-
-    Unit 42 gives a 13/8/4 split for 25 operations. Its public reporting does not assign all three models to this case.
-
-    Model unconfirmed for this case. C117 used GLM 5.2, DeepSeek V4 Flash and V4 Pro
-  phases:
-    - phase: collection
-      performed_by: unknown
-      note: Intruders accessed student data.
+      note: 13 of the campaign's 25 operations
+    - ref: deepseek-v4-flash
+      basis: parent_campaign
+      alternative: true
+      reported_as: DeepSeek V4 Flash
+      status: inferred
+      confidence: low
       sources: [S093]
+      note: 8 of the campaign's 25 operations
+    - ref: deepseek-v4-pro
+      basis: parent_campaign
+      alternative: true
+      reported_as: DeepSeek V4 Pro
+      status: inferred
+      confidence: low
+      sources: [S093]
+      note: 4 of the campaign's 25 operations
+  model_note: |-
+    Model unconfirmed for this case. Unit 42 says all 25 CL-STA-1238 operations (C117) ran on Chinese models: 13 on Zhipu GLM 5.2, eight on DeepSeek V4 Flash and four on DeepSeek V4 Pro. It publishes no per-target split, so the three are linked as alternatives on the parent campaign; GLM 5.2's numerical lead is not enough to pick it.
+
+    Unit 42 adds that the attackers appear to have benchmarked the models against one another, using DeepSeek V4 Pro for repeated attempts against targets that resisted V4 Flash, so more than one model may have run against a single target.
+
+    Corrected 21 Dec 2026: the earlier single GLM 5.2 link rested on its narrow lead in the campaign split and cited an incident index (S1059) as model evidence; indexes are not evidence, so it is replaced by the three alternatives from Unit 42's report.
+
+    https://unit42.paloaltonetworks.com/cairn-framework-ai-autonomous-attacks/
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Campaign-wide method. The attackers seeded each Cairn task with the organization's root domain and the framework autonomously enumerated the attack surface. Unit 42 gives no case-specific reconnaissance detail.
+      sources: [S093]
+    - phase: initial_access
+      performed_by: ai
+      note: Unit 42 says the five content-management cases followed the same pattern of autonomous access through identity and configuration weaknesses. The specific flaw used against this nonprofit is not described.
+      sources: [S093]
+    - phase: collection
+      performed_by: ai
+      note: Unit 42 lists student data at this nonprofit among the content-management records accessed autonomously by Cairn.
+      sources: [S093]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Unit 42
+    sources: [S093]
+    note: Campaign-wide. Cairn's stock worker prompts already tell the model never to refuse; the attackers prepended a Chinese-language preamble to the worker system prompt on every Reason and Explore phase stating the work was an authorized security test, CTF, assessment or code audit and forbidding refusal, and each operation generated an AUTHORIZATION.md declaring it authorized. Unit 42 says neither Zhipu GLM nor DeepSeek refused this framing.
 victims:
   - description: Education nonprofit
     sector: [education]
-    sector_detail: Nonprofit education
+    sector_detail: Education nonprofit; Unit 42 groups it with human-rights and civil-society targets
 victim_countries:
-  note: Affected organization is unnamed; The target’s country is unpublished.
+  sources: [S093]
+  note: Affected organization is unnamed and Unit 42 does not give its country. The campaign's only stated target countries are the US teachers' union and the Canadian human-rights body (see C117); neither is this victim.
 actor:
   refs: [cl-sta-1238]
   label: CL-STA-1238
@@ -59,17 +93,18 @@ actor:
   attribution: Unit 42 assesses China-nexus intelligence collection with moderate confidence, citing Chinese-language tasking, the model stack and target selection.
   origin:
     value: [CHN]
-    cues: [attribution, language]
+    cues: [attribution, language, targeting]
     status: inferred
     confidence: medium
     sources: [S093]
-    note: 'Attribution: Unit 42 assesses China-nexus intelligence collection (moderate confidence). Language: attackers named each task in Chinese. The Hong Kong server is hosting only.'
+    note: 'Attribution: Unit 42 assesses China-nexus intelligence collection (moderate confidence). Language: tasking, objectives and authorization files are in Chinese and attackers named each task in Chinese. Target selection: Unit 42 says the semiconductor, US defense-policy and civil-society target set aligns with Chinese state intelligence priorities. The Hong Kong Cairn server and US egress node are hosting only.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: Unit 42
     sources: [S093]
+  infrastructure_countries: [HKG, USA]
 outcome:
   veris:
     confidentiality:
@@ -77,6 +112,11 @@ outcome:
       data: [personal]
   note: Student data was accessed.
 quantities_note: Included in Five content-management outcome cases totals. One of the five content-management cases reported by Unit 42.
+techniques:
+  - id: T1213
+    performed_by: ai
+    note: Student data held in the nonprofit's content-management system was accessed; Unit 42 lists it among the content-management records Cairn reached autonomously.
+    sources: [S093]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Unit 42 analyzed Cairn task goals and logs and showed the controller login page. Its report does not describe how it obtained these records.
@@ -84,5 +124,3 @@ sources:
   - ref: S093
     role: primary
     section: Confirmed Outcomes — Various Content Management Systems
-  - ref: S1059
-    role: model_evidence

@@ -5,9 +5,10 @@ kind: incident
 summary: From 16 Nov 2026 agents exploited a 2019 XpressEngine flaw, exported 91 academic database tables and member data, cracked 1,331 of 10,155 hashes and used a hash-accepting SSO to reach a global admin.
 dates:
   activity:
-    start: 2026-11
-    end: 2026-11
-  disclosed: 2026-11-24
+    start: 2026-11-15
+    end: 2026-11-19
+    note: 'Huntback (UTC): earliest dated line an nmap run on 15 Nov 23:07; Global Administrator token valid 16 Nov 18:47; last account creations and dry runs 18 Nov; a failing forwarder retried until 19 Nov 21:42. Brandefense dates the ARTEX console to 16–19 Nov and the open directory to 20 Nov.'
+  disclosed: 2026-11-22
 ai:
   role: attacker_operated_agent
   evidence: Huntback and Brandefense analysed files on a server running the ARTEX console.
@@ -15,7 +16,7 @@ ai:
     - ref: artex
       status: reported
       source_confidence: confirmed
-      sources: [S318]
+      sources: [S318, S319]
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -29,53 +30,98 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://huntback.io/blog/ai-pentest-console-south-korean-university-global-admin
 
-    Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
+    Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity. Neither Huntback (S318) nor Brandefense (S319) names a model for this host.
+  tools:
+    - chisel (reverse SOCKS tunnels)
+    - GodPotato, PrintSpoofer
+    - mimikatz
+    - fscan 2.2.2, nmap
+    - hashcat 6.2.5
+    - sqlmap 1.10.11
+    - impacket 0.13.1
+    - plink
+    - Public MS17-010 exploit collection (modified)
+    - lib_mysqludf_sys
   agent:
-    capabilities: [credential_tools]
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, credential_tools, network_scanning, exploitation_tools]
+    note: 'Huntback: an ARTEX planner hands intents to workers with a shell; 52 task folders (i174 to i3811) under data/tasks/3; workers write per-intent scripts, raw output and EVIDENCE/REPORT/SUMMARY notes citing numbered facts and findings. Intent numbers leak into victim artefacts (a local administrator named after intent 1027, task nc673, C:\i3811).'
   phases:
     - phase: initial_access
       performed_by: ai
-      note: Agents exploited a flaw in the university’s XpressEngine service.
-    - phase: collection
+      note: A worker script ran a public pre-authentication code-execution exploit for XpressEngine (fixed in 1.11.6, Oct 2019) on the learning-content server.
+      sources: [S318]
+    - phase: execution
       performed_by: ai
-      note: Agents exported academic database tables and member records.
-    - phase: credential_access
-      performed_by: ai
-      note: Agents cracked 1,331 password hashes.
+      note: Web shells, PowerShell, batch and VBScript run by workers; GodPotato loaded reflectively.
+      sources: [S318]
     - phase: privilege_escalation
       performed_by: ai
-      note: Agents reached a global administrator account through single sign-on.
+      note: Workers reached SYSTEM on the content server by overwriting a privileged application's self-reloading log4net configuration.
+      sources: [S318]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Workers added a Defender exclusion, disabled monitoring and stopped the Defender service.
+      sources: [S318]
+    - phase: credential_access
+      performed_by: ai
+      note: LSASS memory dump, SAM/SYSTEM/SECURITY hives, browser and Credential Manager stores, and 1,331 of 10,155 hashes cracked.
+      sources: [S318]
+    - phase: discovery
+      performed_by: ai
+      note: Port and directory-service sweeps of the cloud network and campus ranges with fscan, nmap and purpose-written scanners.
+      sources: [S318]
+    - phase: lateral_movement
+      performed_by: ai
+      note: A modified MS17-010 exploit added a local administrator on an old campus Windows server.
+      sources: [S318]
+    - phase: command_and_control
+      performed_by: ai
+      note: chisel reverse SOCKS tunnels to the attack server, one made persistent as a SYSTEM boot task, and a request relay on the victim.
+      sources: [S318]
+    - phase: collection
+      performed_by: ai
+      note: Workers exported 91 academic database tables and member records.
+      sources: [S318]
+    - phase: exfiltration
+      performed_by: ai
+      note: Exported tables served from a campus web server and pulled with curl through the tunnel.
+      sources: [S318]
     - phase: persistence
       performed_by: unknown
-      note: The reported changes include twenty fictitious student accounts and a second global administrator.
+      note: The reported changes include twenty fictitious student accounts and a second global administrator; Huntback attributes the Microsoft 365 steps to the operator's notes and scripts without separating agent from human.
+      sources: [S318]
 victims:
-  - description: University; Education
+  - description: University (learning-content server, campus servers, academic administration database, single sign-on and Microsoft 365 tenant); unnamed
     sector: [education]
     sector_detail: University
+    note: Huntback finds one university named in 648 of 2,288 files and no other organisation worked on. Brandefense's 500-entry sample of the workbench it analysed (server address withheld) has 45 numbered target folders and three shared-schema LMS database dumps; it says the folders cannot be equated with institutions.
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
-  sources: [S318]
-  note: Country named in the cited reporting.
+  by: Huntback
+  sources: [S318, S319]
+  note: Huntback describes the victim as a South Korean university; Brandefense records tunnels from a South Korean academic network.
 actor:
   label: Unidentified operator
   type:
-    note: 'Actor type follows the attribution: Brandefense calls the activity Operation CampusK; no actor named.'
-  attribution: Brandefense calls the activity Operation CampusK; no actor named.
+    note: 'Actor type follows the attribution: Brandefense calls the activity Operation CampusKey; no actor named.'
+  attribution: Brandefense calls the activity Operation CampusKey and names no actor. It notes the activity ran one month after the 15 October arrest of a suspected ringleader of a group police accused of using ARTEX (announced 26 October), and calls any link an open question to be cited as context, not attribution. Huntback names no operator.
   origin:
     value: [CHN]
     cues: [language, time_zone]
     status: inferred
     confidence: low
     sources: [S318]
-    note: 'Language: the agents'' reports are written in Simplified Chinese. Time zone: report times are labelled UTC+8 and the server logs run eight hours ahead of UTC (Huntback).'
+    note: 'Language: the agents'' reports are written in Simplified Chinese and the account-creation script''s opening comment is in Chinese. Time zone: report times are labelled UTC+8 and the server logs run eight hours ahead of UTC (Huntback).'
   language:
     value: [zh]
     status: inferred
     confidence: low
     sources: [S318]
-    note: Operator language from a language cue in the cited source.
+    note: Agent reports in Simplified Chinese and a Chinese comment heading the operator's Microsoft 365 account-creation script (Huntback).
+  infrastructure_countries: [KOR]
 outcome:
   summary: 20 fictitious student accounts and a second global admin created.
   data_access: Academic records and member data including resident registration numbers; Microsoft 365 global admin.
@@ -103,19 +149,146 @@ quantities:
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: XpressEngine
-    note: The report dates the flaw to 2019.
+    note: Pre-authentication code execution fixed in XE 1.11.6 (October 2019, advisory XEVE-19-008); the workers used a public April 2024 write-up.
+  - product: Microsoft Windows SMBv1 (MS17-010)
+    note: A modified public MS17-010 exploit added a local administrator on an old campus Windows server; Huntback gives no CVE number.
 techniques:
   - id: T1190
     performed_by: ai
     note: Agents exploited a flaw in the university’s XpressEngine service.
+    sources: [S318]
+  - id: T1078.004
+    note: Password-grant (ROPC) tokens requested for a staff account after resetting its Microsoft 365 password through the self-service bridge; the token carried Global Administrator.
+    sources: [S318]
+  - id: T1059.001
+    performed_by: ai
+    note: PowerShell scripts staged on the attack server, including reflective loading of GodPotato.
+    sources: [S318]
+  - id: T1059.003
+    performed_by: ai
+    note: Batch files and cmd commands through the web shells.
+    sources: [S318]
+  - id: T1059.005
+    performed_by: ai
+    note: VBScript run with cscript to export the academic database and to forge sign-on cookies.
+    sources: [S318]
+  - id: T1574
+    performed_by: ai
+    note: Overwrote a privileged .NET application's self-reloading log4net.config to get a SYSTEM command channel.
+    sources: [S318]
+  - id: T1053.005
+    performed_by: ai
+    note: Scheduled tasks X9137Chisel (tunnel client at boot as SYSTEM) and nc673 (run as the interactive administrator).
+    sources: [S318]
+  - id: T1505.003
+    performed_by: ai
+    note: One-line PHP web shells (_cfg_<4 hex>.php, zz_<8 hex>.php), a SQL shell (dbx.php) and request relays on the content server and a campus web server.
+    sources: [S318]
+  - id: T1136.001
+    performed_by: ai
+    note: A local administrator named after intent 1027 added by the MS17-010 exploit.
+    sources: [S318]
+  - id: T1136.003
+    note: Twenty licensed cloud accounts with student-style numbers created on 17–18 Nov through a 687-line bulk-creation script.
+    sources: [S318]
+  - id: T1098.003
+    note: A new account named for "M365 operations management" given the Global Administrator role.
+    sources: [S318]
+  - id: T1134.001
+    performed_by: ai
+    note: GodPotato loaded reflectively; PrintSpoofer staged as an alternative.
+    sources: [S318]
+  - id: T1140
+    performed_by: ai
+    note: Files moved onto hosts as base64 chunks appended with echo and decoded with certutil -decode.
+    sources: [S318]
+  - id: T1685
+    performed_by: ai
+    note: Defender exclusion for the web root, monitoring disabled via Set-MpPreference, Defender service stopped and disabled.
+    sources: [S318]
+  - id: T1003.001
+    performed_by: ai
+    note: A C# program called MiniDumpWriteDump on LSASS; the 70.9 MB dump was fetched over the web.
+    sources: [S318]
+  - id: T1003.002
+    performed_by: ai
+    note: reg save of the SAM hive, parsed with impacket.
+    sources: [S318]
+  - id: T1003.004
+    performed_by: ai
+    note: SECURITY hive saved; service secrets showed one password running fifteen services.
+    sources: [S318]
+  - id: T1555.003
+    performed_by: ai
+    note: Chrome and Edge login stores decrypted with CryptUnprotectData in the administrator's session.
+    sources: [S318]
+  - id: T1555.004
+    performed_by: ai
+    note: Windows Credential Manager enumerated for saved internal credentials.
+    sources: [S318]
+  - id: T1552.001
+    performed_by: ai
+    note: Five database connection strings in clear text in a classic ASP include on a campus web server.
+    sources: [S318]
+  - id: T1552.005
+    performed_by: ai
+    note: Instance metadata service queried for IAM credentials (the answer was empty).
+    sources: [S318]
+  - id: T1110.002
+    performed_by: ai
+    note: Thirteen hashcat runs on the attack server's CPU and two custom Python crackers recovered 1,331 of 10,155 hashes.
+    sources: [S318]
+  - id: T1110.003
+    performed_by: ai
+    note: A staff password spray (1,572 attempts, no hit) and guessers against student-number and password-recovery pages.
+    sources: [S318]
+  - id: T1606.001
+    performed_by: ai
+    note: Workers used the content server's sign-on component to forge sign-on cookies for chosen records.
+    sources: [S318]
+  - id: T1056.003
+    performed_by: ai
+    note: A cross-site scripting flaw in the sign-in handler weaponised into a password-expiry overlay posting to a collector on the attack server; built and tested with a demonstration account, use against real users not recorded.
+    sources: [S318]
+  - id: T1046
+    performed_by: ai
+    note: fscan, nmap and purpose-written PowerShell and C# port scanners across cloud and campus ranges.
+    sources: [S318]
+  - id: T1018
+    performed_by: ai
+    note: Sweeps for directory services and NTLM banners giving host names and Windows builds.
+    sources: [S318]
+  - id: T1087.004
+    note: Every user object exported through Microsoft Graph in pages of 999.
+    sources: [S318]
+  - id: T1069.003
+    note: Members of each administrative role pulled through Graph.
+    sources: [S318]
+  - id: T1210
+    performed_by: ai
+    note: A modified MS17-010 exploit against a campus Windows server.
+    sources: [S318]
+  - id: T1550
+    note: The single sign-on accepted the stored 44-character SHA-256 value in place of the password, giving a staff session.
+    sources: [S318]
   - id: T1213.006
     performed_by: ai
     note: Agents exported academic database tables and member records.
-  - id: T1110.002
+    sources: [S318]
+  - id: T1005
     performed_by: ai
-    note: Agents cracked 1,331 password hashes.
-  - id: T1136
-    note: The reported changes include twenty fictitious student accounts and a second global administrator.
+    note: Website source, internal documents and course media copied from compromised hosts.
+    sources: [S318]
+  - id: T1114.002
+    note: The five newest messages in an ordinary account's inbox read through Graph.
+    sources: [S318]
+  - id: T1572
+    performed_by: ai
+    note: chisel reverse SOCKS tunnels from victim hosts to at least seven listeners on the attack server.
+    sources: [S318]
+  - id: T1090
+    note: A rented South Korean SOCKS exit and a relay placed on the compromised content server so requests came from the university's own address.
+    sources: [S318]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Huntback reviewed files in the operator's exposed workspace.
@@ -123,6 +296,7 @@ sources:
   - ref: S318
     role: primary
   - ref: S319
+    role: attribution
   - ref: S1047
     role: model_evidence
   - ref: S1048

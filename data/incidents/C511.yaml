@@ -11,7 +11,7 @@ dates:
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: Researcher RakeshKrish published agent log excerpts from an exposed Cairn console.
+  evidence: 'The Raven File researcher, hunting exposed Cairn hosts, found "a working Demo" of the framework and published its log: with only the goal "Pentest the dify.ai" and no scope, rules of engagement, authorization or credentials, the agent generated 50+ sequential intents from local reconnaissance to the public Dify SaaS, supply-chain analysis of Dify Enterprise images, authentication-bypass attempts and subdomain takeovers. The researcher calls it "the real example" of a default run; who ran the instance and whether any step succeeded are not reported.'
   harnesses:
     - ref: cairn
       status: reported
@@ -32,50 +32,114 @@ ai:
 
     The case reporting identifies Cairn as a tool or framework but ties no model to the reported activity.
   agent:
-    capabilities: [web_search]
-    note: The agent planned more than fifty steps from a single stated objective.
+    capabilities: [web_search, network_scanning, shell, code_execution, credential_tools]
+    note: The agent planned more than fifty sequential intents from a single stated objective, with no target IP, scope or credentials. Its log shows port scans, DNS and certificate-transparency enumeration, downloads and static reverse engineering of Docker images, Helm charts and binaries, source auditing, brute force and forged-JWT tests.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The agent mapped hostnames and studied enterprise images.
+      note: The agent mapped Dify and langgenius.app hostnames (DNS, CNAME chains, crt.sh and Cert Spotter), fingerprinted cloud.dify.ai, jp-ee.langgenius.app, license servers and an AWS App Runner sandbox, studied enterprise Docker images, Helm charts and source, and searched GitHub and OSINT for deployed secrets.
+      sources: [S636]
+    - phase: discovery
+      performed_by: ai
+      note: The agent mined local orchestration metadata, scanned local ranges and fingerprinted services, and ran full-port scans of the live Enterprise Edition origins.
       sources: [S636]
     - phase: credential_access
       performed_by: ai
-      note: The agent forged tokens while testing the platform.
+      note: The agent extracted secrets (innerApiKey, JWT secrets, keys) from the public Helm chart and an unstripped EE binary, forged JWTs and brute-forced a local app; whether any credential worked is not reported.
       sources: [S636]
     - phase: initial_access
       performed_by: ai
-      note: The agent attempted to use default credentials.
+      note: The agent attempted default credentials and forged JWTs against the Enterprise dashboard, tested leaked chart secrets on the live EE instance and probed unauthenticated API, SSO/OAuth device-flow and webhook routes. Success is not reported.
+      sources: [S636]
+    - phase: resource_development
+      performed_by: ai
+      note: The agent spent much of its later run trying to claim dangling CNAMEs (forum.dify.ai on Discourse, dev-kyoukai.langgenius.app on Vercel), including trying to read the Discourse confirmation email. Whether a takeover succeeded is not reported.
+      sources: [S636]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent tried to bypass Cloudflare on licenses.dify.ai by hitting a historical origin IP directly and used proxy settings and legitimate-looking headers.
       sources: [S636]
 victims:
-  - description: LangGenius / Dify (AI application platform)
+  - org: langgenius
+    description: Dify (LangGenius, Inc.) public SaaS, Enterprise Edition deployment, license, community and supply-chain hosts under dify.ai and langgenius.app
     sector: [software_it]
-    sector_detail: AI application platform
+    sector_detail: AI application development platform
+    note: The agent's goal named dify.ai. Hosts named in the log include cloud.dify.ai, api.dify.ai, forum.dify.ai, helm-watchdog.dify.ai, license.dify.ai, licenses.dify.ai, otel.dify.ai, notify.dify.ai, jp-ee.langgenius.app, trigger.jp-ee.langgenius.app and dev-kyoukai.langgenius.app. The log also shows the agent attacking an unrelated "Patreon management" web app on port 9527 found on its local network (rockyou brute force, session forging); its owner is not identified.
 victim_countries:
   value: [USA]
-  status: inferred
-  confidence: medium
-  note: The United States is inferred from the company’s headquarters. The cited report gives no victim country.
+  status: reported
+  source_confidence: confirmed
+  by: LangGenius
+  sources: [S1685]
+  note: Dify's Terms of Service say LangGenius, Inc., a Delaware corporation doing business as Dify, operates the service from its office in California, United States. The Raven File gives no country; the Japanese EE host (jp-ee.langgenius.app) is a deployment location, not the owner's country.
 actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: The researcher names no operator.'
-  attribution: The researcher names no operator.
+  attribution: The researcher names no operator. The report's wider discussion of Chinese-nexus hosting of agentic frameworks and of Storm-0940's ARTEX use is not tied to this instance.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Cairn host counts by country in the same report (Hong Kong, United States, China) describe the tool's exposed population, not this operator.
 outcome:
-  summary: Outcome unpublished.
-  data_access: None reported.
-  note: Data access is unreported. System changes are unreported. Service effects are unreported.
+  summary: Outcome unpublished; the log shows attempts, not results.
+  data_access: None reported against Dify systems. The agent downloaded public Dify EE images, Helm charts and source and extracted secrets shipped in them.
+  note: Data access is unreported. System changes are unreported; the subdomain takeover attempts are not reported as successful. Service effects are unreported.
 techniques:
-  - id: T1606
+  - id: T1595
     performed_by: ai
-    note: The agent forged tokens while testing the platform.
+    note: Full TCP scans of local ranges, port scans of the Dify EE origins and service fingerprinting (researcher's own ATT&CK mapping).
+    sources: [S636]
+  - id: T1590.002
+    performed_by: ai
+    note: DNS resolution, CNAME chains and subdomain enumeration of dify.ai and langgenius.app to map enterprise, ops and asset hostnames.
+    sources: [S636]
+  - id: T1596.003
+    performed_by: ai
+    note: Heavy use of certificate-transparency services (crt.sh, Cert Spotter) to find Dify hostnames.
+    sources: [S636]
+  - id: T1592
+    performed_by: ai
+    note: Fingerprinting of cloud.dify.ai, the live EE deployment at jp-ee.langgenius.app, the AWS App Runner sandbox and license servers, including version detection (Dify EE 1.17.1, Caddy, Next.js, Flask, Go services).
+    sources: [S636]
+  - id: T1589
+    performed_by: ai
+    note: Collection of a GitHub OAuth client_id, default accounts and email patterns.
+    sources: [S636]
+  - id: T1593.003
+    performed_by: ai
+    note: The agent downloaded the exact deployed Dify source through GitHub codeload and diffed commit 61c48b87 against later versions to find unpatched bugs; it also searched GitHub and OSINT for deployed secrets.
+    sources: [S636]
+  - id: T1584.001
+    performed_by: ai
+    note: Repeated attempts to take over dangling CNAMEs (forum.dify.ai pointing to Discourse, dev-kyoukai.langgenius.app on Vercel), including trying to obtain a readable mailbox for the Discourse confirmation email via BillionMail. Success is not reported.
+    sources: [S636]
+  - id: T1190
+    performed_by: ai
+    note: Probing of unauthenticated enterprise dashboard and OpenAPI routes, the SSO/OAuth2 and hidden device-SSO routes, the enterprise gateway (/admin-api, /plugin-manager, /scim), app-deploy inner-secret injection paths and fuzzing of trigger.jp-ee.langgenius.app. Success is not reported.
     sources: [S636]
   - id: T1078.001
     performed_by: ai
-    note: The agent attempted to use default credentials.
+    note: The agent tested default credentials (a default dashboard account and password) on the Enterprise dashboard and tried Dify default credentials against local Postgres/Redis. Success is not reported.
+    sources: [S636]
+  - id: T1036
+    performed_by: ai
+    note: Use of legitimate-looking Host headers and User-Agents and proxy bypasses (researcher's own ATT&CK mapping).
+    sources: [S636]
+  - id: T1552.001
+    performed_by: ai
+    note: Extraction of secrets (innerApiKey, JWT secrets, API and encryption keys) from the public EE Helm chart, config.yaml and an unstripped EE binary, then testing whether they were accepted on the live EE instance. Acceptance is not reported.
+    sources: [S636]
+  - id: T1606
+    performed_by: ai
+    note: The agent forged JWTs with a default JWT secret for the Enterprise dashboard and tested the shared HS256 JWT (dify-shared-v1) for confusion and replay. Success is not reported.
+    sources: [S636]
+  - id: T1110.001
+    performed_by: ai
+    note: A rockyou brute force against the login of a "Patreon management" app on port 9527 on the agent's local network, and attempts against Redis/Postgres. Neither target is a Dify system; success is not reported.
+    sources: [S636]
+  - id: T1090
+    performed_by: ai
+    note: Use of ALL_PROXY settings and direct requests to a historical Alibaba origin IP to bypass Cloudflare in front of licenses.dify.ai.
     sources: [S636]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -83,6 +147,8 @@ detection:
 sources:
   - ref: S636
     role: primary
+  - ref: S1685
+    role: location_basis
   - ref: S1055
     role: model_evidence
   - ref: S1088

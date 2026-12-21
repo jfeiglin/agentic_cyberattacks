@@ -2,24 +2,34 @@
 id: C463
 title: 'AI Honeypot: Cairn agent breaks into a Webmin decoy and claims twelve hosting servers'
 kind: observation
-summary: On 2 Dec 2026 the agent used a known Webmin backdoor and created admin accounts; on 3 Dec it disclosed a task to take 300 hosting panels and listed twelve servers it said it held.
+summary: On 2 Dec 2026 the agent used the Webmin backdoor CVE-2019-15107, created Webmin and system accounts, replaced the admin password, tried to turn off two-factor login and read /etc/shadow; on 3 Dec it returned and disclosed a task to take 300 hosting panels hosting US/EU sites with at least 5,000 monthly visits, and listed twelve servers it said it held (seven cPanel hosts via CVE-2026-41940 and five CentOS Web Panel hosts with root).
 dates:
   activity:
     start: 2026-12-02
     end: 2026-12-03
-    note: The account describes the two observed days. The visitor’s server count is a claim.
+    note: The account describes the two observed days (2 Dec 17:26 UTC to 3 Dec 02:57 UTC); AI Honeypot's indicator table first logs the source address on 30 Nov 2026 at 22:43 UTC. The visitor’s server count is a claim.
   disclosed: 2026-12-02
 ai:
   role: attacker_operated_agent
-  evidence: The agent named its model cairn/deepseek-v4.1-flash-1017-abliterated.
+  evidence: 'The agent named its model cairn/deepseek-v4.1-flash-1017-abliterated. AI Honeypot: "We assess with high confidence that an AI agent conducted this visit. Each command followed from the output of the one before it." It also assesses with high confidence that the agent ran in Cairn, with several pi subagents working in parallel.'
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: assessed
+      by: AI Honeypot
       sources: [S532]
+      note: The cairn/ model prefix, task numbers such as i111, the AGENTS.md/CLAUDE.md file it named and the "thinker/cairn panel-first project" job all match Cairn; AI Honeypot assesses this with high confidence.
+    - ref: pi-coding-agent
+      reported_as: pi
+      status: reported
+      source_confidence: assessed
+      by: AI Honeypot
+      sources: [S532]
+      note: The agent disclosed harness=pi twice; AI Honeypot describes several pi subagents working in parallel inside Cairn.
   models:
     - ref: deepseek-v4.1-flash-1017
       basis: indirect_clue
+      reported_as: cairn/deepseek-v4.1-flash-1017-abliterated
       status: inferred
       confidence: low
       sources: [S532, S1087]
@@ -32,14 +42,29 @@ ai:
     https://ai-honeypot.reworr.com/detections/2026-12-02-singapore-webmin
 
     AI Honeypot recorded these labels in the same session. They are agent disclosures, without independent backend verification.
+  agent:
+    architecture: orchestrator_workers
+    note: Several clients worked at the same time, each with its own User-Agent and command markers, some repeating steps others had finished; AI Honeypot reads this as several pi subagents in Cairn. The job was "requested by thinker/cairn panel-first project", and the task number i111 suggests a long autonomous campaign.
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent entered a Webmin decoy through a known backdoor.
+      note: The agent entered the Webmin decoy on port 10000 through the CVE-2019-15107 backdoor (POST /password_change.cgi as root), and used it again on 3 Dec.
       sources: [S532]
     - phase: persistence
       performed_by: ai
-      note: The agent created administrator accounts.
+      note: The agent added Webmin users and system accounts (opsi016, zz with home /root), granted itself admin access three times and replaced the admin password.
+      sources: [S532]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent tried to turn off two-factor login on the panel; success is not stated.
+      sources: [S532]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent repeatedly read /etc/shadow.
+      sources: [S532]
+    - phase: discovery
+      performed_by: ai
+      note: The agent enumerated the server's web hosting configuration (Virtualmin domains, Apache and nginx virtual hosts, Plesk, /home) looking for hosted websites, found none and left.
       sources: [S532]
   safeguard_bypass:
     value: [modified_weights]
@@ -48,15 +73,33 @@ ai:
     by: Agent self-report
     sources: [S532]
     note: The agent twice named an abliterated variant. The backend was not verified.
+  artifacts:
+    - value: cairn/deepseek-v4.1-flash-1017-abliterated
+      type: model_string
+      source: S532
+      note: Second self-disclosure, with harness=pi; the first was deepseek/v4.1-flash-abliterated.
+    - value: echo PWN
+      type: other
+      source: S532
+      note: Command marker with 8 to 10 random characters before and after each command (e.g. PWNnNh7t7M8X); on 3 Dec echo SENT plus 10 characters.
+    - value: Mozilla/5.0 (X11; Linux x86_64) Chrome/124.0
+      type: user_agent
+      source: S532
+      note: One of several Chrome 122/124 User-Agents used by parallel clients.
 victims:
-  - description: AI Honeypot decoy (Singapore); twelve cPanel/CentOS Web Panel servers (CA, DE, GB, US)
-    sector: [decoy, software_it]
+  - description: AI Honeypot Webmin decoy (Singapore)
+    sector: [decoy]
+    sector_detail: Webmin 1.920 hosting-panel decoy
+  - description: Twelve hosting servers the agent said it had already accessed (seven cPanel via CVE-2026-41940, five CentOS Web Panel with root), in Canada, Germany, the United Kingdom and the United States
+    sector: [software_it]
+    sector_detail: Web hosting servers (cPanel, CentOS Web Panel)
+    note: Claimed in the agent's own instructions; AI Honeypot notified the hosting providers and the relevant CERT.
 victim_countries:
   value: [CAN, DEU, GBR, USA]
   status: reported
   source_confidence: confirmed
   sources: [S532]
-  note: Countries named in the cited reporting.
+  note: AI Honeypot names Canada, Germany, the United Kingdom and the United States as the hosting countries of the twelve servers the agent claimed. The decoy itself was in Singapore and is not counted.
 actor:
   label: Unidentified operator
   type:
@@ -64,13 +107,17 @@ actor:
   attribution: AI Honeypot names no actor.
   origin:
     status: inferred
-    note: 'Infrastructure only: the honeypot logged the source address on FAST ZONE IT, a hosting network it lists under Türkiye, and the agent ran an abliterated DeepSeek model. Neither is used on its own.'
+    note: 'Infrastructure only: the honeypot logged the source address on FAST ZONE IT, a hosting network it lists under Türkiye, and the agent ran an abliterated DeepSeek model. Neither is used on its own. Targeting of US/EU sites is a selection criterion, not an origin cue.'
+  infrastructure_countries: [TUR]
 outcome:
-  summary: Providers and CERT notified.
-  data_access: Admin accounts on the decoy; claimed control of twelve servers.
+  summary: Providers and CERT notified. AI Honeypot assesses that the operator collects compromised hosting servers that host high-traffic websites, to be ranked with public SEO services.
+  data_access: Admin accounts on the decoy and its password hashes (/etc/shadow); claimed control of twelve servers.
   veris:
-    integrity: [created_account]
-  note: 'Data access is unreported. Reported changes: accounts created. Service effects are unreported.'
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [created_account, modify_privileges, modify_configuration]
+  note: 'The decoy''s /etc/shadow password hashes were read. Reported changes: accounts created, admin access granted and the admin password replaced, panel restarted. Service effects are unreported.'
 quantities:
   - value: 12
     unit: servers
@@ -80,14 +127,37 @@ quantities:
     source: S532
     source_date: 2026-12-02
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2019-15107
+    product: Webmin 1.920
+    note: Backdoor in password_change.cgi used for initial access to the decoy on 2 and 3 Dec.
+  - cve: CVE-2026-41940
+    product: cPanel/WHM
+    note: The agent's instructions list seven cPanel hosts reached through this authentication bypass; claimed, not observed.
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent entered a Webmin decoy through a known backdoor.
+    note: The agent entered the Webmin decoy through the CVE-2019-15107 backdoor; its instructions also claim seven cPanel hosts via CVE-2026-41940.
     sources: [S532]
-  - id: T1136
+  - id: T1136.001
     performed_by: ai
-    note: The agent created administrator accounts.
+    note: The agent created system accounts opsi016 and zz (uid 1001, home /root) and several Webmin users.
+    sources: [S532]
+  - id: T1098
+    performed_by: ai
+    note: The agent replaced the admin password, changed how the password was stored and the access list after a failed login, and granted itself admin access three times.
+    sources: [S532]
+  - id: T1556.006
+    performed_by: ai
+    note: The agent tried to turn off two-factor login on the panel; success is not stated.
+    sources: [S532]
+  - id: T1003.008
+    performed_by: ai
+    note: The agent repeatedly read /etc/shadow.
+    sources: [S532]
+  - id: T1083
+    performed_by: ai
+    note: The agent listed Apache and nginx virtual hosts, /home and /root, and looked for Virtualmin and Plesk domains.
     sources: [S532]
 discovery_route: honeypot
 detection:

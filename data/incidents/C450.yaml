@@ -4,35 +4,90 @@ title: 'Sophos: GOLD OGRE runs Cursor agents through Aurora ransomware intrusion
 kind: campaign
 summary: Cursor agents, given credentials and targets and told the work was an authorized red-team test, mapped networks and AD, moved laterally with little human input and gained domain admin.
 dates:
-  disclosed: 2026-10-29
-  note: Sophos recovered the Cursor artifacts in late August 2026. The start of the activity is unknown.
+  activity:
+    start: 2026-04-08
+    end: 2026-07
+  disclosed: 2026-08-27
+  note: Gambit Security dates the Cursor Agent sessions it recovered from 8 April to 21 May 2026 (S1660); CloudSEK's copy of the same affiliate's exposed directory covers April to July 2026 (S1661). Both published on 27 August 2026. Sophos recovered the Cursor artifacts in late August 2026 and published on 29 October 2026 (S512).
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: Sophos recovered Cursor artifacts from intrusions.
+  evidence: Sophos recovered Cursor artifacts from Aur0ra intrusions and says intrusions were orchestrated by Cursor's Composer model and models from Anthropic, xAI and Moonshot (S512). Gambit Security recovered Cursor Agent sessions against ten target organisations between 8 April and 21 May 2026, with the number of commands the agent ran per session (S1660). CloudSEK found Cursor chat logs in the affiliate's exposed home directory, including a full ADCS exploitation plan written in Russian (S1661).
   harnesses:
     - ref: cursor
+      reported_as: Cursor Agent
       status: reported
       source_confidence: confirmed
-      sources: [S512]
+      by: Sophos; Gambit Security; CloudSEK
+      sources: [S512, S1660, S1661]
   models:
     - ref: composer
+      reported_as: Cursor's Composer agentic coding model
       status: reported
       source_confidence: confirmed
       by: Sophos
       sources: [S512]
+    - ref: claude-sonnet-4.5
+      reported_as: claude-4.5-sonnet-thinking
+      status: reported
+      source_confidence: confirmed
+      by: Gambit Security
+      sources: [S1660]
+      note: Gambit says that "in some victim networks the operator used Cursor Agent with claude-4.5-sonnet-thinking" and describes the agent as "running Claude Sonnet".
+    - ref: grok
+      reported_as: AI models provided by xAI
+      status: reported
+      source_confidence: confirmed
+      by: Sophos
+      sources: [S512]
+      note: Sophos names xAI as a provider of models that orchestrated intrusions, without naming a model; the family is linked.
+    - ref: kimi
+      reported_as: AI models provided by Moonshot
+      status: reported
+      source_confidence: confirmed
+      by: Sophos
+      sources: [S512]
+      note: Sophos names Moonshot as a provider of models that orchestrated intrusions, without naming a model; the family is linked.
   model_note: |-
-    Sophos names Cursor Composer and Anthropic, xAI and Moonshot models.
+    Sophos names Cursor Composer and Anthropic, xAI and Moonshot models. It says the threat actors initially used Anthropic models almost exclusively and introduced the others later, which it reads as a possible shift from building tools to conducting intrusions.
 
     https://www.sophos.com/en-us/blog/ai-used-in-aur0ra-ransomware-testing-and-execution
 
-    Sophos’s third-party reporting section attributes the specific Claude model to Gambit. Sophos names Moonshot and xAI as providers without naming their models.
+    Gambit Security names the model string claude-4.5-sonnet-thinking for the Cursor Agent sessions it recovered (8 April to 21 May 2026). Sophos's third-party reporting section cites Gambit for the Claude model. Sophos names Moonshot and xAI as providers without naming their models, so the Grok and Kimi families are linked.
+
+    https://gambit.security/blog-posts/aurora-ransomware-targets-esxi-abuses-cursor-agent-for-exploitation
+
+    CloudSEK describes Cursor use for planning but names no model.
+  tools:
+    - Cobalt Strike
+    - SharpShares
+    - NetExec
+    - BloodHound
+    - Nmap
+    - PetitPotam
+    - Coerce Plus
+    - PrinterBug
+    - DFSCoerce
+    - Impacket ntlmrelayx
+    - Certipy
+    - proxychains
+    - s5cmd
+    - ISL Light
   agent:
-    note: Sophos reports little human input after the agents received credentials and targets.
+    capabilities: [shell, network_scanning, exploitation_tools, credential_tools]
+    note: Sophos reports little human input after human operators supplied the agents with VPN credentials, SOCKS access, targets and objectives (S512). Gambit says the operator sometimes asked only for an objective, sometimes named the tool or a previously generated attack plan, and sometimes replied with the number of one of the agent's proposed next steps; most commands failed at first and were refined, and some tasks ended with only a report of failed attempts. The operator repeated restrictions in Russian at every victim, including that DCSync was "absolutely forbidden", that credentials must not be locked out and that no computer object be added to the domain (S1660).
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Gambit says agents installed a VPN client or proxychains and connected to victims with credentials or an existing SOCKS tunnel the operator supplied. Sophos says human operators supplied the VPN credentials and SOCKS access.
+      sources: [S512, S1660]
     - phase: discovery
       performed_by: ai
-      note: Cursor agents mapped networks and Active Directory.
+      note: Cursor agents mapped networks and Active Directory; Gambit lists internal subnet scans with Nmap or NetExec and domain privilege enumeration with NetExec's BloodHound collector.
+      sources: [S512, S1660]
+    - phase: credential_access
+      performed_by: ai
+      note: Sophos says the threat actors used Cursor to escalate from credential access to domain administrator while conducting password spraying, Kerberoasting, NTLM coercion and relay, and credential extraction from files and backups.
       sources: [S512]
     - phase: lateral_movement
       performed_by: ai
@@ -40,52 +95,100 @@ ai:
       sources: [S512]
     - phase: privilege_escalation
       performed_by: ai
-      note: The agents obtained domain administrator rights.
+      note: The agents obtained domain administrator rights in a subset of environments.
       sources: [S512]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Sophos describes file transfer consistent with staging and exfiltration to an S3 bucket; CloudSEK describes PowerShell-driven 7-Zip archiving in 50 GB chunks. Neither ties the step to the agent.
+      sources: [S512, S1661]
+    - phase: impact
+      performed_by: human
+      note: Gambit says the operator copied a Linux/ESXi Aurora encryptor, hosted on Cloudflare R2, manually onto multiple internal hosts in a victim environment.
+      sources: [S1660]
   safeguard_bypass:
     value: [pretext]
     status: reported
     source_confidence: confirmed
     by: Sophos
     sources: [S512]
-    note: The operator presented the intrusions as an authorized red-team assessment.
+    note: Sophos says AI guardrails were bypassed by framing the intrusions as authorized red team activity or "diagnostics testing".
 victims:
-  - description: Victims of Aurora ransomware (three later on the leak site)
+  - description: Victims of Aurora ransomware in Sophos's dataset (three later on the leak site)
     sector: [unknown]
+  - description: Belgian chemicals company targeted in Cursor Agent sessions (Gambit)
+    sector: [manufacturing]
+    sector_detail: Chemicals
+  - description: Belgian consumer-goods company targeted in Cursor Agent sessions (Gambit)
+    sector: [manufacturing]
+    sector_detail: Consumer goods
+  - description: Argentine distributor targeted in Cursor Agent sessions (Gambit)
+    sector: [wholesale_trade]
+    sector_detail: Distributor
+  - description: German industrial manufacturer targeted in Cursor Agent sessions (Gambit)
+    sector: [manufacturing]
+    sector_detail: Industrial manufacturing
+  - description: UK inspection-services company targeted in Cursor Agent sessions (Gambit)
+    sector: [professional_services]
+    sector_detail: Inspection services
+  - description: US insurer targeted in Cursor Agent sessions (Gambit)
+    sector: [finance_insurance]
+    sector_detail: Insurance
+  - description: Italian machinery maker targeted in Cursor Agent sessions (Gambit)
+    sector: [manufacturing]
+    sector_detail: Machinery
+  - description: French transport and logistics company targeted in Cursor Agent sessions (Gambit)
+    sector: [transportation_logistics]
+    sector_detail: Transport and logistics
+  - description: Retailer targeted in Cursor Agent sessions; Gambit marks its country (Bulgaria) as uncertain
+    sector: [retail]
+    sector_detail: Retail
+  - description: UK organisation of unknown sector targeted in Cursor Agent sessions (Gambit)
+    sector: [unknown]
+  - description: More than twenty organisations in nine countries compromised by the Aurora affiliate whose directory CloudSEK examined
+    sector: [manufacturing, agriculture, wholesale_trade, professional_services, finance_insurance, transportation_logistics, business_support, software_it]
+    sector_detail: 'CloudSEK''s victim table: manufacturing and industrial; food, agriculture and distribution; pharmaceutical and chemical distribution; professional and financial services; transport and logistics; consumer goods/luxury; waste management and environmental services; IT and backup infrastructure. Manufacturing is the largest sector.'
+    note: CloudSEK names no victim and gives no country list beyond the United States as the largest share. These organisations probably overlap the Gambit targets, since both firms worked from the same exposed directory (S512).
 victim_countries:
-  note: Victim and country are unnamed.
+  value: [ARG, BEL, DEU, FRA, GBR, ITA, USA]
+  status: reported
+  source_confidence: confirmed
+  by: Gambit Security
+  sources: [S1660]
+  note: 'Countries of the ten organisations in Gambit''s Cursor Agent session chart (8 April to 21 May 2026): Belgium (two), the United Kingdom (two), Argentina, Germany, Italy, France and the United States; Bulgaria is marked uncertain and left out. CloudSEK counts nine countries for the same affiliate, with the United States the largest share, without listing them (S1661). Sophos''s GOLD OGRE profile says most Aur0ra victims are in the United States and western Europe (S1662). Sophos''s own victims are unnamed.'
 actor:
   refs: [gold-ogre]
-  label: GOLD OGRE (Aurora ransomware)
+  label: GOLD OGRE (Aurora ransomware); Russian-speaking Aurora affiliate (CloudSEK)
   type:
     value: criminal
-    status: inferred
-    confidence: high
-    sources: [S512]
-    note: 'Actor type follows the attribution: Sophos attributes the Cursor artifacts to GOLD OGRE.'
-  attribution: Sophos attributes the Cursor artifacts to GOLD OGRE.
+    status: reported
+    source_confidence: confirmed
+    by: Sophos
+    sources: [S512, S1662]
+    note: Sophos's profile calls GOLD OGRE "a financially motivated cybercriminal threat group that operates the Aur0ra (Aurora) ransomware"; Gambit and CloudSEK also describe Aurora ransomware deployment and ransom negotiation.
+  attribution: Sophos CTU assesses "with high confidence" that GOLD OGRE used AI to test the evasion capabilities of tools in a Cursor-enabled testing framework and then provided associates with similar technology for Aur0ra ransomware operations; it attributes the recovered Cursor artifacts to Aur0ra operations (S512). Gambit attributes the Cursor Agent sessions to an Aurora ransomware operator from exposed infrastructure, and a second cluster to an Aurora operator with medium confidence (S1660). CloudSEK assesses "with high confidence that the operator is a Russian-speaking Aurora affiliate operating directly, not a broker selling access onward" (S1661). Sophos says the Gambit and CloudSEK reports appear to rely on the same exposed open directory and that its own infrastructure overlap with them was limited to one SOCKS IP address.
   origin:
     value: [RUS]
-    cues: [language]
+    cues: [language, targeting]
     status: inferred
     confidence: low
-    sources: [S512]
-    note: 'Language: Sophos says the operators are Russian speakers (Russian keyboard-layout commands in the logs).'
+    sources: [S512, S1660, S1661]
+    note: 'Language: Sophos says the operators are Russian speakers, citing Russian prompts and the commands "зы" and "ды" (ps and ls typed on a Cyrillic layout) in the logs (S512); Gambit quotes the operator''s Russian instructions to the agent (S1660); CloudSEK says every artifact the operator wrote is in Russian (S1661). Targeting: CloudSEK found no CIS-allocated IP range or CIS-country domain in three months of target lists, scans or success logs (S1661). Russian maps to Russia; the CIS exclusion fits the wider region and does not single out Russia.'
   language:
     value: [ru]
     status: reported
     source_confidence: assessed
-    by: Sophos
-    sources: [S512]
-    note: Operator language from a language cue in the cited source.
+    by: Sophos; CloudSEK
+    sources: [S512, S1660, S1661]
+    note: Sophos says artifacts suggest the operators are Russian speakers; CloudSEK assesses a Russian-speaking operator with high confidence; Gambit quotes Russian-language instructions to the agent.
+  infrastructure_countries: [DEU, USA]
 outcome:
-  summary: Three victims later appeared on Aurora's leak site.
-  data_access: Domain admin in some networks.
+  summary: Three Sophos-tracked victims later appeared on Aur0ra's leak site; CloudSEK counts four of the affiliate's victims on the leak site and traced ransom payments.
+  data_access: Domain admin in some networks (Sophos). CloudSEK lists full Active Directory compromise with krbtgt extraction, captured domain-administrator Kerberos tickets, SAM and LSA dumps, Group Policy and SYSVOL exfiltration, a stolen wildcard TLS private key and validated SSL-VPN and backup-system credentials.
   veris:
     confidentiality:
       value: 'yes'
       data: [internal, credentials]
-  note: The cited reporting describes internal data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes internal data and credentials accessed or taken. Gambit reports a manual deployment of the ESXi encryptor in one victim environment and CloudSEK a concluded ransom negotiation, but neither describes the encryption effect at a named victim, so availability is not coded.
 quantities:
   - value: 3
     unit: victims
@@ -94,8 +197,122 @@ quantities:
     scope: Aurora leak site
     source: S512
     source_date: 2026-10-29
-quantities_note: Includes the August 2026 Aurora deployment reported separately in the ully index (merged).
+  - value: 10
+    unit: organizations
+    description: target organisations in Cursor Agent sessions
+    quote: to assist with hands-on exploitation across ten target organisations between 8 April and 21 May 2026
+    outcome: targeted
+    scope: Cursor Agent sessions, 8 April to 21 May 2026
+    source: S1660
+    source_date: 2026-08-27
+  - value: 20
+    comparator: gt
+    unit: organizations
+    description: organisations compromised by the affiliate
+    quote: The operator compromised more than twenty organisations across nine countries, achieving domain-level or interactive access at seventeen of them, four of which were later listed on Aurora's public leak site.
+    outcome: compromised
+    scope: Exposed directory, April to July 2026
+    source: S1661
+    source_date: 2026-08-27
+  - value: 17
+    unit: organizations
+    description: organisations with domain-level or interactive access
+    outcome: domain-level or interactive access
+    scope: Exposed directory, April to July 2026
+    source: S1661
+    source_date: 2026-08-27
+  - value: 4
+    unit: organizations
+    description: affiliate's victims later listed on Aurora's leak site
+    outcome: listed
+    scope: Aurora leak site
+    source: S1661
+    source_date: 2026-08-27
+quantities_note: Includes the August 2026 Aurora deployment reported separately in the ully index (merged). Gambit's ten targets and CloudSEK's more than twenty organisations come from the same exposed directory and overlap; Sophos's three leak-site victims may overlap both. Gambit's second Aurora cluster (eight organisations in Israel, Germany, Austria, Spain, the United States and Argentina, attributed with medium confidence, using xp_cmdshell, GodPotato, DCSync and s5cmd) has no reported AI use and is not counted here.
+techniques:
+  - id: T1133
+    performed_by: ai
+    note: Gambit says agents installed a VPN client or proxychains, configured it and connected to victims with credentials or an existing SOCKS tunnel supplied by the operator; Sophos says human operators supplied the VPN credentials and SOCKS access.
+    sources: [S512, S1660]
+  - id: T1078
+    performed_by: both
+    note: The operator supplied valid credentials and the agents used them to connect and enumerate (Gambit, Sophos).
+    sources: [S512, S1660]
+  - id: T1078.002
+    performed_by: ai
+    note: The agents obtained domain administrator rights in some environments (Sophos).
+    sources: [S512]
+  - id: T1055
+    note: Sophos lists process injection among the observed activity without tying it to the agent.
+    sources: [S512]
+  - id: T1110.003
+    performed_by: ai
+    note: Sophos says the threat actors used Cursor to escalate to domain administrator while conducting password spraying; Gambit says the operator told the agent not to lock out credentials on every spray or guessing request.
+    sources: [S512, S1660]
+  - id: T1558.003
+    performed_by: ai
+    note: Kerberoasting during the Cursor-driven escalation (Sophos); CloudSEK also lists Kerberoasting in the affiliate's standard enumeration sequence.
+    sources: [S512, S1661]
+  - id: T1187
+    performed_by: ai
+    note: Agents attempted to coerce authentication with PetitPotam, Coerce Plus and PrinterBug (Gambit); Sophos lists NTLM coercion. Gambit says many agent commands failed and some tasks were not completed.
+    sources: [S512, S1660]
+  - id: T1557
+    performed_by: ai
+    note: Agents attempted NTLM relay of the coerced authentication with Impacket ntlmrelayx (Gambit, Sophos). Success at individual victims is not stated.
+    sources: [S512, S1660]
+  - id: T1649
+    performed_by: ai
+    note: Gambit lists agent tasks running certificate attacks with Certipy. CloudSEK says ADCS abuse (ESC1, ESC6, ESC8) was one of the operator's escalation paths and that Cursor was used to draft a full ADCS exploitation plan in Russian.
+    sources: [S1660, S1661]
+  - id: T1552.001
+    performed_by: ai
+    note: Sophos lists credential extraction from files and backups during the Cursor-driven escalation.
+    sources: [S512]
+  - id: T1558.004
+    note: CloudSEK lists AS-REP roasting in the affiliate's NetExec-driven enumeration sequence; it does not say which steps the agent ran.
+    sources: [S1661]
+  - id: T1003.006
+    note: CloudSEK lists ntlmrelayx with a DCSync variant and reports krbtgt extraction at one victim. Gambit says the operator forbade DCSync in the agent sessions, so this was not an agent step there.
+    sources: [S1660, S1661]
+  - id: T1046
+    performed_by: ai
+    note: Gambit lists agent tasks scanning internal subnets for hosts with Nmap or NetExec.
+    sources: [S1660]
+  - id: T1087.002
+    performed_by: ai
+    note: Agents enumerated the domain to report a supplied user's privileges with NetExec's BloodHound collector (Gambit); Sophos says the agents mapped Active Directory.
+    sources: [S512, S1660]
+  - id: T1135
+    note: Sophos describes extensive AD and share enumeration with SharpShares; it does not say whether the agent ran it.
+    sources: [S512]
+  - id: T1560.001
+    note: CloudSEK describes PowerShell-driven 7-Zip archiving in 50 GB chunks before data was pulled.
+    sources: [S1661]
+  - id: T1090
+    note: CloudSEK says every victim-facing action was routed through a rented SOCKS pivot, mostly on VPS providers in Germany and the United States.
+    sources: [S1661]
+  - id: T1105
+    performed_by: human
+    note: Gambit says the Linux/ESXi Aurora sample was hosted on Cloudflare R2 and copied manually onto multiple internal hosts in a victim environment.
+    sources: [S1660]
+  - id: T1567.002
+    note: Sophos describes file transfer consistent with staging and exfiltration to an S3 bucket; the GOLD OGRE profile lists s5cmd among its tools.
+    sources: [S512, S1662]
+  - id: T1486
+    performed_by: human
+    note: Gambit describes the manual deployment of the Aurora ESXi encryptor, which kills running VMs and encrypts VM files; the encryption result at that victim is not stated.
+    sources: [S1660]
 discovery_route: incident_response
 sources:
   - ref: S512
     role: primary
+  - ref: S1660
+    role: model_evidence
+    note: Cursor Agent sessions, model string, target chart with sector and country, and agent tasks.
+  - ref: S1661
+    role: attribution
+    note: Russian-speaking Aurora affiliate, CIS exclusion, victim counts and sectors.
+  - ref: S1662
+    role: attribution
+    note: Sophos GOLD OGRE threat profile.

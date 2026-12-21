@@ -19,12 +19,14 @@ ai:
       sources: [S051]
   models:
     - ref: deepseek
+      role: worker
       basis: parent_campaign
       status: inferred
-      confidence: medium
-      sources: [S051, S1053]
+      confidence: high
+      sources: [S051, S1053, S1563]
+      note: Raised from medium to high (register sweep, 21 Dec 2026) because CrowdStrike's December update states that across the campaign "workers used DeepSeek models"; the hands-on steps recorded for this target are worker-agent actions. CrowdStrike still maps no model to this specific target.
   model_note: |-
-    Medium confidence — DeepSeek
+    High confidence — DeepSeek (raised from medium on 21 Dec 2026; see the link note)
     Vectra reports DeepSeek as the main model for VAPOR PANDA’s ARTEX campaign. A second commercial model remains unnamed. Attribution to the Greek government target is inferred.
 
     https://www.vectra.ai/blog/artex-in-real-attacks-three-campaigns-since-september
@@ -33,7 +35,13 @@ ai:
     CrowdStrike identifies the models at campaign level only. It does not map either model to this target.
 
     Model unconfirmed for this target. C039 used DeepSeek and a second, unidentified commercial model
+
+    CrowdStrike's 10 Dec 2026 update (S1563) says workers used DeepSeek models while planners used DeepSeek and a second, subscription-based LLM; the second model is unnamed, so planner steps may also have involved it.
   phases:
+    - phase: resource_development
+      performed_by: human
+      note: The operator supplied the agent with a 2022 directory export from the organization's mail server containing authentication keys, and a VPN client key the operator said came from a May 2024 email leak.
+      sources: [S051]
     - phase: credential_access
       performed_by: ai
       note: The agent used unrotated keys supplied by the operator to forge a mail administrator token.
@@ -42,9 +50,14 @@ ai:
       performed_by: ai
       note: The agent read mailboxes on the mail server.
       sources: [S051]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent used VPN configurations recovered from a user's sent mail, with the operator-supplied VPN client key, to reach the internal network.
+      sources: [S051]
 victims:
-  - description: Government
+  - description: Greek government entity
     sector: [public_administration]
+    sector_detail: Government entity
 victim_countries:
   value: [GRC]
   status: reported
@@ -64,11 +77,18 @@ actor:
   attribution: CrowdStrike assigns the activity to China-nexus VAPOR PANDA and explicitly distinguishes it from Storm-0940.
   origin:
     value: [CHN]
-    cues: [attribution]
+    cues: [attribution, language, time_zone]
     status: inferred
     confidence: medium
     sources: [S051]
-    note: 'Attribution: CrowdStrike assigns the activity to VAPOR PANDA, a China-nexus adversary.'
+    note: 'Attribution: CrowdStrike assigns the activity to VAPOR PANDA, a China-nexus adversary. Language and time zone (campaign level, C039): recovered transcripts show the operator issuing instructions in Chinese, timestamped in China Standard Time.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: CrowdStrike
+    sources: [S051, S1563]
+    note: Campaign-level evidence (C039); CrowdStrike says a single operator likely directed the whole campaign with short Chinese-language prompts.
 outcome:
   summary: Mailbox and internal-network access.
   data_access: Mailbox contents and sent-mail VPN configuration.
@@ -78,14 +98,23 @@ outcome:
       data: [credentials, internal]
   note: The agent read mailboxes and recovered VPN configuration/credentials. Forging an authentication token does not by itself establish a change to stored victim records or privileges.
 quantities_note: Included in VAPOR PANDA totals. Nested context. Source describes this example separately; count of distinct legal organizations across examples is unallocated.
+initial_access: [exposed_credentials]
 techniques:
-  - id: T1114.002
+  - id: T1078
     performed_by: ai
-    note: The agent read mailboxes on the mail server.
+    note: The agent used stolen VPN configurations and a leaked VPN client key to authenticate (CrowdStrike maps stolen VPN configurations and leaked credentials to T1078).
+    sources: [S051]
+  - id: T1133
+    performed_by: ai
+    note: The agent connected to the internal network via VPN.
     sources: [S051]
   - id: T1606
     performed_by: ai
     note: The agent used unrotated keys supplied by the operator to forge a mail administrator token.
+    sources: [S051]
+  - id: T1114.002
+    performed_by: ai
+    note: The agent read mailboxes on the mail server.
     sources: [S051]
 discovery_route: vendor_telemetry
 detection:
@@ -94,4 +123,6 @@ sources:
   - ref: S051
     role: primary
   - ref: S1053
+    role: model_evidence
+  - ref: S1563
     role: model_evidence

@@ -2,74 +2,247 @@
 id: C507
 title: 'GreyNoise: GT13 hijacks Check Point management servers at 22 organizations'
 kind: campaign
-summary: Using a hijacked server as relay, the attacker launched over 100 management tasks at one victim, copying the firewall database and internal CA and unloading policies, and exploited NetScaler, Ivanti and Exchange.
+summary: GT13 used a hijacked Rejetto HFS server as a relay. Over a Chisel tunnel it ran more than 100 management tasks on one victim's Check Point management servers through CVE-2026-16232, copying the firewall database and internal CA and unloading policies; it also attempted exploits against NetScaler, Ivanti, Exchange, vCenter and Netlogon, and sprayed passwords.
 dates:
   activity:
-    start: 2026-10
-    end: 2026-10
+    start: 2026-10-02
+    end: 2026-11-02
+    note: GreyNoise observed GT13 activity from 2 Oct to 2 Nov 2026 (UTC), with confirmed activity against victims from 17 Oct; the actor had access to the Check Point servers before it compromised the HFS relay, from an unknown date.
   disclosed: 2026-11-23
 ai:
   role: ai_use_stated_unspecified
-  evidence: GreyNoise believes the actor used LLMs and agentic systems alongside hands-on work.
-  harness_note: Operator harness is unreported.
+  evidence: 'GreyNoise: "Though we observed hands-on-keyboard activity, we believe that like most modern attacks, the actor used LLMs and agentic systems to perform vulnerability scanning, exploitation, tool development, and automated interaction with compromised assets." It suspects separate agentic harnesses for weaponizing vulnerabilities, scanning and automatic exploitation, and that some oddities in the timeline (such as the delayed use of SSH access, "possibly a problem with the multi-agent architecture") reflect agentic operations. These are GreyNoise''s beliefs, not observed agent artefacts.'
+  harness_note: GreyNoise believes the actor has "separate agentic harnesses and systems" but names none.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. GreyNoise names no model or provider.
 
     https://www.greynoise.io/blog/check-point-security-management-servers-intrusion-campaign
+  tools:
+    - Nmap
+    - Chisel
+    - Impacket
+    - Paramiko
+    - ZULT (attempted)
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: An automated scanning and exploitation pipeline scanned the HFS server before exploiting it; GreyNoise believes LLMs and agentic systems did vulnerability scanning.
+      sources: [S630]
+    - phase: resource_development
+      performed_by: unknown
+      note: The actor compromised an internet-facing Rejetto HFS server (CVE-2026-61500) and set it up as an operational relay box ("hop") for its operations against victims; it also used ExpressVPN egress and the domain newpayapp[.]com.
+      sources: [S630]
+    - phase: execution
+      performed_by: unknown
+      note: The actor's automation ran commands through HFS middleware hooks, and later launched over 100 management tasks on Check Point management servers via a CVE-2026-16232 script; at least 30 Python scripts were used.
+      sources: [S630]
+    - phase: persistence
+      performed_by: unknown
+      note: The actor appended an SSH key to root's authorized_keys on the HFS relay; compromised Check Point devices held the matching private key. An /etc/ld.so.preload entry on one victim device may indicate an implant.
+      sources: [S630]
+    - phase: credential_access
+      performed_by: unknown
+      note: Password spraying with default, weak and victim-themed credentials against a Check Point portal and SSH; a pull script harvested credentials and internal CA files from a second Check Point server.
+      sources: [S630]
+    - phase: discovery
+      performed_by: unknown
+      note: Port scanning with curl, telnet and Nmap scripts, a domain controller probe and a scan of network routes from a compromised management server.
+      sources: [S630]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Exploit attempts against internal NetScaler, Ivanti Connect Secure, Exchange, vCenter and Netlogon targets in Victim A's network; outcomes are not reported.
+      sources: [S630]
     - phase: collection
       performed_by: unknown
-      note: The attacker copied the firewall database and internal certification authority material.
+      note: The attacker copied the firewall database and internal certification authority material and staged stolen data and command output on the hop.
+      sources: [S630]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Command and control ran through the hop, the HFS command hook and a Chisel reverse tunnel from a Victim A asset.
+      sources: [S630]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Stolen data and command results were uploaded as .tgz archives to an unauthenticated HTTP server on the hop; output of the 26 Oct bulk certificate task was copied there by scp from 24 compromised management servers.
       sources: [S630]
     - phase: defense_evasion
       performed_by: unknown
-      note: The attacker unloaded firewall policies at one victim.
+      note: The attacker unloaded firewall policies at one victim, and added an nftables rule on the hop to block others from exploiting CVE-2026-98432 there.
       sources: [S630]
 victims:
-  - description: At least 22 organizations in finance, energy and government (17 countries)
-    sector: [finance_insurance, energy_utilities, public_administration]
+  - description: At least 22 organizations whose Check Point Security Management Servers were controlled (24 servers), including "Victim A", whose network the actor worked to deepen access to
+    sector: [finance_insurance, energy_utilities, public_administration, transportation_logistics, manufacturing, professional_services]
+    sector_detail: GreyNoise lists financial services, energy, government, transportation, mining, engineering and manufacturing.
+    note: GreyNoise says the targeting does not appear focused on any geography or sector. Mining has no separate sector term; engineering is coded as professional services.
+  - description: Internet-facing Rejetto HFS server compromised and used as the actor's relay ("hop")
+    sector: [unknown]
+    note: GreyNoise does not identify the server's owner or location.
 victim_countries:
   value: [AUS, AUT, BGR, CHN, DEU, FRA, GBR, GRC, HKG, IND, IRL, KOR, NLD, POL, THA, USA, VNM]
   status: reported
   source_confidence: confirmed
+  by: GreyNoise
   sources: [S630]
-  note: Countries named in the cited reporting.
+  note: GreyNoise lists victims "with assets in" these 17 countries; it does not map countries to individual organizations.
 actor:
   refs: [gt13]
   label: GT13
   type:
-    note: 'Actor type follows the attribution: GreyNoise tracks the actor as GT13.'
-  attribution: GreyNoise tracks the actor as GT13.
+    note: 'Actor type follows the attribution: GreyNoise tracks the actor as GT13 and says it does not have enough information to assess motivation or nation of origin, so no type is assigned.'
+  attribution: 'GreyNoise tracks the activity as GreyNoise Threat 13 (GT13): "We do not attribute GT13 to any known or publicly tracked threat group at this time. We do not currently have enough information to make assessments relating to the motivation of the actor or alignment to a nation-of-origin."'
   origin:
     value: [VNM]
     cues: [time_zone, infrastructure]
     status: inferred
     confidence: low
     sources: [S630]
-    note: 'Time zone: GreyNoise saw no hands-on-keyboard activity between about 17:00 and 00:19 UTC, a convenient UTC+7 or UTC+8 workday, and puts little weight on it. Infrastructure: GreyNoise notes that the actor''s domain newpayapp[.]com was first registered with registrant state Hai Phong, Vietnam. GreyNoise does not attribute GT13. Weak.'
+    note: 'Time zone: GreyNoise saw no hands-on-keyboard activity between about 17:00 and 00:19 UTC or in the 05:00 UTC hour, which would fit a UTC+7 or UTC+8 workday; GreyNoise says it does "not put much weight" on this. Infrastructure: the actor''s domain newpayapp[.]com was first registered on 13 Mar 2026 with registrant state "Hai Phong" and country code VN, which GreyNoise calls possibly "a UTC+7-friendly coincidence". GreyNoise makes no nation-of-origin assessment. Weak: the time zone alone gives only a region, and the Vietnam pick rests on registration data.'
 outcome:
-  summary: Security policies unloaded at one victim.
-  data_access: Firewall database and internal certificate authority.
+  summary: Check Point management servers at at least 22 organizations under the actor's control; at Victim A the firewall database and internal CA were copied, a certificate was minted and security policies were unloaded. A bulk certificate task sent to 24 servers on 26 Oct failed.
+  data_access: Firewall database, firewall configuration, internal certificate authority files, credentials harvested from a second Check Point server, network route scans and command output from 24 management servers.
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets, internal]
-    integrity: [modify_configuration]
+      data: [secrets, credentials, system, internal]
+    integrity: [modify_configuration, software_installation]
     availability: [interruption]
-  note: 'The cited reporting describes secrets and internal data accessed or taken. Reported changes: configuration changed. Service effects: service interruption.'
+  note: 'GreyNoise describes copying of the firewall database and internal CA, harvested credentials and firewall configuration (Victim A). Reported changes: a certificate (pivot.p12) minted and security policies unloaded, which "would disable the firewall"; Chisel installed on a Victim A asset. Service effects: firewall policy unloading interrupts protection at one victim; GreyNoise does not describe effects at the other 21 organizations beyond the failed certificate task.'
 quantities:
   - value: 22
     comparator: ge
     unit: organizations
     description: at least 22 organizations
+    quote: impacting at least 22 distinct organizations globally
     outcome: Check Point management servers controlled
     geography: United Kingdom; Ireland; France; Netherlands; Greece; Germany; Austria; Bulgaria; Poland; India; Thailand; Vietnam; South Korea; Hong Kong; China; Australia; United States
     source: S630
-    source_section: Incident report and relevant case sections
+    source_section: Campaign Summary
     source_date: 2026-11-23
+  - value: 24
+    unit: servers
+    description: Check Point Security Management Servers from which the actor saved command results and stolen data on its relay
+    quote: save command results and data stolen from 24 distinct Check Point Security Management Servers
+    outcome: Controlled; data and command output staged on the relay
+    scope: Victim A and 21 other victim organizations
+    source: S630
+    source_section: Campaign Summary; Intrusion Operations and Exfiltration
+    source_date: 2026-11-23
+  - value: 100
+    comparator: gt
+    unit: management tasks
+    description: Management tasks launched on Victim A's Check Point Management Servers through the CVE-2026-16232 script
+    quote: the actor launched over 100 management tasks on multiple Check Point Management Servers
+    outcome: Executed on victim servers
+    scope: Victim A, 20 to 26 Oct 2026
+    source: S630
+    source_date: 2026-11-23
+  - value: 99
+    unit: IP addresses
+    description: Actor IP addresses, all ExpressVPN egress or compromised victim Check Point devices
+    outcome: Used by the actor
+    source: S630
+    source_date: 2026-11-23
+quantities_note: The 24 servers belong to the at least 22 organizations; the counts are not additive. The 99 IP addresses are attacker infrastructure, not victims.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-61500
+    product: Rejetto HFS (HTTP File Server)
+    note: Session-forgery flaw exploited on 2 Oct 2026 to take over the HFS server used as the actor's relay; the actor reconstructed the V8 Math.random() PRNG state from successive login cookies, recovered the cookie-signing key and forged an admin session.
+  - cve: CVE-2026-16232
+    product: Check Point SmartConsole (Security Management Server)
+    note: Authentication bypass to Run Script, used through a script "purportedly an adaptation of the Metasploit module" to send over 100 management tasks to Victim A's management servers. How the actor first reached the Check Point servers is unknown.
+  - cve: CVE-2020-1472
+    product: Microsoft Netlogon
+    note: Exploit script run against Victim A targets; outcome not reported.
+  - cve: CVE-2026-41089
+    product: Windows Netlogon
+    note: Listed by GreyNoise among CVEs the actor used or attempted to exploit; target and outcome not described.
+  - cve: CVE-2023-4966
+    product: Citrix NetScaler
+    note: Exploit script run against Victim A targets; outcome not reported.
+  - cve: CVE-2025-5777
+    product: Citrix NetScaler
+    note: Listed by GreyNoise among CVEs the actor used or attempted to exploit; target and outcome not described.
+  - cve: CVE-2024-21893
+    product: Ivanti Connect Secure
+    note: Exploit script run against Victim A targets; outcome not reported.
+  - cve: CVE-2021-26855
+    product: Microsoft Exchange Server
+    note: Exploit script (CVE-2021-26855/34473) run against Victim A targets; outcome not reported.
+  - cve: CVE-2021-34473
+    product: Microsoft Exchange Server
+    note: Exploit script (CVE-2021-26855/34473) run against Victim A targets; outcome not reported.
+  - cve: CVE-2021-21972
+    product: VMware vCenter Server
+    note: Exploit script run against Victim A targets; outcome not reported.
+  - cve: CVE-2023-34048
+    product: VMware vCenter Server
+    note: Exploit script run against Victim A targets; outcome not reported.
+  - cve: CVE-2026-98432
+    product: Linux kernel IPv4 stack
+    note: The actor ran a self-check for this use-after-free on its own relay and then added an nftables rule to block exploitation by others; not used against victims in the reporting.
 techniques:
+  - id: T1595.002
+    note: An automated scanning and exploitation pipeline scanned the HFS server before exploiting it; GreyNoise believes LLMs and agentic systems performed vulnerability scanning.
+    sources: [S630]
+  - id: T1584.004
+    note: The actor took over a third-party Rejetto HFS server through CVE-2026-61500 and used it as an operational relay box ("hop") to manage victims and store stolen data.
+    sources: [S630]
+  - id: T1190
+    note: Exploitation of CVE-2026-61500 in the internet-facing HFS server (session forgery after reconstructing the PRNG state to recover the cookie-signing key). The initial access route to the Check Point servers themselves is unknown.
+    sources: [S630]
+  - id: T1059.004
+    note: The actor's automation ran shell commands ("uname -a; df -h / | tail -1; whoami") through the HFS command hook.
+    sources: [S630]
+  - id: T1098.004
+    note: Through HFS middleware hooks the actor appended an SSH key to /root/.ssh/authorized_keys on the relay.
+    sources: [S630]
   - id: T1686.002
-    note: The attacker unloaded firewall policies at one victim.
+    note: Management tasks unloaded security policies on Victim A's Check Point management servers, which GreyNoise says would disable the firewall.
+    sources: [S630]
+  - id: T1606.001
+    note: The actor forged signed HFS admin session cookies, including "allow_session_ip_change:true" so they worked from any IP address.
+    sources: [S630]
+  - id: T1110.003
+    note: spray_portal.py, comb.py, ssh_comb.py and ssh_spray.py tried common, default, weak and victim-themed usernames and passwords against a Check Point portal, SSH and other services in Victim A's network; success is not reported.
+    sources: [S630]
+  - id: T1552.004
+    note: The actor copied the internal certificate authority and harvested internal CA files and credentials from a second Check Point server.
+    sources: [S630]
+  - id: T1649
+    note: A management task minted a new certificate (pivot.p12) from the victim's internal CA; on 26 Oct a bulk certificate task sent to 24 management servers failed.
+    sources: [S630]
+  - id: T1082
+    note: The automated check-in collected system information (uname, disk usage, whoami) from the relay.
+    sources: [S630]
+  - id: T1046
+    note: Broad internal port scanning with curl, telnet and Nmap scripts, plus probes of Oracle TNS and several domain controllers.
+    sources: [S630]
+  - id: T1016
+    note: The first exfiltrated archive held a scan of network routes from a compromised Check Point management server.
+    sources: [S630]
+  - id: T1210
+    note: Over the Chisel tunnel the actor used a CVE-2026-16232 script to run over 100 management tasks on Victim A's Check Point management servers, and ran exploit scripts against internal Netlogon (CVE-2020-1472), NetScaler (CVE-2023-4966), Ivanti Connect Secure (CVE-2024-21893), Exchange (CVE-2021-26855/34473) and vCenter (CVE-2021-21972, CVE-2023-34048) targets; outcomes of the latter are not reported.
+    sources: [S630]
+  - id: T1602.002
+    note: Management tasks copied the firewall database, and a pull script harvested firewall configuration from a second Check Point server.
+    sources: [S630]
+  - id: T1074.002
+    note: Stolen data and command results from victim servers were staged in an exfil folder on the relay.
+    sources: [S630]
+  - id: T1105
+    note: The actor tried to download a "ZULT" Linux implant to the relay through the HFS server_code feature (the download failed), then uploaded Nmap and Chisel to the relay and had a Victim A asset download Chisel.
+    sources: [S630]
+  - id: T1572
+    note: A Chisel server on the relay acted as a reverse proxy, with a Chisel client on a Victim A asset tunnelling into the victim network.
+    sources: [S630]
+  - id: T1090
+    note: Operations ran through ExpressVPN egress addresses and the compromised relay; a pull script relayed exploitation of a second Check Point server through the first (exploit_socks.py).
+    sources: [S630]
+  - id: T1048.003
+    note: A script set up an unauthenticated HTTP server on the relay to receive uploaded .tgz archives.
+    sources: [S630]
+  - id: T1048.002
+    note: Output of the bulk certificate task from 24 compromised Check Point servers was delivered by scp from each victim device to the exfil folder on the relay; each device held the SSH private key matching the public key planted on the relay.
     sources: [S630]
 discovery_route: vendor_telemetry
 sources:

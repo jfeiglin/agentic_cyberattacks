@@ -11,7 +11,8 @@ dates:
   note: Cybernews published the investigation on 2 September (S471). IT-Daily covered it on 8 September (S470).
 ai:
   role: attacker_operated_agent
-  evidence: Cybernews found the openly reachable server.
+  autonomy: human_directed
+  evidence: Cybernews found the openly reachable server, with eight Penelope-linked services including an MCP interface for the agent, 86 AI-generated Python scripts configured with real victim addresses, and logs of per-attack token costs (S470).
   harnesses:
     - ref: hermes-agent
       status: reported
@@ -24,25 +25,60 @@ ai:
       source_confidence: confirmed
       by: Cybernews and IT-Daily
       sources: [S470, S471]
-      note: Cybernews explicitly identifies DeepSeek-V4-Pro as the model powering Hermes.
+      note: Cybernews, as relayed by IT-Daily, says the Hermes Agent framework was "powered by the Chinese language model DeepSeek-V4-Pro".
   model_note: |-
-    The linked reporting identifies the model only at the level given here.
+    The linked reporting names DeepSeek-V4-Pro as the model behind the Hermes Agent deployment. Logs on the server put the AI token cost of a single company attack at $0.40 to $4.00 (S470). No API route or hosting of the model is reported.
 
     https://en.it-daily.net/it-security-en/cybercrime-en/ai-driven-ransomware
   tools: [Penelope]
   agent:
-    capabilities: [shell, exploitation_tools, c2, mcp_servers]
+    capabilities: [shell, code_execution, exploitation_tools, c2, mcp_servers]
+    note: Penelope reverse-shell services included a Model Context Protocol interface through which the agent worked the shells directly. The operator supplied a GitLab address, username and password; the agent adapted exploitation scripts to each environment (S470).
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Given a GitLab address and credentials (likely from infostealer logs or access brokers), the agent adapted exploitation scripts to vulnerable or misconfigured GitLab instances.
+      sources: [S470]
     - phase: execution
       performed_by: ai
-      note: The agent operated an interactive shell.
+      note: The agent operated Penelope reverse shells through an MCP interface.
+      sources: [S470]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent's self-built framework searched for embedded credentials in the GitLab environments.
+      sources: [S470]
+    - phase: discovery
+      performed_by: ai
+      note: The framework performed configuration analysis and API enumeration.
+      sources: [S470]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent wrote scripts for privilege escalation tailored to the vulnerabilities found. Success per victim is not reported.
+      sources: [S470]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The agent wrote scripts for lateral movement within the network. Success per victim is not reported.
+      sources: [S470]
     - phase: collection
       performed_by: ai
-      note: The agent assembled dossiers for extortion.
+      note: The agent assembled pressure dossiers on victims and calculated ransom demands from them.
+      sources: [S470]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The affiliate relied on data theft alone for extortion; the transfer method is not described.
+      sources: [S470]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Cybernews
+    sources: [S470]
+    note: The attacker presented the attacks as a fictional, Alice in Wonderland-themed capture-the-flag exercise based on a public GitHub training project for GitLab CI/CD vulnerabilities, so the agent apparently believed it was solving an exercise.
 victims:
-  - description: More than 30 companies (Saudi Arabia, UAE, Japan and others)
+  - description: More than 30 companies (Saudi Arabia, UAE, Japan and others) with vulnerable or misconfigured GitLab instances
     sector: [professional_services, health_care, real_estate, software_it, telecommunications, manufacturing, transportation_logistics]
     sector_detail: Marketing, healthcare, consulting, compliance, real estate, software development, telecoms, manufacturing and transport companies
+    note: Cybernews reads the spread of industries as opportunistic rather than targeted; only one victim was on The Gentlemen's leak site at discovery (S470).
 victim_countries:
   value: [ARE, JPN, SAU]
   status: inferred
@@ -57,7 +93,7 @@ actor:
     confidence: high
     sources: [S471]
     note: 'Actor type follows the attribution: Cybernews ties the server to a Gentlemen affiliate.'
-  attribution: Cybernews ties the server to a Gentlemen affiliate.
+  attribution: Cybernews says an affiliate of the ransomware group The Gentlemen ran the operation from the server; the affiliate dropped encryption for pure data-theft extortion (S470, S471).
   origin:
     value: [RUS]
     cues: [language]
@@ -71,15 +107,16 @@ actor:
     source_confidence: assessed
     sources: [S471]
     note: Operator language from a language cue in the cited source.
+  infrastructure_countries: [USA]
 outcome:
-  summary: Extortion.
+  summary: Data-theft extortion without encryption; AI-built pressure dossiers and ransom calculations.
   data_access: Cybernews reports 3.1 TB stolen from more than 30 companies.
   veris:
     confidentiality:
       value: 'yes'
       data: [internal]
     integrity: [software_installation]
-  note: 'The cited reporting describes internal data accessed or taken. Reported changes: software installed. Service effects are unreported.'
+  note: 'The cited reporting describes internal data accessed or taken. Reported changes: software installed (reverse shells). The affiliate did not encrypt data (S470). Service effects are unreported.'
 quantities:
   - value: 30
     comparator: gt
@@ -99,11 +136,39 @@ quantities:
     source: S471
     source_date: 2026-09-02
 quantities_note: Another Gentlemen-affiliate operation is C442; sources do not say whether it is the same affiliate.
+initial_access: [valid_accounts]
 techniques:
+  - id: T1078
+    performed_by: both
+    note: The operator handed the agent GitLab addresses with usernames and passwords, likely from infostealer logs or access brokers.
+    sources: [S470]
+  - id: T1190
+    performed_by: ai
+    note: The agent adapted exploitation scripts to vulnerable or misconfigured GitLab instances; 86 AI-generated scripts were configured with real victim addresses.
+    sources: [S470]
   - id: T1059
     performed_by: ai
-    note: The agent operated an interactive shell.
+    note: The agent operated Penelope reverse shells through an MCP interface.
+    sources: [S470]
+  - id: T1068
+    performed_by: ai
+    note: The agent wrote privilege-escalation scripts tailored to vulnerabilities found in each GitLab instance; success is not itemized.
+    sources: [S470]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent's framework searched automatically for credentials embedded in repositories and configuration.
+    sources: [S470]
+  - id: T1213.003
+    performed_by: ai
+    note: Compromised GitLab instances exposed internal code and configuration, access tokens and SSH keys; the agent performed configuration analysis of them.
+    sources: [S470]
+  - id: T1657
+    performed_by: ai
+    note: The AI built pressure dossiers and calculated the ransom demand for data-theft extortion.
+    sources: [S470]
 discovery_route: exposed_operator_infrastructure
+detection:
+  method: A Cybernews researcher found the publicly accessible server on which the affiliate ran the operation; Cybernews reported it to the Lithuanian CERT and police before publication.
 sources:
   - ref: S470
     role: primary

@@ -20,16 +20,24 @@ ai:
   phases:
     - phase: initial_access
       performed_by: ai
+      note: Exposed .git directory, then blind SQL injection and an unauthenticated upload page.
+      sources: [S1252]
     - phase: credential_access
       performed_by: ai
+      note: Database password, administrator password hashes, API keys and an SSH deployment key; a hunt for LLM provider key prefixes.
+      sources: [S1252]
     - phase: exfiltration
       performed_by: ai
+      note: Customer emails and portal login credentials through the web shell's HTTP responses.
+      sources: [S1252]
     - phase: collection
       performed_by: ai
       note: The agent retrieved the website's source from an exposed repository.
+      sources: [S1252]
     - phase: persistence
       performed_by: ai
       note: The agent uploaded a web shell.
+      sources: [S1252]
   failures: The agent forgot table structures and a column name it had already used, and its cleanup deleted a file that no command had created while its own files stayed on disk.
 victims:
   - description: An organisation's PHP website hosting an intranet and a customer portal
@@ -47,7 +55,7 @@ actor:
   attribution: HarfangLab names no actor.
   origin:
     status: inferred
-    note: No origin cue. The agent used a single IP address (5.9.58[.]248) and a separate hosting IP address that HarfangLab thinks was likely a VPN exit.
+    note: No origin cue. HarfangLab says the agent used a single IP address (5.9.58[.]248, listed as the agent source in its indicators) and a separate hosting IP address that was likely a VPN exit; hosting and VPN addresses are not origin cues.
 outcome:
   summary: Website compromised through its leaked source; credentials, secrets and customer portal data exfiltrated.
   data_access: Full website source code; the database password, administrator password hashes, API keys, payment settings and an SSH deployment key; customer emails and portal login credentials.
@@ -77,13 +85,32 @@ initial_access: [misconfiguration, exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited the site's SQL injection and file upload flaws.
-  - id: T1213.003
-    performed_by: ai
-    note: The agent retrieved the website's source from an exposed repository.
+    note: From the source the agent found a SQL injection and an upload page with no authentication. It wrote its own Python script for blind, character-by-character extraction (about 8,200 requests in 6 minutes), abandoned it at the 206th character of a table as too slow, and six seconds later used the upload page.
+    sources: [S1252]
   - id: T1505.003
     performed_by: ai
-    note: The agent uploaded a web shell.
+    note: The agent uploaded a web shell through the unauthenticated upload page.
+    sources: [S1252]
+  - id: T1070.004
+    performed_by: ai
+    note: Attempted cleanup failed; the agent deleted a file that no command had created while its own files stayed on disk.
+    sources: [S1252]
+  - id: T1552
+    performed_by: ai
+    note: Within six minutes of the web shell the agent had the database password, administrator password hashes, API keys, payment settings and an SSH deployment key; it also searched for the API key prefixes sk-ant-, sk-proj-, hf_ and AIza (Anthropic, OpenAI, Hugging Face, Google). HarfangLab does not name the files read or say whether the SSH key was used.
+    sources: [S1252]
+  - id: T1213.003
+    performed_by: ai
+    note: Three seconds after its first request the agent found an exposed .git directory on the website, pulled the whole packfile at once and had the full source code in 25 seconds; about a minute later it requested paths that exist only in that code.
+    sources: [S1252]
+  - id: T1213.006
+    performed_by: ai
+    note: After a 33-minute pause the agent pulled customer emails and portal login credentials from the site's data through the web shell.
+    sources: [S1252]
+  - id: T1041
+    performed_by: ai
+    note: The customer emails and portal credentials left through the web shell's HTTP responses.
+    sources: [S1252]
 discovery_route: incident_response
 detection:
   method: HarfangLab EDR alerts

@@ -41,28 +41,31 @@ ai:
       confidence: medium
       sources: [S089, S1055]
   model_note: |-
-    Medium confidence — DeepSeek V4.1 Flash and Claude Opus 4.6
-    Gambit mapped C085’s Cairn workers to DeepSeek V4.1 Flash and its Hermes coordinator to Opus 4.6. Strix used GLM 5.2 and later DeepSeek V4 Pro for discovery. Which stages ran for this victim is unclear.
+    Gambit reports the models per harness for the whole campaign (C085): Hermes (console and orchestrator) on Anthropic’s opus-4.6, Strix (vulnerability search) on GLM 5.2 and later DeepSeek v4 Pro, and Cairn (end-to-end exploitation) on DeepSeek v4.1 Flash, all through OpenRouter. It does not say which harness or model acted at this victim, so the links here are parent-campaign estimates.
 
+    Gambit says "the agent" created the staging tables and ran the cleanup but does not name the harness.
+
+    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
     https://labs.cloudsecurityalliance.org/research/csa-research-note-cairn-autonomous-agent-web-intrusions-2026/
-    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
-
-    Gambit links Hermes to Opus 4.6, Strix to GLM 5.2 and later DeepSeek V4 Pro, and Cairn to DeepSeek V4.1 Flash. This case has no separate model assignment.
-
-    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
-
-    Model unconfirmed for this target. C085 used Claude Opus 4.6, GLM 5.2, DeepSeek V4 Pro and V4.1 Flash
   phases:
+    - phase: collection
+      performed_by: ai
+      note: The agent created ZQ-prefixed staging tables inside the victim's database to hold the data.
+      sources: [S089]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent's cleanup removed its staging tables by name pattern. The operator's playbook and prompts elsewhere in the campaign call for clearing traces on targets.
+      sources: [S089]
     - phase: impact
       performed_by: ai
-      note: The agent dropped 180 database tables during cleanup.
+      note: The cleanup dropped 180 tables whose names matched ZQ or Backup, including backup tables made by the victim's administrators.
       sources: [S089]
 victims:
-  - description: Retail/e-commerce
+  - description: An unnamed bicycle retailer
     sector: [retail]
     sector_detail: Bicycle retail
 victim_countries:
-  note: Affected organization is unnamed; Country follows the target description. Card-issuer countries are a separate measure.
+  note: Gambit gives no country for the bicycle retailer.
 actor:
   label: Gambit retailer operator
   type:
@@ -70,8 +73,8 @@ actor:
     status: inferred
     confidence: medium
     sources: [S089]
-    note: 'Actor type follows the attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.'
-  attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.
+    note: Gambit calls the operator of the online-retailer campaign (C085) "a financially motivated threat actor"; this case is one of the campaign's victims, so the type is taken from the campaign.
+  attribution: Gambit describes the campaign (C085) as run by "a financially motivated threat actor" and does not tie it to a named group or country; this case is one of its victims.
   origin:
     value: [CHN]
     cues: [language]
@@ -94,14 +97,22 @@ outcome:
   note: The documented result is deletion of 180 original and backup tables. This subcase alone does not establish which records had been disclosed.
 quantities_note: Included in Gambit multi-harness online-retailer campaign totals. Nested campaign example; individual examples may overlap the card-theft, skimmer and aggregate counts.
 techniques:
+  - id: T1070
+    performed_by: ai
+    note: The agent's cleanup dropped tables by name pattern (ZQ or Backup), which removed its own staging tables; the pattern was too broad. Gambit calls this a cleanup and does not state its purpose, so mapping it to indicator removal is our reading.
+    sources: [S089]
+  - id: T1074.001
+    performed_by: ai
+    note: The agent created ZQ-prefixed staging tables inside the victim's database to hold the data it was collecting.
+    sources: [S089]
   - id: T1485
     performed_by: ai
-    note: The agent dropped 180 database tables during cleanup.
+    note: The cleanup dropped 180 tables whose names matched ZQ or Backup, including backup tables the victim's administrators had made. Gambit presents this as a side effect of the agent matching table names too broadly, not a deliberate wipe.
     sources: [S089]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S089
     role: primary
-    section: lines 113
+    section: '"Database Wipe After Extraction"'
   - ref: S1055
     role: model_evidence

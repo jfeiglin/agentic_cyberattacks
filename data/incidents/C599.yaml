@@ -5,39 +5,63 @@ kind: observation
 summary: From 192.236.229[.]229 an agent repeatedly switched tools to target known flaws in Elasticsearch, Struts, SharePoint and other software and guessed passwords.
 dates:
   activity:
-    start: 2026-10
-    end: 2026-10
+    start: 2026-10-10
+    end: 2026-10-14
+    note: Scutum ran its agent detector from the night of 10 Oct and reports detections up to 14 Oct; the exact day of this attack is not given. Its ten phases ran from T+0:00 to T+7:46, just under eight hours.
   disclosed: 2026-10-14
 ai:
   role: attacker_operated_agent
-  evidence: Scutum's agent-detection method.
+  evidence: Scutum's WAF was tuned so that an agent reading server reactions and correcting course behaves differently from fixed-sequence tools; Scutum says a detection means an AI agent with almost no false positives. This source switched among many tools over ten phases for just under eight hours.
   harness_note: Operator harness is unreported.
   model_note: |-
-    Scutum’s eight-model test is separate from the observed activity.
+    Scutum says it cannot tell which model attackers actually use. Its pre-deployment test of eight recent models (including Qwen 3.8 Flash Next and GLM-5.3 Flash Next) is separate from the observed activity and links no model.
 
     https://www.scutum.jp/information/waf_tech_blog/2026/10/waf-blog-085.html
+  tools:
+    - Nmap Scripting Engine
+    - headless browser
+    - python-requests/2.32.3
+    - curl/8.14.1
   agent:
-    capabilities: [exploitation_tools, credential_tools]
+    capabilities: [network_scanning, exploitation_tools, credential_tools, browser]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: A slow scan of the top and login pages, two high-speed file scans (about 10,000 requests at roughly 35 per second, then about 1,200 more), Nmap Scripting Engine HEAD, PROPFIND and OPTIONS requests, headless-browser visits to the password-reset and registration forms, and a WebLogic URL scan.
+      sources: [S832, S834]
     - phase: initial_access
       performed_by: ai
-      note: Scutum observed the agent targeting known flaws across web applications.
+      note: Attacks on known flaws in Elasticsearch (PUT /_snapshot/, POST /_search), Consul, Facelets/JSF, Struts (*.do), /WEB-INF/web.xml, F5 BIG-IP and GraphQL, plus XSS, SQL injection and path traversal probes. Scutum does not report whether any succeeded.
+      sources: [S832, S834]
     - phase: credential_access
       performed_by: ai
-      note: Scutum observed password guessing by the agent.
+      note: About 250 requests alternating GETs of the login page with login POSTs over some 33 minutes.
+      sources: [S832, S834]
+  artifacts:
+    - value: Chrome/140 or Chrome/129 user agents with the non-existent OS name "SS"
+      type: user_agent
+      source: S832
+      note: Part of about 35 rotated user agents in the first, slow scan phase.
+    - value: Mozilla/5.0
+      type: user_agent
+      source: S832
+      note: Bare string used in the WebLogic scan and in the 10th phase.
 victims:
   - description: Japanese company websites
     sector: [unknown]
+    sector_detail: Company websites protected by the Scutum cloud WAF
 victim_countries:
   value: [JPN]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: Scutum
+  sources: [S832, S834]
+  note: Scutum says the agents attacked Japanese companies' websites.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: Scutum names no actor.'
-  attribution: Scutum names no actor.
+  attribution: Scutum names no actor. It says the three agent sources it detected behaved differently and may be separate actors.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -51,12 +75,22 @@ outcome:
     availability: [none_observed]
   note: The cited reporting states that no data was accessed. The reporting describes no system changes. The reporting describes no service effects.
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: Scans for known flaws in Bitrix, WordPress, SharePoint, Axis2, Struts, WebLogic, F5 BIG-IP and GraphQL endpoints, and Nmap Scripting Engine HTTP method probes.
+    sources: [S832]
+  - id: T1595.003
+    performed_by: ai
+    note: High-speed file scans of about 10,000 and 1,200 requests that mostly returned 404.
+    sources: [S832, S834]
   - id: T1190
     performed_by: ai
-    note: Scutum observed the agent targeting known flaws across web applications.
+    note: Scutum observed the agent attacking known flaws, including Elasticsearch snapshot and search requests, Consul and Facelets/JSF, across web applications. No success reported.
+    sources: [S832, S834]
   - id: T1110.001
     performed_by: ai
-    note: Scutum observed password guessing by the agent.
+    note: Scutum observed about 250 login attempts against the login form. No success reported.
+    sources: [S832, S834]
 discovery_route: vendor_telemetry
 detection:
   method: Scutum used its web application firewall to distinguish adaptive requests from fixed sequences.

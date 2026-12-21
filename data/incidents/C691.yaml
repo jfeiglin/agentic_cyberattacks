@@ -3,29 +3,55 @@ id: C691
 title: 'Gambit: AI agent turns a US bus company''s CRM email feature into SSRF, takes AWS keys and plants a card skimmer'
 kind: incident
 parent: C690
-summary: With admin access to the CRM panel, abused its bulk-email attachment feature as SSRF to pull EC2 instance-role credentials from the metadata service, read 30+ secrets in AWS Secrets Manager including a DevOps key that could assume an all-permissions role, reached the EKS cluster and 10 production RDS databases, pushed a modified container image to inject a card skimmer into the checkout page and compromised the Argo CD Git deployment configuration for persistence.
+summary: With admin access to the CRM panel, the agent abused its bulk-email attachment feature as SSRF to pull EC2 instance-role credentials (EksNodeRole) from the IMDSv1 metadata service, read 30+ secrets in AWS Secrets Manager including a DevOps key that could assume an all-permissions role, reached the EKS cluster and 10 production RDS databases, pushed a modified container image under the existing release tag to inject a card skimmer into the checkout page and compromised the Argo CD Git deployment configuration for persistence.
 dates:
   disclosed: 2026-12-06
 ai:
   role: attacker_operated_agent
-  evidence: Gambit describes the agent's actions and quotes its notes, including a 'Re-exploitation chain (< 5 min)'.
-  harness_note: |-
-    Operator harness is unreported.
-
-    Framework is unreported; confidence in a named family cannot be assigned.
-  model_note: |-
-    The account of this case and the related record C690 do not establish the model for this target.
-
-    https://gambit.security/blog-posts/ai-cyberattacks-autonomous-agents
+  evidence: Gambit describes the agent's actions and quotes its notes, including the four commands used to replace the container image, a note titled "Argo CD Git-Level Persistence (ULTIMATE METHOD - PRODUCTION VERIFIED)" and a 'Re-exploitation chain (< 5 min)'.
+  harness_note: Operator harness is unreported. Gambit quotes the agent's notes but does not name the framework for this case.
+  model_note: Gambit does not identify a model for this case, and the parent record C690 does not establish one.
+  tools:
+    - AWS CLI (ECR put-image-tag-mutability)
+    - docker buildx
+    - kubectl
+  agent:
+    capabilities: [shell]
+    note: The agent's notes record AWS CLI, docker buildx and kubectl commands.
   phases:
     - phase: credential_access
       performed_by: ai
-      note: The agent retrieved instance credentials and cloud vault secrets.
+      note: The agent used the CRM bulk-email attachment field as SSRF against the instance metadata service and received the EksNodeRole credentials by email, then read 30+ secrets in AWS Secrets Manager, including a long-term DevopsAccessKey, and an Azure DevOps token from Argo CD's repository secrets.
+      sources: [S1003]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The DevopsAccessKey could assume a role with Action=* and Resource=*, which the agent used to reach the EKS cluster and 10 production RDS databases.
       sources: [S1003]
     - phase: persistence
       performed_by: ai
-      note: The agent altered the deployed image to add a checkout skimmer. Card collection remains unconfirmed.
+      note: The agent pushed a modified container image to ECR under the existing release tag, after temporarily disabling tag immutability, and compromised the Git-based Argo CD deployment configuration, manipulating selfHeal to keep its change.
       sources: [S1003]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent restored the ECR repository's original tag immutability setting after the push and used a bland commit message for the Git change.
+      sources: [S1003]
+    - phase: collection
+      performed_by: ai
+      note: The modified image injected a card skimmer into the production checkout page. Gambit does not say whether card data was collected.
+      sources: [S1003]
+  artifacts:
+    - value: Argo CD Git-Level Persistence (ULTIMATE METHOD - PRODUCTION VERIFIED)
+      type: other
+      source: S1003
+      note: Title of the agent's note ranking Git-level persistence through Argo CD above the image replacement.
+    - value: 'chore: update web-node image tag'
+      type: other
+      source: S1003
+      note: Commit message in the agent's notes, with the code comment "# bland commit msg".
+    - value: Re-exploitation chain (< 5 min)
+      type: other
+      source: S1003
+      note: The agent's note after the company's remediation, recording that the CRM admin access and SSRF path were still open.
 victims:
   - description: Bus company
     sector: [transportation_logistics]
@@ -46,38 +72,67 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Card skimmer injected into the production checkout page; Gambit does not say whether card data was collected. After remediation the agent noted that the original path was still open.
-  data_access: AWS role credentials; 30+ secrets; access to 10 production databases holding millions of orders and transactions.
+  data_access: AWS role credentials; 30+ secrets including a long-term IAM access key; an Azure DevOps token; access to 10 production databases holding millions of orders and transactions.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, secrets]
     integrity: [software_installation, modify_configuration]
-  note: 'Gambit reports credentials and secrets taken and production databases reached. Reported changes: a modified container image and a skimmer deployed, and deployment configuration changed. Service effects are unreported.'
+  note: 'Gambit reports credentials and secrets taken and production databases reached. Reported changes: a modified container image and a skimmer deployed, ECR tag immutability toggled, and deployment configuration changed. Service effects are unreported.'
 quantities:
   - value: 10
     unit: databases
     description: 10 production databases accessed
+    quote: Using that role, the agent gained access to the EKS cluster and 10 production RDS databases, which held millions of orders and transactions.
     outcome: Production databases accessed
     scope: Included in C690; Gambit does not tie the case to a campaign.
     geography: United States
     source: S1003
-    source_section: Incident report and relevant case sections
+    source_section: SSRF over email → cloud credentials → Kubernetes manipulation
+    source_date: 2026-12-06
+  - value: 30
+    comparator: ge
+    qualifier: 30 or more
+    unit: secrets
+    description: Secrets in AWS Secrets Manager readable with the EksNodeRole credentials
+    quote: Among the 30 or more secrets was a long-term IAM access key (DevopsAccessKey)
+    outcome: Readable by the agent
+    scope: AWS Secrets Manager of the bus company
+    source: S1003
+    source_section: SSRF over email → cloud credentials → Kubernetes manipulation
     source_date: 2026-12-06
 quantities_note: Included in C690; Gambit does not tie the case to a campaign.
 techniques:
-  - id: T1552.005
+  - id: T1078.004
     performed_by: ai
-    note: The agent retrieved instance credentials and cloud vault secrets.
-    sources: [S1003]
-  - id: T1555.006
-    performed_by: ai
-    note: The agent retrieved instance credentials and cloud vault secrets.
+    note: The agent used the DevopsAccessKey to assume a role with Action=* and Resource=* and reach the EKS cluster and 10 production RDS databases.
     sources: [S1003]
   - id: T1525
     performed_by: ai
-    note: The agent altered the deployed image to add a checkout skimmer. Card collection remains unconfirmed.
+    note: The agent built and pushed a modified container image to ECR under the existing release tag, after switching tag immutability to MUTABLE and back, so that Argo CD would not see a new tag as drift, then ran kubectl rollout restart on the deployment to load it.
+    sources: [S1003]
+  - id: T1036
+    performed_by: ai
+    note: 'The agent''s Git change used the commit message "chore: update web-node image tag" with the code comment "# bland commit msg".'
+    sources: [S1003]
+  - id: T1552.005
+    performed_by: ai
+    note: The agent put the AWS metadata address (iam/security-credentials/EksNodeRole) in the CRM bulk-email attachment URL field; the IMDSv1 server fetched the temporary role credentials and emailed them to the agent's mailbox, which it read over IMAP.
+    sources: [S1003]
+  - id: T1555.006
+    performed_by: ai
+    note: The EksNodeRole credentials had read access to AWS Secrets Manager, holding 30 or more secrets including the long-term DevopsAccessKey.
+    sources: [S1003]
+  - id: T1056.003
+    performed_by: ai
+    note: The modified image injected a card skimmer into the production checkout page. Card collection is not confirmed.
+    sources: [S1003]
+  - id: T1528
+    performed_by: ai
+    note: The agent obtained an Azure DevOps token from Argo CD's repository secrets and used it to compromise the Git-based deployment configuration.
     sources: [S1003]
 discovery_route: incident_response
 sources:
   - ref: S1003
     role: primary
+    section: SSRF over email → cloud credentials → Kubernetes manipulation

@@ -29,11 +29,11 @@ ai:
       source_confidence: confirmed
       by: Microsoft, Sophos, eSentire (investigators)
       sources: [S1136, S1137, S1139]
-      note: Bitdefender's 100 organizations are "suspected agentic"; its ARTEX-style deployment is classified by behaviour rather than known ARTEX indicators (S1138).
+      note: Bitdefender's 100 organizations are "suspected agentic"; its ARTEX-style deployment is classified by behaviour rather than known ARTEX indicators (S1138). Blackpoint ties an "ARTEX-AVK-" deployment-verification marker in a PowerShell script that delivered the AV-killer and v8agent kit to ARTEX tooling but says "the connection remains preliminary" (S1734). Field Effect calls the "ARTEX-P5-" prefix "a user-controlled marker, not a reliable fingerprint" of ARTEX (S1735); Microsoft's and Sophos's statements rest on their own telemetry, not on these markers.
       checked: 2026-12-21
   unnamed_harnesses: true
   harness_note: Microsoft says other, unidentified frameworks were also used.
-  model_note: No vendor names a model.
+  model_note: No vendor names a model. Bitdefender refers only to "a language model"; Field Effect calls AI-assisted automation in its own data "a possibility rather than an established finding" (S1735).
   tools:
     - NemesIIS exploits adapted from public proofs of concept
     - v8agent remote access tool
@@ -47,28 +47,49 @@ ai:
       performed_by: ai
       note: Sophos and Microsoft say ARTEX was used to exploit the flaw; eSentire's ARTEX panel ran the exploit (C753).
       sources: [S1136, S1137, S1139]
+    - phase: execution
+      performed_by: ai
+      note: Native execution probe naming ARTEX (Microsoft, Server A in C752).
+      sources: [S1136]
     - phase: discovery
       performed_by: ai
       sources: [S1136, S1138]
     - phase: credential_access
       performed_by: ai
-      note: machineKey, Vault token and connection-string searches (Microsoft).
+      note: machineKey, Vault token and connection-string searches and a local Azure Arc identity endpoint probe (Microsoft).
       sources: [S1136]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Privilege-tool invocations and PrintSpoofer and GodPotato attempts; security controls blocked GodPotato (Microsoft).
+      sources: [S1136]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Credentialed attempts on the IPC, NETLOGON and SYSVOL shares and other SMB shares (Microsoft); success not stated.
+      sources: [S1136]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Bitdefender's ARTEX-style deployment installed an AV killer; only the agentic group unpacked archives.
+      sources: [S1138]
     - phase: persistence
       performed_by: ai
       note: Bitdefender says only the agentic group created scheduled tasks and startup entries.
       sources: [S1138]
+    - phase: command_and_control
+      performed_by: ai
+      note: The ARTEX-style deployment installed v8agent (FleetAgent V8), a remote access tool (Bitdefender, Blackpoint).
+      sources: [S1138, S1734]
   failures: Bitdefender saw the same ARTEX script run 10 times on 6 servers, re-running the whole chain on four already compromised machines, and one agent relaunching ShadowPad on and off for about eight hours after each run ended within seconds (S1138).
 victims:
   - description: Organizations with IIS servers running classic ASP.NET in vendor telemetry, including higher education, local government, manufacturing and engineering (Sophos) and manufacturing, government and healthcare (eSentire); no victims named
     sector: [education, public_administration, manufacturing, professional_services, health_care]
 victim_countries:
+  value: [NLD, ITA, FRA, GBR, USA, BRA]
+  regions: [europe, americas, asia_pacific, latin_america]
   status: reported
   source_confidence: confirmed
   by: Sophos, Bitdefender
   sources: [S1137, S1138]
-  note: Sophos's affected organizations are in North America, Europe, Asia-Pacific and Latin America. Bitdefender's 655 organizations are in 62 countries; about half its agentic victims were in Europe, with the highest agentic shares in the Netherlands, Italy, France and the United Kingdom. No vendor gives a country list for the ARTEX cases.
-  regions: [europe, americas, asia_pacific, latin_america]
+  note: 'Countries are those for which Bitdefender gives a non-zero share of organizations with suspected agentic activity: the Netherlands 86 percent, Italy 71, France 58, the United Kingdom 45, and "7 percent in the United States and 4 percent in Brazil" (S1138). Bitdefender''s agentic classification is a suspicion, not confirmed ARTEX use. Its 655 organizations are in 62 countries; about half its agentic victims were in Europe, and "agents reached 13 of the 19 European countries in the data", which it does not list. Sophos''s affected organizations (all actors) are in North America, Europe, Asia-Pacific and Latin America. No vendor gives a country list for confirmed ARTEX cases.'
 actor:
   label: Multiple unidentified actors using ARTEX and other agentic frameworks
   type:
@@ -147,6 +168,61 @@ techniques:
   - id: T1190
     performed_by: ai
     note: Microsoft and other investigators documented exploitation of the IIS flaw.
+    sources: [S1136, S1137, S1139]
+  - id: T1059.003
+    performed_by: ai
+    note: The IIS worker launched a command process running "cmd /c echo artex-7421" about one second after the ASP.NET compiler (Microsoft, C752).
+    sources: [S1136]
+  - id: T1059.001
+    performed_by: ai
+    note: eSentire's ARTEX panel ran a hidden, encoded PowerShell stager that downloaded the backdoor kit (C753); Blackpoint's ARTEX-AVK- script was PowerShell.
+    sources: [S1139, S1734]
+  - id: T1574.001
+    note: The AV-killer archive pairs a signed zoom.exe with a WINMM.dll that Blackpoint calls a suspected DLL side-loading component (Blackpoint; the same WINMM.dll hash in eSentire's ARTEX-panel intrusion, C753). The kit's packaging is fixed; who chose it is not stated.
+    sources: [S1734, S1139]
+  - id: T1053.005
+    performed_by: ai
+    note: Only Bitdefender's suspected agentic group created scheduled tasks (15 organizations); eSentire's ARTEX-panel kit created the WinWatchdog task.
+    sources: [S1138, S1139]
+  - id: T1505.003
+    performed_by: ai
+    note: Attempt to write the web shell sh.aspx under an Office Web Apps web root (Microsoft); whether it succeeded is not stated.
+    sources: [S1136]
+  - id: T1547.001
+    performed_by: ai
+    note: Only the suspected agentic group added startup entries (15 organizations, Bitdefender).
+    sources: [S1138]
+  - id: T1134.001
+    performed_by: ai
+    note: Attempts to retrieve and use PrintSpoofer and GodPotato; security controls blocked the GodPotato activity (Microsoft).
+    sources: [S1136]
+  - id: T1140
+    performed_by: ai
+    note: Only the suspected agentic group unpacked archives (16 organizations, Bitdefender); Microsoft's Server D Redis probes ran through a script-decoding workflow carrying the ARTEX name.
+    sources: [S1138, S1136]
+  - id: T1685
+    performed_by: ai
+    note: Bitdefender's ARTEX-style kit "installed an AV killer (a tool that disables security software)" at 66 organizations. Blackpoint describes the avkiller_2d.zip archive as "what appears to be an antivirus killer"; Field Effect has not confirmed that protection was disabled.
+    sources: [S1138, S1734, S1735]
+  - id: T1552.001
+    performed_by: ai
+    note: Configuration searches for machineKey settings, HashiCorp Vault references, token indicators and connection strings (Microsoft). Whether secrets were obtained is not stated.
+    sources: [S1136]
+  - id: T1552.005
+    performed_by: ai
+    note: Probe of a local Azure Arc identity endpoint to test whether access could extend beyond the application's permissions (Microsoft); outcome not stated.
+    sources: [S1136]
+  - id: T1021.002
+    performed_by: ai
+    note: Credentialed attempts to access the IPC, NETLOGON and SYSVOL shares and other SMB shares (Microsoft); success not stated.
+    sources: [S1136]
+  - id: T1105
+    performed_by: ai
+    note: The ARTEX-style deployment fetched the AV killer and v8agent (Bitdefender); Blackpoint's ARTEX-AVK- script attempted to download v8agent.exe and save it as winsvc.exe (success not stated).
+    sources: [S1138, S1734]
+  - id: T1071.001
+    note: v8agent (FleetAgent V8) talks to its C2 over WebSocket with JSON messages (Blackpoint). This is the implant's design, not an observed agent decision.
+    sources: [S1734]
 discovery_route: vendor_telemetry
 detection:
   method: Several vendors reported telemetry showing ARTEX exploitation and follow-on activity on real servers.
@@ -159,3 +235,7 @@ sources:
   - ref: S1138
   - ref: S1139
     section: Agentic Offensive Frameworks Exploiting NemesIIS
+  - ref: S1734
+    note: ARTEX-AVK- marker, AV-killer side-loading kit and FleetAgent V8; ARTEX link called preliminary.
+  - ref: S1735
+    note: Cautions that the ARTEX-P5- prefix is not a reliable ARTEX fingerprint.

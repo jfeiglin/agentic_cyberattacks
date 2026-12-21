@@ -8,8 +8,11 @@ relationships:
     note: Same investigator; C107 covers exposed Cairn panels, this is a separate ARTEX instance.
 summary: NorForge found a full ARTEX instance backup (122 GB compressed, including its PostgreSQL database) in an open directory. The heavily modified instance had registered 70 tasks aimed at two goals, stealing gift cards, game codes and other digital products, and gaining unauthorized access to large language models; almost a third of the tasks sought LLM access or keys, through valid keys, billing or payment-callback flaws, leaked plaintext keys or reuse of upstream keys. A bundled dispatch kit held a list of 27 target URLs and the settings of a hidden access gateway behind what looked like an ordinary webshop front (panel.daruonmarket[.]com). NorForge attributes the instance to a financially motivated Chinese-speaking actor active for several months. No victim is named.
 dates:
+  activity:
+    start: 2026-11-07
+    end: 2026-11-23
+    note: Dates of the ARTEX harness token telemetry NorForge charts (17 active days, 7-23 Nov 2026); the chart accompanies the post on this instance but is not explicitly labelled as coming from the backup. NorForge gives no dates for individual tasks and says the actor has been active for several months, so activity probably began earlier.
   disclosed: 2026-12-14
-  note: NorForge gives no dates for the tasks; it says the actor has been active for several months.
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
@@ -23,13 +26,22 @@ ai:
       note: Compiled binaries diverge substantially from the public source and appear to come from a different or heavily modified source set; several builds were stored.
   harness_note: The instance includes an adaptation of the DSH Redteam Mode Plugin for DeepSeek Harness (DSH), with a knowledge base of close to 1,400 offensive recipes that the ARTEX binary is hard-coded to access, and the new-api source for AI model and API management.
   models:
-    - ref: deepseek-flash
+    - ref: deepseek-v4.1-flash
       basis: indirect_clue
+      reported_as: deepseek-v4.1-flash-1071 (primary); deepseek-v4.1-flash (5 alt endpoints)
       status: inferred
-      confidence: low
+      confidence: medium
       sources: [S1162]
+      note: NorForge's "ARTEX offensive harness token telemetry" chart shows deepseek-v4.1-flash variants carrying 29.70B tokens (57.8%) from a model cutover on 19 Nov 2026 to 23 Nov; the primary endpoint is labelled deepseek-v4.1-flash-1071 (442,002 requests). The chart is presented in the post on this instance without stating outright that it comes from the backup.
+    - ref: deepseek-v4-pro
+      basis: indirect_clue
+      reported_as: deepseek-v4-pro
+      status: inferred
+      confidence: medium
+      sources: [S1162]
+      note: Same chart. deepseek-v4-pro carried 21.67B tokens (42.2%, 484,390 requests) from 7 to 18 Nov 2026, before the cutover to the Flash variants.
   model_note: |-
-    NorForge illustrates token costs with the remark that "even cheap models such as DeepSeek Flash can run up uncomfortable bills" in an ARTEX campaign; it does not state which model this instance ran.
+    NorForge's token-telemetry chart for the ARTEX harness (S1162) covers 948,364 API requests and 51.36B tokens over 17 active days (7-23 Nov 2026). Phase 1 used deepseek-v4-pro (21.67B tokens); on 19 Nov the harness switched to deepseek-v4.1-flash variants (29.70B tokens), the primary endpoint labelled "deepseek-v4.1-flash-1071" (the chart's notes also write "deepseek-v4.1-flash-1077"). The suffix is not identified as a known build; it is not linked to the register's modified build 1017. A deepseek-v4-flash endpoint received 4 requests, all errors, and is recorded here as a failed fallback rather than a link. NorForge's text adds that "even cheap models such as DeepSeek Flash can run up uncomfortable bills". The chart is shown in the post about this instance (introduced as showing that "an ARTEX campaign can guzzle tokens") but is not explicitly labelled as coming from the recovered backup, so both links are coded inferred (medium) rather than reported. The instance also carried the new-api source for AI model and API management, and the DSH (DeepSeek Harness) red-team plugin; neither establishes how the models were reached.
 
     https://norforge.com/blog/camouflaged-artex
   tools:
@@ -40,6 +52,19 @@ ai:
   agent:
     capabilities: [persistent_memory, exploitation_tools]
     note: The shared knowledge base of about 1,400 recipes carries findings from one task to the next, including entries referring to known ARTEX targets.
+  phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: The operator ran the instance behind panel.daruonmarket[.]com, a webshop facade with a concealed gateway path and token, and migrated it between hosts; two more panel.* domains resolved to the same IP.
+      sources: [S1162]
+    - phase: credential_access
+      performed_by: ai
+      note: LLM-access tasks instruct the agents to obtain working API keys, including leaked plaintext keys and upstream keys, and to verify them; NorForge reports 20 of 22 such tasks with goals met, while calling the rate "somewhat misleading", and does not say which hit criterion (valid key, billing flaw, leaked key, upstream reuse) each met task used.
+      sources: [S1162]
+    - phase: impact
+      performed_by: ai
+      note: Tasks aimed at stealing gift cards, game codes and other digital products (14 of 48 recorded as met) and at calling target LLMs without authorization.
+      sources: [S1162]
   artifacts:
     - value: panel.daruonmarket[.]com
       type: domain
@@ -61,12 +86,22 @@ ai:
       type: prompt_text
       source: S1162
       note: Task goal, translated from Chinese by NorForge.
+    - value: deepseek-v4.1-flash-1071
+      type: model_string
+      source: S1162
+      note: Primary model endpoint in NorForge's token-telemetry chart (also written deepseek-v4.1-flash-1077 in the chart notes).
+    - value: 64.44.205[.]186
+      type: other
+      source: S1162
+      note: New ARTEX host IP after migration; panel.daruonmarket[.]com resolved to it. Old host 217.217.97[.]179; backup location 108.181.48[.]111:8000.
 victims:
   - description: Gift-card, game-code and digital-product vendors tasked as targets
     sector: [retail]
+    sector_detail: Digital goods and gift cards (48 of 70 tasks)
     note: Not named. NorForge describes theft of these items as the instance's goal and does not report which vendors were breached.
   - description: LLM gateways and providers of model API access tasked as targets
     sector: [software_it]
+    sector_detail: AI and LLM services, including API gateways and relay ("transit station") services (22 of 70 tasks)
     note: Not named. NorForge says the high goal-achievement rate on these tasks is "somewhat misleading" because of the many possible success criteria.
 victim_countries:
   note: NorForge names no targets or countries.
@@ -123,7 +158,58 @@ quantities:
     outcome: exposed ARTEX backup size
     source: S1162
     source_date: 2026-12-14
-quantities_note: The 27 URLs in the dispatch list and the 70 logged tasks are separate counts; NorForge notes the task ids are not sequential, so some tasks may be missing. The knowledge base's ~1,400 recipes predate this instance and likely carry over from earlier campaigns.
+  - value: 48
+    unit: tasks
+    description: Tasks in the digital goods and gift cards sector
+    quote: 68.6% (48 tasks) Digital goods & gift cards
+    outcome: 14 met, 10 mixed, 18 open, 6 not recorded
+    scope: Tasks retained in the backup
+    source: S1162
+    source_section: Task distribution and goal achievement charts
+    source_date: 2026-12-14
+  - value: 22
+    unit: tasks
+    description: Tasks in the AI and LLM services sector
+    quote: 31.4% (22 tasks) AI & LLM services
+    outcome: 20 met, 2 mixed
+    scope: Tasks retained in the backup
+    source: S1162
+    source_section: Task distribution and goal achievement charts
+    source_date: 2026-12-14
+  - value: 948364
+    unit: API requests
+    description: Model API requests in NorForge's ARTEX harness token telemetry
+    quote: API REQUESTS (17 DAYS) 948,364
+    outcome: 812,733 OK, 135,631 errors
+    scope: 7-23 Nov 2026
+    source: S1162
+    source_section: Token telemetry chart
+    source_date: 2026-12-14
+  - value: 51.36
+    unit: billion tokens
+    description: Tokens consumed by the ARTEX harness
+    quote: 51.36B TOKENS CONSUMED ACROSS 17 ACTIVE DAYS
+    outcome: consumed
+    scope: 7-23 Nov 2026
+    source: S1162
+    source_section: Token telemetry chart
+    source_date: 2026-12-14
+quantities_note: The 27 URLs in the dispatch list and the 70 logged tasks are separate counts; the 48 and 22 task counts split the 70. Goal status is the ledger's own (met, mixed, open, not recorded), not confirmed compromise of a target; NorForge notes the task ids are not sequential, so some tasks may be missing. The knowledge base's ~1,400 recipes predate this instance and likely carry over from earlier campaigns.
+techniques:
+  - id: T1583.001
+    note: panel.daruonmarket[.]com, and likely panel.effulgentgoods[.]shop and panel.iouuhkcc[.]com, resolved to the ARTEX host; NorForge assesses them as attacker-controlled.
+    sources: [S1162]
+  - id: T1665
+    note: The ARTEX console sat behind panel.daruonmarket[.]com, which showed an ordinary webshop unless a hard-to-guess gateway path and token were posted first; NorForge says this kept the instance from internet scanners.
+    sources: [S1162]
+  - id: T1496.004
+    performed_by: ai
+    note: About a third of the tasks (22 of 70) told the agents to gain the ability to call target LLMs through valid keys, billing or payment-callback flaws, leaked plaintext keys or unauthorized reuse of upstream keys, and to return a proof of concept and call path. The ledger records 20 as met; NorForge warns the success rate is misleading because of the many success criteria.
+    sources: [S1162]
+  - id: T1657
+    performed_by: ai
+    note: 48 tasks targeted theft of gift cards, game codes and other digital products; the ledger records 14 as met, 10 mixed and 18 open. NorForge does not name affected vendors.
+    sources: [S1162]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: NorForge examined the agent task ledger in an exposed ARTEX backup.

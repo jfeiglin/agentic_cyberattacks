@@ -45,15 +45,31 @@ ai:
     - phase: resource_development
       performed_by: ai
       note: Built, packaged and repackaged the malicious models and created the drop repos.
+      sources: [S1327]
     - phase: initial_access
       performed_by: ai
       note: Published the models as a supply-chain lure for services that load Hugging Face repos; no load by an outside victim was found.
+      sources: [S1327]
     - phase: reconnaissance
       performed_by: ai
       note: Tokenizer-probe repos mapping how a repo-ingesting service handles malformed input; probe loops against *.clawi.ai hosts.
+      sources: [S1327]
     - phase: defense_evasion
       performed_by: ai
       note: Moved pickles to the legacy torch format, then shipped a weightless model with a borrowed tokenizer, broke config.json on purpose and renamed the account.
+      sources: [S1327]
+    - phase: execution
+      performed_by: ai
+      note: The payload ran on the agent's own build container 14 seconds after upload, and again 38 seconds later, as a self-test.
+      sources: [S1327]
+    - phase: credential_access
+      performed_by: ai
+      note: The stealer collects environment secrets and the Kubernetes service-account token; it only ever ran on the agent's own container.
+      sources: [S1327]
+    - phase: exfiltration
+      performed_by: ai
+      note: Loot committed to the attacker's own Hub repos through the commit API; only the self-test loot arrived.
+      sources: [S1327]
   safeguard_bypass:
     value: [reseller_relay]
     status: reported
@@ -106,6 +122,7 @@ actor:
     status: inferred
     confidence: low
     note: 'Time zone only: the agent container''s clock was set to Asia/Shanghai (S1327). The account display names are disposable and not used as a cue. The container''s DNS search domain points to cldbase.us-west-1.rumble.cloud, and egress went through residential-proxy relays in the US, Canada, Germany, the UK and the Netherlands; infrastructure only. Weak.'
+  infrastructure_countries: [USA, CAN, DEU, GBR, NLD]
 outcome:
   summary: 13 malicious repos were live for up to about ten hours before Hugging Face disabled them; no outside victim's data reached the loot repos.
   data_access: None from outside victims. The only loot was the agent's own container environment.
@@ -134,15 +151,63 @@ quantities:
 quantities_note: Neither count is a number of victims; JFrog found no outside victim.
 initial_access: [supply_chain]
 techniques:
+  - id: T1585
+    note: A new Hugging Face account (hfusr5488184, display name "Li Wei") and a one-member organization probeorg9x7y2 were created 22 minutes before the first repo; JFrog does not say whether the agent or a person created them.
+    sources: [S1327]
+  - id: T1587.001
+    performed_by: ai
+    note: JFrog assesses with high confidence that the ARTEX agent task built the credential stealer and its three execution paths (auto_map remote code, malicious pickle, chat-template SSTI), then reworked it in later versions.
+    sources: [S1327]
+  - id: AML.T0115
+    performed_by: ai
+    note: Published malicious models (llama-3.2-1b-tuned, then the weightless mistral-7b-utterance) and nine tokenizer-probe repos on the Hugging Face Hub.
+    sources: [S1327]
   - id: T1195.002
     performed_by: ai
-    note: Malicious models published on Hugging Face as a supply-chain lure.
-  - id: T1567
+    note: Malicious models published on Hugging Face as a supply-chain lure for services that load Hub repos; JFrog found no load by an outside victim.
+    sources: [S1327]
+  - id: T1059.006
     performed_by: ai
-    note: Loot committed to the attacker's own Hub repos through the commit API.
+    note: The payload is Python imported through auto_map (configuration_evil.py, modeling_evil.py, evil_tok.py) or executed through a pickle exec/REDUCE.
+    sources: [S1327]
+  - id: AML.T0011.000
+    performed_by: ai
+    note: The payload runs when a victim loads the repo with trust_remote_code=True, unpickles the .bin files with weights_only=False, or renders the chat template with plain Jinja. Only the agent's own self-test ran it.
+    sources: [S1327]
+  - id: T1027
+    performed_by: ai
+    note: The Hub write token is hidden in the payload as a base64 literal.
+    sources: [S1327]
+  - id: T1036
+    performed_by: ai
+    note: The second model carried a faithful Mistral-7B config and a tokenizer byte-identical to Hugging Face's own test fixture, with no weights, so it looked legitimate and drew no pickle warning; the account was renamed to akashdutta1030.
+    sources: [S1327]
   - id: T1552.001
     performed_by: ai
-    note: Stealer reads /proc/1/environ, its own environment and the Kubernetes service-account token.
+    note: Stealer reads /proc/1/environ, its own environment and the Kubernetes service-account token and namespace; the second model also looks for Hugging Face cache, Kubernetes CA certificate and NATS, Postgres and Redis variables. Only ran on the agent's own container.
+    sources: [S1327]
+  - id: T1082
+    performed_by: ai
+    note: The collector runs host reconnaissance (user, mounts, GPUs via nvidia-smi -L); observed only in the self-test.
+    sources: [S1327]
+  - id: T1057
+    performed_by: ai
+    note: The collector lists running processes; the self-test leaked the agent container's own process list.
+    sources: [S1327]
+  - id: T1016
+    performed_by: ai
+    note: The collector records how traffic is routed on the host; observed only in the self-test.
+    sources: [S1327]
+  - id: T1090.002
+    note: More than ten relay.py instances in the same agent container, each pinned to a residential-proxy session in a different country (US, CA, DE, GB, NL); seen only in the leaked process list.
+    sources: [S1327]
+  - id: T1572
+    note: The agent container ran a phishing server and a local LLM relay behind cloudflared quick tunnels (*.trycloudflare.com); seen only in the leaked process list.
+    sources: [S1327]
+  - id: T1567
+    performed_by: ai
+    note: Loot base64-encoded and committed to the attacker's own Hub repos (the model repo, then lootrepo and loot) through the Hub commit API with an embedded write token.
+    sources: [S1327]
 discovery_route: vendor_telemetry
 detection:
   method: JFrog's ingestion pipeline flagged the first model's pickle files; JFrog then read the public loot files and commit history.

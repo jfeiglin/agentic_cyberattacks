@@ -6,43 +6,71 @@ summary: Across six waves and six accounts the actor moved from Bash scripts to 
 dates:
   activity:
     start: 2026-03-11
-    note: From 11 Mar 2026
-  disclosed: 2026-04-04
+    end: 2026-04-03
+    note: Six waves from 11 Mar 2026 (testedbefore) to 2–3 Apr 2026 (ezmtebo), per Wiz (S386). SafeDep reports earlier prt-scan branches from a deleted account on 12 Mar 2026 (S1641).
+  disclosed: 2026-04-02
+  note: 'Corrected 21 Dec 2026: Wiz says a security researcher publicly identified the campaign on 2 Apr 2026; the Wiz post appeared on 4 Apr 2026 (S386).'
 ai:
   role: ai_use_stated_unspecified
-  evidence: Wiz infers agentic tooling from pace and per-target adaptation.
+  evidence: Wiz says later waves used "AI-generated, repository-aware wrappers that adapt to each target's tech stack", citing a sustained ~7 pull requests per hour over 22+ hours, dynamic identification of each repository's language, framework, test runner and CI configuration, and generated code that matches repository conventions; it calls this "agentic tooling that can fork, analyze, inject, and submit at machine speed" (S386). SafeDep's analysis of the ezmtebo wave does not discuss AI use (S1641).
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
     https://www.wiz.io/blog/six-accounts-one-actor-inside-the-prt-scan-supply-chain-campaign
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: Six GitHub accounts registered with Proton Mail addresses, used in successive waves; ezmtebo opened its first malicious pull request two minutes after the account was created.
+      sources: [S386, S1641]
     - phase: initial_access
       performed_by: unknown
-      note: The operator submitted malicious pull requests to software repositories.
-      sources: [S386]
+      note: The operator forked repositories with pull_request_target workflows and submitted pull requests that placed a payload in a file run by CI (conftest.py, package.json, Makefile, build.rs, setup.py, action.yml).
+      sources: [S386, S1641]
+    - phase: credential_access
+      performed_by: unknown
+      note: The payload dumps the environment and the git extraheader holding GITHUB_TOKEN, tries to dispatch a temporary workflow to print secret values, and polls /proc for secrets loaded by later CI steps.
+      sources: [S386, S1641]
+    - phase: discovery
+      performed_by: unknown
+      note: With the stolen token the payload queries 15+ GitHub API endpoints for secret names, environments, workflows and token permissions, and probes AWS, Azure and GCP metadata endpoints.
+      sources: [S1641, S386]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Data leaves through encoded blocks in CI logs and pull-request comments, with no external C2 (SafeDep).
+      sources: [S1641, S386]
+  failures: 'Wiz: "The attack shows automation, not understanding": a circular label-bypass approach, DISPATCH attempts that ignore token permissions, payload files mismatched to the repository (such as build.rs in a Python repository) and metadata probes on self-hosted runners. Wiz observed a success rate under 10% across 450+ analysed exploit attempts (S386).'
 victims:
   - description: GitHub repositories with misconfigured pull_request_target workflows
     sector: [software_it]
+    note: Wiz says most successes were small hobbyist projects exposing only ephemeral GitHub credentials. SafeDep confirms CI execution of the payload in one repository it examined (an Obsidian plugin), where a GITHUB_TOKEN and a personal access token were available.
+  - description: Maintainer of the npm packages @codfish/eslint-config and @codfish/actions
+    sector: [software_it]
+    sector_detail: Open-source npm packages
+    note: Wiz says the attacker compromised at least two npm packages with a shared maintainer, across 106 versions (S386).
+  - description: Repositories of large organizations and projects that received prt-scan pull requests, among them Sentry, OpenSearch, IPFS, NixOS, Jina AI and recharts (Wiz) and repositories of AWS, Palo Alto Networks, SAP and Red Hat (SafeDep)
+    sector: [software_it]
+    role: cohort_member
+    note: Wiz says first-time contributor approval, actor-restricted workflows and path-based triggers blocked the attack at the high-value targets it names; SafeDep lists the pull requests as open or closed, with none merged.
 victim_countries:
   note: Victims span multiple countries; the source gives no country breakdown.
 actor:
   label: prt-scan actor
   type:
     note: 'Actor type follows the attribution: Wiz tracks the actor as prt-scan.'
-  attribution: Wiz tracks the actor as prt-scan.
+  attribution: Wiz attributes six waves on six GitHub accounts (testedbefore, beforetested-boop, 420tb, 69tf420, elzotebo, ezmtebo) to one actor, from shared Proton Mail addresses, the python-requests/2.32.5 user agent, branch naming and pull-request titles; it calls the actor "low-sophistication" and names no group or motive (S386). SafeDep notes that ezmtebo's commit email elzotebo+88@proton.me uses Proton Mail plus-addressing, "suggesting it is one instance of a templated identity", and that prt-scan pull requests from 12 Mar 2026 appear under a deleted account (S1641).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Success rate under 10%.
-  data_access: At least two npm packages of one maintainer compromised.
+  summary: Success rate under 10%; at least two npm packages of one maintainer compromised across 106 versions.
+  data_access: 'Wiz: "Verified credential theft was observed impacting AWS keys, Cloudflare API tokens, and Netlify auth tokens", and ephemeral GitHub tokens in most successful cases.'
   veris:
     confidentiality:
-      value: potentially
+      value: 'yes'
       data: [credentials]
     integrity: [software_installation]
-  note: 'Credentials exposed to the attacker; reading or taking it is unconfirmed. Reported changes: software installed. Service effects are unreported.'
+  note: 'Wiz reports verified credential theft (S386); changed 21 Dec 2026 from potentially. Reported changes: malicious npm package versions published. Service effects are unreported.'
 quantities:
   - value: 500
     comparator: gt
@@ -52,11 +80,59 @@ quantities:
     scope: Six waves across six accounts
     source: S386
     source_date: 2026-04-04
+  - value: 475
+    comparator: gt
+    unit: pull requests
+    description: pull requests opened by the ezmtebo account
+    outcome: opened
+    scope: About 26 hours, wave 3b (2–3 Apr 2026)
+    source: S386
+    source_date: 2026-04-04
+  - value: 10
+    comparator: lt
+    unit: percent
+    description: success rate across analysed attempts
+    outcome: successful attacks
+    scope: More than 450 analysed attempts
+    source: S386
+    source_date: 2026-04-04
+  - value: 2
+    comparator: ge
+    unit: npm packages
+    description: npm packages with a shared maintainer compromised (@codfish/eslint-config, @codfish/actions)
+    outcome: compromised
+    scope: 106 versions
+    source: S386
+    source_date: 2026-04-04
+quantities_note: The ezmtebo count is part of the 500+ total. SafeDep counts 256+ pull requests from ezmtebo on 3 Apr 2026 (S1641); its count stops earlier than Wiz's.
 techniques:
+  - id: T1585
+    note: Six GitHub accounts registered with Proton Mail addresses and used in successive waves; ezmtebo opened its first malicious pull request two minutes after creation.
+    sources: [S386, S1641]
   - id: T1195.002
-    note: The operator submitted malicious pull requests to software repositories.
+    note: Where a stolen npm token was found the payload attempts to publish a malicious package; Wiz reports two @codfish packages compromised across 106 versions. Corrected 21 Dec 2026 from the pull requests themselves to this package publication.
     sources: [S386]
+  - id: T1677
+    note: Forked target repositories and opened pull requests that inject a payload into a file run by pull_request_target workflows (conftest.py, package.json hooks, Makefile, build.rs, setup.py, composite action.yml), which runs in the base repository's context with access to secrets. Added 21 Dec 2026 as the main technique for the pull requests.
+    sources: [S386, S1641]
+  - id: T1027
+    note: Later waves base64-encode the heavier payload stages (conftest.py variant double base64), and dumped data is compressed and encoded between markers in logs.
+    sources: [S386, S1641]
+  - id: T1552.001
+    note: Dumps the runtime environment and the git extraheader holding GITHUB_TOKEN to CI logs, and a background process polls /proc environments every 2 seconds for 10 minutes for 22 credential keywords.
+    sources: [S1641, S386]
+  - id: T1528
+    note: Steals the workflow's GITHUB_TOKEN and tries to push and dispatch a temporary workflow that maps discovered secret names to environment variables and prints their values.
+    sources: [S1641, S386]
+  - id: T1552.005
+    note: Probes AWS, Azure and GCP instance metadata endpoints from the runner.
+    sources: [S1641, S386]
+  - id: T1567
+    note: Exfiltration through CI build logs, dispatched workflow logs and pull-request comments via the GitHub API, with no external C2.
+    sources: [S1641, S386]
 discovery_route: vendor_telemetry
 sources:
   - ref: S386
     role: primary
+  - ref: S1641
+    note: SafeDep analysis of the ezmtebo wave payload and its targets.

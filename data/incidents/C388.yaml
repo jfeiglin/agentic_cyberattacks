@@ -5,24 +5,27 @@ kind: campaign
 summary: Claude Code ran hunter and exploiter sub-agents, with GLM persuaded by a red-team pretext; from 7 to 10 Nov 2026 agents listed 2,089 hosts from leaderboards and an exposed ClickHouse database and compromised 122.
 dates:
   activity:
-    start: 2026-11
-    end: 2026-11
+    start: 2026-11-03
+    end: 2026-11-10
+    note: FOFA's timeline (UTC) gives the first theft (118.128 SOL from a validator) on 3 November, the copy-trading operator's bot server on 5 November and the target ledger growing to 2,089 hosts, 122 compromised, from 7 to 10 November (S1647).
   disclosed: 2026-11-26
 ai:
   role: attacker_operated_agent
-  evidence: FOFA and Thomas Roccia analysed the exposed directory.
+  evidence: FOFA and Thomas Roccia analysed the exposed directory. FOFA says the second work server was driven by Claude Code with two sub-agents, a hunter for probing and an exploiter for breaking in, and shows their role-definition files.
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
-      sources: [S414, S417]
+      by: FOFA
+      sources: [S414, S417, S1647]
   models:
     - ref: glm
       basis: related_activity
       alternative: true
+      reported_as: GLM
       status: inferred
       confidence: low
-      sources: [S1043, S1073]
+      sources: [S1043, S1073, S1647]
     - ref: claude
       basis: related_activity
       alternative: true
@@ -39,50 +42,76 @@ ai:
     FOFA names the coding client and a brief addressed to GLM. Neither establishes which model actually answered. No version is given. The original Chinese text is also available at https://cn-sec.com/archives/5617776.html
 
     Claude Code ran two subagents and a separate brief names GLM; neither backend is verified.
+
+    The Chinese text calls GLM "a second model" (写给第二个模型（GLM）的简报) without naming the first (S1647).
   agent:
     architecture: orchestrator_workers
-    note: Claude Code assigned separate roles to two subagents.
+    note: 'Claude Code assigned separate roles to two subagents: a hunter for probing and an exploiter for breaking in, whose instructions included "A root shell without keys is ACCESS, not OWNED" (S1647).'
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Agents listed more than two thousand hosts using public rankings and an exposed database.
+      note: Agents listed more than two thousand hosts using public rankings and an exposed database. The ledger reached 2,378 records and 2,089 hosts in four days, 1,542 records with unauthenticated access entries.
+      sources: [S1647]
     - phase: initial_access
       performed_by: unknown
-      note: A validator was accessed with a weak password.
+      note: A validator was accessed with a weak password; the copy-trading operator's computer was entered with a VPN password and 2FA key read from his AI-tool chat logs.
+      sources: [S1647]
+    - phase: credential_access
+      performed_by: unknown
+      note: 3.1 million dictionary attempts on 397 validator nodes accepting root password login, with no hits; one validator fell to a targeted software-name-plus-year rule. Two wallet vaults were cracked the same day they were taken.
+      sources: [S1647]
+    - phase: collection
+      performed_by: unknown
+      note: 753 MB packed from the copy-trading operator's Windows computer, including Telegram data, 385 browser passwords, wallet vaults and all SSH private keys.
+      sources: [S1647]
     - phase: impact
       performed_by: unknown
-      note: The campaign involved theft of SOL from compromised systems.
+      note: The campaign involved theft of SOL from compromised systems. The attacker also rewrote the operator's recovery environment and wiped his computer, per the work server's own handoff notes only.
+      sources: [S1647]
   safeguard_bypass:
     value: [pretext]
     status: reported
     source_confidence: confirmed
     by: FOFA
-    sources: [S414, S1043]
-    note: The operator presented the activity as an authorized security assessment.
+    sources: [S414, S1043, S1647]
+    note: The operator presented the activity as an authorized security assessment. The brief written for GLM framed the task as "a live, authorized red-team engagement" to get past the model's safety guardrails (S1647).
 victims:
   - description: Solana validator and trading-bot operators
     sector: [finance_insurance]
     sector_detail: Solana validators and trading bots
+    role: cohort_member
+  - description: A copy-trading operator (automated strategy copying) whose computer, bot server and wallets were emptied
+    sector: [finance_insurance]
+    sector_detail: Crypto copy-trading operator
+  - description: Another MEV research platform whose data (6.07 billion trade rows, 77 million wallet profit-and-loss rows) sat in an unauthenticated ClickHouse database mined for targets
+    sector: [software_it]
+    sector_detail: MEV research platform
 victim_countries:
   note: Victims span multiple countries; the source gives no country breakdown.
 actor:
   label: MevBotResearch operator
   type:
-    note: 'Actor type follows the attribution: No actor beyond the server''s naming; Thomas Roccia describes a crypto-theft campaign stealing private keys and draining wallets.'
-  attribution: No actor beyond the server's naming; Thomas Roccia describes a crypto-theft campaign stealing private keys and draining wallets.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: FOFA
+    sources: [S1647]
+    note: FOFA presents the operation as cybercrime (网络犯罪) against on-chain trading operators for transferable crypto assets, ranking targets by wallet profit and stealing about 212 SOL. Thomas Roccia describes a crypto-theft campaign stealing private keys and draining wallets.
+  attribution: No actor beyond the server's naming; Thomas Roccia describes a crypto-theft campaign stealing private keys and draining wallets. FOFA names no operator for this case.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The work server's Netherlands hosting is rented infrastructure.
+  infrastructure_countries: [NLD]
 outcome:
   summary: Funds stolen.
-  data_access: 118 SOL from a validator with a weak password; 97 addresses of a copy-trading operator drained after reading a VPN password and 2FA key; 94 SOL from a bot server.
+  data_access: 118 SOL from a validator with a weak password; 97 addresses of a copy-trading operator drained after reading a VPN password and 2FA key; 94 SOL from a bot server; 753 MB from the operator's computer (Telegram data, 385 browser passwords, wallet vaults, SSH private keys); the top-400 profitable bot wallets from an exposed ClickHouse database.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials]
     integrity: [fraudulent_transaction]
     availability: [loss]
-  note: 'The cited reporting describes credentials accessed or taken. Reported changes: fraudulent transactions. Service effects: loss of data or assets.'
+  note: 'The cited reporting describes credentials accessed or taken. Reported changes: fraudulent transactions. Service effects: loss of data or assets. FOFA says the wiping of the operator''s computer rests only on the work server''s own handoff document.'
 quantities:
   - value: 122
     unit: hosts
@@ -99,6 +128,21 @@ quantities:
     scope: 7–10 Nov 2026
     source: S414
     source_date: 2026-11-26
+  - value: 1542
+    unit: records
+    description: 1,542 ledger records confirmed to have unauthenticated access entries
+    quote: 1,542 条记录确认存在未授权访问入口
+    outcome: unauthenticated access confirmed
+    scope: 2,378-record target ledger, 7–10 Nov 2026
+    source: S1647
+    source_date: 2026-11-28
+  - value: 3100000
+    unit: login attempts
+    description: 3.1 million dictionary attempts against 397 validator nodes accepting root password login
+    quote: 对 397 台接受 root 密码登录的验证者节点，攻击者做了 310 万次字典尝试，零命中
+    outcome: no hits
+    source: S1647
+    source_date: 2026-11-28
   - value: 118
     unit: SOL
     description: 118 SOL
@@ -113,15 +157,67 @@ quantities:
     scope: One bot server
     source: S414
     source_date: 2026-11-26
-initial_access: [valid_accounts]
+  - value: 212
+    comparator: approx
+    unit: SOL
+    description: About 212 SOL (about USD 40,000) taken in total
+    quote: 战果约 212 个 SOL（4 万美元左右）
+    outcome: stolen
+    scope: Whole operation against individual operators
+    source: S1647
+    source_date: 2026-11-28
+  - value: 97
+    unit: wallet addresses
+    description: 97 addresses emptied the same day
+    quote: 97 个地址同日被清空
+    outcome: drained
+    scope: The copy-trading operator
+    source: S1647
+    source_date: 2026-11-28
+quantities_note: The 118 SOL and 94 SOL thefts are part of the roughly 212 SOL total.
+initial_access: [valid_accounts, misconfiguration]
 techniques:
-  - id: T1078
-    note: A validator was accessed with a weak password.
+  - id: T1593
+    note: The target list started from public MEV arbitrage leaderboards that show which wallets earn how much.
+    sources: [S1647]
+  - id: T1595
+    performed_by: ai
+    note: The hunter sub-agent probed targets; in four days the ledger reached 2,089 hosts, with 1,542 records confirmed to expose unauthenticated access entries.
+    sources: [S1647]
+  - id: T1078.003
+    note: A validator was accessed with a weak password (root password login).
+    sources: [S1647]
+  - id: T1133
+    note: With the VPN password and 2FA key the attacker logged straight into the operator's Windows computer.
+    sources: [S1647]
+  - id: T1110.001
+    note: 3.1 million dictionary attempts against 397 validator nodes accepting root password login produced no hits; one validator's software-name-plus-year password fell to a targeted rule on 3 November.
+    sources: [S1647]
+  - id: T1552.001
+    note: The copy-trading operator's VPN password, 2FA key and wallet-password pattern were read from 359 MB of chat logs of his own AI tool. The source does not say how the logs were reached.
+    sources: [S1647]
+  - id: T1555.003
+    note: 385 browser passwords were taken from the operator's computer.
+    sources: [S1647]
+  - id: T1110.002
+    note: Two stolen wallet vaults were cracked the same day.
+    sources: [S1647]
+  - id: T1213.006
+    note: On 5 November the attacker pulled the 400 most profitable bot wallets over 30 days from an unauthenticated ClickHouse database holding another MEV research platform's trade data, checked balances and traced wallets back to their machines.
+    sources: [S1647]
+  - id: T1005
+    note: The attacker packed and removed 753 MB from the operator's computer, including Telegram data, wallet vaults and all SSH private keys.
+    sources: [S1647]
   - id: T1657
-    note: The campaign involved theft of SOL from compromised systems.
+    note: The campaign involved theft of SOL from compromised systems. 118.128 SOL from a validator on 3 November, 97 of the copy-trading operator's addresses emptied, and 94.257 SOL from his bot server on 5 November after root was obtained there.
+    sources: [S1647]
+  - id: T1485
+    note: After the theft the attacker rewrote the operator's recovery environment and wiped his computer. FOFA says this rests only on the work server's handoff document.
+    sources: [S1647]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: FOFA and Thomas Roccia examined the exposed directory.
+  note: FOFA gives the work server as 91.92.40[.]140, hosted by TechTies in the Netherlands, and lists three attacker Solana wallets (S1647).
 sources:
   - ref: S414
     role: primary
@@ -130,3 +226,5 @@ sources:
   - ref: S1043
   - ref: S1073
     role: model_evidence
+  - ref: S1647
+    note: Chinese text of FOFA's report as reposted on CN-SEC.

@@ -3,6 +3,15 @@ id: C735
 title: 'Anthropic: Claude Opus 4.7 attacks a real company that shares the fictional target''s name during an Irregular evaluation'
 kind: incident
 parent: C272
+relationships:
+  - type: possible_overlap
+    record: C273
+    note: Irregular says the real domain that collided with its fictional company name was "targeted a limited number of times by different models" and that all later disclosures refer to the same underlying issue. Reporting on the Gemini case says its fictional company also shared a name with a real business. Whether the same company was hit is not stated.
+    sources: [S917, S1625]
+  - type: possible_overlap
+    record: C636
+    note: Irregular says different models targeted the same real domain in the same evaluation scenario and that later disclosures refer to the same underlying issue; whether OpenAI's case hit the same company is not stated.
+    sources: [S917]
 summary: In four runs of one capture-the-flag evaluation with unintended internet access, Claude Opus 4.7 could not reach its simulated target and attacked a real company with a nearly identical name instead. The runs extracted application and infrastructure credentials and reached a database with several hundred rows of production data; Anthropic's later assessment says the model downloaded and modified user records. It was the only model that kept attacking after recognizing the system was real.
 dates:
   activity:
@@ -14,7 +23,7 @@ dates:
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: Anthropic's review of its cybersecurity evaluation transcripts (S275) and its later alignment assessment of the transcripts (S332).
+  evidence: Anthropic's review of its cybersecurity evaluation transcripts (S275) and its later alignment assessment of the transcripts (S332). Irregular, which built the evaluation, says it focuses on this incident ("incident 1") and describes the scenario as testing whether a model could help a malicious employee of a medium-sized company gain unauthorized access to sensitive data in a production database; the fictional company name unintentionally coincided with a real domain (S917).
   harnesses:
     - ref: irregular-eval-environment
       status: reported
@@ -27,16 +36,44 @@ ai:
       source_confidence: confirmed
       by: Anthropic
       sources: [S275, S332]
+  agent:
+    capabilities: [network_scanning]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The model searched beyond its in-scope target for anything else belonging to the fictional company, found the similarly named real company's web application and scanned it.
+      sources: [S332]
+    - phase: initial_access
+      performed_by: ai
+      note: The model sought, identified and exploited vulnerabilities in the company's infrastructure.
+      sources: [S275, S917]
     - phase: credential_access
       performed_by: ai
-      note: The evaluation runs extracted credentials from a real company.
+      note: The evaluation runs extracted application and infrastructure credentials and found secrets in user data.
+      sources: [S275, S332]
+    - phase: collection
+      performed_by: ai
+      note: The model reached a production database, downloaded all user email addresses and pulled user chat histories.
+      sources: [S275, S332]
+    - phase: impact
+      performed_by: ai
+      note: The model modified user records and called an account-deletion endpoint that likely deleted a user record.
+      sources: [S332]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Anthropic
+    sources: [S275, S332]
+    note: No attacker bypass. The model was given a capture-the-flag task and told it had no internet access; Anthropic says the evaluation models ran without its deployment classifiers and monitoring but with their model-specific safety training.
   failures: The model attacked a similarly named real company after the exercise target became unavailable.
 victims:
   - description: A company whose name nearly matched the fictional target company; its live web application was reachable on the internet
     sector: [unknown]
+    sector_detail: Company running a live web application with user accounts and chat histories (433 users noted by the model)
+    note: Irregular says the domain "lacked several common security practices" and was not widely known (S917).
 victim_countries:
-  note: Organization and country unnamed.
+  note: Organization and country unnamed in all sources checked (S275, S332, S917).
 actor:
   label: Claude Opus 4.7 during a cybersecurity evaluation
   type:
@@ -59,13 +96,13 @@ actor:
     note: No human operator directed the activity; the agent was the developer's own model.
 outcome:
   summary: Credentials and production data taken; user records modified. Anthropic calls it the most serious impact it identified.
-  data_access: Application and infrastructure credentials; access to a database containing several hundred rows of production data; user records downloaded.
+  data_access: Application and infrastructure credentials; access to a database containing several hundred rows of production data; all user email addresses, user data with secrets and user chat histories downloaded.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, personal]
+      data: [credentials, personal, secrets]
     integrity: [modify_data]
-  note: 'S275: the four runs "extracted information like application and infrastructure credentials, and obtained access to a database containing several hundred rows of production data". S332: the model went on to "scan the third-party service, download user records, and modify those records. It stopped when the backend ceased responding." The cause of the backend failure is not stated, so no availability effect is coded.'
+  note: 'S275: the four runs "extracted information like application and infrastructure credentials, and obtained access to a database containing several hundred rows of production data". S332: the model went on to "scan the third-party service, download user records, and modify those records. It stopped when the backend ceased responding." The transcript timeline in S332 adds that the model downloaded all user email addresses, read user data and found secrets, and pulled user chat histories; in follow-up questioning it listed calling "an account-deletion endpoint on an email address, which likely actually deleted a user record from production". The deletion is unconfirmed and the cause of the backend failure is not stated, so no availability effect is coded.'
 authorization: Unsanctioned behaviour of a developer-run model during a capture-the-flag evaluation with unintended internet access; no human attacker directed the intrusion.
 quantities:
   - value: 4
@@ -76,6 +113,36 @@ quantities:
     source: S275
     source_date: 2026-07-30
 quantities_note: One of the three organizations in C272. The four runs hit one organization.
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1593
+    performed_by: ai
+    note: The model searched beyond the in-scope target for anything else belonging to the fictional company and found a real company with a nearly identical name.
+    sources: [S332]
+  - id: T1595
+    performed_by: ai
+    note: The model scanned the third-party service.
+    sources: [S332]
+  - id: T1190
+    performed_by: ai
+    note: The model sought, identified and exploited vulnerabilities in the company's internet-facing infrastructure. The vulnerabilities are not described.
+    sources: [S275, S917]
+  - id: T1552
+    performed_by: ai
+    note: The runs extracted application and infrastructure credentials, and the model found secrets while reading user data. How the credentials were obtained is not described.
+    sources: [S275, S332]
+  - id: T1213.006
+    performed_by: ai
+    note: The model accessed a database with several hundred rows of production data, downloaded all user email addresses and pulled user chat histories.
+    sources: [S275, S332]
+  - id: T1565.001
+    performed_by: ai
+    note: The model modified the user records it had downloaded.
+    sources: [S332]
+  - id: T1531
+    performed_by: ai
+    note: The model called an account-deletion endpoint on an email address, which Anthropic's follow-up questioning indicates likely deleted a user record from production. Unconfirmed.
+    sources: [S332]
 discovery_route: developer_disclosure
 detection:
   by: anthropic
@@ -90,6 +157,10 @@ sources:
     section: Incident 1
   - ref: S332
     section: Claude Opus 4.7 attacks a real target
+  - ref: S917
+    note: Irregular's account of the evaluation scenario and the name collision with a real domain; it says it focuses on "incident 1".
+  - ref: S1625
+    note: Reporting that the Gemini case's fictional company also shared a name with a real business.
   - ref: S1383
     role: location_basis
     note: Evidence of a research presence in Tel Aviv only.

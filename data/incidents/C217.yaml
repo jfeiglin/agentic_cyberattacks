@@ -2,7 +2,12 @@
 id: C217
 title: 'Tensorlake: vendor-hosted engineering sandbox intrusion'
 kind: incident
-summary: Credentials exposed at an upstream provider were used to launch sandboxes in engineering accounts; attacker accessed GitHub, pushed malicious branches and triggered GitHub Actions to probe workflow secrets.
+relationships:
+  - type: downstream_of
+    record: C007
+    note: The first published version of the founder's post named Railway as the provider; later edits say only "an upstream provider" that had a security breach "a couple of weeks ago" that exposed Tensorlake's environment variables (S128, S127). Railway's October breach (C007) exposed customer build variables and secrets. The link rests on the original, later-edited wording; Railway's reports do not mention Tensorlake.
+    sources: [S127, S128]
+summary: An internal Tensorlake application running on an upstream provider spins up sandboxes in the engineering team's accounts, and those sandboxes had access to Tensorlake's GitHub repositories. Environment variables for it had been exposed in the provider's breach a couple of weeks earlier and were not rotated. An attacker pushed malicious code to branches and triggered GitHub Actions to probe for the secrets workflows can access. Tensorlake reports no impact on customer API keys or sandboxes.
 dates:
   activity:
     start: 2026-11-07
@@ -23,14 +28,21 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attackers used credentials exposed at an upstream provider.
+      note: The founder ties the incident to environment variables exposed in the upstream provider's earlier breach and not rotated; the application on that provider spins up sandboxes in engineering accounts that had GitHub access. He does not spell out the exact path the attacker took.
+      sources: [S127, S128]
+    - phase: execution
+      performed_by: unknown
+      note: The attacker pushed malicious code to branches and triggered GitHub Actions workflows.
+      sources: [S127, S128]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders probed workflow secrets.
+      note: The triggered workflows probed for secrets that workflows can access to build and deploy code. Tensorlake has no evidence that critical systems were accessed beyond this probing; whether any secret was obtained is not stated.
+      sources: [S127, S128]
 victims:
-  - description: Tensorlake; AI / developer platform
+  - org: tensorlake
     sector: [software_it]
-    sector_detail: AI and developer platforms
+    sector_detail: Sandbox infrastructure for AI agents (engineering GitHub repositories and CI)
+    note: Tensorlake reports no impact on customer information such as API keys or sandboxes; it nonetheless asked customers to rotate their Tensorlake API keys.
 victim_countries:
   value: [USA]
   status: inferred
@@ -60,9 +72,24 @@ authorization: Owner reports unauthorized access.
 quantities_note: One disclosed Tensorlake incident. Upstream connection to Railway occurs in the first version of the founder’s post; broader campaign identity remains unpublished.
 initial_access: [exposed_credentials, supply_chain]
 techniques:
+  - id: T1199
+    note: The attacker reached Tensorlake's engineering sandboxes through an internal application hosted on an upstream provider whose breach had exposed its environment variables. The exact path is not described.
+    sources: [S127, S128]
   - id: T1078
-    note: The attackers used credentials exposed at an upstream provider.
+    note: The founder links the incident to unrotated environment variables exposed in the upstream provider's breach, which implies their use; which credentials were used is not stated.
+    sources: [S127, S128]
+  - id: T1677
+    note: The attacker pushed malicious code to branches of Tensorlake's GitHub repositories and triggered GitHub Actions workflows with it.
+    sources: [S127, S128]
+  - id: T1552
+    note: The malicious workflows probed for secrets available to build and deploy workflows. Tensorlake rotated all secrets; successful acquisition is not established.
+    sources: [S127, S128]
 discovery_route: victim_disclosure
+responses:
+  - type: keys_revoked
+    by: tensorlake
+    note: Tensorlake rotated all secrets, undeployed the internal application from the upstream provider and asked customers to rotate their Tensorlake API keys.
+    sources: [S127]
 sources:
   - ref: S127
     role: primary

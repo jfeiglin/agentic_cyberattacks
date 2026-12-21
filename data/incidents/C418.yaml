@@ -7,55 +7,100 @@ dates:
   activity:
     start: 2026-08
     end: 2026-08
+    note: SBS reports that the attacker's records date both thefts to August 2026. Oasis collected the files between 28 August and 1 September 2026; Sarang Church was targeted before Yoido, a leaked-credential spreadsheet on the server is dated 25 May 2026, and the Yoido web shell was still reachable on 9 September (S459, S460).
   disclosed: 2026-10-06
 ai:
   role: ai_use_stated_unspecified
-  evidence: Oasis found data and logs on the attacker's server.
+  evidence: Oasis found data, attack records and account information on the attacker's server; the records refer to "sub-agents" (하위 에이전트) and the server held hundreds of uniformly formatted "attack handover reports", which Oasis says were AI analyses documented for humans (S460, S461). Oasis's write-up names HANDOVER_REPORT.md and CREDENTIAL_AND_SYSTEMS.md among the operator notes and concludes that AI lets attackers move quickly through lateral movement, reverse engineering and exfiltration (S459).
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the evidence reviewed.
+    No model could be tied to this case in the evidence reviewed. The SBS reporter says that, judging by the reports' structure and format, a different low-cost AI model was presumed to have been used than the ARTEX tool seen in recent financial-sector hacks; no model is named (S460).
 
     https://www.oasis-security.io/blog/Analysis-of-Cyber-Intrusions-Targeting-Major-Religious-Organizations-in-South-Korea
+    https://news.sbs.co.kr/news/endPage.do?news_id=N1008785523
   phases:
-    - phase: persistence
+    - phase: reconnaissance
       performed_by: unknown
-      note: The Yoido intrusion involved a web shell on the ERP server.
+      note: For Sarang the attacker located subdomains, about 20 IPs and core systems (Naver WAF, SAP, EKP, SIMS), reviewed 17 public GitHub repositories and compiled a spreadsheet of older leaked credentials per subdomain.
+      sources: [S459]
     - phase: initial_access
       performed_by: unknown
-      note: The attacker used leaked credentials at Sarang.
+      note: At Yoido a web shell (codex_x.aspx) was uploaded to the ERP web root after 197 login attempts against South Korean churches; the upload route is not described. At Sarang a leaked groupware account was used.
+      sources: [S459, S460]
+    - phase: execution
+      performed_by: unknown
+      note: The web shell ran commands as the ERP application-pool account; MSSQL xp_cmdshell was used locally and through linked servers.
+      sources: [S459]
+    - phase: persistence
+      performed_by: unknown
+      note: The Yoido intrusion involved a web shell on the ERP server, still reachable from the internet on 9 September 2026.
+      sources: [S459]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Reversing the ERP's Security.dll decrypted ServerSetting.xml and yielded MSSQL sysadmin; at Sarang an IDOR exposed plaintext PINs and a manager-privileged account was reset.
+      sources: [S459]
+    - phase: credential_access
+      performed_by: unknown
+      note: The attacker decrypted stored database credentials, cracked the MariaDB root hash, found hardcoded NAS credentials and read other users' plaintext PINs at Sarang.
+      sources: [S459]
+    - phase: discovery
+      performed_by: unknown
+      note: The web shell was used to scan an internal /24 and map ERP, MIS, NAS and gateway hosts; linked-server reconnaissance mapped further database servers.
+      sources: [S459]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Linked servers mapped as sa ran remote xp_cmdshell, and a temporary SYSTEM service was created on remote hosts; SMB reached the NAS. At Sarang groupware SSO reached the SAP portal without a second login.
+      sources: [S459]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: SMB administrative shares (\\127.0.0.1\V$, W$) were used to get round the SecureFilter database monitoring block.
+      sources: [S459]
     - phase: collection
       performed_by: unknown
-      note: The attacker staged data using storage credentials.
+      note: Dumps were staged in D:\export on MIS1 using BCP exports and tar archives.
+      sources: [S459]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Archives were uploaded to a MinIO bucket compromised earlier at a US Christian platform and pulled back to the attacker's server; 47.3 GB (13,939 files) was recovered.
+      sources: [S459]
 victims:
   - org: yoido-full-gospel-church
-    description: Yoido Full Gospel Church and Sarang Church (Seoul); a US Christian content platform
-    sector: [other_services, media_internet]
+    sector: [other_services]
+    sector_detail: Church (integrated information / ERP system)
+    note: SBS says it has the largest registered congregation in Korea (500,000). Data on about 960,000 congregant records, donation history from 1993 to 2019, payroll, accounting and chat data was taken; the church said data for about 850,000 members may have been compromised (S459, S460, S461).
   - org: sarang-church
     sector: [other_services]
-    sector_detail: Church
+    sector_detail: Church (groupware, SIMS member system, SAP HR)
+    note: HR records for 286 staff including the senior pastor and personal data of about 89,000 congregants were found among the exfiltrated data; the church formed an emergency task force and reported to authorities (S459, S460, S461).
+  - description: US Christian content platform
+    sector: [media_internet]
+    sector_detail: Christian content platform
+    note: Oasis says the same operator had previously compromised this US platform and reused its MinIO administrator credentials to stage Yoido data.
 victim_countries:
-  value: [KOR]
+  value: [KOR, USA]
   status: reported
   source_confidence: confirmed
-  sources: [S459]
-  note: Country named in the cited reporting.
+  by: Oasis Security
+  sources: [S459, S460, S461]
+  note: Both churches are in Seoul. Oasis describes the third victim as a U.S. Christian content platform.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: Oasis names no actor.'
-  attribution: Oasis names no actor.
+  attribution: Oasis names no actor. It links the two church intrusions to the earlier compromise of a US Christian platform through reused MinIO credentials. The SBS reporter says the IP addresses do not overlap with recent ARTEX-linked financial-sector hacks and the attackers appear to be a different group.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Oasis geolocates the attacker server to the United States; Straits Times calls it an overseas server. Hosting is not an origin cue.
+  infrastructure_countries: [USA]
 outcome:
-  summary: Data theft.
-  data_access: 47.3 GB from Yoido including about 960,000 member records.
+  summary: Data theft from both churches.
+  data_access: 47.3 GB from Yoido including about 960,000 member records, payroll, accounting, donation and chat data and 60,891 resident-registration photos listed on an FTP host; at Sarang HR records for 286 staff and personal data of about 89,000 congregants.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal]
-    integrity: [software_installation]
-  note: 'The cited reporting describes personal data accessed or taken. Reported changes: software installed. Service effects are unreported.'
+      data: [personal, internal, credentials]
+    integrity: [software_installation, modify_privileges]
+  note: 'The cited reporting describes personal, internal and credential data accessed or taken. Reported changes: a web shell installed; a manager-privileged account at Sarang had its password reset. Service effects are unreported.'
 quantities:
   - value: 960000
     comparator: approx
@@ -74,17 +119,96 @@ quantities:
     scope: Yoido data
     source: S459
     source_date: 2026-10-06
+  - value: 850000
+    comparator: approx
+    unit: members
+    description: data relating to 850,000 members may have been compromised
+    outcome: potentially compromised (church's initial analysis)
+    scope: Yoido Full Gospel Church
+    source: S461
+    source_date: 2026-10-07
+  - value: 89000
+    comparator: approx
+    unit: congregants
+    description: personal information belonging to approximately 89,000 congregants
+    outcome: found among exfiltrated data
+    scope: Sarang Church
+    source: S459
+    source_date: 2026-10-06
+  - value: 286
+    unit: employee records
+    description: 286 HR records including the senior pastor
+    outcome: taken
+    scope: Sarang Church
+    source: S459
+    source_date: 2026-10-06
+  - value: 197
+    unit: login attempts
+    description: 197 login attempts against South Korean churches
+    outcome: attempted
+    scope: Korean churches and denominations, including Yoido
+    source: S459
+    source_date: 2026-10-06
+quantities_note: The 960,000 Yoido records (Oasis, SBS) and the church's own estimate of 850,000 members describe the same data set from different counts.
 initial_access: [exposed_credentials]
 techniques:
-  - id: T1505.003
-    note: The Yoido intrusion involved a web shell on the ERP server.
+  - id: T1589.001
+    note: A spreadsheet on the server listed older leaked credentials per Sarang subdomain.
+    sources: [S459]
+  - id: T1593.003
+    note: The attacker reviewed 17 public GitHub repositories related to Sarang.
+    sources: [S459]
+  - id: T1590
+    note: Reconnaissance located Sarang subdomains, about 20 IPs and core systems.
+    sources: [S459]
   - id: T1078
-    note: The attacker used leaked credentials at Sarang.
-  - id: T1074
-    note: The attacker staged data using storage credentials.
+    note: A leaked groupware account was used against Sarang's EKP and SIMS; SSO then reached the SAP portal.
+    sources: [S459]
+  - id: T1190
+    note: IDOR flaws in Sarang's SIMS and groupware APIs exposed other users' plaintext PINs and employee data, and an unauthenticated college-ministry API returned staff data.
+    sources: [S459]
+  - id: T1059.003
+    note: MSSQL xp_cmdshell ran commands locally and on JANRO, MIS and LMS_MIS through linked servers mapped as sa.
+    sources: [S459]
+  - id: T1569.002
+    note: rce.sh used xp_cmdshell to create a temporary SYSTEM service on remote hosts, including the EFAM file server.
+    sources: [S459]
+  - id: T1505.003
+    note: The web shell codex_x.aspx was uploaded to the Yoido ERP web root and ran as the application-pool account, with cmd, sql, file and info modes.
+    sources: [S459, S460]
+  - id: T1098
+    note: The SIMS password-reset chain was used to reset a manager-privileged account at Sarang.
+    sources: [S459]
+  - id: T1110
+    note: login_results_v3.json records 197 login attempts against South Korean churches, including Yoido's MIS portal.
+    sources: [S459, S460]
+  - id: T1552.001
+    note: Reversing the ERP's Security.dll allowed decryption of ServerSetting.xml, yielding MSSQL sysadmin; hardcoded NAS credentials were found in a web.config backup.
+    sources: [S459]
+  - id: T1110.002
+    note: The MariaDB root hash in global_priv.MAD was cracked; the password matched the XIM/xclick administrator password.
+    sources: [S459]
+  - id: T1046
+    note: The web shell was used to scan an internal /24 and identify ERP, MIS, NAS and gateway hosts.
+    sources: [S459]
+  - id: T1021.002
+    note: SMB administrative shares bypassed the database monitoring filter, and net use reached the NAS with hardcoded credentials.
+    sources: [S459]
+  - id: T1213
+    note: HR records were pulled from Sarang's SAP portal and posts and approval documents from groupware.
+    sources: [S459]
+  - id: T1074.001
+    note: Dumps from several databases and the NAS were staged in D:\export on MIS1.
+    sources: [S459]
+  - id: T1560.001
+    note: Exports were packed as tar.gz archives (e.g. siteb_pii_full.tar.gz) before upload.
+    sources: [S459]
+  - id: T1567.002
+    note: Archives were uploaded to a MinIO bucket compromised earlier at a US Christian platform, then pulled back to the attacker server with cloud_pull.py.
+    sources: [S459]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Oasis Security examined data and logs on the attacker's server.
+  method: Oasis Security found the attacker's server while tracing IPs suspected of use in hacking, and examined data and logs on it; it reported to the security authorities, and KISA notified both churches.
 sources:
   - ref: S459
     role: primary

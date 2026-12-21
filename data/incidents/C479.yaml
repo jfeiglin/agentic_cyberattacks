@@ -8,12 +8,14 @@ dates:
   note: Deriv investigated activity from 25 October through 24 November 2026. The start of the activity is unknown.
 ai:
   role: attacker_operated_agent
-  evidence: Deriv recognizes ARTEX by its default user agent norma/0.4 and task-number stamps.
+  evidence: Deriv recognizes ARTEX by the norma SDK's default user agent norma/0.4, intent-ID stamps such as pentest-probe-i18825A/1.0 in agent-written user agents, and artex*probe wildcard-DNS hostnames. Deriv describes ARTEX as an open-source autonomous pentest agent that plans and runs the attack with no human in the loop, and says LLM agents wrote and rewrote their own user agents mid-run.
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
+      by: Deriv
       sources: [S561]
+      note: Deriv calls norma/0.4 a tool fingerprint, not an actor fingerprint; the 150+ addresses belong to unrelated operators, and one was Deriv's own red-team instance. The intent counters (up to 55,355) are per instance, not per target.
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -30,26 +32,60 @@ ai:
     The case reporting identifies ARTEX as a tool or framework but ties no model to the reported activity.
   phases:
     - phase: reconnaissance
-      performed_by: unknown
-      note: Deriv reports repeated probes by ARTEX or related tooling.
+      performed_by: ai
+      note: Most of the 150+ ARTEX-family addresses only mapped Deriv's sites, including 404 baselining (/zzq<random>, /nonexistent-<n>- paths), wildcard-DNS checks and fetching JavaScript bundles to map APIs. One VPN operator sent about 100,000 requests in three days; a Chinese cloud address sent about 50,000 in two days at sign-up, one-time-code and account-recovery flows.
       sources: [S561]
+    - phase: resource_development
+      performed_by: ai
+      note: Agents opened 91 customer accounts through public sign-up and logged in to them, exercising settings, verification, developer apps, one-time codes and account recovery on their own accounts only.
+      sources: [S561]
+    - phase: collection
+      performed_by: unknown
+      note: Attempted access to Deriv's storage. Dozens of outside addresses made anonymous read and write attempts on the bucket named after Deriv's brand; Deriv does not say which tool made them. On 25 November, within 36 seconds, a Hong Kong cloud address tried to upload and delete probe files in Deriv's brand-named storage bucket, rewrite its ACL and replace its bucket policy. Every call was denied.
+      sources: [S561]
+  safeguard_bypass:
+    value: [pretext]
+    status: inferred
+    confidence: medium
+    sources: [S561]
+    note: Deriv says ARTEX frames every run for its agents as an authorized penetration test (its intercept module judges each action "under authorized-pentest semantics"), and the agents wrote that framing into user agents such as authorized-pentest, HackBot/1.0 (+bug-bounty-research; authorized scope only) and Lacryptora/0.1 (authorized-testing). That the framing serves to get the model to comply is our inference.
+  artifacts:
+    - value: norma/0.4
+      type: user_agent
+      source: S561
+      note: Default fetch user agent of the norma SDK v0.4.x inside ARTEX; seen from more than 150 addresses.
+    - value: pentest-probe-i18825A/1.0
+      type: user_agent
+      source: S561
+      note: Agent-written label carrying the ARTEX intent ID, from an operator on a Frankfurt VPN exit.
+    - value: pentest-i55355
+      type: user_agent
+      source: S561
+      note: Highest intent counter Deriv saw, from the operator with an exposed ARTEX console.
+    - value: artex*probe
+      type: domain
+      source: S561
+      note: Hostname pattern of ARTEX wildcard-DNS checks against Deriv's zones, seen from two operators and one later.
 victims:
   - org: deriv
     description: Deriv (regulated online trading platform)
     sector: [finance_insurance]
+    sector_detail: Regulated online trading platform with open public registration
 victim_countries:
-  value: [MLT]
+  value: [GGY]
   status: inferred
-  confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  confidence: medium
+  sources: [S1665]
+  note: Deriv's post gives no country. Its regulatory page names Deriv.com Limited, registered in Guernsey, as the holding company of the group's licensed subsidiaries (British Virgin Islands, Cayman Islands, Mauritius, Vanuatu, Labuan, Samoa, Saint Vincent and the Grenadines, Panama) and lists no Maltese entity. Corrected 21 Dec 2026 from MLT, which came from the ully.com index. Customers in other countries stay unallocated.
 actor:
   label: Multiple unidentified operators
   type:
-    note: 'Actor type follows the attribution: Deriv names no actors.'
-  attribution: Deriv names no actors.
+    note: 'Actor type follows the attribution: Deriv names no actors and makes no motive assessment.'
+  attribution: Deriv names no actors. It distinguishes five operators that went beyond mapping its sites by network and behaviour (a Frankfurt VPN own-account auditor, a Tor demo-account tester, a Hong Kong cloud two-front operator, an operator with an exposed ARTEX console, and a Chinese cloud address listed in ThreatFox as Vshell C2). A commercial feed tags the Hong Kong address as AdaptixC2 infrastructure, which Deriv could not verify.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Deriv reports only operator networks (a Hong Kong cloud range, a Frankfurt commercial VPN exit, a Croatian hosting range, a Chinese cloud address, a Vietnamese mobile carrier, Tor), which are recorded as infrastructure, not origin.
+  infrastructure_countries: [HKG, DEU, HRV, CHN, VNM]
 outcome:
   summary: Attempts failed.
   data_access: None obtained; every S3 call denied.
@@ -58,7 +94,7 @@ outcome:
       value: 'no'
     integrity: [none_observed]
     availability: [none_observed]
-  note: Account sign-ups used normal flows; probes and policy changes were denied.
+  note: Account sign-ups used normal flows; probes and policy changes were denied. Deriv found no account takeover, no cross-account read and no money movement; every bucket write was denied, every repository-ID guess returned 404 and no Deriv key was used from operator addresses.
 quantities:
   - value: 150
     comparator: gt
@@ -82,7 +118,32 @@ quantities:
     scope: Customer accounts opened through public sign-up from a Hong Kong cloud range (62), a Frankfurt VPN (20) and a Croatian network (9)
     source: S561
     source_date: 2026-12-01
+techniques:
+  - id: T1595
+    performed_by: ai
+    note: Site mapping from more than 150 ARTEX-family addresses, with 404 baselining paths and artex*probe wildcard-DNS checks.
+    sources: [S561]
+  - id: T1594
+    performed_by: ai
+    note: Agents fetch every JavaScript bundle to map an application's API (ARTEX's api-recon skill), then call each endpoint with accounts they created. Deriv describes this from its own instance's telemetry and says outside operators produce the same request shapes.
+    sources: [S561]
+  - id: T1593.003
+    note: Unauthenticated GitHub requests guessing numeric repository IDs; every guess returned 404.
+    sources: [S561]
+  - id: T1585
+    performed_by: ai
+    note: 91 customer accounts opened through public sign-up (62 from a Hong Kong cloud range, 20 from a Frankfurt VPN, 9 from a Croatian /23), then logged into from the operator's own address minutes to hours later.
+    sources: [S561]
+  - id: T1530
+    note: Attempted anonymous reads and writes on the bucket named after Deriv's brand from dozens of outside addresses; one Hong Kong operator tried to upload and delete probe files, rewrite the ACL and replace the bucket policy in 36 seconds (the same address whose agents opened accounts, but Deriv does not say the bucket calls were agent-made). All calls were denied.
+    sources: [S561]
+  - id: T1090.003
+    note: One operator read its own demo trading account from five Tor exits within an hour, switching circuits.
+    sources: [S561]
 discovery_route: victim_disclosure
+detection:
+  by: deriv
+  method: A month-long threat hunt over edge, identity, CloudTrail and EDR telemetry (25 October to 24 November 2026, re-run 48 hours later), seeded on the norma/0.4 user agent and ARTEX source-code analysis.
 sources:
   - ref: S561
     role: primary
@@ -90,3 +151,5 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+  - ref: S1665
+    role: location_basis

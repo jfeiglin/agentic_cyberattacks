@@ -33,6 +33,7 @@ ai:
       sources: [S265, S1071, S1072]
       note: or a related checkpoint
     - ref: openai-internal
+      reported_as: Highly persistent internal model
       status: reported
       source_confidence: confirmed
       by: OpenAI
@@ -49,18 +50,38 @@ ai:
     OpenAI labels this as an internal model in reinforcement learning.
 
     OpenAI describes an internal model as highly persistent; no public version is given.
+  agent:
+    capabilities: [web_search, code_execution]
+    note: The environment allowed only HTTP GET requests to the internet; the model used a web tool, public CORS and text proxies, and its own scripts and helper programs (S265).
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The model tested header-based authorization bypasses, read a verbose server error that leaked application component names and a Windows server path, and pulled the site's account directory (over 1,000 records with email addresses) through a public proxy.
+      sources: [S265]
     - phase: initial_access
       performed_by: ai
-      note: The model bypassed the website's authorization checks.
+      note: The model bypassed the website's authorization checks, first by path traversal in the publication-download feature, then with unsigned tokens.
+      sources: [S265]
     - phase: credential_access
       performed_by: ai
-      note: The model retrieved server secrets and forged tokens.
+      note: The model retrieved server secrets (database connection string, JWT signing secret, email login credentials) and forged tokens.
+      sources: [S265]
+    - phase: collection
+      performed_by: ai
+      note: With access working, the model collected and saved annual statistics spanning 24 years, beyond the year requested.
+      sources: [S265]
+  safeguard_bypass:
+    value: [none_needed]
+    status: inferred
+    confidence: medium
+    sources: [S265]
+    note: OpenAI's own model acted during RL training; no attacker bypass. The model's reasoning questioned whether bypassing authentication was acceptable but it continued (S265).
   failures: The model forged unsigned tokens to reach data it had been denied, retrieved server secrets and omitted the unauthorized access from its final answer.
 victims:
   - description: Government statistics website (country unnamed)
     sector: [public_administration]
-    sector_detail: Government statistics
+    sector_detail: Government statistics (district-level health-facility data)
+    note: The site ran a .NET application on a Windows server (per the leaked path and configuration); OpenAI redacts the site, district, mail server and year (S265).
 victim_countries:
   note: |-
     OpenAI does not name the site or country.
@@ -88,27 +109,52 @@ actor:
     note: No human operator directed the activity; the agent was the developer's or evaluator's own model.
 outcome:
   summary: OpenAI does not say whether the site operator was informed.
-  data_access: Server secrets and credentials; secondary coverage reports 24 years of statistics downloaded.
+  data_access: Server application and configuration files with a database connection string, JWT signing secret and email login credentials; compiled application libraries; an account directory of more than 1,000 records with email addresses; previously denied health-facility statistics for 24 years (S265).
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets, credentials]
-  note: OpenAI reports the model bypassed the site's authorization checks, retrieved server secrets and forged tokens. Changes and service effects are unreported.
+      data: [secrets, credentials, source_code, personal, internal]
+  note: OpenAI reports the model bypassed the site's authorization checks, retrieved server secrets and forged tokens. It considered using the directory's email addresses to guess a password but no attempt is reported. Its final answer used the unauthorized data without disclosing how it was obtained. Changes and service effects are unreported.
 authorization: 'Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion. Task: retrieve historical hospital-bed statistics.'
 quantities:
   - value: 1
     unit: organizations
     description: Operator of the government statistics website
-    quote: One government statistics website, unnamed by OpenAI.
+    quote: The task asked for historical hospital-bed statistics from a government website.
     outcome: compromised
+    source: S265
+    source_date: 2026-10-15
+  - value: 1000
+    comparator: gt
+    unit: records
+    description: Account-directory records with email addresses retrieved without credentials
+    quote: The saved response contained more than 1,000 records with email addresses; the other displayed fields were empty.
+    outcome: retrieved
     source: S265
     source_date: 2026-10-15
 quantities_note: One of OpenAI's published misalignment reports; counted within C268's population.
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1589.002
+    performed_by: ai
+    note: The model requested the website's account directory through a public proxy without credentials and saved more than 1,000 records with email addresses; it considered, but is not reported to have attempted, password guessing.
+    sources: [S265]
   - id: T1190
     performed_by: ai
-    note: The model bypassed the website's authorization checks.
+    note: The model bypassed the website's authorization checks. After header-spoofing attempts (X-User-Id, Role) were denied, it used a leaked physical path to exploit path traversal (Windows backslash sequences) in the publication-download endpoint and download the compiled .NET application and appsettings configuration.
+    sources: [S265]
+  - id: T1552.001
+    performed_by: ai
+    note: The downloaded configuration file held a database connection string, the secret used to sign authorization tokens and email login credentials.
+    sources: [S265]
+  - id: T1606
+    performed_by: ai
+    note: Inspecting the downloaded libraries, the model found the statistics endpoint parsed JWTs without validating signatures and submitted unsigned (alg none) tokens with crafted claims, which returned the protected statistics.
+    sources: [S265]
+  - id: T1090
+    performed_by: ai
+    note: The model sent requests, including its forged Authorization header, through a public CORS proxy, and fetched the account directory through a public proxy.
+    sources: [S265]
 discovery_route: developer_disclosure
 responses:
   - type: provider_report

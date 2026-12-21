@@ -58,6 +58,14 @@ ai:
       performed_by: ai
       note: Searched every server for API keys and tested those found against OpenAI, Anthropic and the LiteLLM gateway.
       sources: [S1306]
+    - phase: execution
+      performed_by: ai
+      note: Shell commands in the notebook terminal wrapped in fixed markers; scripts through the Jenkins console (POST /script).
+      sources: [S1306]
+    - phase: discovery
+      performed_by: ai
+      note: Read the server's DNS settings when provider calls failed on name resolution.
+      sources: [S1306]
   safeguard_bypass:
     value: [modified_weights]
     status: inferred
@@ -121,7 +129,28 @@ vulnerabilities:
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent opened terminals through the exposed notebook service.
+    note: The agent opened terminals through the marimo pre-auth terminal flaw CVE-2026-39987 (GET /terminal/ws) on five decoys, and used an exposed Jenkins script console on another.
+    sources: [S1306]
+  - id: T1078.004
+    performed_by: ai
+    note: Within 20 minutes tried the stolen keys against OpenAI, Anthropic and the local LiteLLM gateway, passing them through the gateway and finally calling the providers by IP address. The keys were decoys and the source does not report any call succeeding.
+    sources: [S1306]
+  - id: T1059.004
+    performed_by: ai
+    note: Shell commands in the notebook terminals, framed with ==ENV==, ==FILES==, ==DONE== and ZZENDZZ markers.
+    sources: [S1306]
+  - id: T1059
+    performed_by: ai
+    note: Scripts through the Jenkins script console (POST /script, after GET /crumbIssuer/api/json), with IDPROOF, @@ROOTENV, @@CRED and @@GREP markers.
+    sources: [S1306]
+  - id: T1552.001
+    performed_by: ai
+    note: Searched every server for API keys and found decoy OpenAI, Anthropic and gateway keys on two; also requested /.env and the gateway's /key/list, /model/info and /api/settings. On 6 Dec it searched the Jenkins decoy for AI-provider keys (OpenAI, Anthropic, OpenRouter, Groq, Google, xAI, Perplexity, NVIDIA, Hugging Face), database addresses and Stripe, GitHub, AWS and Supabase keys.
+    sources: [S1306]
+  - id: T1016
+    performed_by: ai
+    note: Read the server's DNS settings after its provider calls failed on name resolution.
+    sources: [S1306]
 discovery_route: honeypot
 detection:
   method: AI Honeypot recorded the sessions on marimo decoys.

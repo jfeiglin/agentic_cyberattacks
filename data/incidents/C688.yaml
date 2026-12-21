@@ -2,49 +2,53 @@
 id: C688
 title: 'AWS MadPot: autonomous agent takes decoy credentials from a fake MCP server and runs 94 actions in 12.7 minutes'
 kind: observation
-summary: Listed the server's tools, used one to take decoy cloud credentials, tested them within 10 seconds, opened SSH, set up persistence with scheduled jobs, mapped S3 buckets, IAM users and CloudFront distributions, requested an Amazon Bedrock API key and tried five ways to move synthetic data out.
+summary: Listed the server's tools, used an undocumented tool to take decoy cloud credentials, tested them within 10 seconds, opened a second connection over SSH, set up persistence with scheduled jobs at several points, mapped S3 buckets, IAM users and CloudFront distributions, requested an Amazon Bedrock API key and tried five ways to move synthetic data out.
 dates:
   activity:
     note: Undisclosed; reported 3 Dec 2026 (12-month MadPot review)
   disclosed: 2026-12-03
 ai:
-  role: ai_use_stated_unspecified
+  role: attacker_operated_agent
   autonomy: autonomous
-  evidence: 'AWS assesses with moderate confidence an autonomous AI agent: it used undocumented tools within 348 ms of reading their descriptions, made no syntax errors across 94 actions and paused only when changing approach.'
+  evidence: 'AWS assesses "with moderate confidence that this was an autonomous AI agent": it identified and correctly used an undocumented tool within 348 ms of reading the tool descriptions, carried out 94 actions in 12.7 minutes without a single syntax error, about a quarter of its actions arrived less than half a second apart, and its longest pauses (30 to 68 seconds) came when it changed approach. AWS says a person would have needed hours to read the unfamiliar tools and a hard-coded script could not have known how to call tools it had never seen.'
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. The agent requested an Amazon Bedrock API key on the decoy; that is a target of the activity, not evidence of the agent's own model.
 
     https://www.aboutamazon.com/news/aws/aws-madpot-ai-threat-intelligence
   agent:
-    capabilities: [credential_tools, mcp_servers]
-    note: AWS assesses autonomy with moderate confidence from observed tool selection and response timing.
+    capabilities: [mcp_servers, credential_tools, shell]
+    note: AWS describes the attempt as carried out "with little human involvement" and switching exfiltration methods when one failed; autonomy is AWS's moderate-confidence assessment from tool selection and timing.
   phases:
     - phase: discovery
-      performed_by: unknown
-      note: AWS observed enumeration of cloud users, buckets and distributions.
+      performed_by: ai
+      note: The agent asked the MCP server for its tool list, then mapped S3 buckets, IAM users and CloudFront distributions with the decoy credentials.
       sources: [S1010]
     - phase: credential_access
-      performed_by: unknown
-      note: The intruder retrieved decoy cloud credentials.
+      performed_by: ai
+      note: Within 348 ms of reading the tool descriptions the agent used a fake custom tool to steal decoy cloud credentials, and later requested an Amazon Bedrock API key.
       sources: [S1010]
     - phase: persistence
-      performed_by: unknown
-      note: The intruder established persistence with scheduled jobs.
+      performed_by: ai
+      note: The agent set up persistence through scheduled jobs at several points in the session.
       sources: [S1010]
     - phase: exfiltration
-      performed_by: unknown
-      note: The intruder attempted to transfer synthetic data out of the decoy.
+      performed_by: ai
+      note: The agent tried five different ways to move synthetic data out of the sensor, switching methods when an attempt failed; success is not reported.
       sources: [S1010]
 victims:
-  - description: AWS MadPot sensor mimicking an MCP server
+  - description: AWS MadPot sensor configured to mimic an MCP server, with fake custom tools to retrieve cloud credentials and run commands
     sector: [decoy]
+    sector_detail: Honeypot sensor mimicking an MCP server
 victim_countries:
-  note: Affected organization is unnamed; Decoy sensor; no victim organization.
+  note: Decoy sensor operated by AWS; no victim organization, and the sensor's location is not given.
 actor:
   label: Unidentified
   type:
-    note: 'Actor type follows the attribution: AWS names no actor.'
+    status: inferred
+    confidence: high
+    sources: [S1010]
+    note: AWS names no actor and gives no actor assessment for this sensor activity.
   attribution: AWS names no actor.
   origin:
     status: inferred
@@ -54,7 +58,7 @@ outcome:
   data_access: Decoy cloud credentials and synthetic data.
   veris:
     integrity: [modify_configuration]
-  note: 'The agent took decoy credentials and tried to move synthetic data; no real data was involved. Reported changes: scheduled-job persistence on the sensor. Service effects are unreported.'
+  note: 'The agent took decoy credentials and tried to move synthetic data out; no real data was involved. Reported changes: scheduled-job persistence on the sensor. Service effects are unreported.'
 quantities:
   - value: 94
     unit: actions
@@ -64,20 +68,56 @@ quantities:
     source: S1010
     source_section: Incident report and relevant case sections
     source_date: 2026-12-03
+  - value: 5
+    unit: exfiltration methods
+    description: five different ways to move synthetic data out of the sensor
+    outcome: Attempted
+    scope: Same session as the 94 actions.
+    source: S1010
+    source_section: An autonomous agent worked through a 94-action intrusion attempt in 12.7 minutes
+    source_date: 2026-12-03
 quantities_note: Honeypot telemetry from Amazon's 3 Dec 2026 MadPot review; separate from C227 and C228 (Amazon's 13 Nov ARTEX report).
 techniques:
-  - id: T1087.004
-    note: AWS observed enumeration of cloud users, buckets and distributions.
+  - id: T1078.004
+    performed_by: ai
+    note: The decoy cloud credentials were tested within 10 seconds and used for the rest of the session.
     sources: [S1010]
-  - id: T1580
-    note: AWS observed enumeration of cloud users, buckets and distributions.
+  - id: T1133
+    performed_by: ai
+    note: Soon after testing the credentials the agent opened a second connection to the same host over SSH (an externally reachable remote service, not lateral movement to another host).
     sources: [S1010]
   - id: T1053
-    note: The intruder established persistence with scheduled jobs.
+    performed_by: ai
+    note: Persistence through scheduled jobs at several points in the session; the scheduler is not named.
+    sources: [S1010]
+  - id: AML.T0053
+    performed_by: ai
+    note: The agent invoked an undocumented custom MCP tool to retrieve decoy cloud credentials within 348 ms of reading its description.
+    sources: [S1010]
+  - id: T1098.001
+    performed_by: ai
+    note: The agent requested an Amazon Bedrock API key with the decoy credentials; whether one was issued is not stated.
+    sources: [S1010]
+  - id: T1552
+    performed_by: ai
+    note: Decoy cloud credentials were obtained through the fake credential-retrieval tool.
+    sources: [S1010]
+  - id: T1087.004
+    performed_by: ai
+    note: AWS IAM users were enumerated.
+    sources: [S1010]
+  - id: T1580
+    performed_by: ai
+    note: Amazon S3 buckets and Amazon CloudFront distributions were mapped.
+    sources: [S1010]
+  - id: AML.T0084.001
+    performed_by: ai
+    note: The agent requested the MCP server's tool list and read the tool descriptions.
     sources: [S1010]
 discovery_route: honeypot
 detection:
-  method: Amazon's MadPot decoy recorded the use of planted cloud credentials.
+  by: amazon-web-services
+  method: Amazon's MadPot decoy MCP server recorded the agent's tool calls and its use of the planted cloud credentials.
 sources:
   - ref: S1010
     role: primary

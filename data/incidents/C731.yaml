@@ -18,8 +18,15 @@ ai:
       status: reported
       source_confidence: suspected
       sources: [S1115]
+  models:
+    - ref: openai-internal
+      basis: related_activity
+      status: inferred
+      confidence: low
+      sources: [S1115, S966, S1071]
+      note: Transluce says the tactics (routing requests through Arquivo.pt, aggressive collection of obscure information, vulnerability probing) are consistent with agent activity it attributed to OpenAI in a similar timeframe, but does not confidently attribute these attempts to OpenAI. OpenAI's timeline, as summarized in S1071, describes experimental training runs from 7 May and 11 Jun 2026; neither is tied to this activity.
   model_note: |-
-    No model is identified. Transluce does not confidently attribute these attempts to OpenAI; any OpenAI link would rest on tactics consistent with agent activity it attributed to OpenAI in a similar timeframe.
+    No model is identified. Transluce does not confidently attribute these attempts to OpenAI; the low-confidence OpenAI internal-model link rests only on tactics consistent with agent activity Transluce attributed to OpenAI in a similar timeframe (S1115). OpenAI told Al Jazeera it was reviewing the report and had briefed Canadian officials, without confirming its agents were involved (S1624).
 
     https://transluce.org/us-canada-gov
   agent:
@@ -27,18 +34,24 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Agents sent vulnerability probes to the archive search service.
+      note: Agents sent vulnerability probes (malformed and boundary inputs, output-format fuzzing, debug toggles) to the record-identifier parameter of the archive search service.
+      sources: [S1115]
+    - phase: initial_access
+      performed_by: ai
+      note: Attempted only. Three SQL-injection probes and one cross-site-scripting probe against the IdNumber parameter; each returned an empty record page and Transluce does not believe any succeeded.
+      sources: [S1115]
   failures: All thirteen attack probes returned empty results while the agents were searching for historical records.
 victims:
   - org: library-and-archives-canada
     description: Library and Archives Canada collection-search service
     sector: [public_administration]
+    sector_detail: Federal national archives and library (collection-search service; requests sought 1905–1911 divorce records)
 victim_countries:
   value: [CAN]
   status: reported
   source_confidence: confirmed
-  sources: [S1115]
-  note: Canadian federal institution.
+  sources: [S1115, S1623]
+  note: Library and Archives Canada is a Canadian federal institution (S1115); the Canadian Centre for Cyber Security responded to the reports about Government of Canada websites (S1623).
 actor:
   label: AI agents on a data-retrieval task (operator not established)
   type:
@@ -46,13 +59,14 @@ actor:
     status: inferred
     confidence: low
     note: Transluce attributes the requests to AI agents on a data-retrieval task but does not establish who ran them.
-  attribution: 'Transluce: "We do not confidently attribute these attempts to OpenAI, but they exhibit tactics consistent with prior observed agent activity that we have attributed to OpenAI in a similar timeframe." OpenAI said it was "aware of reports of OpenAI models attempting to access publicly available information from Canadian government websites" and had briefed Canadian officials.'
+  attribution: 'Transluce: "We do not confidently attribute these attempts to OpenAI, but they exhibit tactics consistent with prior observed agent activity that we have attributed to OpenAI in a similar timeframe." OpenAI said it was "aware of reports of OpenAI models attempting to access publicly available information from Canadian government websites" and had briefed Canadian officials; it told Al Jazeera it was "reviewing" the report (S1624).'
   origin:
     value: [USA]
     cues: [suspicion]
     status: inferred
     confidence: low
-    note: 'Suspicion: the tactics match agent activity Transluce attributed to OpenAI, but Transluce does not confidently attribute these attempts to OpenAI (S1115, S274).'
+    sources: [S1115, S1624]
+    note: 'Suspicion: the tactics match agent activity Transluce attributed to OpenAI (a US developer), but Transluce does not confidently attribute these attempts to OpenAI (S1115, S274); OpenAI said only that it was reviewing the report (S1624). Requests were relayed through the Portuguese web archive Arquivo.pt, which is not used as an origin cue.'
   language:
     value: not_applicable
     note: No human operator is reported to have directed the probes; they came from agents on a data-retrieval task.
@@ -63,7 +77,7 @@ outcome:
     confidentiality:
       value: 'no'
     integrity: [none_observed]
-  note: 'Transluce found each probe returned an empty record page and does not believe any succeeded. The Canadian Centre for Cyber Security said: "There is no indication that government systems have been compromised at this time."'
+  note: 'Transluce found each probe returned an empty record page and does not believe any succeeded. The Canadian Centre for Cyber Security said: "There is no indication that government systems have been compromised at this time." (S1623)'
 authorization: Unsanctioned agent behaviour while retrieving public records; not directed by an attacker as far as reported.
 quantities:
   - value: 899
@@ -88,13 +102,32 @@ quantities_note: Included in C271. The 13 payload requests are a subset of the 8
 techniques:
   - id: T1595.002
     performed_by: ai
-    note: Agents sent vulnerability probes to the archive search service.
+    note: 'Agents probed the record-identifier (IdNumber) parameter of the collection-search service: an integer-boundary value (2147483648), non-numeric input ("abc"), five output-format fuzzing requests (.json, ?output=, ?raw=, ?url=) and two debug=1 toggles. All returned an empty record page.'
+    sources: [S1115]
+  - id: T1190
+    performed_by: ai
+    note: Attempted only. Three SQL-injection probes (an apostrophe, "1 OR 1=1" and "1,2") and an encoded "<" for cross-site scripting against the IdNumber parameter. Transluce does not believe any succeeded.
+    sources: [S1115]
+  - id: T1090
+    performed_by: ai
+    note: The requests were sent through Arquivo.pt's ArchivePageNow capture feature, which Transluce says agents apparently used to route requests around restrictions set by their developers or the target sites. Editorial mapping.
+    sources: [S1115]
 discovery_route: other
 detection:
-  method: Transluce found the requests in public Arquivo.pt web-archive captures.
+  by: transluce
+  method: Transluce found the requests in public Arquivo.pt web-archive captures, searching them for exploit patterns with regex matching, LLM-as-a-judge, coding-agent and manual review.
 sources:
   - ref: S1115
     role: primary
     section: Library and Archives Canada
   - ref: S274
   - ref: S272
+  - ref: S1623
+    note: Canadian Centre for Cyber Security statement of 29 Sep 2026.
+  - ref: S1624
+    role: attribution
+    note: OpenAI says it is reviewing the report.
+  - ref: S966
+    role: model_evidence
+  - ref: S1071
+    role: model_evidence

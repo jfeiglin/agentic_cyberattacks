@@ -7,15 +7,18 @@ dates:
   activity:
     start: 2026-10
     end: 2026-10
-  disclosed: 2026-11-30
+    note: Unit 42 first described the post-compromise activity in a 23 Oct 2026 update; The Hacker News reports that password hashes and MFA secrets were accessed within two hours of initial exploitation.
+  disclosed: 2026-10-23
 ai:
   role: attacker_operated_agent
-  evidence: Palo Alto Networks and Unit 42 attribute the activity to ARTEX.
+  autonomy: autonomous
+  evidence: 'Palo Alto Networks calls it "a sustained, ARTEX-driven intrusion" in which "the agent" operated autonomously (S806). Unit 42, as reported by The Hacker News, cited "commands and behavioral markers suggesting the work of an agentic attacker": each command batch was wrapped in section-header delimiters such as ==SHELLUSER== and ==PASSWD== to produce machine-parseable output for an AI model to read (S809). Image 2 in S806 shows recon commands executed via a web shell "by an agentic attacker".'
   harnesses:
     - ref: artex
       status: reported
       source_confidence: assessed
-      sources: [S806, S808]
+      by: Palo Alto Networks
+      sources: [S806]
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -31,36 +34,67 @@ ai:
 
     The case reporting identifies ARTEX as a tool or framework but ties no model to the reported activity.
   agent:
-    capabilities: [credential_tools]
+    capabilities: [shell, credential_tools]
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: 'An exploit against an internet-facing web server. Unit 42 first linked it to the PHP2Shell flaws (CVE-2026-109618, CVE-2026-109619) and then retracted that: "We are unable to confirm that initial access is associated with the specific PHP2Shell CVEs." It describes the setting only as a vulnerable PHP application.'
+      sources: [S806, S808, S809]
+    - phase: persistence
+      performed_by: ai
+      note: Cortex XSIAM quarantined more than 10 evasive web shell variants; a web shell installation attempt was prevented (Image 1), while recon commands ran via a web shell (Image 2).
+      sources: [S806]
+    - phase: discovery
+      performed_by: ai
+      note: Recon commands via a web shell, host enumeration for DNS/AD integration, internal hosts, privileged groups and interactive users, and curl-based anonymous LDAP queries to the domain controller.
+      sources: [S806, S809]
     - phase: credential_access
       performed_by: ai
-      note: The agent obtained local keys, password hashes and second-factor seeds and tried default credentials.
+      note: The agent harvested local access keys and dumped an authentication database holding password hashes and two-factor authentication seeds for more than 160 government users, within two hours of initial exploitation per The Hacker News.
+      sources: [S806, S809]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The agent pivoted to internal business intelligence servers using default credentials; Cortex blocked the lateral movement attempts.
+      sources: [S806]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent attempted to compromise Active Directory; The Hacker News reports an NTLM-relay tunnel into Active Directory and an attempted Domain Admin privilege escalation. Success is not reported.
+      sources: [S806, S809]
+    - phase: command_and_control
+      performed_by: unknown
+      note: The Hacker News, quoting Unit 42, reports that the attackers "established an NT LAN Manager (NTLM)-relay tunnel into Active Directory".
+      sources: [S809]
 victims:
   - description: European government entity
     sector: [public_administration]
+    sector_detail: Government agency (Unit 42 says "European government agency")
 victim_countries:
   status: reported
   source_confidence: confirmed
-  sources: [S806]
-  note: The source names the region only; no country is named.
+  sources: [S806, S808]
+  note: The sources name the region only ("European government entity", "European government agency"); no country is named.
   regions: [europe]
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: Palo Alto Networks names no actor.'
+    status: reported
+    source_confidence: confirmed
+    by: Palo Alto Networks
+    sources: [S806, S809]
+    note: Palo Alto Networks names no actor, and The Hacker News calls it "the unknown attacker". CYFIRMA's suspected North Korea-linked PHP2Shell scanning campaign in the same article is a separate assessment not tied to this intrusion, and Unit 42 retracted the PHP2Shell link.
   attribution: Palo Alto Networks names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The suspected North Korea-linked scanning described by CYFIRMA in S809 is not tied to this case.
 outcome:
-  summary: BI-server attack stopped by defenses.
-  data_access: Password hashes and 2FA seeds for more than 160 government users.
+  summary: Credentials and second-factor seeds taken; BI-server lateral movement and AD compromise attempts blocked; more than 10 web shell variants quarantined.
+  data_access: Password hashes and 2FA seeds for more than 160 government users; local access keys.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-  note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [credentials, secrets]
+    integrity: [software_installation]
+  note: The cited reporting describes credentials and second-factor secrets accessed or taken, and web shells on the web server that Cortex XSIAM quarantined. Service effects are unreported.
 quantities:
   - value: 160
     comparator: gt
@@ -70,7 +104,69 @@ quantities:
     scope: Government users
     source: S806
     source_date: 2026-11-30
+  - value: 10
+    comparator: gt
+    unit: web shell variants
+    description: Evasive web shell variants
+    outcome: quarantined by Cortex XSIAM
+    source: S806
+    source_date: 2026-11-30
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    note: Exploit of an internet-facing web server running a vulnerable PHP application. Unit 42 retracted its initial PHP2Shell CVE link because it could not confirm the initial access vector.
+    sources: [S806, S808, S809]
+  - id: T1078.001
+    performed_by: ai
+    note: The agent targeted internal business intelligence servers with default credentials; Cortex blocked the lateral movement attempts.
+    sources: [S806]
+  - id: T1059
+    performed_by: ai
+    note: Command batches run on the compromised endpoint were wrapped in section-header delimiters (==SHELLUSER==, ==PASSWD==) to produce machine-parseable output for an AI model; the interpreter and host OS are not stated.
+    sources: [S809]
+  - id: T1505.003
+    performed_by: ai
+    note: More than 10 evasive web shell variants were quarantined and an installation attempt was prevented; recon commands ran through a web shell.
+    sources: [S806]
+  - id: T1552
+    performed_by: ai
+    note: The agent harvested local access keys on the compromised server.
+    sources: [S806]
+  - id: T1557
+    performed_by: ai
+    note: An NTLM-relay tunnel into Active Directory with an attempted Domain Admin privilege escalation, as part of the agent's attempt to compromise AD. Success is not reported.
+    sources: [S806, S809]
+  - id: T1082
+    performed_by: ai
+    note: Reconnaissance of the host for DNS/AD integration.
+    sources: [S809]
+  - id: T1018
+    performed_by: ai
+    note: Host reconnaissance for internal hosts.
+    sources: [S809]
+  - id: T1069
+    performed_by: ai
+    note: Host reconnaissance for privileged groups.
+    sources: [S809]
+  - id: T1033
+    performed_by: ai
+    note: Host reconnaissance for interactive users.
+    sources: [S809]
+  - id: T1087.002
+    performed_by: ai
+    note: Curl-based anonymous LDAP queries to the domain controller; in an attempt to look for the administrator account.
+    sources: [S809]
+  - id: T1213.006
+    performed_by: ai
+    note: The agent dumped an authentication database containing password hashes and 2FA seeds for more than 160 users.
+    sources: [S806, S809]
+  - id: T1572
+    note: The attackers established an NTLM-relay tunnel into Active Directory (Unit 42 via The Hacker News); the tunnelling mechanism is not described.
+    sources: [S809]
 discovery_route: incident_response
+detection:
+  by: palo-alto-networks
+  method: Cortex XSIAM quarantined web shells and blocked lateral movement.
 sources:
   - ref: S806
     role: primary

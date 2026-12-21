@@ -37,7 +37,7 @@ ai:
       by: F6
       sources: [S1340]
       note: Model string in the API URL. F6 gives temperature 0.1 and 256 max output tokens for the coordinate task, and temperature 0.0 and 64 tokens for the text task.
-  model_note: F6 also notes a method named InstallationCompleteManager.autoUploadSmsForAI(), which it says "hints" at server-side AI analysis of stolen SMS; no model is identified for that.
+  model_note: F6 also notes a method named InstallationCompleteManager.autoUploadSmsForAI(), which it says "hints" at server-side AI analysis of stolen SMS; no model is identified for that. Cleafy, analysing RatHat's operator panels (not this campaign), says the V6 "Panda Workshop" panel uses Gemini models (1.5 Flash and Pro, 2.0 Flash and Flash-Lite) to estimate bank balances from collected SMS and rate each device, and that the earlier "BlackCat" panel supported several providers; no source ties a panel or model to the operators who infected devices in Russia and Belarus, so no link is made. Zimperium's first report on the family names no model ("one of the world's most popular Generative AI assistants").
   tools:
     - local-service ELF core launched through ADB with shell-user rights
     - frp client (reverse tunnel)
@@ -53,6 +53,14 @@ ai:
       performed_by: both
       note: Accessibility automation enables developer options and wireless debugging and pairs with the local ADB daemon; Gemini locates the wireless-debugging switch where scripted lookups do not.
       sources: [S1340]
+    - phase: persistence
+      performed_by: unknown
+      note: Copies its client certificate into adb_keys for lasting ADB trust, runs the ELF core under the shell user so it survives removal of the APK, and restarts its service through alarms and JobScheduler.
+      sources: [S1340]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Checks for debuggers, root, emulators, Xposed and Frida; hides from Recents, swaps its launcher icon, blocks uninstall screens, and can switch off Play Protect checks and revoke other apps' Accessibility access, including antivirus.
+      sources: [S1340]
     - phase: credential_access
       performed_by: unknown
       note: Keylogging of passwords and the unlock PIN or pattern; fake OTP prompts for Alipay and WeChat.
@@ -60,6 +68,10 @@ ai:
     - phase: collection
       performed_by: unknown
       note: SMS, notifications, contacts, call history, location and clipboard.
+      sources: [S1340]
+    - phase: command_and_control
+      performed_by: unknown
+      note: HTTP uploads and a WebSocket channel for commands and audio, plus an frp reverse tunnel to the local-service core.
       sources: [S1340]
   artifacts:
     - value: gemini-2.5-flash-lite
@@ -97,13 +109,13 @@ actor:
     by: F6
     sources: [S1340]
     note: F6 treats RatHat as a banking trojan aimed at users of financial services and warns that operators may be waiting to attack Russian banks.
-  attribution: F6 names no actor. It says RatHat "was created by Chinese-speaking developers" and targets, among others, financial organisations in China. Xakep adds that Zimperium earlier suggested Chinese attackers could be behind it because the AI prompts in the code are in Chinese.
+  attribution: F6 names no actor. It says RatHat "was created by Chinese-speaking developers" and targets, among others, financial organisations in China. Zimperium, which first reported the family, says it is "linked to threat actors that appear to be operating in China". Cleafy names no actor; it says the operator panels (branded BlackCat, then Panda Workshop) are "all written in Simplified Chinese" and that nearly 100 separate panel deployments since April 2026 are "consistent with a Malware-as-a-Service (MaaS) model", each customer running its own instance.
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [suspicion, language]
     status: inferred
     confidence: low
-    note: 'Language: F6 says the developers are Chinese-speaking; the prompts and the local-service help text are in simplified Chinese. This speaks to the developers of a malware-as-a-service product (S1343), not necessarily to the operators who infected devices in Russia and Belarus.'
+    note: 'Suspicion: Zimperium says the family is "linked to threat actors that appear to be operating in China" (S1750), without giving evidence. Language: F6 says the developers are Chinese-speaking; the prompts and the local-service help text are in simplified Chinese (S1340), and Cleafy says the operator panels are in Simplified Chinese (S1751; a tool interface language, not used on its own). Both cues speak to the family''s developers; Cleafy and Heibird describe RatHat as likely malware-as-a-service, so the operators who infected devices in Russia and Belarus may be customers elsewhere.'
   language:
     value: [zh]
     status: inferred
@@ -133,6 +145,70 @@ quantities:
     source: S1340
     source_date: 2026-11-24
 initial_access: [phishing]
+techniques:
+  - id: AML.T0040
+    note: The malware sends the screen's Accessibility tree (and, per the prompt, a screenshot) to gemini-2.5-flash-lite through the Gemini API and taps the coordinates or text the model returns, chiefly to find the wireless-debugging switch. F6 describes the code path, not its use on a particular infected device.
+    sources: [S1340]
+  - id: T1204.002
+    note: Victims install the APK themselves from phishing websites; the sample F6 studied posed as a new social-network app.
+    sources: [S1340]
+  - id: T1053
+    note: Restart alarms and JobScheduler jobs bring the service back if it is killed.
+    sources: [S1340]
+  - id: T1098
+    note: Copies its generated client certificate into /data/misc/adb/adb_keys for persistent ADB trust and sends the certificate to the attacker.
+    sources: [S1340]
+  - id: T1548
+    note: With Accessibility access the trojan grants itself further permissions and device-administrator rights, unlocks developer options, enables wireless debugging, pairs with the phone's own ADB daemon over TLS and launches its ELF core with shell-user rights. Editorial mapping; the closest ATT&CK Mobile techniques are Abuse Accessibility Features and Abuse Elevation Control Mechanism.
+    sources: [S1340]
+  - id: T1622
+    note: Checks for debuggers, the debuggable flag and Frida (port 27042, process names).
+    sources: [S1340]
+  - id: T1497.001
+    note: Checks build properties and QEMU or Genymotion artifacts to detect emulators, and looks for root and Xposed.
+    sources: [S1340]
+  - id: T1036
+    note: Poses as a social-network app; the name and icon can be changed, the launcher icon swapped through activity aliases (Chrome, blank or system-looking), and installs spoofed as coming from the standard package manager.
+    sources: [S1340]
+  - id: T1564
+    note: Excludes its task from Recents and hides behind changed launcher icons.
+    sources: [S1340]
+  - id: T1685
+    note: Can turn off Play Protect package verification, revoke or pause Accessibility for other apps including antivirus, force-stop blacklisted apps, and cancel uninstall or clear-data dialogs.
+    sources: [S1340]
+  - id: T1056.001
+    note: KeystrokeCapture logs taps and typed text in other apps, including password fields and the device unlock PIN or pattern; repeated wrong PIN entries disable biometric unlock so the user has to type the PIN.
+    sources: [S1340]
+  - id: T1056.002
+    note: Overlays and fake sign-in windows ask for 6-digit codes, triggered for Alipay and WeChat by ALIPAY_DETECTION_START and WECHAT_DETECTION_START.
+    sources: [S1340]
+  - id: T1111
+    note: Intercepts SMS and reads notifications in full, including OTPs and banking pushes, and can silence or replace them.
+    sources: [S1340]
+  - id: T1115
+    note: Reads and overwrites the clipboard, which F6 says allows substitution of payee details.
+    sources: [S1340]
+  - id: T1113
+    note: Captures the screen through MediaProjection, Accessibility UI dumps, screencap and minicap streaming, and supports screen recording.
+    sources: [S1340]
+  - id: T1123
+    note: Records the microphone and streams the audio over WebSocket.
+    sources: [S1340]
+  - id: T1125
+    note: Runs a continuous camera photo loop (CAMERA_START), with a command to switch cameras.
+    sources: [S1340]
+  - id: T1005
+    note: Harvests contacts, call history, SMS, last known location, account lists, files, photos, videos and installed packages.
+    sources: [S1340]
+  - id: T1071.001
+    note: Uploads data over HTTP (/api/data/messages, /api/node/logs, /api/bapp) and takes real-time commands over WebSocket.
+    sources: [S1340]
+  - id: T1572
+    note: An frp client gives the operator a reverse tunnel to the local-service core on devices behind NAT, working even after the APK is removed.
+    sources: [S1340]
+  - id: T1219
+    note: Remote unlock with the captured PIN, taps and swipes through input and minitouch (variable touch pressure that F6 says may help evade anti-fraud systems), and scripted actions inside banking apps.
+    sources: [S1340]
 discovery_route: vendor_telemetry
 detection:
   method: F6 Fraud Protection recorded distribution through phishing sites and compromised devices.
@@ -141,8 +217,15 @@ sources:
     role: primary
   - ref: S1341
   - ref: S1342
-    note: Media summary; source of the Zimperium attribution remark.
+    note: Media summary; repeats Zimperium's attribution remark.
+  - ref: S1750
+    role: attribution
+    note: Zimperium's first report on the RatHat family (Sep 2026); family-level attribution, not this campaign.
+  - ref: S1751
+    role: attribution
+    note: Cleafy's analysis of RatHat's operator panels; MaaS hypothesis, panel language and panel-side Gemini scoring. Family-level, not this campaign.
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21
   verification: source_checked
+  note: Techniques and family-level attribution added on 21 Dec 2026 after reading F6, Zimperium (S1750) and Cleafy (S1751).

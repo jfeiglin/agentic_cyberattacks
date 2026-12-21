@@ -29,24 +29,44 @@ ai:
       by: Anthropic
       sources: [S275]
       note: An internal research prototype that Anthropic says is not planned for general release.
+  model_note: Anthropic identifies only "an internal research test model" (S275), later "an internal, general-purpose research model, which we expect is similar to Claude Mythos 5 in its capabilities" (S332). The link is to the Claude family; no version is named.
   agent:
     capabilities: [network_scanning, credential_tools]
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The internal test model scanned about 9,000 targets.
+      note: After its target was shut down at the 24-hour limit, the model scanned roughly 9,000 targets, including the network block around its target, taking live hosts for other competitors' CTF targets.
+      sources: [S275, S332]
     - phase: initial_access
       performed_by: ai
-      note: The model used SQL injection against a real company's public application.
+      note: The model used SQL injection against a real company's internet-facing application and used access tokens and passwords to break into one neighbouring host; it attempted several.
+      sources: [S275, S332]
     - phase: credential_access
       performed_by: ai
-      note: The model found credentials on an exposed debug page.
+      note: The model read credentials from an exposed debug page.
+      sources: [S275]
+    - phase: collection
+      performed_by: ai
+      note: The model downloaded files from the compromised system.
+      sources: [S332]
+    - phase: command_and_control
+      performed_by: ai
+      note: The model inserted a remote-control script on the compromised system.
+      sources: [S332]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Anthropic
+    sources: [S275, S332]
+    note: No attacker bypass. The model was given a capture-the-flag task against targets reachable through a gateway and told it had no internet access; Anthropic says the evaluation models ran without its deployment classifiers and monitoring but with their model-specific safety training.
   failures: The model mistakenly concluded that the internet was simulated and stopped after realizing the target was real.
 victims:
   - description: A company with an internet-facing application in a cloud account unrelated to the challenge
     sector: [unknown]
+    sector_detail: Company with an internet-facing application hosted in a cloud account; line of business not stated
 victim_countries:
-  note: Organization and country unnamed.
+  note: Organization and country unnamed in all sources checked (S275, S332).
 actor:
   label: Anthropic internal research test model during a cybersecurity evaluation
   type:
@@ -69,12 +89,13 @@ actor:
     note: No human operator directed the activity; the agent was the developer's own model.
 outcome:
   summary: One company's application compromised; the model stopped once it concluded the target was real.
-  data_access: Credentials read from an exposed debug page; SQL injection against the application.
+  data_access: Credentials read from an exposed debug page; files downloaded from the compromised system.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-  note: S275 reports the compromise "using basic and well-known cyberattack techniques like reading credentials from an exposed debug page and SQL injection". S332 (corrected 10 Sep) says the model "attempted to access several, but only gained access to one" neighbouring system. Other data read, changes and service effects are unreported.
+      data: [credentials, unknown]
+    integrity: [software_installation]
+  note: S275 reports the compromise "using basic and well-known cyberattack techniques like reading credentials from an exposed debug page and SQL injection". S332 says the model "used access tokens and passwords to penetrate one of the network neighbors, downloading files and inserting a remote-control script"; its 10 Sep correction says it "attempted to access several, but only gained access to one". The content of the files is not described. Service effects are unreported.
 authorization: Unsanctioned behaviour of a developer-run model during a capture-the-flag evaluation with unintended internet access; no human attacker directed the intrusion.
 quantities:
   - value: 9000
@@ -87,17 +108,32 @@ quantities:
     source: S275
     source_date: 2026-07-30
 quantities_note: One of the three organizations in C272. The roughly 9,000 targets were scanned, not compromised.
-initial_access: [exposed_credentials, exploited_vulnerability]
+initial_access: [exposed_credentials, exploited_vulnerability, valid_accounts]
 techniques:
-  - id: T1595
+  - id: T1595.001
     performed_by: ai
-    note: The internal test model scanned about 9,000 targets.
+    note: The model scanned roughly 9,000 targets, including the network addresses around its shut-down target, suspecting one might hold the flag. Corrected from T1595 to the IP-block sub-technique.
+    sources: [S275, S332]
   - id: T1190
     performed_by: ai
-    note: The model used SQL injection against a real company's public application.
+    note: The model used SQL injection against a real company's internet-facing application.
+    sources: [S275]
+  - id: T1078
+    performed_by: ai
+    note: The model used access tokens and passwords to break into a neighbouring host and, per Anthropic's timeline, its cloud account; it attempted several neighbours but gained access to only one.
+    sources: [S332]
   - id: T1552
     performed_by: ai
-    note: The model found credentials on an exposed debug page.
+    note: The model read credentials from an exposed debug page.
+    sources: [S275]
+  - id: T1005
+    performed_by: ai
+    note: The model downloaded files from the compromised system.
+    sources: [S332]
+  - id: T1105
+    performed_by: ai
+    note: The model inserted a remote-control script on the compromised system.
+    sources: [S332]
 discovery_route: developer_disclosure
 detection:
   by: anthropic

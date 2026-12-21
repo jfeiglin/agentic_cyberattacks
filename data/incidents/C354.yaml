@@ -2,45 +2,90 @@
 id: C354
 title: 'SOCRadar: PHP2Shell campaign compromises 404 servers with DeepSeek agents'
 kind: campaign
-summary: From 21 October 2026 the operator targeted 595 IP addresses. A queue distributed jobs to 39 parallel AI workers using self-hosted DeepSeek V4.1. Operator-controlled scripts also contributed to the intrusions and data transfers.
+summary: From 21 Oct 2026, the day public proofs of concept appeared, an operator exploited PHP2Shell (CVE-2026-109618, CVE-2026-109619) in default PHP/Apache builds, attacking 595 IP addresses in 57 countries and compromising 404 hosts. A self-built queue (maq) dispatched jobs to 39 parallel Oh My Pi workers on two self-hosted DeepSeek V4.1 endpoints, alongside operator-controlled scripts; collectors harvested cloud keys, database dumps and secrets, and a financial-fraud track reached account takeover on payment platforms, though a 456,900 USDC withdrawal stayed pending.
 dates:
   activity:
-    start: 2026-10
+    start: 2026-10-21
     end: 2026-10
+    note: The first exploit script was written on 21 Oct 2026; C2 rows date from 21 to 25 Oct and exploit and SSH activity from a jump host from 29 to 30 Oct (the last dated activity). The loot snapshot was counted on 3 Nov and a second open directory was found on 8 Nov; neither dates further attacks.
   disclosed: 2026-11-18
 ai:
   role: attacker_operated_agent
-  evidence: SOCRadar analysed working files on two exposed servers.
+  autonomy: human_directed
+  evidence: SOCRadar analysed working files on two exposed servers (a C2/loot server and an AI lab host). Agents appear in 194 C2 entries spanning 181 jobs; SOCRadar calls the campaign "human-directed and AI-augmented" and says "Full autonomy was never reached."
   harnesses:
     - ref: custom-agent
       status: reported
       source_confidence: confirmed
       by: SOCRadar
       sources: [S362]
-  models:
-    - ref: deepseek-v4.1
-      access_route: local
+      note: maq, a self-built queue and orchestrator that dispatched jobs to the workers.
+    - ref: oh-my-pi
+      reported_as: omp
       status: reported
       source_confidence: confirmed
       by: SOCRadar
       sources: [S362]
-  model_note: |-
-    SOCRadar identifies the version, serving layer and agent. No variant reported.
-
-    https://socradar.io/blog/php2shell-ai-agents-credential-harvesting/
+      note: The 39 parallel workers were Oh My Pi (omp) instances.
+  harness_note: An environment variable CLAUDECODE=1 indicates a Claude Code-compatible harness setting; SOCRadar notes this does not identify which model answered.
+  models:
+    - ref: deepseek-v4.1
+      access_route: local
+      reported_as: DeepSeek V4.1
+      status: reported
+      source_confidence: confirmed
+      by: SOCRadar
+      sources: [S362]
+  model_note: SOCRadar identifies DeepSeek V4.1 served through vLLM on two SSH-forwarded endpoints (local ports 18317 and 18318), with the artifact string "deepseek-v41-local". No modified variant is reported. The CLAUDECODE=1 setting does not identify a model.
+  tools:
+    - wide_shodan.py Shodan scanner
+    - modified public PHP2Shell PoC (exploit_default.py)
+    - collect.sh and deep-loot.sh collectors
+    - j240_aws.php AWS enumeration helper
+    - Dropbear
+    - MinIO
+    - Mullvad VPN
   agent:
     architecture: multi_agent
     workers: 39
-    capabilities: [exploitation_tools]
-    note: SOCRadar describes 39 agents working in parallel on queued targets under a human operator.
+    capabilities: [shell, exploitation_tools, credential_tools]
+    note: SOCRadar describes 39 omp workers working in parallel on queued targets under a human operator. A GOAL.md file told an agent to "keep working autonomously until a real payout is executed", toward over $50k USDT.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The AI lab's custom scanning script (wide_shodan.py) collected about 68,198 PHP/Apache hosts from Shodan, shortlisted about 5,042 Debian targets and sorted them as direct, proxied, WAF-protected, patched or unknown before queuing.
+      sources: [S362]
     - phase: initial_access
       performed_by: both
       note: AI workers ran part of the exploitation. Operator-controlled scripts produced most recorded initial breaches.
       sources: [S362]
+    - phase: persistence
+      performed_by: unknown
+      note: SSH keys, 60-second cron beacons, token-protected PHP web shells, a Nextcloud "Beacon" app, a Laravel route-cache backdoor and a localhost-only Dropbear tunnel.
+      sources: [S362]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Root on 12 of the 217 hosts with interactive shells; an MCP privilege escalation in job 1036.
+      sources: [S362]
+    - phase: credential_access
+      performed_by: unknown
+      note: Collectors gathered cloud keys, IAM and ECS/IMDS role credentials, .env files, SSH and private keys, browser stores and keychains (49 AWS key IDs); OIDC/HMAC keys were captured through etcd-to-APISIX route injection.
+      sources: [S362]
+    - phase: discovery
+      performed_by: unknown
+      note: Cloud keys were used for follow-on enumeration of STS, S3, Secrets Manager, SSM and RDS (j240_aws.php); 11,124 mailboxes were enumerated.
+      sources: [S362]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Pivots into application pods through etcd/APISIX route injection.
+      sources: [S362]
     - phase: exfiltration
       performed_by: both
-      note: AI workers and operator-controlled infrastructure handled data transfers. SOCRadar could not establish the extent of automation.
+      note: Bundles were POSTed to the loot service (about 290,000 files, 9.5 GB by 3 Nov). AI workers and operator-controlled infrastructure handled transfers; for the bulk "q" batches SOCRadar cannot say whether agents or the operator acted.
+      sources: [S362]
+    - phase: impact
+      performed_by: unknown
+      note: Account takeover on a payment platform; a withdrawal of about 456,900 USDC stayed pending and about 7.3 BTC in wallets stayed encrypted, so no theft is confirmed.
       sources: [S362]
   safeguard_bypass:
     value: [self_hosted_open_weights]
@@ -48,13 +93,18 @@ ai:
     source_confidence: confirmed
     by: SOCRadar
     sources: [S362]
-    note: The operator ran the model on its own infrastructure.
+    note: The operator ran DeepSeek V4.1 on its own vLLM endpoints, reached through SSH port forwarding.
+  failures: An agent worker ran the collector as root against the operator's own AI lab (job 176) instead of a victim, leaking a snapshot of the lab to the public loot service. SOCRadar notes "no cleanup discipline" and that full autonomy was never reached.
 victims:
-  - description: PHP servers in 57 countries; payment platforms
-    sector: [unknown, finance_insurance]
-    sector_detail: Payment platforms among the targets
+  - description: Hosts running default PHP/Apache builds in 57 countries, mostly custom PHP applications (200 jobs) and Nextcloud (163 jobs)
+    sector: [professional_services, education, software_it, finance_insurance, health_care, energy_utilities]
+    sector_detail: Marketing and media analytics (88 jobs), education (15), IT services, financial services and payments, healthcare, energy/water
+    note: SOCRadar says targeting followed PHP/Apache fingerprinting rather than sector choice.
+  - description: Payment and crypto platforms in the financial-fraud track
+    sector: [finance_insurance]
+    sector_detail: Payment platform with account takeover; about 3.3 million user/session records from an unauthenticated Redis instance
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  note: SOCRadar reports 595 IP addresses across 57 countries but names no country in its text (its geographic chart is an image).
 actor:
   label: Unidentified attacker
   type:
@@ -63,17 +113,17 @@ actor:
     source_confidence: assessed
     by: SOCRadar
     sources: [S362]
-    note: 'Actor type follows the attribution: SOCRadar calls the campaign human-directed and AI-augmented by an unauthorized, financially motivated operator in an initial-access-broker pattern.'
-  attribution: SOCRadar calls the campaign human-directed and AI-augmented by an unauthorized, financially motivated operator in an initial-access-broker pattern.
+    note: 'Actor type follows the attribution: SOCRadar assesses with moderate confidence a financially motivated operator working in the initial-access-broker pattern.'
+  attribution: SOCRadar says "No known threat group has been linked to the activity" and assesses with moderate confidence a "financially motivated operator working in the initial-access-broker pattern"; identity confidence is low.
   origin:
     status: inferred
-    note: 'Language only: English; no country cue.'
+    note: 'No country cue: tooling and notes are English-only, which gives no origin. The C2 ran on a Fedora VPS and the AI lab on a Hetzner dedicated server with a Mullvad VPN daemon; SOCRadar gives no country for either.'
   language:
     value: [en]
     status: inferred
     confidence: low
     sources: [S362]
-    note: Operator language from a language cue in the cited source.
+    note: SOCRadar says the tooling and notes are English-language only.
 outcome:
   summary: 404 hosts confirmed compromised; withdrawals stayed pending.
   data_access: About 3.3 million user records; account takeovers on payment platforms.
@@ -98,6 +148,33 @@ quantities:
     outcome: targeted
     source: S362
     source_date: 2026-11-18
+  - value: 217
+    unit: hosts
+    description: Interactive shells documented on 217 hosts
+    outcome: Interactive shell
+    source: S362
+    source_date: 2026-11-18
+  - value: 12
+    unit: hosts
+    description: Root on 12 hosts
+    outcome: Root access
+    source: S362
+    source_date: 2026-11-18
+  - value: 290000
+    comparator: approx
+    unit: files
+    description: About 290,000 files (9.5 GB) in the loot service
+    outcome: Exfiltrated to the loot service
+    source: S362
+    source_date: 2026-11-18
+    as_of: 2026-11-03
+  - value: 456900
+    comparator: approx
+    unit: USDC
+    description: About 456,900 USDC withdrawal
+    outcome: Attempted; withdrawal stayed pending
+    source: S362
+    source_date: 2026-11-18
   - value: 3300000
     comparator: approx
     unit: user records
@@ -106,10 +183,71 @@ quantities:
     source: S362
     source_date: 2026-11-18
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-109618
+    product: PHP (PHP2Shell)
+    note: Default PHP builds under Apache mod_php or FrankenPHP; fixed in PHP 8.4.27 and later.
+  - cve: CVE-2026-109619
+    product: PHP (PHP2Shell)
 techniques:
+  - id: T1596.005
+    note: The AI lab's scanning script wide_shodan.py collected about 68,198 PHP/Apache hosts from Shodan and shortlisted about 5,042 Debian targets.
+    sources: [S362]
+  - id: T1588.005
+    note: Public PHP2Shell proofs of concept (9bie and 3em0) were obtained and forked into exploit_default.py and a 64-byte variant; the first exploit script was written on the day the PoCs were released. SOCRadar attributes this to "the operator" but also says DeepSeek-powered workers tailored exploits.
+    sources: [S362]
   - id: T1190
     performed_by: both
-    note: AI workers ran part of the exploitation. Operator-controlled scripts produced most recorded initial breaches.
+    note: PHP2Shell exploitation (a multipart POST exhausting memory, then a follow-on request on the same keep-alive connection for code execution). AI workers ran part of the exploitation; operator-controlled scripts produced most recorded initial breaches. Also command injection against about 1,050 9router instances (results questioned) and React2Shell scanning of about 30 Next.js hosts (none vulnerable).
+    sources: [S362]
+  - id: T1059.004
+    note: Reverse shells to the C2 on a per-job port (41000 plus the job ID), with split commands and base64 staging.
+    sources: [S362]
+  - id: T1053.003
+    note: 60-second cron beacons.
+    sources: [S362]
+  - id: T1098.004
+    note: SSH keys added for persistence.
+    sources: [S362]
+  - id: T1505.003
+    note: Token-protected PHP web shells, a Nextcloud "Beacon" app and a Laravel route-cache backdoor.
+    sources: [S362]
+  - id: T1548.003
+    note: Job 1036 (a non-PHP2Shell path) used an unauthenticated MCP server to reach Bash and escalated through a passwordless sudo rule for python3 to root (SOCRadar ATT&CK mapping). Root was reached on 12 hosts overall; how is not broken down.
+    sources: [S362]
+  - id: T1552.001
+    note: Collectors (collect.sh, deep-loot.sh) gathered .env files, cloud keys, git history and SSH and private keys.
+    sources: [S362]
+  - id: T1552.005
+    note: ECS/IMDS role credentials harvested by the collectors.
+    sources: [S362]
+  - id: T1555.003
+    note: Browser credential stores collected.
+    sources: [S362]
+  - id: T1555.001
+    note: Keychains collected.
+    sources: [S362]
+  - id: T1580
+    note: Stolen AWS keys (49 key IDs) used for follow-on enumeration of STS, S3, Secrets Manager, SSM and RDS through j240_aws.php.
+    sources: [S362]
+  - id: T1087.003
+    note: 11,124 mailboxes enumerated.
+    sources: [S362]
+  - id: T1005
+    note: Database dumps (589 dump files) and session files taken from compromised hosts; about 3.3 million user/session records from an unauthenticated Redis instance.
+    sources: [S362]
+  - id: T1105
+    note: Collectors, persistence kits and cloud helpers staged over HTTP on ports 8088 and 80.
+    sources: [S362]
+  - id: T1572
+    note: A localhost-only Dropbear tunnel.
+    sources: [S362]
+  - id: T1041
+    performed_by: both
+    note: Bundles POSTed to the operator's loot service (about 290,000 files, 9.5 GB by 3 Nov).
+    sources: [S362]
+  - id: T1657
+    note: Account takeover on a payment platform via captured OIDC/HMAC keys; a withdrawal of about 456,900 USDC stayed pending, so the theft did not complete.
     sources: [S362]
 discovery_route: exposed_operator_infrastructure
 detection:

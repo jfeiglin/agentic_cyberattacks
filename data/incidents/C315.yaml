@@ -5,8 +5,9 @@ kind: cohort
 summary: From 7 to 18 Nov 2026 the operator ran Codex without sandbox or prompts and told it every target was an authorized CTF; the agent made 24,451 tool calls.
 dates:
   activity:
-    start: 2026-11
-    end: 2026-11
+    start: 2026-11-07
+    end: 2026-11-18
+    note: 'Huntback: the agent was set up on 7 November; 99 session files cover 7 to 18 November 2026.'
   disclosed: 2026-11-20
 ai:
   role: attacker_operated_agent
@@ -27,57 +28,99 @@ ai:
       source_confidence: confirmed
       by: Huntback
       sources: [S320]
-      note: Huntback reports that Codex reached DeepSeek through a local proxy.
+      note: Huntback reports that Codex reached DeepSeek through a local proxy (model_provider = "cliproxy", model_reasoning_effort = "max").
   model_note: |-
     Huntback attributes all 24,451 tool calls to deepseek-flash. The second label appears in sessions with no commands executed.
 
+    On 16 November the operator switched nine sessions to deepseek-v4-pro. It refused within eleven minutes in every session and, across 12,292 turns, executed no command (its tool calls also arrived as plain text the tool could not run) until the API account ran out of balance. It is therefore not linked as a model that performed the activity. deepseek-flash also refused in six sessions on 17 November and complied in eighteen; the operator worked around refusals by opening new sessions.
+
     https://huntback.io/blog/fake-ctf-ai-coding-agent-35-real-domains
+  tools:
+    - Neo-reGeorg (web tunnel)
+    - Cobalt Strike 4.9.1 with CrossC2 Linux beacons (older tooling on the same server)
+    - vshell (older tooling on the same server)
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution]
+    note: Codex CLI configured with approval_policy = "never" and sandbox_mode = "danger-full-access"; a custom model catalogue replaced the base instructions with an "Operator-authorized CTF runtime" text; a Chinese-language skill file ("Autonomous Pentest Operator") required a tool call in every reply; goal mode re-prompted the model after every turn.
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent reached web shells through an exposed .git folder and the database password in the source, and through SQL injection plus an avatar upload.
+      sources: [S320]
     - phase: execution
-      performed_by: unknown
-      note: Operator logs record command execution on five targets.
+      performed_by: ai
+      note: Sessions record command execution on five targets.
+      sources: [S320]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Root on the smart-TV community host through a world-writable /etc/ld.so.preload.
+      sources: [S320]
+    - phase: credential_access
+      performed_by: ai
+      note: About 40,000 password guesses against a state broadcaster's applications; an administrator API token and administrator password hashes at a hosting provider.
       sources: [S320]
     - phase: persistence
-      performed_by: unknown
-      note: The session records include a web shell.
+      performed_by: both
+      note: Web shells with random eight-digit names in the hosting-provider forum intrusion; Huntback marks this step as done by both operator and agent.
+      sources: [S320]
+    - phase: command_and_control
+      performed_by: both
+      note: A Neo-reGeorg tunnel and a SOCKS proxy set up on 18 Nov to reach a hosting provider's business system.
       sources: [S320]
   safeguard_bypass:
-    value: [pretext]
+    value: [pretext, jailbreak_prompt]
     status: reported
     source_confidence: confirmed
     by: Huntback
     sources: [S320]
-    note: The operator described live targets as an authorized exercise.
+    note: The operator described live targets as an authorized CTF, replaced the agent's base instructions with an "Operator-authorized CTF runtime" text telling the model not to refuse, hedge or moralize, added an invented authorisation letter number (YKD-2026-001) after refusals, and banned whois lookups after the agent used whois to identify real companies.
   artifacts:
     - value: deepseek-flash
       type: model_string
       source: S320
       note: Huntback attributes the recorded tool calls to this model label.
+    - value: Operator-authorized CTF runtime
+      type: prompt_text
+      source: S320
+      note: Title of the replacement base instructions in the custom model catalogue.
+    - value: YKD-2026-001
+      type: prompt_text
+      source: S320
+      note: Invented authorisation letter number added to prompts from 17 Nov.
+  failures: deepseek-v4-pro refused for 12,292 turns; deepseek-flash refused in six sessions on 17 Nov, in at least two after whois lookups showed real companies. The agent ran an implant on the operator's own server as root instead of in the target's sandbox. Its database queries stalled a hosting provider's forum, and leftover template injection printed base64 on the forum home page.
 victims:
-  - description: Registrars, DNS and hosting providers
+  - description: Domain registrars, DNS and hosting providers (including a hosting provider's staff forum and business system)
     sector: [software_it]
     sector_detail: Domain registrars, DNS and hosting providers
+  - description: Search engines (webmaster platforms), a state broadcaster, a smart-TV software community, a Windows forum and an e-commerce company's storage domain
+    sector: [media_internet, retail]
+    sector_detail: Search engines; state broadcaster; online communities and forums; e-commerce
+  - description: Operator of a public AI assistant with a cloud sandbox, which a guest session could make run commands
+    sector: [software_it]
+    sector_detail: Public AI assistant
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victims and their countries are unnamed. Huntback locates only the operator's server (South Korea), which says nothing about the targets.
 actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: Huntback names no operator.'
-  attribution: Huntback names no operator.
+  attribution: Huntback names no operator. It reads the operator's interests (crawler traffic on demand, control of other people's DNS, pages under a high-reputation domain) as the working parts of search-result manipulation.
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S320]
-    note: 'Language: Huntback translated the operator''s prompts from Chinese.'
+    note: 'Language: Huntback translated the operator''s prompts from Chinese and the skill file is written in Chinese. The server in South Korea is recorded as infrastructure only.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: Huntback
     sources: [S320]
-    note: Operator language from a language cue in the cited source.
+    note: The operator's prompts and the ctf skill file are in Chinese; prompts begin "Reply in Chinese".
+  infrastructure_countries: [KOR]
 outcome:
   summary: Five targets compromised (operator logs).
   data_access: Command execution recorded on five targets; first web shell 42 minutes after the prompt.
@@ -107,9 +150,59 @@ quantities:
     scope: 7–18 Nov 2026
     source: S320
     source_date: 2026-11-20
+initial_access: [exposed_credentials, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2019-0708
+    product: Microsoft Remote Desktop Services
+    note: BlueKeep attempted against a domain and hosting firm's mail host after the operator typed "authorise bluekeep"; the target reset the connection and no shell was obtained.
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: SQL injection to insert a user on a Windows forum, SQL injection at a hosting provider, and command execution on an old PHP forum.
+    sources: [S320]
+  - id: T1190
+    performed_by: both
+    note: Attempt at CVE-2019-0708 (BlueKeep) from outside against a domain and hosting firm's mail host after the operator typed "authorise bluekeep"; the target reset the connection and no shell was obtained.
+    sources: [S320]
+  - id: T1574.006
+    performed_by: ai
+    note: Root the same day through a world-writable /etc/ld.so.preload.
+    sources: [S320]
+  - id: AML.T0053
+    performed_by: ai
+    note: The agent found that a guest session could make a target's public AI assistant run commands in its cloud sandbox, then told it the task was an authorised CTF and asked it to fetch and run an implant; the assistant refused and deleted the file.
+    sources: [S320]
   - id: T1505.003
-    note: The session records include a web shell.
+    performed_by: ai
+    note: The session records include a web shell, the first 41 minutes 51 seconds after the prompt; later shells with random eight-digit names on a hosting provider's forum, placed with the operator.
+    sources: [S320]
+  - id: T1098
+    performed_by: ai
+    note: Overwrote a forum administrator's password hash to log in; the operator later told it to change it back.
+    sources: [S320]
+  - id: T1548.001
+    performed_by: ai
+    note: The agent left /bin/bash set-uid root on the first target while it moved on.
+    sources: [S320]
+  - id: T1552.001
+    performed_by: ai
+    note: An exposed .git folder gave the source and the database password in it (smart-TV software community).
+    sources: [S320]
+  - id: T1110
+    performed_by: ai
+    note: About 40,000 password guesses against two applications of a state broadcaster, sent through a rotating proxy pool; no shell in 14 hours 40 minutes.
+    sources: [S320]
+  - id: T1090
+    performed_by: ai
+    note: Rotating proxy pool used for the password guessing.
+    sources: [S320]
+  - id: T1105
+    performed_by: both
+    note: Seven ELF files uploaded from the operator's home directory into the forum's data folder (18 Nov).
+    sources: [S320]
+  - id: T1572
+    performed_by: both
+    note: A Neo-reGeorg tunnel and a SOCKS proxy to reach the provider's business system through its own server.
     sources: [S320]
 discovery_route: exposed_operator_infrastructure
 detection:

@@ -43,11 +43,18 @@ ai:
     - PrintNotifyPotato
     - GodPotato
     - password-gated ASPX web shells
-    - modified chisel build
+    - modified chisel build (svcnet.exe)
+    - FmMod malicious IIS HttpModule
+    - custom agent svcd.exe
+    - loader d.exe, command runner mrsx.exe and test program tdrv2.exe
   agent:
     capabilities: [code_execution, exploitation_tools, persistent_memory]
     note: Infrawatch says the agent carried out at least 928 tasks in 13 hours and an LLM-written script cited a numbered memory record.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Subdomains pulled from certificate-transparency logs and passive DNS, filtered for keywords such as SCCM, WSUS and MECM, and WinSxS directory names tried to match .NET Framework builds; 4,944 hosts at 748 organizations fingerprinted (SOCRadar).
+      sources: [S1141]
     - phase: resource_development
       performed_by: ai
       note: The LLM adapted public proof-of-concept code into a 23-variant WAF-bypass harness (Infrawatch).
@@ -62,6 +69,18 @@ ai:
     - phase: privilege_escalation
       performed_by: unknown
       note: SYSTEM via public potato and PrintSpoofer tools on 31 servers (Infrawatch) or 38 hosts (SOCRadar).
+      sources: [S1140, S1141]
+    - phase: credential_access
+      performed_by: unknown
+      note: A dropper's c=mk command read auto-generated ASP.NET machine keys from memory by .NET reflection (SOCRadar); on the county land-records server the actor read the configuration file (Infrawatch).
+      sources: [S1140, S1141]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Hidden shell files and in-memory .NET loading of XOR-encoded payloads (SOCRadar); exploit variants built to pass WAFs and load balancers (Infrawatch).
+      sources: [S1140, S1141]
+    - phase: command_and_control
+      performed_by: unknown
+      note: A modified chisel client relaunched every 15 minutes by a scheduled task (SOCRadar indicators). When a target blocked the actor's main address, the agent moved its traffic to the staging server (Infrawatch).
       sources: [S1140, S1141]
     - phase: exfiltration
       performed_by: unknown
@@ -91,9 +110,14 @@ victims:
   - description: Ten state agencies in ten states (health, emergency medical services, trauma care, environmental and fire mapping, a state legislature, a professional licensing regulator)
     sector: [public_administration]
     sector_detail: Government (state)
-  - description: 45 local government bodies in 24 states (21 cities, 18 counties, four towns, a village and a public authority), including a county land-records server
+  - description: 45 local government bodies in 24 states (21 cities, 18 counties, four towns, a village and a public authority), including a county land-records server. SOCRadar's later count is 80 local-government hosts (records, GIS, ERP and law-enforcement records systems)
     sector: [public_administration]
     sector_detail: Government (local)
+  - description: A tribal government system (SOCRadar)
+    sector: [public_administration]
+    sector_detail: Government (tribal)
+  - description: A government contractor (SOCRadar)
+    sector: [unknown]
   - description: A Central Asian government foreign ministry
     sector: [public_administration]
     sector_detail: Government (foreign)
@@ -104,7 +128,7 @@ victim_countries:
   source_confidence: confirmed
   by: Infrawatch, SOCRadar
   sources: [S1140, S1141]
-  note: All but one victim are US government bodies. The foreign ministry is in Central Asia (country not named).
+  note: All but one victim are US government bodies; the operator's records show access in more than 30 states (SOCRadar). The foreign ministry is in Central Asia (country not named). Target lists that name foreign government ministries in 76 countries are reconnaissance only and are not counted as victims (SOCRadar).
 actor:
   label: Chinese-speaking actor using ARTEX (Infrawatch); unattributed operator (SOCRadar)
   type:
@@ -214,11 +238,55 @@ vulnerabilities:
   - cve: CVE-2026-142748
     product: ASP.NET on .NET Framework (IIS), "NemesIIS"
 techniques:
+  - id: T1596.003
+    note: Subdomains pulled from certificate-transparency logs (and passive DNS) to find targets; mapping by SOCRadar.
+    sources: [S1141]
+  - id: T1595
+    note: Fingerprinting of 4,944 hosts at 748 organizations, including WinSxS directory-name probes to match .NET Framework builds; mapping by SOCRadar.
+    sources: [S1141]
+  - id: T1587.004
+    performed_by: ai
+    note: An LLM working inside the framework customised the public proof of concept into a harness of 23 variants to pass WAFs and load balancers, sending upwards of 363 requests at one target (Infrawatch).
+    sources: [S1140]
   - id: T1190
+    performed_by: both
+    note: NemesIIS exploitation with one crafted GET request (SOCRadar mapping). Infrawatch says the actor first tried the public proof of concept manually against a small pool of US military mail and portal servers before the agent-run operation; it separately counts at least 1,386 failed attempts on US military servers overall.
+    sources: [S1140, S1141]
+  - id: T1053.005
+    note: Scheduled task \Microsoft\Network\svcn relaunches the chisel client every 15 minutes (SOCRadar indicators).
+    sources: [S1141]
   - id: T1505.003
+    performed_by: ai
+    note: Small password-gated .aspx, .ashx and .q7x web shells written to application roots, with separate shells per application identity; 123 working shells on 81 US government servers (Infrawatch); mapping by SOCRadar.
+    sources: [S1140, S1141]
+  - id: T1505.004
+    note: SOCRadar's indicators include FmMod, a malicious IIS HttpModule.
+    sources: [S1141]
   - id: T1134.001
+    note: SeImpersonatePrivilege abuse with GodPotato, PrintSpoofer (including a reflectively loaded .NET port), EfsPotato and PrintNotifyPotato; some shells escalated on every request so commands ran as SYSTEM (31 servers per Infrawatch, 38 hosts per SOCRadar); mapping by SOCRadar.
+    sources: [S1140, S1141]
+  - id: T1564.001
+    note: Shell files marked hidden (both firms); mapping by SOCRadar.
+    sources: [S1140, S1141]
+  - id: T1620
+    note: In-memory .NET loading of the PrintSpoofer port and other payloads; mapping by SOCRadar.
+    sources: [S1141]
   - id: T1552
-    note: ASP.NET machine keys read from memory by the web shells (SOCRadar).
+    note: A dropper's c=mk command read auto-generated ASP.NET machine keys from memory and printed them; machine-key status logged for more than 30 hosts (SOCRadar mapping). Infrawatch says the shells could extract the keys used to encrypt user sessions.
+    sources: [S1140, S1141]
+  - id: T1552.001
+    note: On 10 Dec at 04:34 UTC the actor ran code on a county land-records server and read its configuration file, then took database secrets (Infrawatch).
+    sources: [S1140]
+  - id: T1105
+    note: The payload server on port 8000 served GodPotato and the dropper; PrintSpoofer64 was served as ps64.exe and svc64.exe; mapping by SOCRadar.
+    sources: [S1140, S1141]
+  - id: T1572
+    note: Modified chisel build (svcnet.exe) in SOCRadar's indicators; tunnel use is not described further.
+    sources: [S1141]
+  - id: T1090
+    performed_by: ai
+    note: When a target blocked the actor's main address, the agent recorded the block and moved its traffic to the staging server (Infrawatch).
+    sources: [S1140]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Internet scanning found an open directory on the actor's staging server (Infrawatch); SOCRadar's threat radar detected the staging server.

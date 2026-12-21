@@ -2,43 +2,83 @@
 id: C396
 title: 'CloudSEK: React2Keys campaign steals credentials from 400+ organizations'
 kind: campaign
-summary: From 9 to 19 Nov 2026 the attacker used React2Shell (CVE-2025-55182) against Next.js servers found via certificate-transparency logs; AI assisted the chain from target discovery to ranking loot by value.
+summary: From 9 to 19 Nov 2026 the attacker used React2Shell (CVE-2025-55182) against Next.js servers found via certificate-transparency logs, harvested environment variables and secret files, pivoted into cloud identities, databases, source code and a secrets vault, planted an SSH key for persistence, and ranked and live-validated the stolen keys by monetary value. CloudSEK says the lifecycle from target discovery to credential triage was automated with AI assistance, and that stolen cloud credentials funded more scanning.
 dates:
   activity:
     start: 2026-11
     end: 2026-11
+    note: CloudSEK's own campaign timeline is a figure; the exact day range could not be checked against readable text here.
   disclosed: 2026-11-30
 ai:
   role: ai_use_stated_unspecified
-  evidence: CloudSEK says the pipeline was automated with AI assistance; an import path hints at an agent framework.
-  harness_note: Operator harness is unreported.
+  evidence: CloudSEK says that, from the attacker's exposed infrastructure, it mapped the whole lifecycle "from target discovery to credential triage - automated with assistance from AI", and that the exploitation module imports from a .hermes/skills path, "hinting at an AI-agent framework". It also documents the actor's use of stolen AI access (Claude Code OAuth tokens, OpenRouter, Azure AI Foundry, OpenCode Zen, Gemini, OpenAI Codex).
+  harnesses:
+    - ref: hermes-agent
+      status: inferred
+      confidence: low
+      sources: [S437]
+      note: CloudSEK names no harness. The initial-access module imports from a .hermes/skills path, which CloudSEK says hints at an AI-agent framework; the directory name matches Hermes Agent's. This is the only clue.
+  harness_note: CloudSEK reports only an import path hinting at an AI-agent framework. OpenAI Codex appears as a tool used to validate stolen API keys from inside victim networks, not as the campaign's harness.
   models:
     - ref: claude
-      basis: indirect_clue
-      status: inferred
-      confidence: medium
+      access_route: victim_service
+      reported_as: Claude Code (stolen OAuth)
+      status: reported
+      source_confidence: confirmed
+      by: CloudSEK
       sources: [S437]
-      note: CloudSEK reports inference billed through compromised Claude Code accounts; it does not say which model drove the campaign.
+      note: CloudSEK reports the actor stole victims' Claude Code login tokens, refreshed them and ran inference billed to the victims' subscriptions. It does not say what that inference did or which model drove the campaign; the version is not reported.
   model_note: |-
-    Medium confidence — Claude (billed inference only)
-    CloudSEK reports actual inference billed through compromised Claude Code accounts. This supports Claude for that activity. The campaign’s main model and the exact version remain unknown. Other model names came from access tests.
+    Claude (family) is reported for inference billed through compromised Claude Code accounts. The campaign's main model and the exact version remain unknown.
 
-    https://newruntime.com/posts/cloudsek-details-react2keys-ai-automated-react2shell-campaign-stole-903a8d/
     https://www.cloudsek.com/blog/react2keys-react2shell-ai-powered-credential-theft
+    https://www.bleepingcomputer.com/news/security/ai-powered-react2keys-campaign-steals-secrets-from-400-organizations/
+    https://newruntime.com/posts/cloudsek-details-react2keys-ai-automated-react2shell-campaign-stole-903a8d/
 
-    CloudSEK distinguishes inference charged to compromised accounts from tests of access to models. Those tests do not identify which model drove the campaign. The validation targets included four Claude models via OpenRouter, Claude Sonnet 5, GPT-5.x and Gemini. These are separate from identifying the agent’s reasoning model.
-
-    CloudSEK: the actor ran inference on stolen Claude Code OAuth tokens and validated stolen OpenRouter keys against Claude models; separate key tests involved Claude, GPT and Gemini. The exact model is unverified.
+    CloudSEK distinguishes inference charged to compromised accounts from tests of access to models. Harvested keys were tested against roughly ten LLM providers: stolen OpenRouter keys against four Claude models, Azure AI Foundry endpoints against Claude deployments, OpenCode Zen keys against a multi-model gateway (GPT-5.x, Claude-Sonnet-5), Google Gemini keys against the Gemini API, and stolen API keys validated with streamed OpenAI Codex requests run from inside victim networks. A script also submitted Anthropic's Bedrock use-case form with stolen AWS credentials to unlock gated Claude models. These are validation and access tests, not evidence of the agent's reasoning model.
+  agent:
+    note: CloudSEK describes a fleet of scan workers fed by a broker, including dedicated workers, a serverless worker on AWS Lambda and a VM-fleet bundle, with 60 concurrent exploitation probes; it does not say how many of these were AI agents.
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The campaign identified servers using certificate transparency logs.
+      note: The actor polled six public Certificate Transparency logs every three minutes, deduplicated domains and fingerprinted them for Next.js; about 3% passed.
+      sources: [S437]
+    - phase: resource_development
+      performed_by: unknown
+      note: Stolen cloud credentials funded more scanning, including Hetzner servers provisioned as scan workers and an AWS Lambda worker deployed in a stolen-credential account.
+      sources: [S437]
     - phase: initial_access
       performed_by: unknown
-      note: The campaign exploited React2Shell on Next.js servers.
+      note: The campaign exploited React2Shell on Next.js servers with a single unauthenticated POST, and probed origin servers behind Cloudflare when blocked at the edge.
+      sources: [S437]
+    - phase: execution
+      performed_by: unknown
+      note: Prototype pollution made the server run attacker JavaScript inside the live Node.js process; follow-on payloads ran inside victim environments.
+      sources: [S437]
+    - phase: persistence
+      performed_by: unknown
+      note: The actor's SSH public key was appended to compromised accounts' authorized_keys files. A companion pipeline built a 74-entry lateral-movement target list from harvested SSH credentials, but CloudSEK had not confirmed a stage that used it, so no lateral-movement phase is recorded.
+      sources: [S437]
     - phase: credential_access
       performed_by: unknown
-      note: CloudSEK reports credential theft across hundreds of organizations.
+      note: Environment variables, .env and cloud credential files, SSH keys, Kubernetes service-account tokens, cloud metadata credentials, managed-identity tokens, Claude Code OAuth tokens and a secrets-manager dump were harvested.
+      sources: [S437]
+    - phase: discovery
+      performed_by: unknown
+      note: Payloads fingerprinted the runtime; GCP tokens were used to inventory Firebase apps, projects, billing and Vertex/Gemini access; other databases were enumerated.
+      sources: [S437]
+    - phase: collection
+      performed_by: unknown
+      note: Full git archives of repositories were taken, GitHub code search was run across whole organizations for secrets, and live database sessions dumped SMTP credentials.
+      sources: [S437]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Exploit output returned inside the digest field of a thrown Error, making Next.js error handling the exfiltration channel; repositories were exfiltrated with history.
+      sources: [S437]
+    - phase: impact
+      performed_by: unknown
+      note: Stolen Claude Code tokens ran inference billed to victims, and stolen cloud accounts hosted the actor's scanning workers.
+      sources: [S437]
   safeguard_bypass:
     value: [stolen_account_or_key]
     status: reported
@@ -46,11 +86,18 @@ ai:
     by: CloudSEK
     sources: [S437]
     note: Inference ran on compromised Claude Code accounts, and stolen OpenRouter keys were tested against several models.
+  artifacts:
+    - value: .hermes/skills
+      type: other
+      source: S437
+      note: Import path in the initial-access module that CloudSEK says hints at an AI-agent framework.
 victims:
-  - description: CI/CD, cloud and AI environments of 400+ organizations
+  - description: CI/CD, cloud and AI environments of 400+ organizations running exposed Next.js servers
     sector: [unknown]
+    sector_detail: Enterprise and small-business infrastructure across multiple cloud providers; CloudSEK says the campaign did not target a specific sector or region
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  sources: [S437]
+  note: CloudSEK says victims span dozens of countries and TLDs and that the campaign was not aimed at a specific region; it gives no country breakdown.
 actor:
   label: Unidentified attacker
   type:
@@ -58,15 +105,15 @@ actor:
   attribution: CloudSEK names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Hetzner servers and AWS Lambda in stolen accounts are rented or stolen infrastructure, and some Binance key validation was routed through Tor.
 outcome:
-  summary: Mass compromise.
-  data_access: Over 50,000 credentials from more than 19,000 servers, including cloud, database and exchange keys.
+  summary: Mass compromise; stolen credentials ranked by value and validated, persistence planted with an SSH key, and victims' cloud resources and AI subscriptions used for the campaign.
+  data_access: Over 50,000 credentials from more than 19,000 servers, including AI provider, cloud, database, payment, registrar and cryptocurrency exchange keys, plus source-code repositories and a third-party secrets vault.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, secrets]
-  note: The cited reporting describes credentials and secrets accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [credentials, secrets, source_code]
+  note: The cited reporting describes credentials, secrets and source code accessed or taken. Authorized-keys files were modified for persistence. Service effects are unreported.
 quantities:
   - value: 400
     comparator: gt
@@ -92,16 +139,96 @@ quantities:
     outcome: credentials taken
     source: S437
     source_date: 2026-11-30
+  - value: 225
+    unit: files
+    description: captured STS session-credential files (ASIA* keys with expiry times)
+    outcome: Stolen AWS session credentials validated near real time
+    source: S437
+    source_date: 2026-11-30
+  - value: 2939
+    unit: hosts
+    description: hosts scanned by the related WordPress chain
+    outcome: 4 confirmed vulnerable
+    source: S437
+    source_date: 2026-11-30
+  - value: 1483686
+    unit: target lines
+    description: additional target lines in a VM-fleet bundle across 297 shard files
+    outcome: Queued for scanning
+    source: S437
+    source_date: 2026-11-30
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2025-55182
     product: React Server Components
     note: CloudSEK reports React2Shell on Next.js servers.
+  - cve: CVE-2026-25137
+    product: Odoo database manager
+    note: Related activity. CloudSEK says the same worker code can switch to an Odoo mode targeting this unauthenticated database-manager flaw; no compromises are counted.
+  - cve: CVE-2026-63030
+    product: WordPress
+    note: Related activity. A separate chain sharing the harvesting and alerting layer targets this flaw with CVE-2026-60137; of 2,939 hosts scanned, 4 were confirmed vulnerable.
+  - cve: CVE-2026-60137
+    product: WordPress
+    note: Related activity, in the same WordPress chain as CVE-2026-63030.
 techniques:
   - id: T1596.003
-    note: The campaign identified servers using certificate transparency logs.
+    note: The campaign polled six public Certificate Transparency logs every three minutes to find newly certified domains.
+    sources: [S437]
+  - id: T1595.002
+    note: Domains were fingerprinted for Next.js and probed for React2Shell (60 concurrent probes), each host classified as vulnerable, patched or WAF-blocked.
+    sources: [S437]
+  - id: T1583.003
+    note: The actor provisioned Hetzner servers as scan workers joining its fleet broker.
+    sources: [S437]
   - id: T1190
-    note: The campaign exploited React2Shell on Next.js servers.
+    note: The campaign exploited React2Shell on Next.js servers with a single unauthenticated POST carrying a crafted React Flight object.
+    sources: [S437]
+  - id: T1078.004
+    note: Stolen AWS, Azure and GCP credentials were validated and used, including to mint Google OAuth tokens, deploy a Lambda scan worker and submit the Bedrock use-case form.
+    sources: [S437]
+  - id: T1059.007
+    note: Prototype pollution made the server execute attacker JavaScript inside the live Node.js process.
+    sources: [S437]
+  - id: T1098.004
+    note: The actor's SSH public key (comment "bluelocale-foothold") was appended to compromised accounts' authorized_keys files. CloudSEK's Sigma rule supplies this ATT&CK mapping.
+    sources: [S437]
+  - id: T1552.001
+    note: The payload matched environment variables against credential patterns and read .env files, cloud credential files and the Kubernetes service-account token.
+    sources: [S437]
+  - id: T1552.004
+    note: SSH keys were read from compromised hosts.
+    sources: [S437]
+  - id: T1552.005
+    note: Follow-on payloads queried the AWS container metadata endpoint and Azure Instance Metadata Service for credentials and tokens; an SSRF fallback hit the cloud metadata endpoint.
+    sources: [S437]
+  - id: T1528
+    note: The actor stole and refreshed victims' Claude Code OAuth tokens, took Azure managed-identity tokens, and exchanged a Kubernetes/IRSA token for temporary AWS credentials.
+    sources: [S437]
+  - id: T1555.006
+    note: A gateway credential found in an application's environment was used to pull every secret from a third-party secrets manager (Infisical).
+    sources: [S437]
+  - id: T1082
+    note: The payload fingerprinted the runtime (Kubernetes pod, Lambda, ECS Fargate, PM2 host or generic container).
+    sources: [S437]
+  - id: T1526
+    note: GCP tokens minted from stolen service-account keys were used to inventory Firebase apps and check projects, billing and Vertex/Gemini access.
+    sources: [S437]
+  - id: T1213.006
+    note: A live read-only superuser Postgres session dumped SMTP credentials and enumerated other databases, searching columns named key, secret, token or password.
+    sources: [S437]
+  - id: T1213.003
+    note: Full git archives of repositories, including infrastructure-as-code, were taken with history, and a stolen token was used to run GitHub code search across whole organizations for secrets.
+    sources: [S437]
+  - id: T1105
+    note: PostgreSQL, Redis and MongoDB drivers were installed at runtime on victim hosts.
+    sources: [S437]
+  - id: T1090.003
+    note: Binance keys were validated with signed account calls routed through Tor.
+    sources: [S437]
+  - id: T1496.004
+    note: Stolen Claude Code tokens ran inference billed to victims' subscriptions, and a scan worker was deployed as an AWS Lambda in a stolen-credential account.
+    sources: [S437]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S437

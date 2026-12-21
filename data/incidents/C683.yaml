@@ -34,21 +34,36 @@ ai:
 
     The Polish report is available through the CSIRT GOV mirror. C681 and C682 describe related samples.
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: The malware was hosted on the same popular file-sharing service as in APT28's earlier VENOM-stealer campaign, whose emails came from compromised mailboxes.
+      sources: [S1008, S1104]
     - phase: initial_access
       performed_by: unknown
-      note: The email linked to an archive containing the disguised program.
-      sources: [S1008]
+      note: The email, styled as forwarded correspondence, linked to an archive containing the disguised program.
+      sources: [S1008, S1104]
+    - phase: execution
+      performed_by: ai
+      note: The program prompted the victim for an image prompt, sent a prompt to the model on Hugging Face (acting as command and control) and ran the returned commands in the background.
+      sources: [S1008, S1104]
     - phase: discovery
-      performed_by: unknown
-      note: The program used model-generated commands to gather workstation information.
-      sources: [S1008]
+      performed_by: ai
+      note: The program used model-generated commands to gather workstation, operating-system, process and network-configuration information.
+      sources: [S1008, S1104]
     - phase: collection
+      performed_by: ai
+      note: Further model-generated commands recursively copied Office, PDF and TXT files from the usual folders into a newly created folder.
+      sources: [S1008, S1104]
+    - phase: exfiltration
       performed_by: unknown
-      note: The program copied local documents.
-      sources: [S1008]
+      note: The collected data was sent to an external resource over SSH.
+      sources: [S1008, S1104]
 victims:
-  - description: Targets in Poland (sector not stated)
-    sector: [unknown]
+  - description: Targets in Poland
+    sector: [public_administration]
+    sector_detail: Government administration
+    role: cohort_member
+    note: CSIRT GOV does not give the sector of the LAMEHUG recipients, but says the APT28 attacks it registered in 2025 were aimed at Polish government administration; the LAMEHUG emails are presented as a continuation of those campaigns. Sector changed from unknown on 21 Dec 2026 on that basis.
 victim_countries:
   value: [POL]
   status: reported
@@ -65,14 +80,14 @@ actor:
     by: CSIRT GOV
     sources: [S1008]
     note: 'Actor type follows the attribution: CSIRT GOV presents the LAMEHUG emails as an APT28 campaign.'
-  attribution: CSIRT GOV presents the LAMEHUG emails as an APT28 campaign.
+  attribution: CSIRT GOV describes APT28 as the dominant threat in Polish cyberspace in 2025 and presents the LAMEHUG emails as a continuation of the campaigns it attributes to APT28 ("zidentyfikowane kampanie atrybuowane do grupy APT28"), using messages similar to the VENOM campaign and the same hosting service.
   origin:
     value: [RUS]
     cues: [attribution]
     status: inferred
     confidence: medium
     sources: [S1008]
-    note: 'Attribution: CERT-UA links LAMEHUG to UAC-0001 (APT28) with moderate confidence; GTIG calls APT28 a Russian government-backed actor; CSIRT GOV presents the Polish campaign as APT28.'
+    note: 'Attribution: CSIRT GOV presents the Polish LAMEHUG campaign as APT28 under its "Kierunek rosyjski" (Russian direction) heading; CERT-UA links LAMEHUG to UAC-0001 (APT28) with moderate confidence (C682); GTIG calls APT28 a Russian government-backed actor.'
 outcome:
   summary: Data sent to attacker infrastructure, as CSIRT GOV describes the campaign; no victim count.
   data_access: Workstation information and Office, PDF and TXT files sent to an external server.
@@ -85,15 +100,46 @@ outcome:
 quantities_note: Part of C681; Ukraine's evidence is recorded in C682.
 initial_access: [phishing]
 techniques:
+  - id: T1583.006
+    note: The archive was hosted on a popular file-sharing service, the same one used in the VENOM campaign (CSIRT GOV maps the hosting to T1583.006 for that campaign).
+    sources: [S1008, S1104]
+  - id: T1588.007
+    note: CSIRT GOV maps the malware's use of an LLM on Hugging Face as its command-and-control server to T1588.007.
+    sources: [S1008, S1104]
   - id: T1566.002
-    note: The email linked to an archive containing the disguised program.
-    sources: [S1008]
+    note: The email, presented as forwarded correspondence, linked to an archive with Image_generator_AI_Canvas_PRO_v0.9.exe, sample prompts and images supposedly made by the tool.
+    sources: [S1008, S1104]
+  - id: T1204.002
+    note: The victim had to run the executable, which opened a command-line window asking for a prompt.
+    sources: [S1008, S1104]
+  - id: T1027.010
+    note: CSIRT GOV says obtaining the commands from the model rather than embedding them in the code hindered detection during analysis.
+    sources: [S1008, S1104]
+  - id: T1140
+    note: The AI-generated decoy image came back as Base64-encoded strings and was displayed to the victim while the commands ran in the background.
+    sources: [S1008, S1104]
   - id: T1082
-    note: The program used model-generated commands to gather workstation information.
-    sources: [S1008]
+    performed_by: ai
+    note: Model-generated commands gathered workstation, operating-system and process information.
+    sources: [S1008, S1104]
+  - id: T1016
+    performed_by: ai
+    note: Model-generated commands gathered network configuration.
+    sources: [S1008, S1104]
+  - id: T1083
+    performed_by: ai
+    note: Model-generated commands recursively searched the usual document folders for Office, PDF and TXT files.
+    sources: [S1008, S1104]
   - id: T1005
-    note: The program copied local documents.
-    sources: [S1008]
+    performed_by: ai
+    note: Model-generated commands copied local documents into a newly created folder.
+    sources: [S1008, S1104]
+  - id: T1071
+    note: The program queried the model on Hugging Face, which CSIRT GOV calls the command-and-control server, by HTTP POST; CSIRT GOV attaches T1071 to the SSH transfer of the collected data.
+    sources: [S1008, S1104]
+  - id: T1048
+    note: The workstation data and files were sent to an external resource over SSH.
+    sources: [S1008, S1104]
 discovery_route: incident_response
 sources:
   - ref: S1008
@@ -102,3 +148,4 @@ sources:
     role: model_evidence
   - ref: S1104
     role: model_evidence
+    section: pp. 54-57

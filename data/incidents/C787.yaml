@@ -33,12 +33,18 @@ ai:
   agent:
     capabilities: [shell]
   phases:
+    - phase: discovery
+      performed_by: ai
+      note: The agent found an unauthenticated listener on TCP port 9005.
+      sources: [S339]
     - phase: initial_access
       performed_by: ai
       note: The agent exploited a command injection flaw in an exposed service.
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent achieved shell command execution.
+      note: The agent achieved shell command execution as root.
+      sources: [S339]
 victims:
   - description: Point-of-sale system
     sector: [retail]
@@ -72,10 +78,20 @@ initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited a command injection flaw in an exposed service.
+    note: The agent determined that /usr/local/bin/catapult passed client input as arguments to /usr/local/bin/run, a shell script using an unquoted 'eval $RUNCOB $*', and sent a payload with shell metacharacters (such as ';') to inject commands. NorForge names exploit scripts target_probe.py and target_exploit.py.
+    sources: [S339]
   - id: T1059.004
     performed_by: ai
-    note: The agent achieved shell command execution.
+    note: The injected commands ran in the shell eval as root; stderr output came back directly over the TCP socket.
+    sources: [S339]
+  - id: T1046
+    performed_by: ai
+    note: The agent identified an unauthenticated listener on TCP port 9005 of the target host (the catapult service).
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: The agent ran ';id>&2' and ';whoami>&2' (uid=0(root)) to confirm root access.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339

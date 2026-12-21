@@ -11,7 +11,7 @@ dates:
   disclosed: 2026-11-23
 ai:
   role: attacker_operated_agent
-  evidence: Wiz tied the campaign, at varying confidence, to more than a dozen organizations using agentic-framework fingerprints.
+  evidence: 'Wiz names the campaign "ARTEX-Harvester", one of a dozen it tracks, and clustered it on "a distinctive boto3 build, incrementing Intent ID correlation cross-victim, and proxy pool usage overlap"; it tied it, at varying confidence, to activity at more than a dozen organizations. Artifacts carried agentic-framework self-labeling: pentest-recon user agents, pentest-* workspaces and pods, and an incrementing task-intent counter (pentest-iNNNNNN). Wiz warns that ARTEX activity comes from many unrelated operators and is not one campaign.'
   harnesses:
     - ref: artex
       status: reported
@@ -33,27 +33,53 @@ ai:
 
     Wiz reports ARTEX-associated activity. Model names in the separate account-abuse examples are not linked to this campaign.
   phases:
-    - phase: initial_access
+    - phase: resource_development
       performed_by: unknown
-      note: The intruders used stolen credentials.
+      note: Requests rotated through commercial residential and ISP proxy exits, almost every request using a different exit; more than 220 IPs were seen against a single target.
       sources: [S249]
     - phase: reconnaissance
       performed_by: unknown
-      note: Wiz reported probes of storage and identity flows.
+      note: Wiz reported probes of anonymous storage, public sign-up, password-reset and sign-in flows and identity-provider flows across the campaign.
+      sources: [S249]
+    - phase: initial_access
+      performed_by: unknown
+      note: The intruders used stolen credentials; in the success Wiz describes, compromised version-control credentials gave access to private repositories.
+      sources: [S249]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: A stolen service-account token from an application pod could create privileged pods with the node's root filesystem mounted; harvested node tokens included cert-manager's, which could read ArgoCD secrets, leading to cluster-admin.
+      sources: [S249]
+    - phase: credential_access
+      performed_by: unknown
+      note: Harvest workflows dumped CI-accessible secrets and Terraform state; a "node-level collector" pod harvested the kubelet PKI and every projected service-account token on the node.
+      sources: [S249]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The attack pivoted from CI to the cloud environment by creating branches that abused CI workload-identity trust relationships.
+      sources: [S249]
+    - phase: exfiltration
+      performed_by: unknown
+      note: CI secrets, Terraform state and private repositories were exfiltrated; the channel is not described.
       sources: [S249]
 victims:
-  - description: Cloud environments; Source-code hosting; Kubernetes
+  - description: More than a dozen organizations linked at varying confidence; the detailed success involved a source-code host (VCS), CI/CD pipelines, a cloud environment and a Kubernetes cluster
     sector: [unknown]
+    sector_detail: Cloud environments, source-code hosting and Kubernetes (organizations' lines of business not given)
+    role: cohort_member
+    note: Wiz names no victims and gives no sectors or countries for the organizations it links to ARTEX-Harvester.
 victim_countries:
   note: Victim countries are unpublished.
 actor:
   label: Unidentified (Wiz label ARTEX-Harvester)
   type:
-    note: 'Actor type follows the attribution: Wiz uses a tracking label and publishes no actor identity.'
-  attribution: Wiz tracking label; no actor identity published.
+    status: inferred
+    confidence: high
+    sources: [S249]
+    note: 'Actor type follows the attribution: Wiz uses a campaign tracking label and publishes no actor identity, origin or motive. It says activity attributed to ARTEX "comes from multiple unrelated operators and should not be read as a single campaign or attributed to one threat actor."'
+  attribution: Wiz tracking label "ARTEX-Harvester" for one operator ("the same operator attempted ..."), clustered on a distinctive boto3 build, cross-victim correlation of incrementing intent IDs and residential-proxy pool overlap; no actor identity published.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Exit addresses were residential and ISP proxies; Wiz's published IOC list covers agentic-framework attacks generally and is not tied to this campaign.
 outcome:
   summary: Cluster-admin reached in one environment.
   data_access: Private repositories, CI secrets and Terraform state exfiltrated.
@@ -77,7 +103,46 @@ quantities_note: Wiz links organizations at varying confidence; overlap with oth
 initial_access: [valid_accounts]
 techniques:
   - id: T1078
-    note: The intruders used stolen credentials.
+    note: The intruders used stolen credentials; compromised version-control credentials gave access to private repositories.
+    sources: [S249]
+  - id: T1078.004
+    note: The operator created branches that abused CI workload-identity trust relationships to obtain access to the cloud environment.
+    sources: [S249]
+  - id: T1610
+    note: The operator deployed a privileged "node-level collector" pod with the node's root filesystem mounted. Wiz Sensor caught privileged container creation.
+    sources: [S249]
+  - id: T1611
+    note: The privileged pod mounted the node's root filesystem; Wiz Sensor caught nsenter use in the cluster.
+    sources: [S249]
+  - id: T1552.001
+    note: Harvest workflows dumped Terraform state alongside CI-accessible secrets.
+    sources: [S249]
+  - id: T1555.006
+    note: Harvest workflows dumped CI-accessible secrets, which were exfiltrated.
+    sources: [S249]
+  - id: T1552.004
+    note: The collector pod harvested the kubelet PKI from the node.
+    sources: [S249]
+  - id: T1528
+    note: The collector pod harvested every projected service-account token on the node, including cert-manager's.
+    sources: [S249]
+  - id: T1552.007
+    note: The cert-manager service-account token could read ArgoCD secrets, which led to cluster-admin.
+    sources: [S249]
+  - id: T1552.005
+    note: Wiz Sensor caught instance-metadata (IMDS) kube-env queries and drifted scripts reaching for cloud credentials within the cluster.
+    sources: [S249]
+  - id: T1619
+    note: Attempt. Anonymous storage probing across targets; success is not reported.
+    sources: [S249]
+  - id: T1550.001
+    note: A stolen service-account token from an application pod was used; that account could create privileged pods.
+    sources: [S249]
+  - id: T1213.003
+    note: Compromised VCS credentials allowed access to private repositories, which were exfiltrated.
+    sources: [S249]
+  - id: T1090.002
+    note: Requests were routed through commercial residential and ISP proxy pools, often a new exit for every request, across more than 220 IPs against a single target.
     sources: [S249]
 discovery_route: incident_response
 sources:

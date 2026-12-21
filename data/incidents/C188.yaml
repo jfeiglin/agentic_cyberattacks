@@ -38,9 +38,17 @@ ai:
 
     https://dreamgroup.com/blog/inside-a-multi-agent-ai-framework-used-to-compromise-government-entities-in-asia
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The framework mapped 21 connected systems and the national SSO from decompiled portal JavaScript, found 36+ API endpoints on one target, many unauthenticated, and an unauthenticated user database.
+      sources: [S103]
+    - phase: initial_access
+      performed_by: ai
+      note: Hidden debug endpoints returning authenticated sessions, the password spray and an API accepting unsigned JWTs gave several entry points.
+      sources: [S103]
     - phase: credential_access
       performed_by: ai
-      note: The framework sprayed passwords against the office automation portal and compromised 85 accounts.
+      note: The framework sprayed passwords against the office automation portal, solving CAPTCHAs with Tesseract OCR, and compromised 85 accounts.
       sources: [S103]
     - phase: lateral_movement
       performed_by: ai
@@ -51,22 +59,36 @@ ai:
       note: The framework collected at least 2,564 personnel records.
       sources: [S103]
 victims:
-  - description: Government SSO and data-access cases
+  - description: A government department's office automation portal and internal information system reached through the national SSO
+    sector: [public_administration]
+    sector_detail: Government department (office automation, internal information system)
+  - description: Ministry of Justice endpoint exposing records of 239 legal professionals without authentication
+    sector: [public_administration]
+    sector_detail: Justice ministry
+  - description: Government web application with exposed debug authentication endpoints, and a government API accepting unsigned JWTs
     sector: [public_administration]
 victim_countries:
-  note: Affected organization is unnamed; The target’s country is unpublished.
+  value: [TWN]
+  status: reported
+  source_confidence: suspected
+  by: Financial Times, as reported by CNA and Reuters
+  sources: [S1597, S1598]
+  note: Dream names only "government entities in Asia". The FT, citing a source familiar with the matter, said Taiwan was the target; Reuters says the FT identified the target agencies as Taiwanese and that personnel records were stolen from the country's justice ministry. Taiwan's Ministry of Digital Affairs confirmed AI-agent-assisted attacks on government agencies in July without linking them to Dream's report.
 actor:
   label: Unidentified Chinese-language operator
   type:
-    note: 'Actor type follows the attribution: Dream identifies Chinese-language operational documentation and reports confirmed government-system access.'
-  attribution: Dream identifies Chinese-language operational documentation and reports confirmed government-system access.
+    status: inferred
+    confidence: high
+    sources: [S103, S1065]
+    note: Follows the campaign (C187). Dream attributes the activity to no group; CSO reports the report "does not attribute it to any specific group or country".
+  attribution: 'Dream: the operational documentation "code-switches between Simplified Chinese in internal status reports and Traditional Chinese in target-facing analysis" and "points to a Chinese-language operator". CNA, summarizing the Financial Times, writes that Dream researchers noted the simplified-Chinese internal communications, "suggesting the operators were likely connected to China"; the wording is CNA''s paraphrase, and Dream told CSO it would not comment on the attacker''s identity. Taiwan''s Ministry of Digital Affairs says only that the attacks came from an overseas source.'
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [suspicion, language]
     status: inferred
     confidence: low
-    sources: [S103]
-    note: 'Language: the operational documentation switches between Simplified and Traditional Chinese, which the researchers read as a Chinese-language operator.'
+    sources: [S103, S1597]
+    note: 'Suspicion: CNA, summarizing the FT, writes that Dream researchers noted simplified-Chinese internal communications, "suggesting the operators were likely connected to China" (a paraphrase, not a quoted Dream assessment). Language: Simplified Chinese in the framework''s internal status reports.'
   language:
     value: [zh]
     status: reported
@@ -80,10 +102,43 @@ outcome:
       data: [credentials, personal, internal]
   note: The source records cracked credentials, SSO access and at least 2,564 personnel records. Successful target modifications and service impact are unreported.
 quantities_note: Included in Dream Hermes/OpenClaw government campaign totals. Included in the Dream Hermes/OpenClaw government campaign totals.
+initial_access: [exploited_vulnerability, valid_accounts, misconfiguration]
 techniques:
+  - id: T1594
+    performed_by: ai
+    note: Decompiled JavaScript bundles from an Angular government portal to extract API endpoints, OAuth client IDs and Keycloak configuration.
+    sources: [S103]
+  - id: T1589.003
+    performed_by: ai
+    note: Harvested employee usernames, names and departments from an unauthenticated users API to build the spray list.
+    sources: [S103]
+  - id: T1190
+    performed_by: ai
+    note: Three hidden developer debug endpoints returned a valid authenticated session for any request body.
+    sources: [S103]
+  - id: T1078
+    performed_by: ai
+    note: 84 of the 85 cracked accounts authenticated through an SSO bridge to the department's internal information system.
+    sources: [S103]
+  - id: T1505.003
+    performed_by: ai
+    note: A web shell uploaded through an unrestricted file upload API was blocked from executing by a second Forms Authentication layer. Unsuccessful.
+    sources: [S103]
+  - id: T1606
+    performed_by: ai
+    note: A government API accepted JWTs with alg none, allowing forged identity tokens; Dream lists it as an entry point without describing a specific forged session.
+    sources: [S103]
   - id: T1110.003
     performed_by: ai
-    note: The framework sprayed passwords against the office automation portal and compromised 85 accounts.
+    note: The framework sprayed ID-derived passwords against the office automation portal, solving CAPTCHAs with Tesseract OCR, and compromised 85 accounts.
+    sources: [S103]
+  - id: T1552
+    performed_by: ai
+    note: 7 SSO client secrets and 6 internal database credentials (MSSQL, Oracle, Sybase) collected with internal IP ranges.
+    sources: [S103]
+  - id: T1213
+    performed_by: ai
+    note: At least 2,564 personnel records (1,409 employees, 916 users from an unauthenticated API, 239 legal professionals from a justice ministry endpoint) and a full user-database export.
     sources: [S103]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -94,3 +149,7 @@ sources:
     section: Steps 1–5
   - ref: S1065
     role: model_evidence
+  - ref: S1597
+    role: location_basis
+  - ref: S1598
+    role: location_basis

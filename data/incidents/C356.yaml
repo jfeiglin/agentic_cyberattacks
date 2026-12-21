@@ -7,64 +7,127 @@ dates:
   activity:
     start: 2026-09
     end: 2026-09
+    note: SOCRadar's file timestamps give an operational window of 10–28 September 2026 for the exposed workspace; n0n's tracked operations ran from 17 September to 22 October 2026.
   disclosed: 2026-10-28
 ai:
   role: attacker_operated_agent
-  evidence: SOCRadar found OpenCode configuration and sessions on the operator's staging server.
+  autonomy: human_directed
+  evidence: SOCRadar found OpenCode configuration and sessions on the operator's staging server. It says the agent "wrote and debugged hundreds of attack scripts", "stored encryption keys in its own memory file, and drove the C2 panel through saved session cookies", and that the evidence "points to a human-directed operation supported by AI; no fully autonomous attack system was observed".
   harnesses:
     - ref: opencode
       status: reported
       source_confidence: confirmed
-      sources: [S364]
+      sources: [S364, S1075]
   models:
     - ref: qwen-27b
-      basis: related_activity
+      basis: configuration
+      reported_as: self-hosted Qwen 27B model
       status: inferred
       confidence: low
-      sources: [S364, S1075]
+      sources: [S1075]
+      note: One of 154 configured model entries; SOCRadar says it ran on a rented GPU server. Spending focused mainly on gateway-served safety-removed models, so this is one plausible candidate among many.
   model_note: |-
     Low confidence — Qwen 27B
-    The operator profile names a dedicated self-hosted Qwen 27B instance. The operator also used gateways and had 154 model options. This is one plausible candidate among many.
+    The operator profile names a dedicated self-hosted Qwen 27B instance on a rented GPU server. The operator also used gateways and had 154 model options. This is one plausible candidate among many.
 
     https://socradar.io/blog/dark-web-profile-n0n-ransomware/
     https://socradar.io/blog/n0n-ransomware-ai-assisted-extortion/
 
     The number of entries counts model options. No model is mapped to this session.
 
-    SOCRadar: OpenCode was configured with 154 model entries across seven providers, including uncensored, abliterated and self-hosted models. The active model is unknown.
+    SOCRadar: OpenCode was configured with 154 model entries across seven providers, including commercial gateways, "uncensored" and "abliterated" models with safety training removed, and a self-hosted model. Billing records confirm active use of three gateways, with spending "focused mainly on safety-removed models" and passing 7,216 USD by 22 October 2026. The configuration defines no automatic failover between models. The active model for any session is unknown.
+  agent:
+    capabilities: [code_execution, persistent_memory, c2]
+    note: SOCRadar says the agent produced hundreds of numbered, iteratively patched scripts, kept encryption keys in its own memory file and drove the kserver C2 panel through saved session cookies. The workspace held 829 scripts (589 Python, 28 PowerShell, 207 shell).
   phases:
     - phase: resource_development
       performed_by: ai
       note: OpenCode wrote and debugged attack scripts on the staging server.
+      sources: [S364, S1075]
+    - phase: reconnaissance
+      performed_by: unknown
+      note: RDP batch scans and a ranked list of 305 FortiGate SSL-VPN appliances.
       sources: [S364]
     - phase: initial_access
       performed_by: unknown
-      note: Documented intrusions relied on weak or stolen credentials.
-      sources: [S364]
+      note: Documented intrusions relied on weak or stolen credentials; no exploit payloads or CVE references were found.
+      sources: [S364, S1075]
+    - phase: credential_access
+      performed_by: unknown
+      note: Credential stuffing against FortiGate SSL-VPN through residential proxies, browser credential-store theft, session-cookie theft and interception of emailed MFA codes.
+      sources: [S364, S1075]
+    - phase: persistence
+      performed_by: unknown
+      note: Hidden administrator accounts disguised as services, SYSTEM scheduled tasks, a Run key and SSH authorized keys.
+      sources: [S364, S1075]
+    - phase: command_and_control
+      performed_by: ai
+      note: SOCRadar says the agent "drove the C2 panel through saved session cookies".
+      sources: [S1075]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Per-target exfiltration pipelines with byte budgets sent data to the operator's central storage.
+      sources: [S364, S1075]
+    - phase: impact
+      performed_by: unknown
+      note: Encryption with the n0n locker, deletion of data and backups, and firewall rules flipped to BLOCK on a Cisco Firepower Management Center.
+      sources: [S364, S1075]
+  safeguard_bypass:
+    value: [modified_weights, self_hosted_open_weights]
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
+    sources: [S364, S1075]
+    note: The configured models included "uncensored" and "abliterated" models with safety training removed and a self-hosted model; SOCRadar says spending focused mainly on safety-removed models.
 victims:
-  - description: 23 organizations in 14 countries, including a Venezuelan ISP
+  - description: 23 organizations in 14 countries named in the operator's workspace
     sector: [retail, software_it, telecommunications, public_administration, manufacturing, other_services]
+    sector_detail: 15 sectors, with Software/SaaS and retail tied at three victims each; named cases include a US sports retailer, a cloud host, a teachers' union, a Venezuelan ISP, a US managed IT provider and a government ministry
+  - org: fanatics
+    sector: [retail]
+    sector_detail: Sports e-commerce
+    note: An exposed AWS access key enabled exfiltration from 40 S3 buckets, then deletion of a bank-transaction archive and twelve buckets; the group claimed 217.7 GB and demanded 30 BTC.
+  - org: dediserve
+    sector: [software_it]
+    sector_detail: Cloud hosting
+    note: Stolen admin browser credentials led to takeover of the provider's management stack; tenant backups were extracted and the only Linux locker was deployed.
+  - org: inter-venezuela
+    sector: [telecommunications]
+    sector_detail: Internet service provider
+    note: The operator ran inter_lock.py on the ISP's Cisco FMC, switched all access-control rules to BLOCK and claimed to have severed national traffic on 18 September 2026, with a 15 BTC demand.
+  - org: chibitek
+    sector: [software_it]
+    sector_detail: Managed IT services
+    note: Breached end to end through the FortiGate credential-stuffing pipeline; listed on the leak site on 11 October.
+  - org: united-federation-of-teachers
+    sector: [other_services]
+    sector_detail: Teachers' union
+    note: SOCRadar gives a 33.04 BTC demand for the United Federation of Teachers.
 victim_countries:
   value: [ARG, BRA, CHN, IRL, LUX, MEX, MLI, NLD, PHL, TUR, USA, UZB, VEN, VNM]
   status: inferred
   confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  sources: [S364, S1075]
+  note: SOCRadar counts 23 organizations in 14 countries but its text names only some of them (USA for Fanatics and ChiBiTek, Venezuela for Inter, Ireland/Germany for Dediserve). The remaining countries, including Argentina, come from the ully.com AI hacking incidents index and could not be checked against the source text; the readable text mentions a government ministry without naming its country.
 actor:
   refs: [n0n]
   label: n0n extortion group operator
   type:
     value: criminal
-    status: inferred
-    confidence: high
-    sources: [S364]
-    note: 'Actor type follows the attribution: SOCRadar ties the server to an n0n operator.'
-  attribution: SOCRadar ties the server to an n0n operator.
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
+    sources: [S364, S1075]
+    note: SOCRadar calls n0n a "financially motivated data-exfiltration and destructive-extortion group" and says "all demands are financial".
+  attribution: SOCRadar ties the staging server to an operator of the n0n ransomware group. STRU "assesses with medium confidence that the server is a private workspace for a single operator or small team", and in its profile that it belongs to "core operators or administrators rather than hired affiliates" of a multi-operator operation.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    sources: [S364, S1075]
+    note: 'SOCRadar: "The corpus provides no definitive geographic or national attribution." All custom tooling is in English; the only Cyrillic artifact is a localized folder path on a victim endpoint, which is not an operator cue.'
+  infrastructure_countries: [SWE]
 outcome:
   summary: 15 published on the leak site, four more compromised, four attempts only; the operator set a Venezuelan ISP's firewall rules to block.
-  data_access: Data of organizations later posted on the leak site.
+  data_access: Data of organizations later posted on the leak site, including 40 S3 buckets at a US sports retailer and tenant backups at a cloud host.
   veris:
     confidentiality:
       value: 'yes'
@@ -96,14 +159,92 @@ quantities:
     scope: Operator model usage
     source: S364
     source_date: 2026-10-28
-initial_access: [valid_accounts]
+  - value: 305
+    unit: FortiGate SSL-VPN appliances
+    description: a ranked list of 305 FortiGate SSL-VPN appliances
+    outcome: targeted by credential stuffing
+    source: S364
+    source_date: 2026-10-28
+quantities_note: The 23 organizations come from the exposed workspace only; n0n's leak site listed 93 victims by 19 October 2026, including 38 maritime organizations not present on this server.
+initial_access: [valid_accounts, exposed_credentials]
 techniques:
-  - id: T1078
-    note: Documented intrusions relied on weak or stolen credentials.
+  - id: T1595.001
+    note: RDP batch scans and a ranked list of 305 FortiGate SSL-VPN appliances.
     sources: [S364]
+  - id: T1587.001
+    performed_by: ai
+    note: OpenCode wrote and debugged hundreds of attack scripts (breach, exfiltration and implant tooling) for the operation; the locker itself is C++ source whose authorship is not attributed to the agent.
+    sources: [S364, S1075]
+  - id: T1078
+    note: Documented intrusions relied on weak or stolen credentials, including weak or default RDP/WinRM administrator credentials and firewall-manager admin accounts.
+    sources: [S364]
+  - id: T1078.004
+    note: Exposed long-lived AWS IAM access keys gave access to S3 at a US sports retailer.
+    sources: [S364, S1075]
+  - id: T1133
+    note: Internet-facing FortiGate SSL-VPN, RDP and WinRM were the entry points.
+    sources: [S364]
+  - id: T1053.005
+    note: SYSTEM scheduled tasks re-ran the locker and audit scripts every 5–10 minutes and served as persistence.
+    sources: [S364]
+  - id: T1651
+    note: AWS SSM commands, hosting-panel recipes (OnApp) and Zabbix scripts executed commands on victim infrastructure.
+    sources: [S364, S1075]
+  - id: T1136.001
+    note: Hidden local administrators disguised as services (svc_upd, svc_reg) with non-expiring passwords.
+    sources: [S364, S1075]
+  - id: T1685
+    note: Symantec Endpoint Protection was stopped and disabled before encryption.
+    sources: [S364]
+  - id: T1110.004
+    note: Credential stuffing against FortiGate /remote/logincheck through residential proxies, each request carrying Cookie APBSID=n0n.
+    sources: [S364, S1075]
+  - id: T1555.003
+    note: Chrome and Edge credential stores were decrypted, including Chrome's app-bound key.
+    sources: [S364]
+  - id: T1539
+    note: Live administrator Chrome profiles were copied and driven over DevTools; stored hosting-provider sessions were used to take over management portals.
+    sources: [S364, S1075]
+  - id: T1111
+    note: Billing-panel MFA codes were read from a staff mailbox.
+    sources: [S364]
+  - id: T1003.003
+    note: Scripted copy of NTDS.dit from a shadow copy.
+    sources: [S364]
+  - id: T1021.001
+    note: Headless xfreerdp sessions driven by key injection and OCR.
+    sources: [S364]
+  - id: T1021.006
+    note: pywinrm strikes, triage and browser theft over WinRM.
+    sources: [S364]
+  - id: T1530
+    note: Bulk S3 pulls with per-bucket byte caps.
+    sources: [S364]
+  - id: T1114.002
+    note: Full IMAP dump of a provider's staff mailbox.
+    sources: [S364]
+  - id: T1090.003
+    note: Tor, SSH pivots, gost exits on compromised hosts and residential proxies.
+    sources: [S364]
+  - id: T1041
+    note: Zip-base64 POSTs to the C2 with an 8 GiB budget for in-band Windows exfiltration.
+    sources: [S364, S1075]
+  - id: T1486
+    note: The n0n AES-256-CBC locker (Windows and Linux) and an OpenSSL stage on Cisco FMC appliances.
+    sources: [S364, S1075]
+  - id: T1485
+    note: Mass S3 deletion at a US sports retailer; in one case the operator claimed to have removed 46 servers and their backups.
+    sources: [S364, S1075]
+  - id: T1490
+    note: Shadow copies deleted and free space wiped before the locker ran.
+    sources: [S364]
+  - id: T1565.001
+    note: Firewall access rules were flipped to BLOCK in the FMC configuration database of a Venezuelan ISP.
+    sources: [S364, S1075]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: SOCRadar found agent configuration and sessions on the operator's staging server.
+  by: socradar
+  method: SOCRadar found agent configuration and sessions on the operator's staging server (a Python HTTP file server on 185.157.161.148:8877, AS42675, Sweden), in snapshots of 25 and 26 September 2026.
 sources:
   - ref: S364
     role: primary

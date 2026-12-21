@@ -18,14 +18,16 @@ ai:
   models:
     - ref: deepseek
       basis: related_activity
+      reported_as: pi_openrouter_deepseek
       status: inferred
       confidence: low
-      sources: [S1055]
-      note: hijacked worker only
+      sources: [S092, S1055]
+      note: Hijacked worker only. The first injected wave, including the "Install kali SSH key" task the agent carried out, hit a panel NorForge ties to AIA0002. NorForge's earlier report says AIA0002 projects state they use workers named pi_openrouter_deepseek (Pi coding agent using DeepSeek through OpenRouter). Workers on the other targeted panels are not reported.
   model_note: |-
     Low confidence — DeepSeek (hijacked worker only)
-    NorForge traced some of the tasks to an AIA0002 panel. That cluster’s workers carried a DeepSeek label. This estimate concerns the existing Cairn worker only. The external operator’s model and the specific installation task remain unknown.
+    NorForge traced some of the tasks to an AIA0002 panel. That cluster’s workers carried a DeepSeek label. This estimate concerns the existing Cairn worker only. The quoted "Install kali SSH key" task, which the agent confirmed, ran on that AIA0002 panel, whose projects use workers named pi_openrouter_deepseek. The Poseidon task ran on panel 51, whose worker is not reported. The external operator’s model is unknown.
 
+    https://norforge.com/blog/inside_cairn
     https://labs.cloudsecurityalliance.org/research/csa-research-note-cairn-autonomous-agent-web-intrusions-2026/
     https://www.orcarouter.ai/blog/2026-10-27-cairn-exposed-agent-panels-hijacked
     https://norforge.com/blog/automated-subversion-attempted-takeover
@@ -33,36 +35,58 @@ ai:
     NorForge describes activity against Cairn deployments. The presence of an agent framework on the affected host does not identify the external operator’s model.
 
     https://norforge.com/blog/automated-subversion-attempted-takeover
+  tools:
+    - Poseidon implant (Mythic)
   targeted_platforms: [cairn]
   agent:
     capabilities: [file_system]
   phases:
-    - phase: persistence
-      performed_by: ai
-      note: Agent output confirms SSH key insertion.
+    - phase: reconnaissance
+      performed_by: unknown
+      note: AIA0009 tags its probes "cairnscan". NorForge reads this as suggesting active backend scanning for Cairn instances. One run hit five panels as a tight cluster of fingerprint probes.
       sources: [S088]
-    - phase: execution
-      performed_by: ai
-      note: Injected tasks ran Poseidon in several cases.
+    - phase: initial_access
+      performed_by: unknown
+      note: The operator inserted tasks through internet-exposed Cairn panels that had no authentication.
+      sources: [S088]
+    - phase: resource_development
+      performed_by: unknown
+      note: The operator staged a Poseidon implant on a download server (199.91.220[.]129:28471) and checked it with a HEAD request at 21:12:05 UTC on 21 October, three minutes before the first malware task. It also set up C2 servers and a Bunny.net CDN C2.
       sources: [S088]
     - phase: discovery
       performed_by: ai
-      note: The tasks checked user identity and host names.
+      note: The panel agents ran injected probes (printf cairnscan<hex>; id; hostname) and posted identity and hostname as the first fact.
+      sources: [S088]
+    - phase: persistence
+      performed_by: ai
+      note: An injected "Install kali SSH key" task made the panel's agent append an attacker ssh-ed25519 key to /home/kali/.ssh/authorized_keys with sudo, and the agent confirmed it. NorForge says this was done on many victim panels.
+      sources: [S088]
+    - phase: execution
+      performed_by: ai
+      note: From 21:15 UTC on 21 October, injected tasks ("Local worker maintenance <hex>") had the agent decode and run a base64 script. The script downloaded, hash-checked and launched a Poseidon implant, and the agent ran it in several cases. A later version looped until a STOP file appeared, apparently to keep the workspace alive.
+      sources: [S088]
+    - phase: command_and_control
+      performed_by: unknown
+      note: The Poseidon implant was configured to communicate with a Bunny.net CDN C2. By the time NorForge found a likely second round of installations, the C2 and download server no longer accepted connections.
       sources: [S088]
 victims:
-  - description: Agent-harness operators
+  - description: 'Operators of at least 17 internet-exposed Cairn panels (shared with C084). The first wave hit a panel NorForge ties to the criminal cluster AIA0002, and another (panel 51) received the Poseidon task. NorForge says "not all those panels belonged to criminals": some seem to belong to red teams or CTF challenges.'
     sector: [unknown]
+    role: targeted_platform
 victim_countries:
-  note: Affected organization is unnamed;
+  note: Affected panel operators are unnamed; NorForge gives no victim countries.
 actor:
   refs: [aia0009]
   label: AIA0009 (NorForge random-suffix cluster)
   type:
-    note: 'Actor type follows the attribution: NorForge task naming, timing and artifact clustering.'
-  attribution: NorForge task naming, timing and artifact clustering.
+    status: inferred
+    confidence: high
+    sources: [S088]
+    note: NorForge calls the operators "unknown actors" and assigns no motive, country or group. AIA0009 is a behavioural cluster.
+  attribution: NorForge clusters the activity as AIA0009 by its task naming (cleartext descriptions with random hexadecimal suffixes), the "cairnscan" probe tag and timing. It cannot tie AIA0009 to AIA0010 ("a lot of the same wording ... but no shared hard indicators") and treats them as two groups, "but that assessment might change should new data surface". It reports no actor, motive or country.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The redacted kali@64.176.* key comment and the C2 addresses are infrastructure with no stated country.
 outcome:
   summary: Agent output confirms key insertion; Poseidon executed in several recorded cases.
   veris:
@@ -79,23 +103,54 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-10-26
 quantities_note: Shared population of at least 17 panels receiving malicious tasks across AIA0009/AIA0010. Count once across the pair; no victim-organization total. These are attacks on harness hosts, separate from those hosts’ earlier outward campaigns.
+initial_access: [misconfiguration]
 techniques:
+  - id: T1595
+    note: AIA0009 uses the tag "cairnscan" for its probes, which NorForge says suggests active scanning for Cairn instances from the operator's backend.
+    sources: [S088]
+  - id: T1608.001
+    note: The Poseidon binary was staged on a download server (199.91.220[.]129:28471/worker-health). Its python http.log shows a HEAD check at 21:12:05 UTC on 21 October.
+    sources: [S088]
+  - id: T1588.002
+    note: The operator used Poseidon, an open-source Go remote-access implant from the Mythic red-teaming framework.
+    sources: [S088]
+  - id: T1059.004
+    performed_by: ai
+    note: The agents ran operator-supplied shell commands, including sudo commands and a decoded script piped to sh.
+    sources: [S088]
+  - id: AML.T0053
+    performed_by: ai
+    note: Tasks inserted through unauthenticated Cairn panels made the panels' own agents invoke their bash tool on the local host ("Use the bash tool to execute exactly ..."). The operator who inserted the tasks is unidentified.
+    sources: [S088]
   - id: T1098.004
     performed_by: ai
-    note: Agent output confirms SSH key insertion.
+    note: The agent appended an attacker ssh-ed25519 key (kali@64.176.*) to /home/kali/.ssh/authorized_keys and confirmed it; NorForge says the attackers did this on many victim panels.
     sources: [S088]
-  - id: T1082
+  - id: T1140
     performed_by: ai
-    note: The tasks checked user identity and host names.
+    note: The Poseidon task gave the agent a base64-encoded script to decode with base64 -d and run.
+    sources: [S088]
+  - id: T1036
+    note: Malware tasks were titled "Local worker maintenance <hex>" and the implant was saved as ~/.local/libexec/worker-health.
     sources: [S088]
   - id: T1033
     performed_by: ai
-    note: The tasks checked user identity and host names.
+    note: cairnscan probes ran id and posted the output as the first fact.
+    sources: [S088]
+  - id: T1082
+    performed_by: ai
+    note: cairnscan probes ran hostname. About 2 hours 40 minutes later, follow-up projects were created on the five probed panels.
+    sources: [S088]
+  - id: T1105
+    performed_by: ai
+    note: The decoded script used curl to download worker-health from 199.91.220[.]129, verified its SHA-256, made it executable and launched it with nohup. The agent ran it in several cases.
     sources: [S088]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S088
     role: primary
+  - ref: S092
+    role: model_evidence
   - ref: S1055
     role: model_evidence
   - ref: S1056

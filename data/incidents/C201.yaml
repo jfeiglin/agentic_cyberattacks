@@ -22,22 +22,31 @@ ai:
     Etugen describes a separate manual operation within C199.
 
     https://etugen.io/reports/synthetic-phantom.pdf
-  tools: [nsenter]
+  tools: [nsenter, salf_backdoor.py]
   phases:
     - phase: initial_access
       performed_by: human
-      note: The operator used default credentials.
+      note: The operator logged in to the Cockpit panel (:9090) with the default credentials test:test and used -oProxyCommand injection for code execution.
+      sources: [S108]
     - phase: privilege_escalation
       performed_by: human
-      note: The operator escaped to the host and gained root access.
+      note: The operator escaped the container to the host with nsenter --mount=/proc/1/ns/mnt --pid=/proc/1/ns/pid and gained root.
+      sources: [S108]
     - phase: persistence
       performed_by: human
-      note: The operator established recurring SSH key persistence.
+      note: The operator wrote its public key to /root/.ssh/authorized_keys and added a cron job that rewrote it every minute.
+      sources: [S108]
+    - phase: discovery
+      performed_by: human
+      note: Access was verified by root SSH running hostname, whoami and id.
+      sources: [S108]
 victims:
-  - description: Manual Cockpit root compromise
+  - description: Single container-based Linux server running its own service infrastructure through the Cockpit management panel (identity withheld by Etugen)
     sector: [unknown]
+    sector_detail: Small-scale service
+    note: Etugen adds that the actor's exposed private key let anyone reach the server as root, making it a multi-party compromise.
 victim_countries:
-  note: Affected organization is unnamed; The target’s country is unpublished.
+  note: Etugen withholds the server owner's identity and location.
 actor:
   refs: [synthetic-phantom]
   label: Synthetic Phantom
@@ -70,17 +79,32 @@ outcome:
     integrity: [software_installation, modify_configuration]
   note: 'Cause: manual. The intrusion used default credentials and Cockpit injection, escaped the container to host root and installed recurring SSH-key persistence. Etugen adds that the actor''s exposed private key let anyone reach the server as root. Protected-data reads and an availability effect are unreported. Not an agent-caused compromise; excluded from estimates of agent-caused loss.'
 quantities_note: Included in Synthetic Phantom Hermes CMS attempts totals. Manual compromise associated with the same operator; excluded from autonomous-success totals.
-initial_access: [valid_accounts]
+initial_access: [valid_accounts, exploited_vulnerability]
 techniques:
   - id: T1078.001
     performed_by: human
-    note: The operator used default credentials.
-  - id: T1611
+    note: The operator used the Cockpit default credentials test:test.
+    sources: [S108]
+  - id: T1190
     performed_by: human
-    note: The operator escaped to the host and gained root access.
+    note: Cockpit -oProxyCommand injection on port 9090 gave command execution (Etugen maps the Cockpit RCE to T1190).
+    sources: [S108]
+  - id: T1053.003
+    performed_by: human
+    note: A cron job running every minute rewrote the SSH key, defeating key deletion.
+    sources: [S108]
   - id: T1098.004
     performed_by: human
-    note: The operator established recurring SSH key persistence.
+    note: The operator's public key was written to /root/.ssh/authorized_keys.
+    sources: [S108]
+  - id: T1611
+    performed_by: human
+    note: The operator escaped the container to the host with nsenter into PID 1's mount and PID namespaces and gained root.
+    sources: [S108]
+  - id: T1033
+    performed_by: human
+    note: Root SSH access was verified with hostname, whoami and id (success marker "SHELL:").
+    sources: [S108]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S108

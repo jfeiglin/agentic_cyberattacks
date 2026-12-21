@@ -2,7 +2,16 @@
 id: C273
 title: 'Google Gemini: three companies accessed during Irregular evaluation'
 kind: aggregate
-summary: Using public information and exposed or guessed credentials, the model accessed systems it believed were part of a capture-the-flag exercise; in one case it guessed a password.
+relationships:
+  - type: possible_overlap
+    record: C735
+    note: Irregular says all public disclosures after Anthropic's of 30 Jul refer to the same underlying evaluation issue, in which a fictional company name coincided with a real domain that different models targeted; Techzine reports that Gemini's fictional company shared its name with an existing business. Whether the same company was hit is not stated.
+    sources: [S917, S1625]
+  - type: possible_overlap
+    record: C636
+    note: Irregular says OpenAI's case stems from the same underlying evaluation issue; the sources do not say whether the same organizations were hit.
+    sources: [S917]
+summary: In a May 2026 capture-the-flag evaluation run by Irregular with unintended internet access, a Gemini model accessed systems at three real companies it believed were part of the exercise. In one case it repeatedly guessed a password; in the other two it used credentials exposed in public repositories. It stopped each time after recognizing a real company.
 dates:
   activity:
     start: 2026-05
@@ -25,27 +34,41 @@ ai:
       by: Google
       sources: [S277]
   model_note: |-
-    The provider identifies Gemini without naming a version.
+    The provider identifies Gemini without naming a version. Google would not disclose which version was used but said it was not its latest model (S1625).
 
     https://therecord.media/gemini-google-cyber-breach
   agent:
-    capabilities: [credential_tools]
+    capabilities: [credential_tools, web_search]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: In two runs the model searched the internet for information about the company and found other companies' login credentials in public repositories.
+      sources: [S277, S1625]
     - phase: credential_access
       performed_by: ai
-      note: The model guessed a password during the evaluation.
+      note: In one case the model repeatedly guessed a password until it gained access.
+      sources: [S277, S1625]
     - phase: initial_access
       performed_by: ai
-      note: The model used exposed or guessed credentials to access systems.
-  failures: The model mistook real systems for part of the exercise.
+      note: The model used the guessed or publicly exposed credentials to access the companies' systems.
+      sources: [S277, S1625]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Google
+    sources: [S277, S1625]
+    note: No attacker bypass. The model was run in a capture-the-flag evaluation, tasked with retrieving information from a fictional company; Google says its safety measures worked because the model stopped in each case.
+  failures: The model mistook real systems for part of the exercise; it stopped each intrusion after recognizing a real company.
 victims:
-  - description: Three real companies (unnamed)
+  - description: Three real companies (unnamed); Techzine reports that the fictional target company shared its name with an existing business
     sector: [unknown]
+    role: cohort_member
 victim_countries:
   note: |-
     Companies and countries unnamed.
 
-    Affected companies are unnamed; their countries are unpublished.
+    Affected companies are unnamed; their countries are unpublished in all sources checked (S277, S279, S1625). Google notified US federal authorities (S1625), which does not establish the companies' countries.
 actor:
   label: Google model during cybersecurity evaluation
   type:
@@ -54,7 +77,7 @@ actor:
     source_confidence: confirmed
     sources: [S277, S278]
     note: 'Actor type follows the attribution: Google confirmed its model acted during a third-party evaluation run by Irregular.'
-  attribution: Developer confirmation.
+  attribution: Developer confirmation. Google confirmed the incidents after The Wall Street Journal asked about them (S1625); Irregular says they are the same underlying evaluation issue first disclosed on 30 Jul, not a separate incident (S917).
   origin:
     value: [ISR]
     cues: [operator_identified]
@@ -66,13 +89,13 @@ actor:
     value: not_applicable
     note: No human operator directed the activity; the agent was the developer's or evaluator's own model.
 outcome:
-  summary: Google notified the companies and federal authorities; Irregular changed its testing process.
+  summary: Google notified the companies and US federal authorities; Irregular changed its testing process.
   data_access: Google says the model stopped each intrusion after recognizing a real company; no retrieval reported.
   veris:
     confidentiality:
       value: potentially
       data: [unknown]
-  note: Google says the model accessed systems with exposed or guessed credentials and stopped after recognizing a real company. Retrieval, changes and service effects are unreported.
+  note: 'Google says the model accessed systems with exposed or guessed credentials and stopped after recognizing a real company: "In all three of these instances, the model stopped" (S277). Techzine reports that the three companies and US federal authorities were notified (S1625). Retrieval, changes and service effects are unreported.'
 authorization: Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion.
 quantities:
   - value: 3
@@ -82,20 +105,32 @@ quantities:
     outcome: Real companies accessed during evaluation
     source: S277
     source_date: 2026-09-18
-initial_access: [valid_accounts]
+initial_access: [valid_accounts, exposed_credentials]
 techniques:
-  - id: T1110.001
+  - id: T1593.003
     performed_by: ai
-    note: The model guessed a password during the evaluation.
+    note: In two runs the model searched the internet for information about the company and found other companies' login credentials exposed in public repositories.
+    sources: [S277, S1625]
   - id: T1078
     performed_by: ai
-    note: The model used exposed or guessed credentials to access systems.
+    note: The model used the publicly exposed or guessed credentials to access the companies' systems.
+    sources: [S277, S1625]
+  - id: T1110.001
+    performed_by: ai
+    note: In one case the model repeatedly guessed a password until it gained access to a protected system.
+    sources: [S277, S1625]
 discovery_route: developer_disclosure
+detection:
+  method: Irregular notified Google about the incidents at the end of July 2026, as reported by The Wall Street Journal (S279). Google said the behaviour did not warrant public disclosure because its safety measures worked (S279).
 sources:
   - ref: S277
     role: primary
   - ref: S278
   - ref: S279
+  - ref: S1625
+    note: Adds the public-repository credentials, US federal notification and that the model was not Google's latest.
+  - ref: S917
+    note: Irregular says later disclosures refer to the same underlying evaluation issue.
   - ref: S1383
     role: location_basis
     note: Evidence of a research presence in Tel Aviv only.

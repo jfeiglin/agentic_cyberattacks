@@ -7,31 +7,65 @@ summary: Attackers probed several web applications in parallel, used SQL injecti
 dates:
   disclosed: 2026-10-21
 ai:
-  role: ai_use_stated_unspecified
-  evidence: Sophos found no AI user agent or signature; it infers agentic tooling from speed, breadth, repetition and adaptability.
-  harness_note: Operator harness is unreported.
+  role: attacker_operated_agent
+  evidence: Sophos found no AI user agent or signature. It says the speed, breadth, repetition and adaptability point to "systems consistent with machine-speed tooling", "likely associated with the use of an AI agent or orchestration framework", and that OSINT showed the source systems in these incidents were running the AI frameworks Cairn and CyberStrikeAI and the Cupcake-C2 framework.
+  harnesses:
+    - ref: cairn
+      status: reported
+      source_confidence: assessed
+      by: Sophos
+      sources: [S964]
+      note: Sophos says, from OSINT, that the source systems involved in its two incidents (C659, C660) were running Cairn, "an open-source AI-driven state-space search engine". It does not say which framework drove which step.
+    - ref: cyberstrikeai
+      status: reported
+      source_confidence: assessed
+      by: Sophos
+      sources: [S964]
+      note: Sophos says, from OSINT, that the source systems involved in its two incidents (C659, C660) were running CyberStrikeAI, "an open-source AI-powered autonomous security testing framework". It does not say which framework drove which step.
+  harness_note: The two frameworks were seen on the attacking systems through OSINT; Sophos does not tie either to a specific action in this intrusion.
   model_note: |-
-    The account of this case and the related record C072 do not establish the model for this target.
+    Sophos names no model or provider for this case, and the related record C072 does not establish one.
 
     https://www.sophos.com/en-us/blog/web-app-owners-your-low-hanging-fruit-just-got-lower
+  tools:
+    - Cupcake-C2 (open-source command-and-control framework, seen on the source systems)
+    - Common web vulnerability scanners
+    - Simple HTTP servers hosting post-exploitation tools
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The attackers probed several web applications.
+      note: The attacker probed several web applications in parallel for directories and layout.
       sources: [S964]
     - phase: initial_access
       performed_by: unknown
-      note: SQL injection gave attackers access through the web application.
+      note: Repeated SQL injection against internet-facing systems ended with xp_cmdshell enabled, about 1 h 45 min after web enumeration began.
+      sources: [S964]
+    - phase: execution
+      performed_by: unknown
+      note: SQL Server processes launched command shells and PowerShell under the database service account.
+      sources: [S964]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker ran common discovery commands, enumerated linked servers and checked whether SQL could reach other hosts.
+      sources: [S964]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Token impersonation and service-account privilege escalation were attempted; Sophos saw several privilege-escalation events.
       sources: [S964]
     - phase: credential_access
       performed_by: unknown
-      note: The attackers searched for credentials.
+      note: The attacker searched configuration and script files, tried to save sensitive registry hives and triggered LSASS-related credential-access detections; endpoint controls blocked some harvesting.
+      sources: [S964]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The attacker queried administrative shares, tested remote SQL access and used WMI and remote scheduled tasks under privileged accounts across several servers.
       sources: [S964]
 victims:
-  - description: Unnamed organization
+  - description: Unnamed organization with internet-facing web applications backed by SQL Server
     sector: [unknown]
+    note: Sophos says its two incidents "affected unrelated organizations in different industries" but names neither industry.
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victim and country are unnamed; Sophos gives no location.
 actor:
   label: Unidentified attackers
   type:
@@ -41,22 +75,70 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Isolated after rapid pivoting.
-  data_access: Credentials hunted.
+  summary: Hosts isolated 30 minutes into the attacker's time on target, after rapid escalation attempts and moves across several servers.
+  data_access: Credentials hunted in configuration and script files, registry hives and LSASS; some harvesting was blocked.
   veris:
     confidentiality:
       value: potentially
       data: [credentials]
     integrity: [modify_configuration]
-  note: 'Credentials exposed to the attacker; reading or taking it is unconfirmed. Reported changes: configuration changed. Service effects are unreported.'
+  note: Credentials were exposed to the attacker; whether any were read or taken is unconfirmed, and endpoint controls blocked some harvesting. Reported configuration changes are xp_cmdshell being enabled and remote scheduled tasks created. Service effects are unreported.
+quantities:
+  - value: 105
+    unit: minutes
+    description: time from initial web enumeration to xp_cmdshell being enabled
+    quote: 1 hour 45 minutes
+    outcome: xp_cmdshell enabled
+    source: S964
+    source_date: 2026-10-21
+  - value: 30
+    unit: minutes
+    description: time on target until hosts were isolated
+    quote: The time on target until hosts were isolated was 30 minutes.
+    outcome: hosts isolated
+    source: S964
+    source_date: 2026-10-21
 quantities_note: One of the two Sophos IR cases in its 21 Oct 2026 post; treated as within the Sophos customer cohort (C072).
 initial_access: [exploited_vulnerability]
 techniques:
-  - id: T1595
-    note: The attackers probed several web applications.
+  - id: T1595.003
+    note: The attacker probed several web applications in parallel for directories and layout.
     sources: [S964]
   - id: T1190
-    note: SQL injection gave attackers access through the web application.
+    note: Repeated SQL injection against internet-facing web applications gave the attacker command execution through SQL Server.
+    sources: [S964]
+  - id: T1059.003
+    note: SQL Server processes launched Windows command shells.
+    sources: [S964]
+  - id: T1059.001
+    note: SQL Server processes launched PowerShell.
+    sources: [S964]
+  - id: T1047
+    note: The attacker used WMI to move between servers.
+    sources: [S964]
+  - id: T1053.005
+    note: The attacker created remote scheduled tasks set to run under privileged accounts on several servers.
+    sources: [S964]
+  - id: T1505.001
+    note: The SQL injection was used to enable xp_cmdshell, the SQL Server extended stored procedure that runs operating-system commands.
+    sources: [S964]
+  - id: T1134.001
+    note: Token impersonation and service-account privilege escalation were attempted. Sophos saw several privilege-escalation events but does not say which succeeded.
+    sources: [S964]
+  - id: T1552.001
+    note: The attacker searched configuration and script files for credentials.
+    sources: [S964]
+  - id: T1003.002
+    note: The attacker tried to save sensitive Windows registry hives. Sophos does not name the hives or say whether the attempt succeeded.
+    sources: [S964]
+  - id: T1003.001
+    note: Sophos detected LSASS-related credential access; endpoint controls blocked some credential harvesting.
+    sources: [S964]
+  - id: T1018
+    note: The attacker enumerated linked SQL servers and checked whether SQL functionality could reach other hosts.
+    sources: [S964]
+  - id: T1135
+    note: The attacker queried administrative shares on other systems.
     sources: [S964]
 discovery_route: incident_response
 sources:

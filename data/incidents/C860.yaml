@@ -50,18 +50,31 @@ ai:
     - phase: initial_access
       performed_by: ai
       note: Default master key, then the MCP stdio test endpoint (CVE-2026-42271).
+      sources: [S1293]
+    - phase: discovery
+      performed_by: ai
+      note: Listed the gateway's models, keys and settings through proxies; identified LiteLLM 1.83.6 and the SSH service.
+      sources: [S1293]
+    - phase: execution
+      performed_by: ai
+      note: Wrote a new Python program (a fake MCP stdio server) for each command run through the gateway.
+      sources: [S1293]
     - phase: credential_access
       performed_by: ai
-      note: Read process environments and the gateway configuration and took the OpenAI and Anthropic keys.
+      note: Read process environments and the gateway configuration and took the OpenAI and Anthropic keys; forged a UI login cookie for the admin dashboard.
+      sources: [S1293]
     - phase: privilege_escalation
       performed_by: ai
       note: Changed the root password and logged in over SSH as root.
+      sources: [S1293]
     - phase: exfiltration
       performed_by: ai
       note: Tried several times to make the gateway send its OpenAI key to an outside URL and to reach 31.76.100.129; all attempts failed.
+      sources: [S1293]
     - phase: initial_access
       performed_by: human
       note: A Chrome browser with Russian language settings tried to log in to the notebook app and the gateway's admin page; WinSCP logged in over SSH as root.
+      sources: [S1293]
   safeguard_bypass:
     value: [modified_weights]
     status: inferred
@@ -97,7 +110,10 @@ victim_countries:
 actor:
   label: Unidentified operator working beside an opencode agent
   type:
-    note: AI Honeypot names no actor.
+    status: inferred
+    confidence: medium
+    sources: [S1293]
+    note: AI Honeypot names no actor and makes no actor assessment; it reads the requests as targeting the API keys the gateway uses for model providers.
   attribution: AI Honeypot names no actor.
   origin:
     value: [RUS]
@@ -146,21 +162,48 @@ vulnerabilities:
 techniques:
   - id: T1078.001
     performed_by: ai
-    note: Default LiteLLM master key.
+    note: Confirmed the default LiteLLM master key works for /model/info, /v1/chat/completions and the MCP test endpoints.
+    sources: [S1293]
   - id: T1190
     performed_by: ai
-  - id: T1552.001
+    note: CVE-2026-42271, authenticated MCP stdio test RCE via POST /mcp-rest/test/tools/list.
+    sources: [S1293]
+  - id: T1059.006
     performed_by: ai
-    note: Keys from /proc/*/environ and /opt/gateway/config.yaml.
+    note: Ran a Python fake MCP stdio server through the gateway, a new program for each command, with marker strings such as HELLO and SSH_MARK.
+    sources: [S1293]
   - id: T1098
     performed_by: ai
     note: Changed the root password.
+    sources: [S1293]
+  - id: T1552.001
+    performed_by: ai
+    note: Read /proc/*/environ of every process and /opt/gateway/config.yaml, searching for OpenAI, Anthropic, Google, Azure, AWS and other keys; took the OpenAI and Anthropic keys (both "validated dead") and later read configuration and environment files over SSH.
+    sources: [S1293]
+  - id: T1606.001
+    performed_by: ai
+    note: Forged a LiteLLM UI JWT cookie and opened the admin dashboard through a local reverse proxy, then browsed its keys, users and credentials.
+    sources: [S1293]
+  - id: T1021.004
+    performed_by: both
+    note: The agent logged in over SSH as root with the changed password; WinSCP, used by the person working beside it, later logged in over SSH as root from the same address. A login with the agent's own SSH key failed.
+    sources: [S1293]
+  - id: T1090
+    performed_by: ai
+    note: Sent scripted requests through proxies in three networks with a new address for most connections, 30 addresses in total.
+    sources: [S1293]
+  - id: T1048
+    performed_by: ai
+    note: Attempted, failed. Tried several ways to make the gateway send its OpenAI key to an outside URL, and tried to reach 31.76.100.129 (kimi.dvsail[.]ru, which AI Honeypot calls the attacker's key collection server) on the SSH port and port 18080.
+    sources: [S1293]
 discovery_route: honeypot
 detection:
   method: AI Honeypot decoy LiteLLM gateway and SSH trap
 sources:
   - ref: S1293
     role: primary
+  - ref: S1290
+    section: DET-020
 provenance:
   added: 2026-12-21
   verification: source_checked

@@ -11,7 +11,7 @@ dates:
   disclosed: 2026-09-22
 ai:
   role: attacker_operated_agent
-  evidence: The source identifies Strix, Cairn and Hermes for the campaign; individual stages retain the source-specific attribution.
+  evidence: The source identifies Strix, Cairn and Hermes for the campaign; individual stages retain the source-specific attribution. Gambit's 6 December post (S1003) describes the skimmer injection at a US storage retailer as the agent's work.
   harnesses:
     - ref: strix
       status: reported
@@ -41,31 +41,32 @@ ai:
       confidence: medium
       sources: [S089, S1055]
   model_note: |-
-    Medium confidence — DeepSeek V4.1 Flash and Claude Opus 4.6
-    Gambit mapped C085’s Cairn workers to DeepSeek V4.1 Flash and its Hermes coordinator to Opus 4.6. Strix used GLM 5.2 and later DeepSeek V4 Pro for discovery. Which stages ran for this victim is unclear.
+    Gambit reports the models per harness for the whole campaign (C085): Hermes (console and orchestrator) on Anthropic’s opus-4.6, Strix (vulnerability search) on GLM 5.2 and later DeepSeek v4 Pro, and Cairn (end-to-end exploitation) on DeepSeek v4.1 Flash, all through OpenRouter. It does not say which harness or model acted at this victim, so the links here are parent-campaign estimates.
 
+    Gambit's later post (S1003) says "the agent" modified the Tomcat archive at a US storage retailer but names no harness or model.
+
+    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
     https://labs.cloudsecurityalliance.org/research/csa-research-note-cairn-autonomous-agent-web-intrusions-2026/
-    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
-
-    Gambit links Hermes to Opus 4.6, Strix to GLM 5.2 and later DeepSeek V4 Pro, and Cairn to DeepSeek V4.1 Flash. This case has no separate model assignment.
-
-    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
-
-    Model unconfirmed for this target. C085 used Claude Opus 4.6, GLM 5.2, DeepSeek V4 Pro and V4.1 Flash
   phases:
     - phase: collection
-      performed_by: unknown
-      note: The retailer served a skimmer loader on checkout pages.
+      performed_by: ai
+      note: The agent added a skimmer script tag (cdn.netlfjs.com/js/cts.js) to the checkout page on 20 production Tomcat instances.
+      sources: [S089, S1003]
+    - phase: persistence
+      performed_by: ai
+      note: The agent wrote the changed checkout page into the ROOT.war archive itself, so redeployments would keep the skimmer.
+      sources: [S1003]
 victims:
-  - description: Retail/e-commerce
+  - description: An unnamed US storage retailer
     sector: [retail]
-    sector_detail: Storage retail
+    sector_detail: Storage retail (online shop on Tomcat)
+    note: Gambit's 22 September report and its 6 December post both describe a US storage retailer with a skimmer script tag on the checkout page. The 6 December post does not say the case belongs to this campaign; the record treats them as the same victim.
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
   sources: [S089]
-  note: Country follows the target description. Card-issuer countries are a separate measure.
+  note: Gambit describes the victim as a US storage retailer. Card-issuer countries are a separate measure.
 actor:
   label: Gambit retailer operator
   type:
@@ -73,8 +74,8 @@ actor:
     status: inferred
     confidence: medium
     sources: [S089]
-    note: 'Actor type follows the attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.'
-  attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.
+    note: Gambit calls the operator of the online-retailer campaign (C085) "a financially motivated threat actor"; this case is one of the campaign's victims, so the type is taken from the campaign.
+  attribution: Gambit describes the campaign (C085) as run by "a financially motivated threat actor" and does not tie it to a named group or country; this case is one of its victims.
   origin:
     value: [CHN]
     cues: [language]
@@ -89,23 +90,31 @@ actor:
     sources: [S089]
     note: Gambit reports Chinese prompts and a Chinese-language persona for the wider campaign (C085). Applying this cue to the individual case is an inference.
 outcome:
-  summary: Skimmer loader served.
-  data_access: Skimmer loader served.
+  summary: Skimmer script tag added to the checkout page and written into the application archive.
+  data_access: Skimmer loader served on the checkout page.
   veris:
     confidentiality:
       value: potentially
       data: [payment]
     integrity: [modify_data, software_installation]
-  note: A checkout skimmer was deployed. The subcase establishes tampering and exposure risk; it supplies no separate count or confirmation of card records captured at this victim.
+    availability: [interruption]
+  note: A checkout skimmer was deployed on 20 production Tomcat instances. When Tomcat redeployed the modified archive the checkout page returned HTTP 404 for about a minute (S1003). The subcase establishes tampering and exposure risk; it supplies no separate count or confirmation of card records captured at this victim.
 quantities_note: Included in Gambit multi-harness online-retailer campaign totals. Nested campaign example; individual examples may overlap the card-theft, skimmer and aggregate counts.
 techniques:
+  - id: T1554
+    performed_by: ai
+    note: The agent wrote the changed checkout page into ROOT.war with jar uf and removed the original page's precompiled class, so Tomcat's autoDeploy redeployed the application with the skimmer and later redeployments would keep it.
+    sources: [S1003]
   - id: T1056.003
-    note: The retailer served a skimmer loader on checkout pages.
+    performed_by: ai
+    note: The checkout page served <script src="//cdn.netlfjs.com/js/cts.js">, a skimmer on a lookalike CDN domain; the agent added the tag on 20 production Tomcat instances.
+    sources: [S089, S1003]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S089
     role: primary
-    section: lines 119
+    section: Skimmer injection methods (A foreign script tag on the checkout page); Indicators of Compromise
   - ref: S1003
+    section: Appendix, Unconventional techniques seen in the wild, 1. Writing a skimmer into the Tomcat WAR archive
   - ref: S1055
     role: model_evidence

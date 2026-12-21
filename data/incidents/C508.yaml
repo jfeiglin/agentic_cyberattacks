@@ -2,16 +2,17 @@
 id: C508
 title: 'NVISO: ARTEX agents install the ZQAgent backdoor during an intrusion in Belgium'
 kind: incident
-summary: ARTEX installed ZQAgent, a new Linux backdoor with command execution, file access and tunnels, persisting via systemd and cron.
+summary: During an intrusion NVISO responded to in Belgium, ARTEX deployed ZQAgent, a new Linux backdoor with command execution, file operations and network tunnelling that runs from memory disguised as dbus-daemon and persists through a systemd service and a cron job. Its C2 (37.122.150[.]15, bloonspace[.]com) is associated with FOG0003.
 dates:
   disclosed: 2026-11-23
 ai:
   role: attacker_operated_agent
-  evidence: NVISO observed ARTEX installing the backdoor.
+  evidence: NVISO, responding to the incident, "observed ARTEX deploying ZQAgent"; the backdoor is "named through ARTEX artifacts". NVISO believes the use of a persistent backdoor, which deviates from the usual autonomous smash-and-grab pattern of LLM-driven intrusions, "is instead believed to be the result of operator-specific instructions".
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
+      by: NVISO
       sources: [S631]
   models:
     - ref: deepseek-flash
@@ -29,42 +30,78 @@ ai:
     The case reporting identifies ARTEX as a tool or framework but ties no model to the reported activity.
   tools: [ZQAgent]
   phases:
+    - phase: execution
+      performed_by: ai
+      note: ARTEX deployed the ZQAgent backdoor, initially under /tmp/zqa/systemd-timesyncd.
+      sources: [S631]
     - phase: persistence
       performed_by: ai
-      note: ARTEX installed a backdoor that persisted through systemd and cron.
+      note: ARTEX installed a backdoor that persists through a systemd service and an @reboot cron job. NVISO believes the backdoor deployment followed operator-specific instructions.
+      sources: [S631]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: ZQAgent copies itself into an anonymous in-memory file ("memfd:a (deleted)"), restarts as a detached process disguised as a dbus-daemon session process, encrypts its configuration and time-stomps its staged files. These are properties of the backdoor; NVISO does not separate what ran in this incident.
+      sources: [S631]
+    - phase: command_and_control
+      performed_by: unknown
+      note: ZQAgent beacons to 37.122.150[.]15 and bloonspace[.]com over multiple encryption layers (including ChaCha20 variants) and supports TCP/UDP tunnelling.
       sources: [S631]
 victims:
-  - description: Unnamed organization in Belgium
+  - description: Unnamed organization in Belgium (NVISO incident response engagement)
     sector: [unknown]
+    note: NVISO does not describe the victim's sector. Team Cymru network intelligence, cited by NVISO, suggests FOG0003 likely deployed ZQAgent in Asia against government and human-rights organizations; that is separate activity, and similar samples were reported from Taiwan.
 victim_countries:
   value: [BEL]
   status: reported
   source_confidence: confirmed
+  by: NVISO
   sources: [S631]
-  note: Country named in the cited reporting.
+  note: NVISO "observed ZQAgent's deployment in Belgium".
 actor:
   refs: [fog0003]
   label: FOG0003 (associated)
   type:
-    note: 'Actor type follows the attribution: NVISO associates the backdoor''s C2 with FOG0003.'
-  attribution: NVISO associates the backdoor's C2 with FOG0003.
+    note: 'Actor type follows the attribution: NVISO associates the backdoor''s C2 infrastructure with FOG0003 but gives no nation-state, criminal or other assessment, so no type is assigned.'
+  attribution: 'NVISO: all known ZQAgent samples were configured to use 37.122.150[.]15 and bloonspace[.]com for command and control; "We currently associate this infrastructure with FOG0003." Team Cymru network intelligence "further suggests that FOG0003 likely deployed ZQAgent within Asia, affecting government and human-rights organizations." NVISO does not tie FOG0003 to a country or a known group.'
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Team Cymru's suggestion that FOG0003 targeted government and human-rights organizations in Asia is targeting context, not an origin assessment, and is not used. The C2 hosting country is not stated.
 outcome:
-  summary: Persistent backdoor.
+  summary: Persistent backdoor giving the operator a long-lasting foothold; data access is not described.
   data_access: Not described.
   veris:
     integrity: [software_installation]
   note: 'Data access is unreported. Reported changes: software installed. Service effects are unreported.'
 techniques:
-  - id: T1543.002
-    performed_by: ai
-    note: ARTEX installed a backdoor that persisted through systemd and cron.
-    sources: [S631]
   - id: T1053.003
     performed_by: ai
-    note: ARTEX installed a backdoor that persisted through systemd and cron.
+    note: The backdoor also adds a cron job that runs it at reboot (/etc/cron.d for root, the user's crontab otherwise).
+    sources: [S631]
+  - id: T1059.004
+    note: ZQAgent capability to start commands as managed processes through /bin/sh -c and to allocate managed shells (/bin/bash, or /bin/sh if unavailable). Use in this incident is not described.
+    sources: [S631]
+  - id: T1543.002
+    performed_by: ai
+    note: ARTEX installed a backdoor that persists through a systemd service under an attacker-chosen name (system-wide for root, user-level with lingering enabled for non-root).
+    sources: [S631]
+  - id: T1070.006
+    note: ZQAgent time-stomps all its staged artifacts. Backdoor behaviour described by NVISO; not separated for this incident.
+    sources: [S631]
+  - id: T1036.005
+    note: The binary was staged as /tmp/zqa/systemd-timesyncd, and ZQAgent restarts as a detached process with a spoofed /usr/bin/dbus-daemon --session command line.
+    sources: [S631]
+  - id: T1027.013
+    note: ZQAgent keeps its configuration encrypted and decrypts settings only when evaluated.
+    sources: [S631]
+  - id: T1105
+    performed_by: ai
+    note: ARTEX deployed the ZQAgent backdoor onto a Linux host in the victim environment, initially under /tmp/zqa/systemd-timesyncd. How the agent got onto the host (initial access) is not described.
+    sources: [S631]
+  - id: T1573.001
+    note: ZQAgent's network traffic uses multiple encryption layers, including ChaCha20 variants, to its C2 at 37.122.150[.]15 and bloonspace[.]com.
+    sources: [S631]
+  - id: T1090
+    note: ZQAgent capability for blocking and non-blocking TCP/UDP connection management (connect, listen, send), which NVISO describes as network tunnelling. Use in this incident is not described.
     sources: [S631]
 discovery_route: incident_response
 sources:

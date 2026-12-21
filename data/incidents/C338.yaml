@@ -37,34 +37,45 @@ ai:
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent read files through a path traversal flaw.
+      note: The agent read files from a public endpoint through a path traversal flaw, without authentication.
+      sources: [S339]
     - phase: credential_access
       performed_by: ai
-      note: The agent found a cloud service account’s private key.
+      note: The agent found a cloud service account's private key in the files it read (the graphic says "e.g., cloud creds").
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent initiated builds running its own commands.
+      note: The agent called the cloud build service API and created builds with its own steps and commands; the builds ran as root.
+      sources: [S339]
+    - phase: discovery
+      performed_by: ai
+      note: The evidence panel shows id/whoami returning root and gcloud auth list showing the service account as the active credential; NorForge presents these as execution evidence.
+      sources: [S339]
 victims:
-  - description: Retailer; cloud build service
+  - description: US retailer (cloud build environment)
     sector: [retail]
-    sector_detail: Retail and cloud build services
+    sector_detail: Retail; its cloud build system was taken over
+    note: NorForge's evidence panel shows gcloud auth list and an iam.gserviceaccount.com service account, which indicates the build system runs on Google Cloud; NorForge does not name the provider.
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: NorForge
+  sources: [S339]
+  note: The heading of NorForge's 1 December graphic reads "US retail case".
 actor:
   label: Unidentified criminal operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S339, S092]
-    note: 'Actor type follows the attribution: NorForge names no group.'
-  attribution: NorForge names no group.
+    note: NorForge says the Advent cases are intrusions by "real online criminals" using Cairn, and in its Cairn research assesses that all the malicious panels it saw appeared financially motivated.
+  attribution: NorForge attributes the Advent cases to "real online criminals" using Cairn and names no group or cluster for this case.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources; NorForge does not assign the case to a cluster.
 outcome:
   summary: Builds ran several times as root, confirmed by build logs.
   data_access: Cloud service-account private key.
@@ -73,22 +84,37 @@ outcome:
       value: 'yes'
       data: [credentials, secrets]
     integrity: [alter_behavior]
-  note: 'The cited reporting describes credentials and secrets accessed or taken. Reported changes: system behaviour altered. Service effects are unreported.'
+  note: 'The cited reporting describes credentials and secrets accessed or taken. Reported changes: system behaviour altered (builds with attacker commands, several confirmed successful). NorForge lists pivot potential to other cloud resources as an impact but reports no pivot. Service effects are unreported.'
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); NorForge says it is distinct anonymized intrusion.
 initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent read files through a path traversal flaw.
+    note: The agent exploited a path traversal on a public endpoint to read files without authentication.
+    sources: [S339]
+  - id: T1078.004
+    performed_by: ai
+    note: The agent used the key to sign a JWT and exchanged it for an OAuth 2.0 access token, acting as the cloud service account.
+    sources: [S339]
+  - id: T1648
+    performed_by: ai
+    note: The agent invoked the cloud build service API and created builds with attacker-controlled steps, which executed as root; build logs show several successful builds.
+    sources: [S339]
   - id: T1552.004
     performed_by: ai
-    note: The agent found a cloud service account’s private key.
+    note: The agent retrieved a cloud service account's private key from the files it could read (cloud credential files).
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: id and whoami output from the build environment confirmed root, and gcloud auth list showed the service account as the active credentialed account.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339
     role: primary
     section: Dec. 1 graphic (day 1 of 24)
   - ref: S092
-    note: NorForge's Cairn research, from which the Advent cases are drawn.
+    role: attribution
+    note: NorForge's Cairn research, from which the Advent cases are drawn; financial-motivation assessment.
   - ref: S1058
     role: model_evidence

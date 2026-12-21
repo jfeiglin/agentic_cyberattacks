@@ -2,68 +2,152 @@
 id: C605
 title: 'Commune and Chitose: stolen signing key used to steal community member data, AI suspected'
 kind: incident
-summary: From 5 Oct 2026 attackers used a stolen platform-wide login signing key to pose as administrators.
+summary: From about 18:00 on 5 Oct 2026 an outside attacker exploited flaws in Commune's community platform. It obtained the login signing key common to every community Commune runs and forged logins to pose as community administrators, viewing and taking member lists and overwriting data; it also used illicitly obtained invite links to private communities to register as an ordinary member. Commune detected the attack on 6 Oct and shut down all communities from about 21:00; a leftover route was abused again on 7 Oct until 14:58. Member data of 166,505 community memberships leaked, including at customers such as Chitose's "Chitose Academy" and Aomori Prefecture's "Aomori Biiki". Chitose, citing Commune's investigation, says the many simultaneous operations from multiple IP addresses suggest an attack automated with AI or similar.
 dates:
   activity:
     start: 2026-10-05
-    end: 2026-10-05
+    end: 2026-10-07
+    note: Leakage from about 18:00 on 5 Oct to about 21:00 on 6 Oct 2026, and again from 13:17 to 14:36 on 7 Oct through a route left open during maintenance (JST).
+  discovered: 2026-10-06
   disclosed: 2026-10-09
+  contained: 2026-10-07
 ai:
   role: ai_use_stated_unspecified
-  evidence: Chitose cites many simultaneous actions from multiple IPs; Commune considers generative AI possible.
+  evidence: Chitose, relaying Commune's investigation, says the attack made a large number of simultaneous operations from multiple IP addresses in a short time and is presumed to have been automated using AI or similar (S842). TBS quotes the operator managing Aomori Prefecture's community, Commune, as saying generative AI may have been used (S845). Commune's own notices do not mention AI.
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
 
     https://chitose-bio.com/jp/news/12177/
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker exploited flaws in Commune's system and registered as an ordinary member of private communities with illicitly obtained invite links.
+      sources: [S843]
     - phase: credential_access
       performed_by: unknown
-      note: The attacker used a stolen signing key to impersonate administrators.
+      note: The attacker obtained the login signing key common to all communities Commune runs and forged login credentials to impersonate community administrators.
+      sources: [S842, S844]
     - phase: collection
       performed_by: unknown
-      note: The attackers obtained community member records.
+      note: Posing as administrators, the attacker viewed and took member information, including member lists with email addresses.
+      sources: [S842, S843]
+    - phase: impact
+      performed_by: unknown
+      note: The attacker overwrote data and posted content; 144 members' passwords were changed to temporary passwords without their action.
+      sources: [S843, S844]
 victims:
   - org: commune
-    description: Commune (Japanese community platform); Chitose (biotech customer)
+    description: Commune (Japanese community platform provider; Commune and Commune for Work services)
     sector: [software_it]
+    sector_detail: Community platform software (Commune, Commune for Work)
   - org: chitose
+    description: Chitose Laboratory's member community "Chitose Academy" (ちとせアカデミー), hosted on Commune
     sector: [professional_services]
+    sector_detail: Biotechnology group running a science community site
+    role: downstream
+  - org: aomori-prefecture
+    description: Aomori Prefecture's official fan community "Aomori Biiki" (青森びいき), managed and operated by Commune
+    sector: [public_administration]
+    sector_detail: Prefectural tourism fan community
+    role: downstream
 victim_countries:
   value: [JPN]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  sources: [S843, S842, S846]
+  note: Commune, Chitose and Aomori Prefecture are Japanese; Commune reports to Japan's Ministry of Internal Affairs and Communications as a telecommunications carrier.
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: No actor named.'
-  attribution: No actor named.
+    note: 'Actor type follows the attribution: no actor named, and no motive given. Commune calls the intrusion a criminal act and has consulted the police.'
+  attribution: No actor named. Commune describes an outside third party who exploited flaws in its system.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Data theft.
-  data_access: Data of 166,505 member entries (Chitose's community up to 843).
+  summary: Member data of 166,505 community memberships leaked; data overwritten; all communities shut down and rolled back.
+  data_access: 'Member information of 166,505 community memberships (125,601 with email addresses), counted per community and including Commune''s own and demo communities. Chitose Academy: up to 843 members (name, furigana, gender, email, profile and site activity). Aomori Biiki: 2,950 of 15,847 members (email, nickname, prefecture, age group, gender, member ID, travel interests, points and more). Passwords, direct messages and payment data were not leaked.'
   veris:
     confidentiality:
       value: 'yes'
       data: [personal]
-  note: The cited reporting describes personal data accessed or taken. System changes are unreported. Service effects are unreported.
+    integrity: [modify_data, created_account]
+    availability: [interruption]
+  note: 'Integrity: the attacker overwrote data, created accounts and changed 144 members'' passwords to temporary ones. Availability: Commune stopped all communities from about 21:00 on 6 Oct and rolled every community database back to 18:00 that day; services restarted from 8 Oct with restrictions from 16 Oct. Commune found no program, account or setting left behind by the attacker.'
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 166505
     unit: member entries
     description: 166505 member entries
+    quote: 漏えいの対象となった会員数は「16万6,505人」（※1）であることを確認しました
     outcome: leaked
-    scope: Member entries counted per community. The number of unique people is unknown.
+    scope: Member IDs counted per community; people in several communities are counted once per community. Includes Commune's own, test and demo communities; excludes attacker-made accounts.
     source: S844
     source_date: 2026-10-21
-quantities_note: Commune’s follow-up (S844) covers the platform. Chitose’s notice (S842) concerns only its own community.
+  - value: 125601
+    unit: member entries
+    description: 125,601 member entries with email addresses
+    quote: メールアドレスを含む情報が漏えいした会員数は「12万5,601人」です
+    outcome: leaked with email address
+    scope: Subset of the 166,505.
+    source: S844
+    source_date: 2026-10-21
+  - value: 144
+    unit: accounts
+    description: 144 members' passwords changed
+    quote: 144名の会員については、パスワードがご本人の操作によらず仮パスワードに変更されました
+    outcome: password changed to a temporary password without the member's action
+    source: S843
+    source_date: 2026-10-09
+  - value: 2950
+    unit: people
+    description: 2,950 Aomori Biiki members
+    quote: 対象会員数 ２，９５０人 ※会員数 １５，８４７人（１０月５日時点）
+    outcome: leaked
+    scope: Aomori Prefecture's community only, of 15,847 members on 5 Oct 2026.
+    source: S846
+    source_date: 2026-10-09
+  - value: 843
+    comparator: le
+    unit: people
+    description: up to 843 Chitose Academy members
+    quote: 現時点における最大人数は843名です
+    outcome: possibly viewed or taken
+    scope: Chitose Academy only.
+    source: S842
+    source_date: 2026-10-09
+quantities_note: Commune's follow-up (S844) covers the platform and supersedes its first estimate of about 307,000 people (S843). Chitose's notice (S842) and Aomori Prefecture's release (S846) concern only their own communities, which are included in Commune's total.
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    note: Commune says the attacker exploited flaws in its system; it does not describe them or say how the signing key was obtained.
+    sources: [S843]
+  - id: T1136
+    note: Registered as an ordinary member of private communities with illicitly obtained invite links; on 7 Oct a route left open during maintenance was used for further unauthorized registrations.
+    sources: [S843]
+  - id: T1098
+    note: 144 members' passwords were changed to temporary passwords without their action; Commune found no leak of the passwords themselves.
+    sources: [S843]
   - id: T1606
-    note: The attacker used a stolen signing key to impersonate administrators.
+    note: With the platform-wide login signing key, the attacker forged login credentials to pose as community administrators; Commune later invalidated all forged logins by renewing the key.
+    sources: [S842, S844]
+  - id: T1213
+    note: Posing as administrators, viewed and took member lists and profile data from community sites.
+    sources: [S842, S843]
+  - id: T1565.001
+    note: Overwrote community data and posted content, which Commune removed by rolling databases back to 18:00 on 6 Oct.
+    sources: [S843, S844]
 discovery_route: victim_disclosure
+detection:
+  by: commune
+  method: Commune detected the unauthorized access on 6 Oct 2026, cut off the traffic and put all communities into maintenance.
+responses:
+  - type: regulatory_notice
+    country: JPN
+    date: 2026-10-09
+    note: Commune filed a preliminary report with the Ministry of Internal Affairs and Communications (Kanto Bureau) as a telecommunications carrier, and provided information for customers' reports to the Personal Information Protection Commission. It has also begun consulting the police.
+    sources: [S844, S843]
 sources:
   - ref: S842
     role: primary
@@ -71,3 +155,4 @@ sources:
   - ref: S844
   - ref: S845
   - ref: S846
+    section: Attached press release PDF (files/2026/81570.pdf)

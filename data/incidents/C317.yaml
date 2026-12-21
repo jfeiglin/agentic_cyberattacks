@@ -19,52 +19,93 @@ ai:
   model_note: |-
     Huntback distinguishes the operator’s coding agent from a third party’s authorship claim.
 
+    Neither Huntback nor CyberCyber Labs names the model behind OpenCode; Huntback lists the 772 MB opencode.db in the loot without reporting its model records. The README of a borrowed SmarterMail proof of concept credits ChatGPT with its authorship; that concerns who wrote a public exploit, not the model the agent used.
+
     https://huntback.io/blog/ai-crew-open-server-erp-exfil-spanish-smbs
+  tools:
+    - dirsearch, nuclei, katana, gitleaks
+    - Business Central export scripts (bc_full_dump.py, bc_export.sh v2.0.2)
+    - Exploit modules for SonicWall SMA1000, TeamCity, BeyondTrust, KEMP LoadMaster, SmarterMail, SharePoint, Langflow
+    - mimikatz, impacket, BloodHound, responder, ntlmrelayx, certipy (present in the kit)
+    - Sliver, Havoc, Cobalt Strike, chisel, gost, ngrok (present in the kit)
+    - Custom HTTP polling shell agents; Komari agent
+    - xmrig (present in the kit)
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The crew used OpenCode for reconnaissance against multiple firms.
+      note: 'The crew used OpenCode for reconnaissance against multiple firms: dirsearch sweeps of a dental company''s subdomains, target lists grouped by industry and about 250 Italian domains on 27–28 September.'
+      sources: [S324, S325]
     - phase: credential_access
       performed_by: unknown
-      note: Credentials came from an exposed source repository.
+      note: Credentials came from an exposed source repository (gitleaks over a recovered git repository gave an Azure application secret); ten repository copies from nine organizations were searched for credentials.
+      sources: [S324, S325]
     - phase: initial_access
       performed_by: unknown
-      note: The crew used the exposed credentials against Dynamics 365.
+      note: The crew used the exposed credentials against Dynamics 365; the operator's notes also claim root on SonicWall appliances and code execution on other web applications.
+      sources: [S324, S325]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Shell agents poll the server for commands and post Base64 results back over HTTP; Kestra workflow versions download and launch a Komari agent.
+      sources: [S325]
     - phase: collection
       performed_by: unknown
       note: The reported haul included financial and medical data and source code.
+      sources: [S324, S325]
 victims:
-  - description: Small and midsize firms (Spanish dental and healthcare practices); source-code owners
+  - description: Ten Spanish small and midsize firms whose Business Central tenants were dumped, skewed to dental and healthcare practices, plus an investment firm
     sector: [health_care, finance_insurance]
     sector_detail: Spanish dental and healthcare practices; one investment firm; other unspecified small businesses
+  - org: valsir
+    sector: [manufacturing]
+    note: 'CyberCyber Labs: the operator''s records of 27–28 September describe copying customer records, logs, a staff list, a price list and plaintext passwords from three Valsir applications hosted by Dexanet, and claim database administrator access. Operator claims.'
+  - org: pezesha
+    sector: [finance_insurance]
+    note: Source copied from an exposed git repository, with a cloud account identifier and payment-related hostnames (CyberCyber Labs).
+  - org: topupmate
+    sector: [finance_insurance]
+    note: Provider API credentials and card-related notes in source copied from an exposed git repository (CyberCyber Labs).
+  - org: marketingboost
+    sector: [professional_services]
+    note: Source, database credentials and a Slack webhook copied; the operator reported GoHighLevel access to 37,579 contacts. A contact export is unconfirmed (CyberCyber Labs).
+  - org: maki-justiz
+    note: 656 saved versions of a Kestra workflow with shell tasks and agent-deployment commands; execution and data retrieval unconfirmed. CyberCyber Labs says the method is consistent with CVE-2026-49869.
+  - org: fraunhofer-iff
+    sector: [professional_services]
+    note: The operator's 9 September write-up claims root on a SonicWall appliance and describes attempts to reach the internal Active Directory. Operator claim.
+  - description: 'Other organizations in the collection: DayX, Redbiller, Billeroo, LeadFellow, Tabis, Transend and six more with copied source code; OpenMedia (operator reports code execution, then lost the shell); an Allianz address (operator playbook describes a foothold detected by CrowdStrike after about 30 minutes); seven further SonicWall appliances the operator lists as rooted'
+    sector: [unknown]
+    role: cohort_member
+    note: Operator records and repository copies reported by CyberCyber Labs; the extent of access is mostly the operator's own claim.
 victim_countries:
   value: [DEU, ESP, ITA, KEN, NGA]
   status: reported
   source_confidence: confirmed
   sources: [S324, S325]
-  note: Huntback names Spain. CyberCyber Labs also identifies targets in Germany, Italy, Kenya and Nigeria.
+  note: Huntback names Spain (ten Spanish SMBs). CyberCyber Labs also identifies targets in Germany (a Kestra deployment, Fraunhofer IFF), Italy (Valsir), Kenya (Pezesha) and Nigeria (TopupMate). Target lists also cover British and Canadian organizations; they are not counted here because no access is described.
 actor:
   label: Unidentified operator
   type:
     value: criminal
     status: inferred
     confidence: low
-    sources: [S324]
-    note: The crew collected payment and identity data. The criminal classification is tentative because the record does not document a sale or extortion demand.
-  attribution: Huntback describes a Russian-speaking crew.
+    sources: [S324, S325]
+    note: The crew collected payment and identity data, and Huntback lists an xmrig Monero miner kept "purely for profit". The criminal classification is tentative because the sources document no sale or extortion demand; CyberCyber Labs notes proxies labelled as supplied by a client.
+  attribution: Huntback describes a Russian-speaking operator or crew and calls the language markers an attribution lead, not a link to a named group or state; it records a working directory named project1488 as an artefact, not a confirmed affiliation. CyberCyber Labs names no actor and treats SSH key comments as leads, not identities.
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S324]
-    note: 'Language: Huntback says Russian-language markers place a Russian-speaking operator or crew behind the infrastructure.'
+    sources: [S324, S325]
+    note: 'Language: Huntback says Russian-language markers place a Russian-speaking operator or crew behind the infrastructure; CyberCyber Labs finds Russian in the project instructions and script comments and Russian-keyboard-layout typos in the shell history.'
   language:
     value: [ru]
     status: reported
-    source_confidence: assessed
-    by: Huntback
-    sources: [S324]
+    source_confidence: confirmed
+    by: Huntback and CyberCyber Labs
+    sources: [S324, S325]
+    note: Russian tooling notes, directory names, project instructions and script comments; "ды" and "сдуфк" typed for ls and clear with a Russian layout.
+  infrastructure_countries: [NLD]
 outcome:
   summary: Data theft.
   data_access: 15 GB of loot including card numbers, IBANs and health records from ten Spanish firms; source code from nine organizations.
@@ -98,10 +139,39 @@ quantities:
     source_date: 2026-10-02
 initial_access: [exposed_credentials]
 techniques:
+  - id: T1595.003
+    note: dirsearch sweeps of a target dental company's subdomains, recorded in the shell history.
+    sources: [S324]
+  - id: T1078.004
+    note: The stolen service-principal secret was used in an OAuth client-credentials grant to mint Business Central API tokens from the attacker's IP. Corrected from T1078 to Huntback's sub-technique.
+    sources: [S324]
+  - id: T1190
+    note: The operator's notes claim root on SonicWall appliances (Huntback's kit holds an SMA1000 CVE-2026-15409/15410 chain) and Kestra workflow changes consistent with CVE-2026-49869; operator claims, not independently confirmed.
+    sources: [S324, S325]
+  - id: T1098.004
+    note: A script attempts to append an SSH key to root and service accounts' authorized_keys and sends a hostname callback.
+    sources: [S325]
   - id: T1552.001
-    note: Credentials came from an exposed source repository.
-  - id: T1078
-    note: The crew used the exposed credentials against Dynamics 365.
+    note: Credentials came from an exposed source repository (gitleaks over a recovered git repository yielded an Azure Entra application's client credentials); other copied repositories held database credentials and tokens.
+    sources: [S324, S325]
+  - id: T1046
+    note: cmd201.sh probes other hosts on ports 22, 445 and 3389.
+    sources: [S325]
+  - id: T1213.003
+    note: Exposed .git directories copied and source recovered; ten repository copies from nine organizations (9,483 files).
+    sources: [S325]
+  - id: T1213
+    note: Every company in each tenant enumerated and customers, general ledger entries and sales invoices bulk-pulled through the Business Central REST API (bc_full_dump.py, bc_export.sh).
+    sources: [S324, S325]
+  - id: T1071.001
+    note: Shell agents poll /c on the server over HTTP for commands and post results to /r/.
+    sources: [S325]
+  - id: T1132.001
+    note: Command output Base64-encoded and sent in chunks of up to 3,000 bytes.
+    sources: [S325]
+  - id: T1105
+    note: Kestra workflow versions download and launch a Komari agent.
+    sources: [S325]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Huntback reviewed files in the operator's exposed workspace.

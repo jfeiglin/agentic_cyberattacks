@@ -8,6 +8,8 @@ dates:
     start: 2026-04
     end: 2026-04
   disclosed: 2026-07-01
+  contained: 2026-04-26
+  note: Carroll reported the issue to Front Gate Tickets and Live Nation on 25 Apr 2026; the vendor acknowledged it the same day and confirmed it resolved on 26 Apr (S929).
 ai:
   role: unsanctioned_agent
   evidence: Carroll's account in Wired and his post.
@@ -15,32 +17,51 @@ ai:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
+      by: Ian Carroll
       sources: [S928, S929]
   models:
     - ref: claude-opus-4.7
       status: reported
       source_confidence: confirmed
       by: Wired
-      sources: [S928]
+      sources: [S928, S929]
+      note: Carroll's own post says only "Claude Code running Opus" and credits "Opus" with writing the exploit chain; the 4.7 version rests on Wired (S928), which could not be re-read on 21 Dec 2026.
   model_note: |-
-    The case record and its linked reporting identify the model at the level given here.
+    Carroll writes that he "gave this endpoint to Claude Code running Opus as a last resort" and that "Opus wrote this entire exploit chain itself". Wired gives the version as Opus 4.7.
 
     https://www.wired.com/story/claude-helped-a-hacker-find-a-way-to-issue-tickets-to-almost-every-us-music-festival/
+  agent:
+    note: Carroll found the injection point by hand; he handed the endpoint to Claude Code after sqlmap failed against the WAF. Claude found the WAF bypass and wrote the boolean-oracle exploit; Carroll says he "had to do very little work aside from get it started".
   phases:
+    - phase: reconnaissance
+      performed_by: human
+      note: Carroll ran ffuf against fgtapi.frontgatetickets.com and noticed that paths containing "device" returned a distinctive missing-deviceUID error.
+      sources: [S929]
     - phase: initial_access
       performed_by: both
       note: The researcher found the SQL injection. Claude Code found a nested-subquery bypass of the web application firewall and wrote the boolean-oracle exploit.
       sources: [S929]
     - phase: collection
       performed_by: unknown
-      note: The researcher reported retrieval of a sample of database records.
-    - phase: privilege_escalation
+      note: 1–5 records were read from a handful of the 500+ tables in the fgs database (staff credentials, customer information, live tokens). Carroll writes in the first person; who ran the reads is not separated.
+      sources: [S929]
+    - phase: credential_access
       performed_by: unknown
-      note: The investigation demonstrated takeover of a super-administrator account.
+      note: Live password reset tokens were read from the RESET_TOKEN column through the injection.
+      sources: [S929]
+    - phase: privilege_escalation
+      performed_by: human
+      note: Carroll requested a password reset, read the token through the injection and redeemed it to log in as a Front Gate Tickets administrator with write access to every festival on the platform.
+      sources: [S929]
 victims:
   - org: front-gate-tickets
     description: Front Gate Tickets (Live Nation subsidiary)
     sector: [business_support]
+    sector_detail: Festival ticketing and box-office platform
+  - description: Customers and staff of festivals ticketed through Front Gate Tickets (e.g. EDC, Bonnaroo, Outside Lands)
+    sector: [individuals]
+    role: downstream
+    note: Carroll read 1–5 records from a handful of tables and ran one admin customer search that returned thousands of records; he says he viewed nothing beyond what was needed to confirm the issue.
 victim_countries:
   value: [USA]
   status: reported
@@ -64,16 +85,34 @@ actor:
     note: 'Operator identified: American security researcher Ian Carroll ran the test (Wired).'
 outcome:
   summary: No tickets issued, per the researcher.
-  data_access: A few records from 500+ customer and staff tables; a super-admin account via a stolen reset code.
+  data_access: A few records from 500+ customer and staff tables; a super-admin account via a stolen reset code. The admin account could search customers for each event and issue unlimited complimentary tickets; Carroll says he stopped there and viewed no records beyond what was needed to confirm the issue.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, credentials]
   note: The cited reporting describes personal data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
 authorization: Researcher testing without stated authorization (member of Anthropic's Cyber Verification Program).
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Front Gate Tickets device API (fgtapi.frontgatetickets.com)
+    zero_day: true
+    note: Unauthenticated SQL injection in the deviceUID parameter behind AWS WAF; fixed by the vendor on 26 Apr 2026. No CVE.
 techniques:
+  - id: T1595.003
+    performed_by: human
+    note: Carroll ran ffuf on the device API and found that any path containing "device" hit unauthenticated middleware.
+    sources: [S929]
+  - id: T1190
+    performed_by: both
+    note: Carroll found the unauthenticated SQL injection in deviceUID; Claude Code (Opus) found that AWS WAF inspected only the outer level of the input, nested the injection in a derived subquery and wrote the boolean-oracle exploit.
+    sources: [S929]
+  - id: T1078
+    performed_by: human
+    note: A password reset token read through the injection was redeemed to log in as a Front Gate Tickets administrator.
+    sources: [S929]
   - id: T1213.006
-    note: The researcher reported retrieval of a sample of database records.
+    note: 1–5 records each were read from a handful of tables in the fgs database, including staff and customer credential tables, through the boolean oracle.
+    sources: [S929]
 discovery_route: other
 sources:
   - ref: S928

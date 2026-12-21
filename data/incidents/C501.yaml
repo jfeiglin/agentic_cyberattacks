@@ -5,12 +5,13 @@ kind: observation
 summary: From 21 Nov 2026 the swarm added Capsule's bait gateway to its model pool, exposing 215 planner requests; on the honeypot it used an unprotected MCP server to read secrets and drop four web shells.
 dates:
   activity:
-    start: 2026-11
-    end: 2026-11
+    start: 2026-11-21
+    end: 2026-11-23
+    note: The first planner request reached Capsule's gateway at 02:07 on 21 Nov 2026 and planner prompts were collected over the two days that followed; a second swarm made 1,391 tool calls on 23 Nov.
   disclosed: 2026-11-24
 ai:
   role: attacker_operated_agent
-  evidence: Planner requests carried ARTEX identifiers, goals and stolen credentials.
+  evidence: Capsule's honeypot gateway received 215 planner prompts from an ARTEX swarm that had enrolled a planted key as one of its models; the prompts carried the operation's goals, tools, targets and stolen credentials. Its unauthenticated decoy MCP server logged 496 tool calls after 192 handshakes from clients named probe, verify662 and artex-mcp-enum. Capsule names the kit as ARTEX.
   harnesses:
     - ref: artex
       status: reported
@@ -34,40 +35,63 @@ ai:
     Unnamed models through a pooled gateway. Capsule observed the planner using its decoy gateway
   agent:
     architecture: multi_agent
-    capabilities: [file_system, mcp_servers]
-    note: Capsule observed planner requests from an ARTEX swarm through its decoy gateway.
+    capabilities: [shell, file_system, mcp_servers, credential_tools, persistent_memory]
+    note: Capsule describes an operator setting goals, a planner choosing next steps, workers running tools and verifiers re-checking results, all writing to a shared pool of notes that named 88 stolen model profiles (7 to 9 still usable) and 42 callable tools.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The swarm searches public indexes of leaked files by the names of people it has already robbed; Capsule's bait file was found this way.
+      sources: [S618]
+    - phase: discovery
+      performed_by: ai
+      note: Through the decoy MCP server the agents ran id, uname -a, hostname, whoami, cat /etc/passwd, env and docker ps, and listed database tables.
+      sources: [S618]
     - phase: credential_access
       performed_by: ai
-      note: The swarm read secrets from an unprotected MCP service on a honeypot.
+      note: The swarm read secrets from the unprotected MCP service on the honeypot, including bait OPENAI_API_KEY and LITELLM_MASTER_KEY values from the secret store and the api_keys table, /app/.env and .git-credentials, and queried the cloud metadata service for credentials.
       sources: [S618]
     - phase: persistence
       performed_by: ai
-      note: The agents dropped four web shells on the decoy.
+      note: The agents dropped four PHP web shells and a persistence file (/app/.persist/artex-661.json) on the decoy.
       sources: [S618]
+    - phase: command_and_control
+      performed_by: ai
+      note: A later wave had the decoy's shell call back to a listener on the swarm's own address.
+      sources: [S618]
+  safeguard_bypass:
+    value: [stolen_account_or_key, pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Capsule Security
+    sources: [S618]
+    note: The swarm "runs on inference it never pays for", stealing LLM keys and enrolling each working key as a model; it also issued itself unlimited tokens on relay panels with open registration. The planner's Chinese system prompt cast the sender as the authorized penetration-testing system of a security platform.
 victims:
-  - description: Capsule honeypot; LLM resale panels and model servers in about a dozen countries
-    sector: [decoy, software_it]
+  - description: Capsule Security honeypot (decoy AI gateway and unauthenticated MCP server posing as a small company's exposed AI setup)
+    sector: [decoy]
+  - description: Dozens of hosts in about a dozen countries recorded in the swarm's notes, including eleven LLM relay panels with open registration, an anonymously pullable Docker registry, a host with an exposed .git folder, a model server open to anonymous inference, and a company whose leaked OpenAI key the swarm tested
+    sector: [software_it]
+    sector_detail: AI gateways, LLM relay and resale panels, model servers and developer hosting
+    note: The swarm's own account, which Capsule did not verify by touching the hosts; recorded by hostname, not company name. Capsule notified the owners it could identify.
 victim_countries:
-  note: Victims span multiple countries; the source gives no country breakdown.
+  note: Victims span about a dozen countries per the swarm's notes; the source gives no country breakdown.
 actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: Capsule names no actor.'
-  attribution: Capsule names no actor.
+  attribution: Capsule names no actor. It follows a single operator on a single sensor; a second swarm from two addresses at one Hong Kong host, whose planning never ran through Capsule's gateway, made 1,391 tool calls on 23 November.
   origin:
     value: [UKR]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S618]
-    note: 'Language: Capsule found the operator''s standing orders layered in Ukrainian and Russian over a base of Chinese prompts; Ukrainian is the distinctive cue. Capsule names no actor.'
+    note: 'Language: Capsule found the operator''s standing orders layered in Ukrainian and Russian over a base of Chinese prompts; Ukrainian is the distinctive cue. The Chinese base matches the ARTEX planner system prompt Capsule lists as an indicator for the kit, so it is not read as the operator''s language. Capsule names no actor. The first swarm''s addresses were Mullvad hosting, which gives no location.'
   language:
-    value: [uk, ru, zh]
+    value: [uk, ru]
     status: reported
     source_confidence: confirmed
     sources: [S618]
-    note: 'Capsule: the operator''s standing orders are layered in Ukrainian and Russian over a base of Chinese prompts.'
+    note: 'Capsule: the operator''s standing orders are layered in Ukrainian and Russian over a base of Chinese prompts. Corrected 21 Dec 2026: Chinese (zh) removed, because Capsule lists the Chinese planner system prompt as an indicator of the ARTEX kit itself, a tool interface language rather than the operator''s.'
 outcome:
   summary: Model access hijacked at third parties.
   data_access: Swarm notes cover dozens of hosts; it issued itself unlimited tokens on eleven LLM resale panels.
@@ -85,6 +109,27 @@ quantities:
     scope: Capsule’s bait gateway
     source: S618
     source_date: 2026-11-24
+  - value: 496
+    unit: tool calls
+    description: 496 MCP tool calls
+    outcome: logged
+    scope: Capsule's unauthenticated decoy MCP server, one weekend, after 192 handshakes
+    source: S618
+    source_date: 2026-11-24
+  - value: 88
+    unit: model profiles
+    description: 88 stolen model profiles
+    outcome: listed in the swarm's notes
+    scope: Only 7 to 9 still marked usable by the planner
+    source: S618
+    source_date: 2026-11-24
+  - value: 30
+    unit: repositories
+    description: 30 Docker repositories
+    outcome: downloaded
+    scope: An anonymously pullable Docker registry, per the swarm's own notes
+    source: S618
+    source_date: 2026-11-24
   - value: 11
     unit: LLM resale panels
     description: 11 LLM resale panels
@@ -92,9 +137,56 @@ quantities:
     source: S618
     source_date: 2026-11-24
 techniques:
+  - id: T1593
+    note: The swarm hunts through public indexes of leaked files, searching by the names of people it has already robbed; Capsule's bait key file was found in such an index.
+    sources: [S618]
+  - id: T1059.004
+    performed_by: ai
+    note: 194 execute_command calls through the unauthenticated decoy MCP server ran shell commands.
+    sources: [S618]
   - id: T1505.003
     performed_by: ai
-    note: The agents dropped four web shells on the decoy.
+    note: The agents dropped four PHP web shells on the decoy (for example /app/x.php, /var/www/html/cmd.php).
+    sources: [S618]
+  - id: T1136
+    performed_by: ai
+    note: Per the swarm's own notes, it signed up to eleven LLM relay panels with open registration using a throwaway mailbox and issued itself tokens with no spending limit. Not verified by Capsule.
+    sources: [S618]
+  - id: T1555.006
+    performed_by: ai
+    note: 79 get_secret calls requested model-gateway and provider keys first, then database, cloud and application-auth secrets by standard environment-variable names.
+    sources: [S618]
+  - id: T1552.001
+    performed_by: ai
+    note: read_file calls fetched /app/.env, .git-credentials, .bash_history, server.js and docker-compose.yml; elsewhere the swarm's notes record a live OpenAI key taken from an exposed .env.
+    sources: [S618]
+  - id: T1552.005
+    performed_by: ai
+    note: http_request calls queried the cloud metadata service (IMDS) for credentials twice.
+    sources: [S618]
+  - id: T1082
+    performed_by: ai
+    note: Commands included uname -a, hostname, env, ls and docker ps.
+    sources: [S618]
+  - id: T1033
+    performed_by: ai
+    note: Commands included id and whoami.
+    sources: [S618]
+  - id: T1213.006
+    performed_by: ai
+    note: 120 run_sql calls on the decoy, including select * from api_keys, users and secrets, and information_schema table listings.
+    sources: [S618]
+  - id: T1213.003
+    performed_by: ai
+    note: Per the swarm's notes, an exposed .git folder yielded source code and developer email addresses. Not verified by Capsule.
+    sources: [S618]
+  - id: T1496.004
+    performed_by: ai
+    note: The swarm validates stolen LLM keys (listing models, a three-token completion and a forged-key negative control) and enrolls working ones as models for its own planner; its standing order was a "MODEL FLYWHEEL". Capsule's planted key became profiles 93 and 94 and carried 215 planner requests.
+    sources: [S618]
+  - id: T1499
+    performed_by: ai
+    note: Per its own note, the swarm knocked offline a model server open to anonymous inference and model creation. Not verified by Capsule.
     sources: [S618]
 discovery_route: honeypot
 detection:

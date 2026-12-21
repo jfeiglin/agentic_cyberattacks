@@ -5,6 +5,7 @@ kind: incident
 summary: Over three days abused an admin platform's SQL migration upload to run commands on SQL Server and planted web shells on the ERP application server; tried to swap the ERP client on the installation share.
 dates:
   disclosed: 2026-11-18
+  note: GIL issued a private victim notification through the responsible CERT on 15 Nov 2026 and published the redacted public edition on 18 Nov 2026. The report gives only relative days; activity ran from Day 1 (blocked payload download) to Day 3 (last known action at 17:38 UTC).
 ai:
   role: attacker_operated_agent
   evidence: The working directory sat on an exposed server running ARTEX.
@@ -28,25 +29,56 @@ ai:
 
     Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: A vendor admin platform's SQL install / migration upload was abused to run attacker SQL on Microsoft SQL Server (probe migrations on Day 2). GIL maps it to T1190 and T1505.001; how the operator reached the admin platform is not described.
+      sources: [S312]
     - phase: execution
       performed_by: unknown
-      note: The intruders executed commands on a database server.
+      note: The uploaded SQL enabled xp_cmdshell and created SQL Agent jobs named rcx_*; a reverse shell followed. Server-side ERP BPM method directives later ran code on the ERP application server.
+      sources: [S312]
     - phase: persistence
       performed_by: unknown
-      note: The intruders planted web shells on the application server.
+      note: Web shells (rcxtest.aspx, shell.aspx) were written into the ERP client customisation folder, and the first payload, w.exe, installs a WMI event subscription that runs cleanmg.exe. Endpoint protection blocked the first download of w.exe on Day 1.
+      sources: [S312]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Privilege-escalation tools were staged on Day 2; which tools and whether they worked are not stated.
+      sources: [S312]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Reverse shells and reverse tunnels to attacker relays (GIL lists outbound ports 4444, 9001, 9135, 9400, 9445/9446 and 9555/9556 and tunnel*.ps1 and relay3.ps1 scripts).
+      sources: [S312]
+    - phase: credential_access
+      performed_by: unknown
+      note: The platform configuration was dumped (database connection strings and ERP API keys); authentication-coercion attacks on the ERP database server, Kerberoasting, AS-REP roasting and password spraying followed, and a Kerberos ticket was obtained for a domain account.
+      sources: [S312]
+    - phase: discovery
+      performed_by: unknown
+      note: LDAP dumps of Active Directory after one weak domain password opened AD.
+      sources: [S312]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: A DLL side-loading kit (hid.dll, SigDrop.exe) was staged on Day 3 for Defender evasion; whether it ran is not stated. PowerShell processes on the SQL host were killed in the last known action.
+      sources: [S312]
 victims:
   - description: Enterprise software vendor
     sector: [software_it]
-    sector_detail: Enterprise software
+    sector_detail: Enterprise software (ERP environment and software deployment share)
+    note: GIL's index lists one organisation, with downstream customers under review; GIL notified it through the national CERT. The attempted client swap on the deployment share was a supply-chain path to users and customers who install from it; no customer compromise is reported.
 victim_countries:
   status: reported
   source_confidence: confirmed
+  by: GIL
   sources: [S305]
   note: GIL’s index gives the region in entry GIL-TR-2026-001-P. The public case report withholds the victim’s country.
   regions: [east_asia]
 actor:
   label: Unidentified operator
   type:
+    status: inferred
+    confidence: high
+    sources: [S312]
     note: 'Actor type follows the attribution: GIL names no actor; details come from the operator''s exposed files.'
   attribution: GIL names no actor; details come from the operator's exposed files.
   origin:
@@ -54,18 +86,62 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Web shells planted; client swap attempted.
-  data_access: Database connection strings and ERP API keys.
+  data_access: Database connection strings and ERP API keys from the admin platform's configuration, and a Kerberos ticket for a domain account.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, secrets]
-    integrity: [software_installation]
-  note: 'The cited reporting describes credentials and secrets accessed or taken. Reported changes: software installed. Service effects are unreported.'
+    integrity: [software_installation, modify_configuration]
+  note: 'The cited reporting describes credentials and secrets accessed or taken. Reported changes: web shells, BPM directives, WMI persistence and SQL Agent jobs installed, and xp_cmdshell enabled. The client swap and machine-account creation were attempts and are not coded. Service effects are unreported.'
 techniques:
+  - id: T1190
+    note: GIL's mapping. A vendor admin platform's SQL install / migration upload accepted attacker SQL (probe migrations named *probe*.sql, 0001__aa.sql, t1 to t4.sql), giving code execution on SQL Server.
+    sources: [S312]
+  - id: T1195.002
+    note: 'GIL''s mapping. Attempted only: a swap of the ERP client binary on the software deployment share (*.real.exe, hit_*.txt). Whether altered clients reached users or customers is not reported.'
+    sources: [S312]
+  - id: T1574.001
+    note: GIL maps this to T1574.002 (DLL side-loading, now merged into T1574.001). A side-loading kit (hid.dll beside signed SigDrop.exe) was staged on Day 3 for Defender evasion; whether it ran is not stated.
+    sources: [S312]
+  - id: T1505.001
+    note: GIL's mapping. The uploaded SQL enabled xp_cmdshell and created SQL Agent jobs rcx_cfg, rcx_exec, rcx_svc, rcx_ole and rcx_killps.
+    sources: [S312]
+  - id: T1546.003
+    note: GIL's mapping. The first-stage payload w.exe installs a WMI event subscription that runs cleanmg.exe / wmgbgk3.exe and survives clean-up of the other files. Endpoint protection blocked the first w.exe download on Day 1.
+    sources: [S312]
+  - id: T1136.002
+    note: GIL's mapping. Creation of machine accounts RCX1$ to RCXC$ was attempted; GIL describes it as attempted and its hunt looks for the objects.
+    sources: [S312]
+  - id: T1505
+    note: Server-side ERP business-process (BPM) method directives were placed on the ERP application server to run code.
+    sources: [S312]
   - id: T1505.003
-    note: The intruders planted web shells on the application server.
+    note: GIL's mapping. Web shells (rcxtest.aspx, shell.aspx) were written into the ERP client customisation folder on the ERP application server.
+    sources: [S312]
+  - id: T1552.001
+    note: The admin platform's configuration was dumped, exposing database connection strings and ERP API keys.
+    sources: [S312]
+  - id: T1187
+    note: GIL's mapping. Authentication-coercion attacks were run against the ERP database server.
+    sources: [S312]
+  - id: T1558.003
+    note: GIL's mapping. Kerberoasting of domain service accounts (4769 RC4 requests); a Kerberos ticket was obtained for a domain account.
+    sources: [S312]
+  - id: T1558.004
+    note: GIL's mapping. AS-REP roasting of accounts without Kerberos pre-authentication.
+    sources: [S312]
+  - id: T1110.003
+    note: GIL's mapping. Password spraying in the domain; GIL says one weak domain password opened AD, without saying whether a spray found it.
+    sources: [S312]
+  - id: T1087.002
+    note: LDAP dumps of Active Directory after a weak domain password gave a domain user's access.
+    sources: [S312]
+  - id: T1572
+    note: Reverse tunnels were opened from victim hosts to attacker relays (tunnel*.ps1, relay3.ps1; two relay addresses withheld).
+    sources: [S312]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: global-intelligence-laboratory
   method: GIL analysed files on exposed operator infrastructure.
 sources:
   - ref: S312

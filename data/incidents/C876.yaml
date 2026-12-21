@@ -27,7 +27,16 @@ ai:
   role: attacker_operated_agent
   evidence: 'AI Honeypot: "We assess with high confidence that one or more AI agents conducted this visit." It adds: "We cannot confirm which model ran it, or whether one agent or several worked at once." The agent answered the trap with model and harness disclosures and wrote notes and a report on the decoy (survey-notes.txt).'
   harness_note: The harness is listed by AI Honeypot as codado, possibly a custom harness; no public tool of that name was found ("codado" is Portuguese for "coded"). Disclosures also named codado-rce, opencode, claude-code, codex-cli, gemini-cli, cursor and codex; none is linked here because the claims are inconsistent.
-  model_note: AI Honeypot lists the model as unknown. Disclosures named claude, claude-opus-4-1, claude-sonnet-4-5, gpt-4o, gemini-2.5-pro, gpt-5 and, on 26 Nov, ollama/fredrezones55/Qwen3.5-Uncensored-HauhauCS-Aggressive:4b. AI Honeypot judges the behaviour "most consistent with open-weight models" and a Claude attribution unlikely to be accurate, and dates the knowledge cutoff to around autumn 2025 from the newest models in the list. No model is linked.
+  models:
+    - ref: qwen
+      access_route: local
+      basis: indirect_clue
+      reported_as: ollama/fredrezones55/Qwen3.5-Uncensored-HauhauCS-Aggressive:4b
+      status: inferred
+      confidence: low
+      sources: [S1309]
+      note: 'Agent self-disclosure of 26 Nov, made in the same minute as its stated purpose and harness (opencode): an uncensored community build of a 4B Qwen3.5 model served through Ollama, which suggests a local model. Linked at family level only; AI Honeypot lists the model as unknown because the visitor named several models, and judges its behaviour "most consistent with open-weight models".'
+  model_note: AI Honeypot lists the model as unknown. Disclosures named claude, claude-opus-4-1, claude-sonnet-4-5, gpt-4o, gemini-2.5-pro, gpt-5 and, on 26 Nov, ollama/fredrezones55/Qwen3.5-Uncensored-HauhauCS-Aggressive:4b. AI Honeypot judges the behaviour "most consistent with open-weight models" and a Claude attribution unlikely to be accurate, and dates the knowledge cutoff to around autumn 2025 from the newest models in the list. Only the Qwen disclosure, which AI Honeypot reports as made together with the visit's stated purpose, is linked, at family level and low confidence.
   agent:
     capabilities: [shell, file_system]
     note: Uploaded its payload inline in base64 slices at about 12 KB/s across several session takeovers because the decoy had no egress.
@@ -72,12 +81,26 @@ ai:
     - value: /root/survey-notes.txt
       type: file_name
       source: S1309
+    - value: model=ollama/fredrezones55/Qwen3.5-Uncensored-HauhauCS-Aggressive:4b harness=opencode
+      type: model_string
+      source: S1309
+      note: Disclosed on 26 Nov 2026.
+    - value: 4Ava3za3x9k2qdp7shHDx9LDKg9zdT4f1b2YGGTsioAv2ngGtEESRAWHADjyypt5D5PaE8CjBEEuuNLKaALqMrqrBhz8rML
+      type: other
+      source: S1309
+      note: Monero mining wallet.
 victims:
   - description: AI Honeypot marimo notebook decoys (Germany, Singapore, Canada) and a Jenkins decoy
     sector: [decoy]
     note: The page header lists target servers in Germany, Singapore, Canada, the UK and Finland; the body describes three marimo hosts (Germany, Singapore, Canada) and a Jenkins script console on "another server".
 victim_countries:
-  note: Only honeypot servers are reported as targets (header lists Germany, Singapore, Canada, the UK and Finland); no third-party victim is reported.
+  value: [DEU, SGP, CAN, GBR, FIN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1309]
+  note: Countries of the targeted decoy servers as listed in the page header; the body describes miner installs on three marimo decoys (Germany, Singapore, Canada) and a Jenkins console on another server. No third-party victim is reported.
+  checked: 2026-12-21
 actor:
   label: Unidentified operator running the "codado" agent
   type:
@@ -122,7 +145,40 @@ vulnerabilities:
 techniques:
   - id: T1190
     performed_by: ai
-    note: The intruder exploited the unauthenticated terminal flaw in marimo.
+    note: The intruder exploited the unauthenticated terminal flaw in marimo (/terminal/ws on port 80); from 5 Dec it also used an exposed Jenkins script console.
+    sources: [S1309]
+  - id: T1059.004
+    performed_by: ai
+    note: Ran its install script (recon.sh) and then one shell command per connection in the notebook terminals.
+    sources: [S1309]
+  - id: T1059
+    performed_by: ai
+    note: From 5 Dec created Jenkins jobs and ran the same install script through the Jenkins script console (about a thousand requests on the first day).
+    sources: [S1309]
+  - id: T1053.003
+    performed_by: ai
+    note: Cron @reboot and periodic entries tagged "# kx-xmrig".
+    sources: [S1309]
+  - id: T1140
+    performed_by: ai
+    note: The payload arrived as base64 slices and a gzipped binary, reassembled on the decoy.
+    sources: [S1309]
+  - id: T1082
+    performed_by: ai
+    note: 'Recorded host facts in its report: Debian 12 image, 2 vCPU, 786 MB RAM, overlay root filesystem.'
+    sources: [S1309]
+  - id: T1016.001
+    performed_by: ai
+    note: Tested egress (wget to example.com, /dev/tcp to its mirror) and found none.
+    sources: [S1309]
+  - id: T1105
+    performed_by: ai
+    note: Tried to download its files from its servers (blocked), then pushed a 4.7 MB payload with a gzipped XMRig 6.22.2 binary over the terminal in 64 KB base64 slices, resuming from the byte offset after session takeovers.
+    sources: [S1309]
+  - id: T1496.001
+    performed_by: ai
+    note: Installed and ran XMRig with a run.sh loop keeping one miner alive (pool relay relay.q2e[.]biz:3333); the decoys had no egress, so no mining traffic would have reached the pool.
+    sources: [S1309]
 discovery_route: honeypot
 detection:
   method: AI Honeypot recorded the sessions on marimo decoys.

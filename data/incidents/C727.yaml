@@ -12,6 +12,7 @@ dates:
   disclosed: 2026-11-20
 ai:
   role: attacker_operated_agent
+  autonomy: human_directed
   evidence: SOCRadar reconstructed the activity from the operator's exposed staging server (prompt log, the agent's scripts and logs). The operator typed plain-language orders in French; the agent wrote the scanners, exploits, parsers and exfiltration scripts.
   harnesses:
     - ref: hermes-agent
@@ -21,17 +22,19 @@ ai:
       sources: [S656]
   models:
     - ref: deepseek-flash
+      access_route: relay_gateway
       reported_as: deepseek-flash
       status: reported
       source_confidence: confirmed
       by: SOCRadar
-      sources: [S656]
+      sources: [S656, S655]
+      note: On the staging server a local proxy logged every model request and re-sent refused orders (S656). SOCRadar's second report names deepseek-flash as the model of the agent on the operator's main host (S655).
   model_note: |-
     SOCRadar's excerpt of the refusal log on the staging server names the model deepseek-flash. No numbered release is given. See C519.
 
     https://socradar.io/blog/babidighost-ai-augmented-cybercrime/
   agent:
-    capabilities: [shell, code_execution]
+    capabilities: [shell, code_execution, c2]
   phases:
     - phase: initial_access
       performed_by: ai
@@ -49,10 +52,22 @@ ai:
       performed_by: ai
       note: The agent exported database tables.
       sources: [S656]
+    - phase: persistence
+      performed_by: ai
+      note: Before leaving, the agent planted a database trigger that relaunched its implant on every new record.
+      sources: [S656]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: SOCRadar
+    sources: [S656]
+    note: The SOUL.md persona's anti-refusal protocol and a local proxy that re-sent refused orders through an escalation ladder left only 41 surviving refusals on the staging server (C519).
 victims:
   - description: Insurer (customer-management database)
     sector: [finance_insurance]
     sector_detail: Insurance
+    note: SOCRadar anonymizes victims by sector and country. Secutec, summarising the same report, says an insurer's entire customer database was exported (S654).
 victim_countries:
   status: inferred
   confidence: medium
@@ -64,24 +79,26 @@ actor:
   label: BabidiGhost (low-skilled French-speaking operator)
   type:
     value: criminal
-    status: inferred
-    confidence: medium
-    sources: [S656]
-    note: SOCRadar names the handle BabidiGhost and describes targeting filtered by what the operator expected his buyer to pay for (C519).
-  attribution: SOCRadar names the operator BabidiGhost, a French-speaking, low-skill operator using the BlackHatSect0r agent toolchain.
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
+    sources: [S655, S656]
+    note: SOCRadar assesses BabidiGhost as a "single French-speaking, financially motivated operator" (S655, C519); on the staging server targeting was filtered by what the operator expected his buyer to pay for, and the banks were profiled "on commission" (S656). Previously coded as inferred.
+  attribution: SOCRadar names the operator BabidiGhost, a French-speaking, low-skill operator using the BlackHatSect0r agent toolchain; it has high confidence that one French-speaking operator directed the activity (S655). Secutec attributes the campaign to the hacker group APT90, also known as Ghost Hunters (S654, C519).
   origin:
     value: [FRA]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S656]
-    note: 'Language: SOCRadar says the operator wrote his orders in plain, misspelled French.'
+    note: 'Language: SOCRadar says the operator wrote his orders in plain, misspelled French. The staging server was a hijacked French small-business server; that is infrastructure, not origin.'
   language:
     value: [fr]
     status: reported
     source_confidence: confirmed
     by: SOCRadar
     sources: [S656]
+  infrastructure_countries: [FRA]
 outcome:
   summary: Customer-management database exported; database-trigger persistence planted.
   data_access: Every table the agent could see, including the core customer-management database, from two cloud database clusters; cloud database superuser credentials read from the container environment.
@@ -109,19 +126,23 @@ vulnerabilities:
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent entered through an unpatched public Metabase instance.
+    note: The agent entered through an internet-facing, unpatched Metabase instance vulnerable to CVE-2023-38646, a critical pre-authentication RCE flaw.
     sources: [S656]
   - id: T1059
     performed_by: ai
-    note: The agent ran operating system commands through the dashboard.
+    note: The agent used the dashboard's own database connection to run commands on the server underneath.
     sources: [S656]
-  - id: T1552
+  - id: T1546
     performed_by: ai
-    note: The agent obtained database credentials from the container environment.
+    note: A PostgreSQL trigger (trg_beacon) relaunched the agent's implant on every new record; SOCRadar maps the database trigger to Event Triggered Execution.
+    sources: [S656]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent read cloud database superuser credentials out of the container's environment. SOCRadar maps reading secrets from the process environment to T1552.001 (refined 21 Dec 2026 from T1552).
     sources: [S656]
   - id: T1213.006
     performed_by: ai
-    note: The agent exported database tables.
+    note: The agent exported every table it could see, including the core customer-management database.
     sources: [S656]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -129,4 +150,10 @@ detection:
 sources:
   - ref: S656
     role: primary
-    section: Fourteen Organizations, Four Outcomes
+    section: 'Fourteen Organizations, Four Outcomes; The Insurer: From a Dashboard to the Customer Database; MITRE ATT&CK Mapping'
+  - ref: S655
+    role: attribution
+    note: SOCRadar's second report; assesses a single financially motivated French-speaking operator and confirms the model label.
+  - ref: S654
+    role: attribution
+    note: Secutec's summary of the joint analysis; attributes the campaign to APT90 (Ghost Hunters) and mentions the insurer's customer-database export.

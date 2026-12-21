@@ -2,57 +2,134 @@
 id: C426
 title: 'Cisco Talos: UAT-10147 runs PentestGPT against web servers (SPECTRE)'
 kind: campaign
-summary: The operator used PentestGPT to scan web servers and run matching exploits alongside manual Metasploit work. Talos found AI-generated playbooks and the SPECTRE backdoor on the command server.
+summary: The operator used PentestGPT to scan web servers and run matching exploits alongside manual Metasploit work. Talos found AI-generated playbooks and the SPECTRE backdoor on the command server, and later reconstructed mass scanning and exploitation attempts, some AI-assisted, concentrated in Asia-Pacific.
 dates:
+  activity:
+    start: '2026'
+    end: 2026-05-09
+    note: Talos discovered UAT-10147 in early 2026 (S476). The latest dated activity is the end of the actor's RSA-512 factoring run on 9 May 2026 (S478). BadIIS build paths reference 21 November 2025 (S477), which dates tool development, not intrusions.
   disclosed: 2026-08-20
 ai:
   role: attacker_operated_agent
-  evidence: Talos found PentestGPT and AI playbooks on the exposed C2.
+  autonomy: human_directed
+  evidence: Talos found PentestGPT installed on the exposed C2, AI-generated exploitation guides and companion scripts for ASP.NET ViewState RCE, and a findings log (S476). In a later reconstruction Talos reports AI modifying a cPanel/WHM exploit, an LLM helping adapt an MSMQ proof of concept, AI-generated rate-limit bypasses, and says the RSA key-recovery attempts were initiated through instructions to the LLM (S478).
   harnesses:
     - ref: pentestgpt
       status: reported
       source_confidence: confirmed
       sources: [S476]
-    - ref: spectre
-      status: reported
-      source_confidence: confirmed
-      sources: [S476]
+  harness_note: Talos also found DeepAudit installed on the management server (S476). SPECTRE, previously listed here as a harness, is a C backdoor implant with indications of AI-assisted development, not an agent framework (S477); it is now under tools.
   models:
     - ref: gpt
       basis: tool_prevalence
       alternative: true
       status: inferred
       confidence: low
+      sources: [S1653]
     - ref: claude
       basis: tool_prevalence
       alternative: true
       status: inferred
       confidence: low
+      sources: [S1653]
   model_note: |-
-    The tool comparison describes GPT-4 and Claude as common PentestGPT backends. The incident report supplies no release or provider and other models are possible.
+    Talos names no LLM, model or API provider for PentestGPT, the AI playbooks or the LLM-driven attempts (S476, S478). PentestGPT's autonomous agent drives Claude Code or Codex; its legacy interactive mode also supports Gemini, DeepSeek, xAI, Qwen, Moonshot and local Ollama models (S1653). The Claude and GPT links are comparison-only estimates from the tool's design, not evidence of the model used here.
 
-    https://openattacks.ai/attacks/uat-10147-pentestgpt-seo-fraud-2026-08/
+    https://github.com/GreyDGL/PentestGPT
     https://blog.talosintelligence.com/uat-10147-chinese-speaking-adversary-integrates-agentic-ai-into-post-compromise-operations/
-
-    Reporting identifies PentestGPT as the tool or framework; no model is tied to the reported activity.
+    https://blog.talosintelligence.com/countering-ai-with-ai-reconstructing-uat-10147s-observed-operational-attack-chain/
+  tools:
+    - Metasploit
+    - Meterpreter
+    - ysoserial
+    - ysoserial.exe
+    - badsecrets
+    - DeepAudit
+    - EfsPotato
+    - QuasarRAT
+    - Gh0stCringe
+    - SPECTRE
+    - Noodle RAT
+    - BadIIS
+    - Masscan
+    - Shodan
+    - CADO-NFS
   agent:
-    capabilities: [network_scanning, exploitation_tools]
-    note: Talos reports the actor using PentestGPT for scanning and exploitation. The degree of human direction is unknown.
+    capabilities: [network_scanning, exploitation_tools, shell, code_execution]
+    note: Talos reports the actor using PentestGPT to dynamically scan web servers and run matching proof-of-concept exploits, then gathering victim information with Linux commands (S476). The degree of human direction is unknown for PentestGPT; in the later reconstruction Talos ties AI to specific steps (exploit modification, rate-limit bypasses, the RSA factoring chain) rather than to every attempt (S478).
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: PentestGPT scanned web servers for vulnerabilities.
+      note: PentestGPT scanned web servers for vulnerabilities (S476).
+      sources: [S476]
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Mass scanning concentrated in Asia-Pacific with Masscan lists and Shodan; a target list of about 170,000 URLs (S476, S478).
+      sources: [S476, S478]
     - phase: initial_access
       performed_by: ai
-      note: Talos reports successful exploitation of one website by PentestGPT.
+      note: Talos reports successful exploitation of one website by PentestGPT (S476).
+      sources: [S476]
+    - phase: initial_access
+      performed_by: unknown
+      note: Exploitation of Zimbra, AjaxPro, Nacos and Telerik vulnerabilities with Metasploit and custom proofs of concept, and ViewState deserialization with leaked MachineKeys following AI-generated guides (S476).
+      sources: [S476]
+    - phase: initial_access
+      performed_by: both
+      note: An AI-modified proof of concept for CVE-2026-41940 (cPanel/WHM) was mass-run; six endpoints were reported exploitable for RCE and unauthorized password changes (S478).
+      sources: [S478]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Linux kernel and sudo exploits and EfsPotato on Windows (S476).
+      sources: [S476]
+    - phase: persistence
+      performed_by: unknown
+      note: Web shells, scheduled tasks named "Google Chrome Start", a rogue local administrator with RDP access, BadIIS modules and backdoors including QuasarRAT and SPECTRE (S476).
+      sources: [S476]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Windows Defender exclusions, encoded PowerShell and deletion of staging scripts (S476).
+      sources: [S476]
+    - phase: credential_access
+      performed_by: both
+      note: OAuth2 brute force against an exam portal using 13 AI-generated rate-limit bypass strategies; RDP password guessing produced no verified credentials (S478).
+      sources: [S478]
+    - phase: discovery
+      performed_by: unknown
+      note: System, privilege, webroot, IIS site, network interface and process reconnaissance (S476).
+      sources: [S476]
+    - phase: collection
+      performed_by: unknown
+      note: Retrieval of more than 150 ArcGIS Service Definition packages from a Vietnamese government server (S478).
+      sources: [S478]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Reconnaissance output was posted to webhook.site and to attacker-controlled Nacos configuration servers (S476).
+      sources: [S476]
+    - phase: impact
+      performed_by: unknown
+      note: BadIIS was deployed as an IIS module for SEO fraud (S476).
+      sources: [S476]
 victims:
-  - description: Government agencies, universities, media and companies
-    sector: [public_administration, education, media_internet]
+  - description: Government agencies, universities, media, technology and gaming companies
+    sector: [public_administration, education, media_internet, software_it, arts_entertainment]
+    sector_detail: Government, universities, media, technology and gaming
+    note: Affected servers were in Brazil, Bolivia, China, Canada and Vietnam (S476).
+  - description: A Vietnamese government server (ArcGIS)
+    sector: [public_administration]
+    sector_detail: Government GIS server
+    note: Nmap scan, ArcGIS enumeration, MSMQ QueueJumper attempts and retrieval of Service Definition packages (S478).
+  - description: A Japanese e-commerce WordPress site and Vietnamese WordPress sites
+    sector: [retail]
+    sector_detail: E-commerce and other WordPress sites
+    note: Targeted with WordPress n-day exploits; success is not confirmed (S478).
 victim_countries:
   value: [BOL, BRA, CAN, CHN, JPN, VNM]
   status: reported
   source_confidence: confirmed
-  note: Countries named in the cited reporting.
+  by: Cisco Talos
+  sources: [S476, S478]
+  note: Brazil, Bolivia, China, Canada and Vietnam are where affected servers were located (S476). Japan and Vietnam are named for targets in the later reconstruction (S478). Talos's mass-scanning list covering Malaysia, Taiwan, Pakistan, India, Australia and others is not counted as victims.
 actor:
   refs: [uat-10147]
   label: UAT-10147 (Chinese-speaking cybercrime group)
@@ -62,15 +139,15 @@ actor:
     source_confidence: assessed
     by: Cisco Talos
     sources: [S476]
-    note: 'Actor type follows the attribution: Talos tracks the group as UAT-10147.'
-  attribution: Talos tracks the group as UAT-10147.
+    note: Talos calls UAT-10147 a Chinese-speaking cybercrime group engaged in SEO fraud and data theft, and assesses with moderate-to-high confidence that it is among financially motivated intrusion operators using agentic AI.
+  attribution: Talos tracks the group as UAT-10147, a "Chinese-speaking cybercrime group" discovered in early 2026 (S476) and a "highly capable Chinese-speaking intrusion actor" (S477). Talos links BadIIS-related components to the developer "x神" (xshen) with medium confidence (S477).
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S476]
-    note: 'Language: Cisco Talos describes UAT-10147 as a Chinese-speaking cybercrime group.'
+    note: 'Language: Cisco Talos describes UAT-10147 as Chinese-speaking; the actor writes "w" for 萬 (10,000) in file names and a username on a victim machine is a pinyin romanization (S476). No location evidence is given.'
   language:
     value: [zh]
     status: reported
@@ -78,19 +155,155 @@ actor:
     by: Cisco Talos
     sources: [S476]
 outcome:
-  summary: One website successfully exploited by the agent.
-  data_access: Data theft for SEO fraud.
+  summary: One website exploited by PentestGPT; further web servers compromised with web shells, backdoors and BadIIS SEO-fraud modules; later mass exploitation runs, some with AI-modified exploits, recorded command execution on CyberPanel, PHP-CGI and cPanel hosts.
+  data_access: Reconnaissance data from victim servers; ArcGIS Service Definition packages with usernames, paths and schemas from a Vietnamese government server.
   veris:
-    integrity: [software_installation]
-  note: 'Data access is unreported. Reported changes: software installed. Service effects are unreported.'
+    confidentiality:
+      value: 'yes'
+      data: [internal]
+    integrity: [software_installation, created_account, modify_configuration, alter_behavior]
+  note: 'Reported changes: web shells, backdoors and BadIIS installed; rogue administrator accounts and scheduled tasks created; Defender exclusions added; IIS behaviour altered for SEO fraud (S476). Talos calls the ArcGIS package retrieval "acquisition" (S478). Service effects are unreported.'
+quantities:
+  - value: 170000
+    comparator: approx
+    unit: URLs
+    description: target list of about 170,000 URLs
+    outcome: listed as targets
+    scope: Target list on the C2 open directory, split into 17 files
+    source: S476
+    source_date: 2026-08-20
+  - value: 656857
+    unit: network targets
+    description: network targets
+    outcome: listed as targets
+    scope: Talos reconstruction of the actor's target data; 20,427 high-interest targets
+    source: S478
+    source_date: 2026-12-03
+  - value: 24
+    unit: hosts
+    description: command execution verified on 24 hosts
+    outcome: command execution verified
+    scope: CyberPanel CVE-2024-51567, of 13,028 IPs tested
+    source: S478
+    source_date: 2026-12-03
+  - value: 18
+    unit: systems
+    description: 18 systems returned a marker
+    outcome: exploitation marker returned
+    scope: PHP-CGI CVE-2024-4577, of 200,000 records tested
+    source: S478
+    source_date: 2026-12-03
+  - value: 6
+    unit: endpoints
+    description: six reported as exploitable for RCE and unauthorized password changes
+    outcome: exploitable for RCE
+    scope: cPanel/WHM CVE-2026-41940 mass runs
+    source: S478
+    source_date: 2026-12-03
+quantities_note: Target lists and scan counts are not victims. The CyberPanel, PHP-CGI and cPanel counts are separate exploit runs and may overlap.
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2022-27925
+    product: Zimbra Collaboration Suite
+    note: Unauthenticated RCE exploit built with Metasploit (S476).
+  - cve: CVE-2021-23758
+    product: AjaxPro
+    note: Deserialization RCE built with Metasploit (S476).
+  - cve: CVE-2021-29441
+    product: Nacos
+    note: Exploited with a payload posting host details to an attacker Nacos server (S476).
+  - cve: CVE-2021-29442
+    product: Nacos
+    note: Exploited with CVE-2021-29441 (S476).
+  - cve: CVE-2019-18935
+    product: Telerik UI for ASP.NET AJAX
+    note: Customized proof of concept for file upload and RCE (S476).
+  - cve: CVE-2022-0995
+    product: Linux kernel (watch_queue)
+    note: Linux privilege-escalation exploit in the actor's toolset (S476).
+  - cve: CVE-2021-3156
+    product: sudo
+    note: Linux privilege-escalation exploit in the actor's toolset (S476).
+  - cve: CVE-2022-0847
+    product: Linux kernel (Dirty Pipe)
+    note: Linux privilege-escalation exploit in the actor's toolset (S476).
+  - cve: CVE-2024-51567
+    product: CyberPanel
+    note: Tested against 13,028 IPs; command execution verified on 24 hosts (S478).
+  - cve: CVE-2024-4577
+    product: PHP-CGI
+    note: 200,000 records tested; 18 systems returned a marker (S478).
+  - cve: CVE-2026-41940
+    product: cPanel/WHM
+    note: Authentication bypass; GitHub proof of concept modified with AI for mass scanning (S478).
+  - cve: CVE-2023-21554
+    product: Microsoft Message Queuing (QueueJumper)
+    note: Proof of concept retargeted at an ArcGIS host with LLM help; three packets sent, success not reported (S478).
 techniques:
   - id: T1595.002
     performed_by: ai
     note: PentestGPT scanned web servers for vulnerabilities.
+    sources: [S476]
+  - id: T1595
+    note: Mass scanning of more than 650,000 internet-facing systems, mostly in Asia-Pacific, with Masscan lists and Shodan.
+    sources: [S478]
   - id: T1190
     performed_by: ai
     note: Talos reports successful exploitation of one website by PentestGPT.
+    sources: [S476]
+  - id: T1190
+    note: Exploitation of Zimbra (CVE-2022-27925), AjaxPro (CVE-2021-23758), Nacos (CVE-2021-29441/29442), Telerik (CVE-2019-18935) and ASP.NET ViewState deserialization with leaked MachineKeys via ysoserial, the latter following an AI-generated guide and scripts.
+    sources: [S476]
+  - id: T1190
+    performed_by: both
+    note: Mass exploitation runs of CyberPanel CVE-2024-51567, PHP-CGI CVE-2024-4577 and an AI-modified cPanel/WHM CVE-2026-41940 chain. Talos says AI modified the cPanel proof of concept and flags an AI-generated hallmark in the PHP-CGI script; who ran each run is not stated.
+    sources: [S478]
+  - id: T1059.001
+    note: PowerShell, including encoded commands, wrote the ASHX handlers and ran the infection chain.
+    sources: [S476]
+  - id: T1053.005
+    note: Scheduled tasks named "Google Chrome Start" run the backdoor with highest privileges at logon.
+    sources: [S476]
+  - id: T1505.003
+    note: Web shells deployed after RCE on Linux; up.ashx upload handler and sss.ashx web shell written to IIS webroots in the ViewState chain.
+    sources: [S476]
+  - id: T1136.001
+    note: user.bat created a rogue local account in the Administrators and Remote Desktop Users groups.
+    sources: [S476]
+  - id: T1505.004
+    note: BadIIS installed as an IIS module for SEO fraud.
+    sources: [S476]
+  - id: T1068
+    note: Linux kernel and sudo privilege-escalation exploits (including CVE-2022-0995, CVE-2021-3156, CVE-2022-0847) are in the actor's toolset; which were used successfully is not stated.
+    sources: [S476]
+  - id: T1134.001
+    note: EfsPotato used for Windows privilege escalation; the AI findings log recorded SeImpersonatePrivilege enabled.
+    sources: [S476]
+  - id: T1036.005
+    note: QuasarRAT disguised as svchosts.exe; EfsPotato renamed prcc1.rar.
+    sources: [S476]
+  - id: T1070.004
+    note: The main script attempted to delete its staging files.
+    sources: [S476]
+  - id: T1685
+    note: Directories including System32\inetsrv were added to the Windows Defender exclusion list.
+    sources: [S476]
+  - id: T1110.001
+    performed_by: both
+    note: OAuth2 password guessing against an exam portal with AI-generated rate-limit bypass strategies; RDP password guessing produced no verified credentials.
+    sources: [S478]
+  - id: T1082
+    note: After the PentestGPT exploitation, victim information was gathered with Linux commands; Talos does not say whether PentestGPT or the operator ran them.
+    sources: [S476]
+  - id: T1213
+    note: More than 150 ArcGIS Service Definition packages with usernames, workstation names, paths and schemas were retrieved from a Vietnamese government server.
+    sources: [S478]
+  - id: T1105
+    note: certutil downloaded EfsPotato, batch scripts, QuasarRAT and BadIIS components from staging servers.
+    sources: [S476]
+  - id: T1567
+    note: Reconnaissance output was POSTed to webhook.site; exfil.py blends exfiltration with SaaS-like HTTPS traffic.
+    sources: [S476]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Cisco Talos found PentestGPT and AI playbooks on an exposed control server.
@@ -99,5 +312,5 @@ sources:
     role: primary
   - ref: S477
   - ref: S478
-  - ref: S1083
+  - ref: S1653
     role: model_evidence

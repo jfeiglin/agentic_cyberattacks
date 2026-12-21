@@ -46,6 +46,14 @@ ai:
       performed_by: both
       note: Cloudflare quick tunnel (cloudflared to api.trycloudflare.com) publishing a local service, plus localhost.run tunnels and an ngrok binary in the documented case.
       sources: [S761, S1163]
+    - phase: execution
+      performed_by: both
+      note: zsh shells under a Claude Code session started with --allow-dangerously-skip-permissions in the documented case.
+      sources: [S1163]
+    - phase: discovery
+      performed_by: both
+      note: pgrep process discovery for related workloads in the documented case.
+      sources: [S1163]
     - phase: persistence
       performed_by: both
       note: LaunchAgents in a com.<vendor>.<app>.* family (server, ngrok, lhr, tunnel, watchdog), configured with PlistBuddy and loaded with launchctl bootstrap.
@@ -80,12 +88,26 @@ quantities:
     source_section: AI-assisted offense, p. 5
     source_date: 2026-11-04
 techniques:
-  - id: T1572
+  - id: T1059.004
     performed_by: both
-    note: Sessions established Cloudflare tunnels.
+    note: In the documented case, zsh shells under the Claude Code session (started with --allow-dangerously-skip-permissions) ran the chain. Elastic maps Command and Scripting Interpreter.
+    sources: [S1163, S1161]
   - id: T1543.001
     performed_by: both
-    note: Both sessions installed LaunchAgents.
+    note: Both sessions installed LaunchAgents in a com.<vendor>.<app>.* family; in the documented case a watchdog plist was set with PlistBuddy (StartInterval 60) and loaded with launchctl bootstrap, beside server, ngrok, lhr and tunnel agents. Elastic lists Launch Agent in its own mapping.
+    sources: [S761, S1163]
+  - id: T1057
+    performed_by: both
+    note: In the documented case the session ran pgrep patterns for related workloads; Elastic maps Process Discovery.
+    sources: [S1163]
+  - id: T1572
+    performed_by: both
+    note: Both sessions stood up a Cloudflare quick tunnel; in the documented case cloudflared published a local port through api.trycloudflare[.]com, alongside localhost.run (lhr[.]life) tunnels and an ngrok binary. Elastic lists Protocol Tunneling in its own mapping.
+    sources: [S761, S1163]
+  - id: T1071.001
+    performed_by: both
+    note: In the documented case, a readiness loop polled /login on a lhr[.]life and a trycloudflare URL until HTTP 200, POSTed credentials in plaintext and pulled /api/summary metrics (spend, ads) with the session cookie. Elastic maps Web Protocols and notes the loop resembles C2 check-in, though it may be self-testing of a published local app.
+    sources: [S1163]
 discovery_route: incident_response
 detection:
   method: Elastic threat hunting from VirusTotal reputation on a domain contacted under the agent lineage and from correlated endpoint behavior alerts, including the production rule Persistence via GenAI Tool.
@@ -94,5 +116,5 @@ sources:
     role: primary
     section: AI-assisted offense, Coding agents as execution parents (p. 5); Defender takeaway (p. 8)
   - ref: S1163
-    section: Documented 23 Jul 2026 case
+    section: Documented 23 Jul 2026 case; Coding-agent parented activity through MITRE ATT&CK
   - ref: S1161

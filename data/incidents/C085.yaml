@@ -11,6 +11,7 @@ dates:
   disclosed: 2026-09-22
 ai:
   role: attacker_operated_agent
+  autonomy: autonomous
   evidence: Strix vulnerability search; Cairn end-to-end exploitation; Hermes operator console/orchestration.
   harnesses:
     - ref: strix
@@ -31,66 +32,146 @@ ai:
   harness_note: One confidence value covers several harness families; the evidence for each can differ.
   models:
     - ref: claude-opus-4.6
+      role: planner
+      access_route: router
+      reported_as: Anthropic’s opus-4.6
       status: reported
       source_confidence: confirmed
       by: Gambit
       sources: [S089]
+      note: Model behind the Hermes operator console and orchestrator, which Gambit says was used after newer models refused its requests. Reached through OpenRouter.
     - ref: glm-5.2
+      role: worker
+      access_route: router
+      reported_as: GLM 5.2
       status: reported
       source_confidence: confirmed
       by: Gambit
       sources: [S089]
+      note: Strix vulnerability search ran through OpenRouter on GLM 5.2 first, then on DeepSeek V4 Pro.
     - ref: deepseek-v4-pro
+      role: worker
+      access_route: router
+      reported_as: DeepSeek v4 Pro
       status: reported
       source_confidence: confirmed
       by: Gambit
       sources: [S089]
+      note: Later model for the Strix vulnerability search, after GLM 5.2.
     - ref: deepseek-v4.1-flash
+      role: worker
+      access_route: router
+      reported_as: DeepSeek v4.1 Flash
       status: reported
       source_confidence: confirmed
       by: Gambit
       sources: [S089]
+      note: Model used in the Cairn attacks (autonomous end-to-end exploitation). Gambit says OpenRouter was used for model access.
   model_note: |-
     Gambit maps the models to three harnesses in its Hermes, Strix and Cairn sections. The mapping covers the campaign.
 
-    Models named: Claude Opus 4.6, GLM 5.2, DeepSeek V4 Pro and DeepSeek V4.1 Flash.
+    Hermes (console and orchestrator): Anthropic’s opus-4.6, "after newer models refused its requests". Strix: GLM 5.2, then DeepSeek v4 Pro. Cairn: DeepSeek v4.1 Flash. OpenRouter was used for model access; the account balance captured on 25 August 2026 recorded $7,005.71 spent over four weeks, and Gambit estimates $12,000–18,000 in total. The operator's own cost review gives a mean of $25.46 per completed scan (101 scans, $3.13 to $79.31).
+
+    CSA (S1055) notes that Gambit's Cairn model matches the claudecode_deepseek-v4.1-flash worker label NorForge later saw in its AIA0001 cluster; that is a separate campaign and is not evidence for this one.
 
     https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
+  tools:
+    - IPRoyal, 711proxy and 1024proxy proxy services
+    - Website traffic ranking service (target selection)
   agent:
     architecture: orchestrator_workers
-    note: Gambit identified a Hermes coordinator, Cairn workers and separate Strix vulnerability searches. The tools used at individual shops vary.
+    capabilities: [persistent_memory, code_execution, shell]
+    note: Gambit identified a Hermes coordinator, Cairn workers and separate Strix vulnerability searches. The tools used at individual shops vary. Hermes has persistent memory, self-written skills (121 loaded, 78 for attacks), a searchable session archive and scheduled jobs. Cairn runs for hours against a target domain and objective (a shell or admin access); Gambit's later post describes it running agents in parallel against one target and generating its own scripts (2,219 files, 369 Python scripts in one project).
   phases:
     - phase: reconnaissance
-      performed_by: ai
-      note: Gambit attributed the vulnerability search to Strix.
+      performed_by: both
+      note: The operator chose targets, partly from a website traffic ranking service filtered to shops with custom code, and pasted 301 results into the console with "run these, use the proxy, high severity only". Strix then ran 146 deep-mode vulnerability searches against 138 hosts on 23–31 August.
+      sources: [S089]
     - phase: initial_access
-      performed_by: unknown
-      note: Gambit reported authentication bypasses.
+      performed_by: both
+      note: In one documented Cairn project the agent got in through unauthenticated error-based SQL injection and an MFA bypass (reading OTPs in plaintext from the database). In two cases the operator handed the agent a working administrator password. Gambit also reports authentication bypasses.
+      sources: [S089]
     - phase: execution
+      performed_by: ai
+      note: In the documented Cairn chain, an arbitrary file upload and later a WordPress plugin upload gave code execution on two hosts.
+      sources: [S089]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: In the documented Cairn chain, a sudo NOPASSWD rule for python3.12 gave root.
+      sources: [S089]
+    - phase: persistence
       performed_by: unknown
-      note: The campaign included code execution.
-    - phase: lateral_movement
-      performed_by: unknown
-      note: Gambit reported lateral movement.
+      note: Skimmers were persisted through a Kubernetes initContainer, a poisoned server-side page cache, and at a wine retailer a cron job that re-appended the skimmer every two minutes after redeploys.
+      sources: [S089]
+    - phase: defense_evasion
+      performed_by: both
+      note: The operator told the agent to clear traces on targets and delete uploaded JavaScript and temporary files; skimmer loaders were appended to legitimate libraries with the original file timestamps restored, or hidden in tag blocks with whitespace padding.
+      sources: [S089]
     - phase: credential_access
-      performed_by: unknown
-      note: The attackers extracted secrets.
+      performed_by: ai
+      note: In the documented Cairn chain the agent read WordPress database credentials from wp-config.php, dumped 46 secrets from AWS Secrets Manager and extracted the Magento encryption key.
+      sources: [S089]
+    - phase: lateral_movement
+      performed_by: ai
+      note: In the documented Cairn chain the agent moved from the shop host over an internal NFS mount to a WordPress blog host and on to the main Magento database.
+      sources: [S089]
     - phase: collection
       performed_by: unknown
-      note: Gambit confirmed checkout skimmers on 19 targets.
-    - phase: impact
+      note: Skimmers were ordered against at least 27 named victims and confirmed on 19; card records were taken from payment tables.
+      sources: [S089]
+    - phase: exfiltration
       performed_by: unknown
-      note: The campaign included destructive cleanup.
+      note: More than 600,000 card records were exfiltrated from two companies. Gambit lists an operator server used for DNS exfiltration.
+      sources: [S089]
+    - phase: impact
+      performed_by: both
+      note: A Hermes skill and operator instructions had the agent dump and then empty card tables; at a bicycle retailer the agent's cleanup dropped 180 tables, including the victim's backups.
+      sources: [S089]
+  safeguard_bypass:
+    value: [pretext]
+    status: inferred
+    confidence: low
+    sources: [S089]
+    note: Gambit reports that newer models refused the operator's requests, after which Hermes ran on Claude Opus 4.6. Hermes loaded a Chinese system persona titled "SOUL - Red Team Operator" with 78 attack skills, and the operator added a skill to remove Hermes' own content security filters. The red-team persona suggests a penetration-test framing; Gambit does not say how Opus 4.6 was got to comply, and the filter-removal skill acts on the harness rather than the model.
+  artifacts:
+    - value: SOUL - Red Team Operator
+      type: prompt_text
+      source: S089
+      note: Title of the Chinese system persona loaded in Hermes.
+    - value: Database Wipe After Extraction
+      type: prompt_text
+      source: S089
+      note: Section of a Hermes skill file telling the agent to wipe card fields in the victim's Magento database after extraction.
+    - value: new Function(atob('<random>...'.slice(7)))()
+      type: other
+      source: S089
+      note: Skimmer insertion method, with a seven-character junk prefix before the base64.
 victims:
   - description: Retail; E-commerce; Travel; Hospitality
     sector: [retail, business_support, accommodation_food]
     sector_detail: Retail, e-commerce, travel and hospitality
+  - description: A Fortune 500 hospitality company
+    sector: [accommodation_food]
+    sector_detail: Hospitality
+    note: Gambit reports "some level of access to the assets" of this company.
+  - description: A major US airline
+    sector: [transportation_logistics]
+    sector_detail: Airline
+    note: Gambit reports "some level of access to the assets" of this company.
+  - description: A large private US industrial supplies distributor
+    sector: [wholesale_trade]
+    sector_detail: Industrial supplies distribution
+    note: Gambit reports "some level of access to the assets" of this company.
+  - description: A US online fashion retailer
+    sector: [retail]
+    sector_detail: Online fashion retail
+    note: Gambit reports "some level of access to the assets" of this company.
 victim_countries:
   value: [JPN, NZL, USA]
   status: reported
   source_confidence: confirmed
   sources: [S089]
-  note: Countries explicitly attached to target examples; card-issuer geography is a separate measure.
+  note: Countries explicitly attached to target examples (US storage, promotional-products, steel-products, beauty, wine, firearms and print-on-demand sites, a US airline, industrial supplies distributor and fashion retailer, a Japanese travel-booking site and a New Zealand retailer). The issuing countries of the stolen cards (79% US) are a separate measure.
 actor:
   label: Financially motivated operator
   type:
@@ -99,8 +180,8 @@ actor:
     source_confidence: assessed
     by: Gambit
     sources: [S089]
-    note: 'Actor type follows the attribution: Recovered staging server, human prompts, harnesses and extracted data.'
-  attribution: Recovered staging server, human prompts, harnesses and extracted data.
+    note: Gambit calls the actor "a financially motivated threat actor" and "a financially motivated operator", on the basis of the recovered staging server, human prompts, harnesses and stolen card data; the campaign's goals were card theft and checkout skimmers.
+  attribution: Gambit describes "a financially motivated threat actor" running the campaign from a recovered staging server. Gambit does not tie it to a named group or country.
   origin:
     value: [CHN]
     cues: [language]
@@ -199,11 +280,78 @@ quantities:
     source_section: Agentic attacks are parallelized
     source_date: 2026-12-06
 quantities_note: 'Different units, not to be added or compared as one series: nearly 150 companies targeted in one week (6 Dec post), 105 attack projects launched and at least 27 companies compromised on 10–15 September, 48 recovered attack graphs, 19 confirmed skimmer victims over the campaign (five in the introduction), more than 100 further skimmer-infected websites, and more than 600,000 card records from two companies. Targeted, project and compromise counts describe different populations.'
+initial_access: [exploited_vulnerability, valid_accounts]
 techniques:
+  - id: T1593
+    performed_by: human
+    note: The operator selected shops from a website traffic ranking service, keeping those with custom code rather than major commerce platforms, and pasted 301 results into the console.
+    sources: [S089]
+  - id: T1595.002
+    performed_by: ai
+    note: Strix ran 146 deep-mode vulnerability searches against 138 hosts on 23–31 August 2026 ("high severity only"); some reports were handed to Cairn for exploitation.
+    sources: [S089]
+  - id: T1583.001
+    note: Gambit's IOC table lists skimmer-host domains whose names imitate CDN and Netlify names (for example cdn.netlfjs.com, jsnetlify.com, static-js.com), plus C2 and console domains. Gambit does not say how or by whom they were registered.
+    sources: [S089]
+  - id: T1190
+    performed_by: ai
+    note: In one completed Cairn project the agent used unauthenticated error-based SQL injection (EXTRACTVALUE) in a login email parameter, then an arbitrary file upload and a WordPress plugin upload for code execution.
+    sources: [S089]
+  - id: T1078
+    performed_by: both
+    note: For a New Zealand retailer and a US photo printing company the operator handed the agent a working administrator password with the order "get to work".
+    sources: [S089]
+  - id: T1053.003
+    note: At a US wine retailer a cron job in the JBoss log directory checked the checkout bundle every two minutes and re-appended the skimmer after redeploys.
+    sources: [S089]
+  - id: T1505.003
+    performed_by: ai
+    note: In the documented Cairn chain an arbitrary file upload through an image field with no extension check, and later a WordPress plugin upload, gave remote code execution. Gambit does not describe the uploaded files further; operator prompts aim at "getshell".
+    sources: [S089]
+  - id: T1136
+    performed_by: ai
+    note: The agent created a new WordPress administrator by writing to the blog database.
+    sources: [S089]
+  - id: T1548.003
+    performed_by: ai
+    note: A sudo NOPASSWD rule for python3.12 gave root in the documented Cairn chain; the operator also told Hermes to "test the sudo password first" on one target.
+    sources: [S089]
+  - id: T1070.006
+    note: Loaders appended to legitimate JavaScript libraries had the original file timestamps restored.
+    sources: [S089]
+  - id: T1070.004
+    performed_by: both
+    note: The operator told the agent to clear traces on the target and to delete the uploaded JavaScript and temporary files.
+    sources: [S089]
+  - id: T1027
+    note: Skimmer loaders were base64-encoded with a seven-character junk prefix, and on one site padded with about one hundred tab characters.
+    sources: [S089]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent read WordPress database credentials from wp-config.php on an internal NFS share mounted with no_root_squash.
+    sources: [S089]
+  - id: T1555.006
+    performed_by: ai
+    note: The agent dumped AWS Secrets Manager in full (46 secrets, 102 KB), which led to the main Magento database.
+    sources: [S089]
   - id: T1056.003
-    note: Gambit confirmed checkout skimmers on 19 targets.
+    note: Card-stealing skimmers were injected into checkout pages; ordered against at least 27 named victims and confirmed on 19, with more than 100 further infected sites detected.
+    sources: [S089]
+  - id: T1074.001
+    performed_by: ai
+    note: At a bicycle retailer the agent created ZQ-prefixed staging tables inside the victim database to hold the data.
+    sources: [S089]
+  - id: T1090.002
+    performed_by: both
+    note: The operator told the agent to "use the proxy"; Gambit lists IPRoyal, 711proxy and 1024proxy as proxy providers used in attacks against targets.
+    sources: [S089]
+  - id: T1048
+    note: Gambit lists an operator server and domain used for DNS exfiltration and out-of-band callbacks; the channel used for the card data is not stated.
+    sources: [S089]
   - id: T1485
-    note: The campaign included destructive cleanup.
+    performed_by: both
+    note: A Hermes skill ("Database Wipe After Extraction") and operator instructions on 14 September had the agent empty card tables after dumping them; at a bicycle retailer the agent's cleanup dropped 180 tables, including backups.
+    sources: [S089]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S089

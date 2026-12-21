@@ -9,7 +9,7 @@ dates:
   disclosed: 2026-11-12
 ai:
   role: attacker_operated_agent
-  evidence: RED Security assesses ARTEX use as highly probable, based on a VirusTotal community marker for port 8787 and matching task-number and file-structure patterns.
+  evidence: RED Security says artefacts in the entry-point containers clearly showed the attack was carried out entirely with AI ("fully, not partially and not at separate stages"), a first in its practice. It assesses ARTEX use as highly probable, based on a VirusTotal community marker for port 8787 and matching task-number and file-structure patterns.
   harnesses:
     - ref: artex
       status: reported
@@ -31,29 +31,59 @@ ai:
     RED Security assesses probable ARTEX use. The Qwen reference on the page belongs to an unrelated article.
   tools: [Impacket, Certipy, PrintSpoofer, GodPotato]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The earliest log entry is GET /.git/config against a public resource, followed by about four and a half hours of active reconnaissance; upload methods, document parameters and API inputs were probed in parallel across several external applications, with browser-like user agents to get past the WAF. RED Security assesses the whole attack as AI-performed.
+      sources: [S143]
     - phase: initial_access
-      performed_by: unknown
-      note: Default administrator credentials enabled access to two web applications.
+      performed_by: ai
+      note: Default administrator credentials gave administrative access to two installations of a web application.
+      sources: [S143]
+    - phase: execution
+      performed_by: ai
+      note: Commands ran through the webshells inside the application containers; over 600 files of small Python, PHP, shell, PowerShell and BAT scripts and their results were written, with up to 13 scripts created a minute, with about 1,600 webshell POSTs in roughly 3.5 hours.
       sources: [S143]
     - phase: persistence
-      performed_by: unknown
-      note: The intruders uploaded PHP web shells.
+      performed_by: ai
+      note: PHP webshells were placed through the application's normal file upload; CGI and ASPX webshells followed on internal Windows servers. No classic persistence or tunnelling tools were seen.
       sources: [S143]
     - phase: credential_access
-      performed_by: unknown
-      note: The intruders obtained configuration credentials and administrator certificates and performed DCSync.
+      performed_by: ai
+      note: LDAP, SSO and other credentials from application configurations, SQL connection parameters from OpenMetadata, a decrypted SYSVOL Group Policy cpassword, domain administrator certificates through AD CS ESC1, and DCSync; an NTDS.dit dump was obtained.
       sources: [S143]
     - phase: privilege_escalation
-      performed_by: unknown
-      note: The intruders obtained SYSTEM privileges.
+      performed_by: ai
+      note: MSSQL linked-server xp_cmdshell gave command execution on Windows servers and then SYSTEM; PrintSpoofer and GodPotato were installed in the compromised container. Roles were also raised in several applications.
+      sources: [S143]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Linked MSSQL servers were used to run xp_cmdshell on other servers, and the recovered GPP password was reused for further connections.
+      sources: [S143]
+    - phase: command_and_control
+      performed_by: ai
+      note: All internal scanning and attacks ran from the compromised containers; i1553.php proxied traffic, and the internal Windows webshells were reached through the initial webshell.
+      sources: [S143]
+    - phase: defense_evasion
+      performed_by: ai
+      note: One webshell variant got its own IIS application pool and a local firewall rule opening TCP/8888.
       sources: [S143]
     - phase: exfiltration
-      performed_by: unknown
-      note: RED Security documented a download of the staged database dump.
+      performed_by: ai
+      note: A database dump was placed in a public directory of the compromised web application and downloaded. Separately, a file-read flaw in another external application's API returned win.ini and later large database-directory files.
       sources: [S143]
+  artifacts:
+    - value: i1553.php
+      type: file_name
+      source: S143
+      note: Uploaded PHP file that proxied traffic as well as executing commands.
+    - value: i<number> task prefix (testadm1696, i1696.php.xml, i1696probe.xlsx, i1603_test.txt, I1603_OK, HELLO_I1603, i1793test.php)
+      type: session_name
+      source: S143
+      note: RED Security found the same i-number prefix across created accounts, uploaded files and webshell responses for each attack branch, and matched the per-task file structures to ARTEX's intent/sub-agent notes.
 victims:
-  - description: Commercial enterprise
+  - description: Large Russian commercial company
     sector: [unknown]
+    sector_detail: Commercial company; line of business not stated
 victim_countries:
   value: [RUS]
   status: reported
@@ -63,11 +93,11 @@ victim_countries:
 actor:
   label: Unidentified operator
   type:
-    note: 'Actor type follows the attribution: Actor identity and nationality are unpublished.'
-  attribution: Actor identity and nationality are unpublished.
+    note: 'Actor type follows the attribution: RED Security names no actor, motive or nationality.'
+  attribution: RED Security names no actor. It assesses with "high probability" that the client's infrastructure was compromised with the ARTEX AI agent, from a VirusTotal community marker for port 8787 and matching task-number and file-structure patterns.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources; RED Security gives no IP addresses, hosting, language or time-zone details.
 outcome:
   summary: Domain compromise occurred 7 hours 40 minutes after reconnaissance began and 2 hours 14 minutes after the first successful webshell POST. The investigation found over 600 script/result files, up to 13 scripts created per minute and about 1,600 webshell POSTs in 3.5 hours.
   data_access: Database dump, directory credentials and application configuration data.
@@ -75,31 +105,88 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [credentials, system, internal, unknown]
-    integrity: [created_account, software_installation, modify_configuration]
-  note: RED Security reports configuration/credential collection and a downloaded database dump. Deployed webshells, new administrator accounts and changed integrations are recorded. Administrator credential use does not itself establish a privilege modification.
+    integrity: [created_account, software_installation, modify_configuration, modify_privileges]
+  note: RED Security reports configuration/credential collection and a downloaded database dump. Deployed webshells and tools, new administrator accounts, roles raised in several applications, changed integrations and a local firewall rule are recorded.
 quantities_note: One anonymous organization. Overlap with other anonymous response reports is unresolved.
 initial_access: [valid_accounts]
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: About four and a half hours of active reconnaissance, starting with GET /.git/config, with parallel probing of upload methods, document parameters and API inputs on several external applications. External scanning and exploitation attempts continued after domain compromise.
+    sources: [S143]
   - id: T1078.001
-    note: Default administrator credentials enabled access to two web applications.
+    performed_by: ai
+    note: Default administrator credentials ("not hard to guess", per RED Security) gave administrative access to two installations of a web application.
+    sources: [S143]
+  - id: T1190
+    performed_by: ai
+    note: After domain compromise a separate branch attacked another external application's file API with path-traversal variants and finally UNC paths over administrative shares; backend logs show win.ini and later large database-directory files being returned.
+    sources: [S143]
+  - id: T1059
+    performed_by: ai
+    note: Small scripts in Python, PHP, shell, PowerShell and BAT (PowerShell often embedded in Python or BAT) were written and run inside the compromised containers, up to 13 a minute; RED Security counted over 600 script and result files.
+    sources: [S143]
+  - id: T1059.003
+    performed_by: ai
+    note: MSSQL linked-server connections were used to run xp_cmdshell on other servers, giving command execution on Windows. Editorial mapping of xp_cmdshell.
     sources: [S143]
   - id: T1505.003
-    note: The intruders uploaded PHP web shells.
+    performed_by: ai
+    note: PHP webshells were uploaded through the application's normal upload function; CGI and ASPX webshells were later placed on internal Windows servers and reached through the initial webshell.
+    sources: [S143]
+  - id: T1098
+    performed_by: ai
+    note: Roles were raised in several applications, alongside new administrator accounts and changed integrations.
+    sources: [S143]
+  - id: T1136
+    performed_by: ai
+    note: New administrator accounts were created in attacked web applications, for example testadm1696.
+    sources: [S143]
+  - id: T1134.001
+    performed_by: ai
+    note: Command execution on Windows led to SYSTEM; RED Security names the token-impersonation tools PrintSpoofer and GodPotato among the tools installed. Which tool produced SYSTEM is not stated.
+    sources: [S143]
+  - id: T1686
+    performed_by: ai
+    note: For one webshell variant a dedicated IIS application pool was created and a local firewall rule opened for TCP/8888.
     sources: [S143]
   - id: T1552.001
-    note: The intruders obtained configuration credentials and administrator certificates and performed DCSync.
+    performed_by: ai
+    note: Application configuration files yielded LDAP, SSO and other system credentials, and the OpenMetadata service exposed SQL connection parameters for MSSQL servers.
+    sources: [S143]
+  - id: T1552.006
+    performed_by: ai
+    note: A Group Policy file in SYSVOL contained a cpassword field; the password was recovered and reused for further connections.
     sources: [S143]
   - id: T1649
-    note: The intruders obtained configuration credentials and administrator certificates and performed DCSync.
+    performed_by: ai
+    note: A misconfigured AD CS template (ESC1) was used to obtain domain administrator certificates; Certipy was among the tools installed.
     sources: [S143]
   - id: T1003.006
-    note: The intruders obtained configuration credentials and administrator certificates and performed DCSync.
+    performed_by: ai
+    note: DCSync was run with the domain administrator access; an NTDS.dit dump had been obtained by the time of the later external file-read attempts.
+    sources: [S143]
+  - id: T1074
+    performed_by: ai
+    note: A database dump was placed in a public directory of the compromised web application before download.
+    sources: [S143]
+  - id: T1105
+    performed_by: ai
+    note: Impacket, Certipy, PrintSpoofer and GodPotato were installed inside the compromised web-application container rather than on attacker infrastructure.
+    sources: [S143]
+  - id: T1090.001
+    performed_by: ai
+    note: i1553.php proxied traffic as well as running commands, and execution on internal Windows webshells was proxied through the initial webshell.
+    sources: [S143]
+  - id: T1041
+    performed_by: ai
+    note: The staged database dump was downloaded from a public directory of the compromised web application, the same application hosting the attacker's webshells. Editorial mapping; RED Security does not describe the download channel further.
     sources: [S143]
 discovery_route: incident_response
 sources:
   - ref: S143
     role: primary
-    section: RED Security/MTS Habr post, Никита Полосухин, attack narrative lines40–47
+    section: Attack narrative; Закрепление и основной канал управления; Выполнение через множество небольших скриптов; VirusTotal и номера в именах файлов
   - ref: S1047
     role: model_evidence
   - ref: S1048

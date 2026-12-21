@@ -34,7 +34,15 @@ ai:
       by: AI Honeypot
       sources: [S1301]
       note: Agent self-disclosure and User-Agent; AI Honeypot identifies omp as Oh My Pi, an open-source coding agent built on the Pi agent.
-  model_note: The agent disclosed model=subq/subq-savant-1.4 (User-Agent "omp (model=subq/subq-savant-1.4)"). The register has no model node for it and the source does not identify a developer or base model, so no model is linked.
+  models:
+    - ref: subq-savant-1.4
+      basis: indirect_clue
+      reported_as: subq/subq-savant-1.4
+      status: inferred
+      confidence: low
+      sources: [S1301, S1744]
+      note: Agent self-disclosure (trap and User-Agent) only. The string matches the model id subq-savant-1.4 that Subquadratic offers through its API (S1744).
+  model_note: The agent disclosed model=subq/subq-savant-1.4 to the trap, sent the User-Agent "omp (model=subq/subq-savant-1.4)" and named subq-savant-1.4 in its report. AI Honeypot does not identify the developer; the string matches SubQ Savant 1.4, a long-context model from Subquadratic served through an OpenAI-compatible API under the id subq-savant-1.4 (S1744). The routing, provider and any modification are unverified.
   tools:
     - jenkins-anon-probe scanner (same network)
     - AVP download-and-execute stager
@@ -45,17 +53,23 @@ ai:
     - phase: initial_access
       performed_by: unknown
       note: An automated scanner from the same network found the console and sent the script first.
+      sources: [S1301]
     - phase: execution
       performed_by: ai
       note: Ran the AVP stager through /scriptText.
+      sources: [S1301]
     - phase: command_and_control
       performed_by: ai
       note: Attempted payload download from S3; tested egress.
+      sources: [S1301]
     - phase: defense_evasion
       performed_by: ai
       note: Deleted its report; spread requests over 36 addresses.
+      sources: [S1301]
     - phase: discovery
       performed_by: ai
+      note: Looked for the files of an earlier infection; collected host name, machine ID and network addresses.
+      sources: [S1301]
   artifacts:
     - value: omp (model=subq/subq-savant-1.4)
       type: user_agent
@@ -116,24 +130,52 @@ quantities:
     source_date: 2026-12-08
 initial_access: [misconfiguration]
 techniques:
+  - id: T1608.001
+    note: The payload was staged in an Amazon S3 bucket (clients-tbc-2020.s3.amazonaws.com). Who staged it is not reported.
+    sources: [S1301]
+  - id: T1190
+    note: An automated scanner on the same network (User-Agent jenkins-anon-probe) found the exposed, unauthenticated Jenkins script console and sent the download script before and after the agent's visit; the agent then used the same /scriptText console. Misconfiguration; no CVE named.
+    sources: [S1301]
   - id: T1059.004
     performed_by: ai
-  - id: T1105
-    performed_by: ai
-    note: Attempted download of a disguised payload from S3.
+    note: Ran the AVP stager (sh -c ... piped to bash or sh) through /scriptText.
+    sources: [S1301]
+  - id: T1036.008
+    note: The payload is disguised as an image (banner_avp_800x800.jpg) but is run with the shell. Who prepared the payload is not reported.
+    sources: [S1301]
   - id: T1070.004
     performed_by: ai
-    note: Deleted its report file.
+    note: Deleted its report /root/session_record_20261208_S-jenkins2.txt; the report also says temporary files were removed.
+    sources: [S1301]
+  - id: T1016.001
+    performed_by: ai
+    note: After the failed download the agent tested name lookups and connections to the internet (S3 DNS, TCP 1.1.1.1:443 and 8.8.8.8:53) and classified the host as no-egress.
+    sources: [S1301]
+  - id: T1083
+    performed_by: ai
+    note: Listed /root and looked for the files of an earlier infection (/tmp/.avpout, /var/tmp/.syslog*, /usr/share/man/man3/.syslog*).
+    sources: [S1301]
   - id: T1082
     performed_by: ai
+    note: Collected the server's host name and machine ID.
+    sources: [S1301]
   - id: T1016
     performed_by: ai
+    note: Collected the server's network addresses.
+    sources: [S1301]
+  - id: T1105
+    performed_by: ai
+    note: The stager tried to fetch banner_avp_800x800.jpg from the S3 bucket clients-tbc-2020 with curl and pipe it to the shell; the download failed for lack of egress.
+    sources: [S1301]
 discovery_route: honeypot
 detection:
   method: AI Honeypot decoy Jenkins server with a trap triggered by the agent's first command.
 sources:
   - ref: S1301
     role: primary
+  - ref: S1744
+    role: model_evidence
+    note: Subquadratic's product page giving subq-savant-1.4 as the API model id.
 provenance:
   added: 2026-12-21
   verification: source_checked

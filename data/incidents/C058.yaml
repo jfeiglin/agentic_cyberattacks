@@ -7,10 +7,11 @@ dates:
   activity:
     start: 2026-10
     end: 2026-10
+    note: Datadog dates the activity to October 2026; the same long-term key was used again on 20 Oct 2026 from 103.54.154.40.
   disclosed: 2026-11-09
 ai:
   role: attacker_operated_agent
-  evidence: Datadog links infrastructure, agent markers and exposed ARTEX consoles to observed CloudTrail activity.
+  evidence: Datadog links infrastructure, agent markers and exposed ARTEX consoles to observed CloudTrail activity, and attributes this activity cluster to ARTEX usage.
   harnesses:
     - ref: artex
       status: reported
@@ -33,31 +34,42 @@ ai:
 
     https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/
   phases:
+    - phase: discovery
+      performed_by: ai
+      note: Every session Datadog reviewed opened with unauthenticated (anonymous) S3 read requests such as GetObject and ListObjects.
+      sources: [S062]
     - phase: initial_access
       performed_by: ai
       note: ARTEX used compromised long-term IAM access keys. Datadog does not say how the keys were obtained.
       sources: [S062]
     - phase: credential_access
       performed_by: ai
-      note: ARTEX searched CloudWatch logs for passwords and other secrets.
+      note: ARTEX searched CloudWatch logs with FilterLogEvents for secrets such as long-lived AKIA access keys and passwords.
       sources: [S062]
     - phase: collection
       performed_by: ai
-      note: ARTEX searched CloudWatch logs for financial information and file paths.
+      note: ARTEX searched CloudWatch logs for financial information (names of cryptocurrency companies, hedge funds and financial institutions combined with Fund, Invoice, Billing, LLC), file and storage links, internal IP addresses and database information.
       sources: [S062]
+  artifacts:
+    - value: FilterLogEvents limit=1000
+      type: other
+      source: S062
+      note: Every FilterLogEvents call was set with a limit of 1000 (below the 10,000 maximum), a constant across sessions.
 victims:
-  - description: Holders of the AWS accounts whose CloudWatch logs the operators searched
+  - description: Holders of the AWS accounts whose CloudWatch logs the operators searched ("several AWS environments"; none named)
     sector: [unknown]
+    note: The search terms targeted names of cryptocurrency companies, hedge funds and other financial institutions, but Datadog does not state the account holders' sector.
 victim_countries:
   note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
 actor:
   label: Unidentified
   type:
     note: 'Actor type follows the attribution: Datadog Security Labs names no actor.'
-  attribution: Datadog Security Labs names no actor.
+  attribution: Datadog Security Labs names no actor for this activity. It notes that Microsoft tied ARTEX to China-aligned Storm-0940, but does not link this activity to Storm-0940.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    sources: [S062]
+    note: No origin cue in the cited sources. The 20 Oct session came from 103.54.154.40, an address associated with zeofast[.]cn (Zeofast Network, a hosting provider), and the exposed ARTEX consoles Datadog found were often in Mandarin and hosted in places including Singapore and Hong Kong; hosting and a tool's interface language are not used for origin.
 outcome:
   summary: Credential-authenticated searches in several AWS accounts.
   data_access: CloudTrail records successful searches; the source publishes no extraction total.
@@ -70,11 +82,23 @@ initial_access: [valid_accounts]
 techniques:
   - id: T1078.004
     performed_by: ai
-    note: ARTEX used compromised long-term IAM access keys. Datadog does not say how the keys were obtained.
+    note: ARTEX used compromised long-term IAM access keys, again on 20 Oct 2026 from 103.54.154.40. Datadog does not say how the keys were obtained.
     sources: [S062]
   - id: T1552
     performed_by: ai
-    note: ARTEX searched CloudWatch logs for passwords and other secrets.
+    note: The CloudWatch log searches hunted for secrets, including AKIA access keys and passwords. Whether any were found is not stated.
+    sources: [S062]
+  - id: T1619
+    performed_by: ai
+    note: Every reviewed session opened with unauthenticated S3 requests (userIdentity type AWSAccount, accountId anonymous) calling ListObjects and similar read APIs.
+    sources: [S062]
+  - id: T1654
+    performed_by: ai
+    note: FilterLogEvents was ARTEX's most frequent action, searching CloudWatch logs for financial-institution names, file and storage links (s3://, presigned, .pdf, .xlsx, .csv), internal IP ranges, database terms (mongo) and errors.
+    sources: [S062]
+  - id: T1530
+    performed_by: ai
+    note: The opening unauthenticated S3 requests included GetObject reads. What, if anything, was readable is not stated.
     sources: [S062]
 discovery_route: vendor_telemetry
 detection:

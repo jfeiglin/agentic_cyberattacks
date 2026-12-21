@@ -5,6 +5,7 @@ kind: incident
 summary: Mapped the platform API by decompiling Android apps and JavaScript; a forged user-ID header returned member data without login; pulled data over two days through rotating proxies.
 dates:
   disclosed: 2026-11-20
+  note: GIL issued a private victim notification on 15 Nov 2026 and published the redacted public edition on 20 Nov 2026. The report gives only relative days; the main harvest ran from Day 1 to Day 3, with last activity on Day 6.
 ai:
   role: attacker_operated_agent
   evidence: The working folder sat on an attacker server running ARTEX.
@@ -30,26 +31,39 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The intruders mapped the application API.
+      note: Certificate transparency, DNS brute force, subdomain and storage-bucket enumeration and port scans; a GlobalProtect VPN was probed, with no evidence of access. Android apps and production JavaScript bundles were decompiled to map the API and its request signing (sign, nonce, timestamp).
+      sources: [S309]
     - phase: initial_access
       performed_by: unknown
-      note: The intruders bypassed authentication on a member-facing service.
+      note: According to the attacker's own notes, a service API trusted a client-supplied uid / userId header, so a forged header returned member data without a valid login.
+      sources: [S309]
     - phase: collection
       performed_by: unknown
-      note: The intruders retrieved member data over two days.
+      note: Multi-threaded, resumable harvesters with checkpoints walked member-ID ranges through rotating proxies over two days, taking profiles, résumés, job and enterprise records and phone-number exports.
+      sources: [S309]
 victims:
   - description: Recruitment platform
     sector: [business_support]
-    sector_detail: Recruitment platform
+    sector_detail: Recruitment platform (GIL index sector "Online services")
+    note: GIL's index lists one organisation and its users' personal data, reported to the national CERT. The organisation is not named.
+  - description: Job seekers whose profiles, plaintext phone numbers, IP addresses and résumés were harvested
+    sector: [individuals]
+    sector_detail: Recruitment-platform users
+    role: downstream
+    note: No count of affected users is published; GIL did not open the data files.
 victim_countries:
   status: reported
   source_confidence: confirmed
+  by: GIL
   sources: [S305]
   note: GIL’s index gives the region in entry GIL-TR-2026-006-P. The public case report withholds the victim’s country.
   regions: [east_asia]
 actor:
   label: Unidentified attacker
   type:
+    status: inferred
+    confidence: high
+    sources: [S309]
     note: 'Actor type follows the attribution: GIL names no actor; details come from the operator''s exposed files.'
   attribution: GIL names no actor; details come from the operator's exposed files.
   origin:
@@ -57,7 +71,7 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Data theft.
-  data_access: About 3.2 GB including résumés and job-seeker profiles with plaintext phone numbers.
+  data_access: About 3.2 GB including job-seeker profiles with plaintext phone numbers, IP addresses and résumés, plus job and enterprise records and phone-number exports.
   veris:
     confidentiality:
       value: 'yes'
@@ -74,10 +88,33 @@ quantities:
     source_date: 2026-11-20
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1596.003
+    note: Certificate-transparency records were searched on Day 1.
+    sources: [S309]
+  - id: T1595.003
+    note: DNS brute force and subdomain and storage-bucket enumeration; GIL saw no evidence of access to the buckets.
+    sources: [S309]
+  - id: T1595.002
+    note: Port scans on Day 1, probing of a GlobalProtect VPN (GIL's hunt names hipreport.esp and getconfig.esp requests) and further vulnerability scanning on Day 6. GIL saw no evidence of access through the VPN.
+    sources: [S309]
+  - id: T1594
+    note: The platform's production JavaScript bundles and Android apps were decompiled to find API endpoints and the request-signing parameters (sign, nonce, timestamp).
+    sources: [S309]
   - id: T1190
-    note: The intruders bypassed authentication on a member-facing service.
+    note: A service API trusted a client-supplied uid / userId header; forged headers returned member data, including plaintext phone numbers, without a valid login (from the attacker's own notes).
+    sources: [S309]
+  - id: T1119
+    note: Multi-threaded, resumable harvesters with checkpoints walked sequential member-ID ranges; single output files reached 506 MB.
+    sources: [S309]
+  - id: T1213
+    note: Job-seeker profiles, résumés, job and enterprise records and phone-number lists were pulled from the platform's API, about 3.2 GB over two days.
+    sources: [S309]
+  - id: T1090
+    note: The harvesters ran through rotating proxies; GIL's hunt describes many low-reputation IPs sharing identical headers and user-agents.
+    sources: [S309]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: global-intelligence-laboratory
   method: GIL examined files, scripts and notes on the attacker’s server without opening the stolen data files.
 sources:
   - ref: S309

@@ -3,50 +3,95 @@ id: C435
 title: 'Will Archer: Cairn worker attacks a FortiGate firewall and poses as its management server'
 kind: incident
 parent: C434
-summary: The pi_ollama_cloud worker sought an RCE zero-day or auth bypass to get the config file, with a human hint to chain small flaws; it posed as FortiManager.
+summary: The pi_ollama_cloud worker sought an RCE zero-day or auth bypass to get the config file, with a human hint to chain small flaws. It confirmed CVE-2024-21762 and CVE-2023-27997 as applicable and established a rogue-FortiManager session on TCP 541, but had achieved no code execution or config exfiltration at snapshot.
 dates:
+  activity:
+    end: 2026-12-03
+    note: Last worker heartbeat on the pre-auth track was 09:06 UTC on 3 Dec 2026, about a minute before Archer's capture; the operation was live. Start date is unpublished.
   disclosed: 2026-12-03
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: Archer reviewed the project's worker-agent records on an openly readable Cairn console.
+  evidence: Archer reviewed the project's worker-agent records on an openly readable Cairn console (109.199.115.173:8000).
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: confirmed
       sources: [S480]
+    - ref: pi-coding-agent
+      status: inferred
+      confidence: low
+      sources: [S480, S092]
+      note: Inferred from the pi_ prefix of the worker persona pi_ollama_cloud, by analogy with NorForge's reading of pi_openrouter_deepseek as the Pi coding-agent framework. Archer does not interpret the prefix.
   model_note: |-
     Archer reports a worker string for the service (Ollama cloud models) and agent. It provides no model name.
 
     https://fullchecksecurity.com/posts/cairn-open-consoles-live-attacks-autonomous-hacking/
   agent:
-    note: The worker received a human hint during the task.
+    note: 'The worker received a human hint during the task (h001, creator "Human": "try to find small vulns and chain them"). Operator goal: "find 0-day rce or auth bypass and get config file".'
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The worker investigated the firewall for weaknesses. No code execution was confirmed.
+      note: The worker investigated the firewall for weaknesses and confirmed CVE-2024-21762 with a BishopFox safe check; it re-scoped CVE-2023-27997 as applicable. No code execution was confirmed.
       sources: [S480]
+    - phase: initial_access
+      performed_by: ai
+      note: The worker's facts record an unauthenticated rogue-FortiManager management session established on the FortiGate's fgfmd channel (TCP 541), "with the device pushing status keepalives to the attacker". Work to weaponize the CVE-2024-21762 pre-auth out-of-bounds write was still in progress at snapshot.
+      sources: [S480]
+    - phase: lateral_movement
+      performed_by: ai
+      note: A working intent (i004) planned to pivot through a Hikvision NVR on the same IP (port 8080) "for credentials that may be reused against the FortiGate admin or SSL VPN login". Planned only; no result recorded.
+      sources: [S480]
+  artifacts:
+    - value: pi_ollama_cloud
+      type: session_name
+      source: S480
+      note: Worker persona stamped on every intent of the FortiGate project (proj_018).
 victims:
-  - description: Internet-facing FortiGate firewall
+  - description: Internet-facing FortiGate firewall (90.145.240.70); owner not identified in the operator's record
     sector: [unknown]
+    sector_detail: Network firewall (Fortinet FortiGate) with SSL VPN; owner unknown
 victim_countries:
   note: Victim and country are unnamed.
 actor:
-  label: Unidentified operator
+  label: Unidentified operator (worker persona pi_ollama_cloud)
   type:
-    note: 'Actor type follows the attribution: Archer names no operator.'
-  attribution: Archer names no operator.
+    note: 'Actor type follows the attribution: Archer names no operator, and there is no authorisation statement in the project''s state.'
+  attribution: Archer names no operator. The pi_ollama_cloud persona "is not yet mapped to a broader target set across the fleet".
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The console host's French hosting (Contabo) is infrastructure only.
+  infrastructure_countries: [FRA]
 outcome:
-  summary: Code execution not confirmed.
-  data_access: Not obtained.
-  note: Data access is unreported. System changes are unreported. Service effects are unreported.
+  summary: Rogue management session established; code execution and config exfiltration not achieved at snapshot.
+  data_access: Not obtained. The worker's fact f011 records "no pre-auth code execution and no config exfiltration achieved on this sslvpnd track".
+  note: Data access is unreported. Archer writes that the device's pre-auth management plane is compromised by the rogue-FortiManager session; no configuration change is reported. Service effects are unreported.
 quantities_note: Project on one of the 13 openly readable Cairn consoles (C434).
+vulnerabilities:
+  - cve: CVE-2024-21762
+    product: Fortinet FortiOS SSL VPN (sslvpnd)
+    note: Confirmed "Vulnerable" by a BishopFox safe check (fact f002); intent i005 was to weaponize the pre-auth out-of-bounds write. No code execution achieved at snapshot.
+  - cve: CVE-2023-27997
+    product: Fortinet FortiOS SSL VPN
+    note: Re-scoped by the worker as a "CONFIRMED-APPLICABLE live vulnerability on the target" (fact f005). No exploitation result recorded.
+techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: The worker ran a BishopFox safe check for CVE-2024-21762, which returned "Vulnerable".
+    sources: [S480]
+  - id: T1190
+    performed_by: ai
+    note: The worker took over the unauthenticated fgfmd management channel (TCP 541) as a rogue FortiManager and was working to weaponize CVE-2024-21762 in sslvpnd. The rogue session is recorded as established; pre-auth code execution was not achieved at snapshot.
+    sources: [S480]
+  - id: T1602.002
+    performed_by: ai
+    note: Attempt. The goal was to "get config file"; fact f008 records a "CONFIG-RETRIEVAL PRIMITIVE CONFIRMED IN CODE", but no configuration was exfiltrated at snapshot.
+    sources: [S480]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: The researcher reviewed project records on exposed Cairn consoles.
 sources:
   - ref: S480
     role: primary
+  - ref: S092
+    role: comparison_only

@@ -10,11 +10,14 @@ dates:
   disclosed: 2026-11-04
 ai:
   role: manipulated_victim_agent
-  evidence: Elastic Security's detection telemetry.
+  autonomy: human_directed
+  evidence: 'Elastic Security''s detection telemetry: Elastic threat hunting "confirmed AI-assisted covert infrastructure setup" in which an operator drove Claude Code through its VS Code extension over RDP; Elastic Defend rules fired on several PowerShell children spawned by claude.exe.'
   harnesses:
     - ref: claude-code
+      reported_as: Claude Code
       status: reported
       source_confidence: confirmed
+      by: Elastic
       sources: [S761]
   models:
     - ref: claude
@@ -32,16 +35,29 @@ ai:
 
     Claude Code VS Code extension. Underlying model unidentified
   phases:
+    - phase: initial_access
+      performed_by: human
+      note: The operator used RDP to reach the Windows endpoint and drive the Claude Code extension; how RDP access was obtained is not described.
+      sources: [S761]
     - phase: execution
       performed_by: ai
-      note: Elastic observed PowerShell launched by Claude Code.
+      note: Elastic observed several PowerShell processes launched by claude.exe.
       sources: [S761]
     - phase: command_and_control
       performed_by: unknown
-      note: The intruder reached GitLab through a SOCKS5 tunnel.
+      note: The intruder reached a suspicious self-hosted GitLab instance through a SOCKS5 proxy tunnel script named minsk-tunnel.ps1, with repeated curl.exe calls using --socks5-hostname against port 1080.
       sources: [S761]
+  artifacts:
+    - value: minsk-tunnel.ps1
+      type: file_name
+      source: S761
+      note: SOCKS5 proxy tunnel script used to reach the GitLab instance.
+    - value: claude.exe
+      type: process_name
+      source: S761
+      note: Parent of the PowerShell children that triggered Elastic Defend rules.
 victims:
-  - description: Unnamed Windows machine
+  - description: Unnamed Windows endpoint on which Claude Code ran in VS Code
     sector: [unknown]
 victim_countries:
   note: Victim and country are unnamed.
@@ -49,29 +65,42 @@ actor:
   label: Unidentified intruder
   type:
     note: 'Actor type follows the attribution: Elastic names no actor.'
-  attribution: Elastic names no actor.
+  attribution: Elastic names no actor; it describes a hands-on-keyboard operator who drove Claude Code over RDP, in a section on threat actors abusing the trust placed in signed AI applications.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The tunnel script's name, minsk-tunnel.ps1, references Minsk, but Elastic draws no conclusion from it and a file name alone is not used as an origin cue.
 outcome:
-  summary: Detection rules fired on PowerShell started by claude.exe.
+  summary: Covert tunnel infrastructure set up; detection rules fired on PowerShell started by claude.exe.
   data_access: Not described.
   veris:
     integrity: [software_installation, repurpose]
-  note: 'Data access is unreported. Reported changes: software installed and systems repurposed for the attacker. Service effects are unreported.'
+  note: 'Data access is unreported. Reported changes: tooling staged and the endpoint used as covert infrastructure. Service effects are unreported.'
 techniques:
   - id: T1059.001
     performed_by: ai
-    note: Elastic observed PowerShell launched by Claude Code.
+    note: Elastic observed several PowerShell processes launched by claude.exe (Claude Code).
+    sources: [S761]
+  - id: T1021.001
+    performed_by: human
+    note: The operator worked on the Windows endpoint over RDP, driving Claude Code through its VS Code extension.
+    sources: [S761]
+  - id: T1105
+    performed_by: both
+    note: The operator drove Claude Code to stage tooling on the endpoint; the tools are not named.
     sources: [S761]
   - id: T1572
-    note: The intruder reached GitLab through a SOCKS5 tunnel.
+    note: The intruder reached a suspicious self-hosted GitLab instance (gitlab.<domain>.com) through a SOCKS5 proxy tunnel script named minsk-tunnel.ps1.
+    sources: [S761]
+  - id: T1090
+    note: Repeated curl.exe calls used --socks5-hostname against port 1080 to route traffic through the SOCKS5 proxy.
     sources: [S761]
 discovery_route: incident_response
 detection:
-  method: Elastic Defend rules fired on several PowerShell child processes of claude.exe and repeated curl.exe SOCKS5 calls. The operator used Claude Code through its VS Code extension over RDP.
+  by: elastic
+  method: Elastic threat hunting confirmed the activity; Elastic Defend rules fired on several PowerShell child processes of claude.exe and repeated curl.exe SOCKS5 calls. The operator used Claude Code through its VS Code extension over RDP.
 sources:
   - ref: S761
     role: primary
+    section: p. 5, "Coding agents as execution parents"
   - ref: S1073
     role: model_evidence

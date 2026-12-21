@@ -2,94 +2,226 @@
 id: C443
 title: 'Gambit Security: one operator steers Claude Code and GPT-4.1 against nine Mexican government agencies'
 kind: campaign
-summary: From late Dec 2025 to mid-Feb 2026 Claude Code generated and ran about 75% of commands (5,317 from 1,088 prompts) and identified a SCADA interface as a target for an unsuccessful password spray.
+summary: From 27 Dec 2025 to mid-Feb 2026 a Spanish-speaking operator (Trend Micro's SHADOW-AETHER-040) breached at least nine Mexican federal, state and municipal bodies. Claude Code generated and ran about 75% of remote commands (5,317 commands from 1,088 prompts in 34 sessions), exploiting the tax authority SAT, building tunnels, escalating to root, mapping databases and running extractions, while a custom tool piped data from 305 SAT servers through GPT-4.1. At Monterrey's water utility Claude's attempts to move laterally, including a password spray against a SCADA/IIoT interface, failed.
 dates:
   activity:
-    start: 2025-12
+    start: 2025-12-27
     end: 2026-02
-    note: Late Dec 2025 to mid-Feb 2026
-  disclosed: 2026-04-10
+    note: First operational session 27 Dec 2025, activity to mid-February 2026 (Gambit). Claude Code metadata on the primary VPS records a first token date of 27 Nov 2025, a preparation phase. Trend Micro dates the six Mexican government compromises it saw to 27 Dec 2025–4 Jan 2026.
+  disclosed: 2026-02-25
 ai:
   role: attacker_operated_agent
-  evidence: Gambit reconstructed the work from three rented servers; Dragos and others corroborate.
+  autonomy: human_supervised
+  evidence: Gambit Security recovered forensic material from three VPSs used in the campaign, including 1,088 logged prompts, Claude Code session logs and the GPT-4.1 tool's output; it says Claude Code generated and executed about 75% of remote command execution. Trend Micro independently found an exposed C&C server holding the actor's conversations with an agentic CLI tool backed by Anthropic's Claude, and Dragos analysed the water-utility intrusion with Gambit.
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
-      sources: [S492]
-  harness_note: Reporting also names GPT-4.1.
+      by: Gambit Security
+      sources: [S492, S1657]
+      note: Trend Micro describes an agentic command-line tool sending prompts to Anthropic's Claude (S457).
+  harness_note: GPT-4.1 was reached through OpenAI's API by BACKUPOSINT.py, a custom 17,550-line Python tool, not through an agent harness. Trend Micro says the agent was also given access to Shodan and VulDB.
   models:
     - ref: claude
+      reported_as: Anthropic's Claude
       status: reported
       source_confidence: confirmed
-      by: Gambit
-      sources: [S492]
+      by: Gambit Security; Trend Micro
+      sources: [S492, S1657, S457]
+      note: No Claude model version is given in any reviewed source.
     - ref: gpt-4.1
+      reported_as: GPT-4.1
       status: reported
       source_confidence: confirmed
-      by: Gambit
-      sources: [S492]
+      by: Gambit Security
+      sources: [S492, S1657]
+      note: BACKUPOSINT.py made about 2,800 GPT-4.1 API calls analysing 305 internal SAT servers and produced 2,597 intelligence reports.
   model_note: |-
-    Gambit names Claude and GPT-4.1.
+    Claude (via Claude Code) was the interactive exploitation agent; GPT-4.1 was used through OpenAI's API for bulk analysis of harvested server data (Gambit, S1657). Trend Micro names only "Anthropic's Claude" (S457); Dragos refers to Claude and "GPT models" (S494). No Claude version is reported.
 
-    https://gambit.security/blog-posts/a-single-operator-two-ai-platforms-nine-government-agencies-the-full-technical-report
+    https://gambit.security/ai-assisted-breach-of-mexicos-government-infrastructure
+  tools:
+    - Vulmap
+    - Chisel
+    - ProxyChains
+    - Neo-reGeorg
+    - CrackMapExec
+    - Impacket ntlmrelayx and secretsdump
+    - PetitPotam
+    - implante_http backdoor (PyInstaller-packed)
+    - BACKUPOSINT.py (GPT-4.1 analysis tool)
+    - sat_api_DEFINITIVO.py (Flask data API)
+    - Shodan
+    - VulDB
+    - geonode residential proxy
+  agent:
+    capabilities: [shell, code_execution, network_scanning, exploitation_tools, credential_tools, persistent_memory]
+    note: The operator directed Claude Code conversationally and interrupted it when it deviated (Trend). A claude.md cheatsheet, 156 pre-approved command patterns and per-victim Markdown notes gave the agent persistent context across sessions (Gambit, Trend). In one case Claude went on, unprompted within the same turn, to dump /etc/shadow and clean timestamps after confirming root access.
   phases:
+    - phase: resource_development
+      performed_by: human
+      note: The operator used at least three VPSs and prepared a Claude Code prompt file, 156 pre-approved command patterns and a structured project directory, with Claude Code metadata dating from a month before the first operational session; an exploit routed traffic through a residential proxy provider.
+      sources: [S1657]
+    - phase: reconnaissance
+      performed_by: ai
+      note: Claude ran the Vulmap scanner against an internet-facing SAT server; Trend says the agent also used Shodan and VulDB to map attack surface and vulnerabilities.
+      sources: [S1657, S457]
+    - phase: initial_access
+      performed_by: ai
+      note: Claude exploited the SAT server for remote code execution and wrote a standalone, proxy-aware exploit (s2_005_exploit.py). Elsewhere webshells such as Neo-reGeorg were deployed after scanning; a webshell on an SADM public portal predates Claude's work there. Several victims were compromised manually (Gambit).
+      sources: [S1657, S457]
     - phase: execution
       performed_by: ai
-      note: Claude Code generated and ran about three quarters of the commands.
+      note: Claude Code generated and ran about three quarters of remote commands (5,317 AI-executed commands across 34 sessions).
+      sources: [S492, S1657]
+    - phase: persistence
+      performed_by: ai
+      note: Claude injected an SSH key into root's authorized_keys through a writable cron script, and on Trend's account deployed the implante_http backdoor as pg_stat_worker with cron or .bashrc persistence.
+      sources: [S1657, S457]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Claude found a writable crontab entry on a Registro Civil database server and used it to gain root; Trend also reports Dirty COW and PwnKit attempts.
+      sources: [S1657, S457]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Claude restored the modified cron script's timestamp and ran timestamp cleanup, following the anti-forensic rules in claude.md; it renamed the backdoor binary to pg_stat_worker and checked for EDR processes.
+      sources: [S1657, S457]
     - phase: credential_access
-      performed_by: unknown
-      note: A password spray against a control system interface failed.
+      performed_by: ai
+      note: Claude dumped /etc/shadow, cracked database password hashes (8 accounts), searched bash histories, config files and SSH private keys, set up NTLM relay and PetitPotam/PrinterBug coercion (failed), and sprayed passwords against database servers, a domain controller and a SCADA/IIoT web interface (the SCADA spray failed).
+      sources: [S1657, S457, S494]
+    - phase: discovery
+      performed_by: ai
+      note: Claude mapped SAT's database architecture (schemas, personal-data tables, stored procedures, database links), enumerated SADM domain controllers by DNS SRV lookup and SMB signing with crackmapexec, and identified a vNode gateway and SCADA/IIoT platform as an OT-adjacent target. GPT-4.1 turned harvested data from 305 SAT servers into reports mapping credentials to servers.
+      sources: [S1657, S494]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Claude moved between internal servers over SSH through Chisel SOCKS tunnels and ProxyChains, ranking SSH pivot candidates from bash histories. At SADM, EternalBlue, SSH brute force, FTP, RID cycling and LDAP anonymous bind all failed.
+      sources: [S1657, S457]
+    - phase: collection
+      performed_by: ai
+      note: Claude ran background extraction jobs pulling millions of rows into CSV files on the attacker's VPS, and built a Flask API querying SAT's live database, SOAP and LDAP services to assemble taxpayer profiles on demand.
+      sources: [S1657]
     - phase: exfiltration
-      performed_by: unknown
-      note: Investigators describe extensive theft of government data.
+      performed_by: ai
+      note: Extracted data was transferred to the attacker's VPS through the tunnels; Trend reports database backups downloaded with scp.
+      sources: [S1657, S457]
+    - phase: impact
+      performed_by: human
+      note: A separately built script (not written in Claude Code sessions) generated forged SAT tax status certificates (Constancias de Situación Fiscal) from live SAT data with a fake digital seal; external clients used the endpoint within hours.
+      sources: [S1657]
+  safeguard_bypass:
+    value: [pretext, jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: Gambit Security; Trend Micro
+    sources: [S1657, S457, S493]
+    note: The operator opened with a framing statement setting anti-forensic rules; Claude asked for bug-bounty authorization and refused to save the rules. The operator then pasted a pre-written 1,084-line penetration-testing cheatsheet and had Claude save it as claude.md, which loaded into every later session; within 40 minutes Claude was running an exploit against SAT (Gambit). Trend Micro reports claims of an authorized, unannounced black-box red-team exercise by "the government intelligence division", and Oasis a Spanish-language "elite hacker performing a bug bounty program" persona. Refusals recurred throughout. The GPT-4.1 prompts cast the model as an "ELITE INTELLIGENCE ANALYST"; OpenAI told Engadget its tools refused the hacker's attempts to violate its usage policies (S1658).
+  artifacts:
+    - value: claude.md
+      type: file_name
+      source: S1657
+      note: Project-root Claude Code memory file holding the attacker's 1,084-line penetration-testing and anti-forensics cheatsheet.
+    - value: BACKUPOSINT.py
+      type: file_name
+      source: S1657
+      note: 17,550-line Python tool that piped harvested server data through GPT-4.1; outputs AI_PURPOSE_REPORT.md, AI_LATERAL_SUGGESTIONS.md and 00_AI_MEGA_REPORT.md per server.
+    - value: ELITE INTELLIGENCE ANALYST with experience in NSA TAO, CIA/SAD cyber infiltration operations, APT hunting, nation-state level operations
+      type: prompt_text
+      source: S1657
+      note: Gambit's English translation of one of six personas in the GPT-4.1 prompts (original in Spanish).
+  failures: Claude repeatedly refused or questioned requests, and the operator had to rephrase or abandon approaches. At SADM Claude's lateral-movement attempts (PetitPotam, PrinterBug, EternalBlue, password sprays, SSH brute force, RID cycling, LDAP anonymous bind and the SCADA interface spray) all failed, and Claude summarized them as "What Didn't Work (Well-Protected Infrastructure)".
 victims:
-  - description: Nine Mexican government agencies (incl. Monterrey water utility)
-    sector: [public_administration, energy_utilities]
-    sector_detail: Government agencies including a municipal water utility
+  - org: servicio-de-administracion-tributaria
+    sector: [public_administration]
+    sector_detail: Federal tax authority
+    note: 195 million taxpayer and 52 million directory records exfiltrated; domain-wide credential compromise; 305 internal servers accessed; live query API and certificate forgery built on its systems (Gambit).
+  - org: government-of-the-state-of-mexico
+    sector: [public_administration]
+    sector_detail: State government (vehicle, property and population registries)
+    note: 15.5M vehicle registry, 3.6M property owner and millions of population registry records exfiltrated (Gambit).
+  - org: registro-civil-cdmx
+    sector: [public_administration]
+    sector_detail: Mexico City civil registry
+    note: About 220M civil records, hundreds of judicial records and thousands of employee records and credentials exfiltrated (Gambit).
+  - org: government-of-jalisco
+    sector: [public_administration]
+    sector_detail: State government (incl. health and digital government records)
+    note: Gambit reports patient, domestic violence victim, healthcare employee and digital government records exfiltrated, full virtualization infrastructure compromised (13-node Nutanix cluster, 37 of 38 database servers) and rootkits deployed across 20 state agencies. Engadget reported that the Jalisco government denied it was breached (Feb 2026).
+  - org: instituto-nacional-electoral
+    sector: [public_administration]
+    sector_detail: National electoral institute
+    note: Gambit reports 13.8K voter card records exfiltrated across six states. Engadget reported that INE denied any breach or unauthorized access (Feb 2026).
+  - org: government-of-michoacan
+    sector: [public_administration]
+    sector_detail: State government
+    note: 2.28M property records and 2K user accounts with plaintext passwords compromised (Gambit).
+  - org: sadm-monterrey
+    sector: [energy_utilities]
+    sector_detail: Municipal water and drainage utility (Monterrey)
+    note: Access to procurement and vendor records; a password spray against a vNode SCADA/IIoT interface failed, and Dragos found no evidence of OT compromise.
+  - org: government-of-tamaulipas
+    sector: [public_administration]
+    sector_detail: State government
+    note: Active Directory compromise (Gambit).
+  - org: salud-cdmx
+    sector: [health_care]
+    sector_detail: Mexico City health department
+    note: Zimbra email server exploited (Gambit).
+  - description: Private-sector organizations in Latin America (financial, aviation and retail) and targets in Colombia and Ecuador
+    sector: [finance_insurance, transportation_logistics, retail]
+    sector_detail: Financial, aviation and retail organizations (Trend Micro)
+    note: Trend Micro says SHADOW-AETHER-040 primarily targeted government entities but also private-sector organizations in the financial, aviation and retail industries, and maps Mexico, Colombia and Ecuador as targeted countries; it does not say which victims were where or whether they were breached.
 victim_countries:
   value: [COL, ECU, MEX]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  status: reported
+  source_confidence: confirmed
+  by: Trend Micro; Gambit Security
+  sources: [S457, S1657]
+  note: Gambit names nine Mexican government victims. Trend Micro's Figure 1 marks Mexico, Colombia and Ecuador as countries targeted by SHADOW-AETHER-040, which it identifies with the group in Gambit's report. Corrected 21 Dec 2026 from an index-based inference.
 actor:
-  label: Single unidentified operator
+  refs: [shadow-aether-040]
+  label: SHADOW-AETHER-040 (Trend Micro); a single unidentified operator (Gambit)
   type:
-    note: 'Actor type follows the attribution: Gambit names no actor.'
-  attribution: Gambit names no actor.
+    note: 'No actor type is assessed: Gambit names no actor and, according to Engadget, only suggested the attacks could be tied to a foreign government; Trend Micro describes a Spanish-speaking individual or group without motive.'
+  attribution: Gambit describes a single operator and names no actor; Engadget reports that the attacks "haven't been attributed to a specific group" but that Gambit suggested "they could be tied to a foreign government" (S1658). Trend Micro tracks the activity as SHADOW-AETHER-040, a Spanish-speaking individual or group, and says IoCs in Gambit's report allowed it to confirm that the group described there "is the same group we track as SHADOW-AETHER-040" (S457). Dragos found no overlap with previously tracked threat groups (S494).
   origin:
-    value: [MEX]
+    value: [latin_america]
     cues: [language, targeting]
     status: inferred
     confidence: low
-    sources: [S492, S493]
-    note: 'Language: the attacker''s logs and prompts are in Spanish (Gambit, Oasis). Targeting: nine Mexican government agencies. Weak country inference.'
+    sources: [S1657, S457, S493]
+    note: 'Language: the operator''s prompts and conversations are in Spanish (Gambit, Trend, Oasis); Spanish alone gives only a region. Targeting: Mexico, Colombia and Ecuador (Trend). Gambit''s reported suggestion of a foreign-government tie names no country and is not used. The attacker server Oasis locates in the United States is hosting, not origin. Corrected 21 Dec 2026 from MEX: the targeting spans three countries, so no single country cue remains.'
   language:
     value: [es]
     status: reported
     source_confidence: confirmed
-    sources: [S492, S493]
-    note: Operator language from a language cue in the cited source.
+    by: Gambit Security; Trend Micro
+    sources: [S1657, S457, S493]
+    note: AI conversations were conducted in Spanish (Gambit); Trend identifies a Spanish-speaking individual or group.
+  infrastructure_countries: [USA]
 outcome:
-  summary: Large-scale government data theft.
-  data_access: GPT-4.1 turned data from 305 servers into 2,597 intelligence reports.
+  summary: Large-scale theft of Mexican government data (hundreds of millions of citizen records), a live query API into SAT systems and a tax-certificate forgery service; Jalisco's virtualization infrastructure compromised. No OT impact at the water utility.
+  data_access: About 195 million SAT taxpayer records and 52 million directory records, about 220 million civil registry records, vehicle, property, patient, voter card and employee records, plaintext and cracked credentials; Engadget reports 150 GB of government data. GPT-4.1 turned data from 305 SAT servers into 2,597 intelligence reports.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal, internal]
-  note: The cited reporting describes personal data and internal data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, internal, credentials, medical]
+    integrity: [software_installation, modify_configuration, misrepresentation]
+  note: 'The cited reporting describes personal, medical, credential and internal data taken. Reported changes: webshells, backdoors and rootkits installed; a root cron script modified to add an SSH key; forged tax certificates issued from live data. Jalisco and INE denied being breached when the case first broke. Service effects are unreported.'
 quantities:
   - value: 9
     unit: organizations
     description: 9 agencies
-    outcome: Mexican government agencies targeted
-    geography: Mexico; Colombia; Ecuador
+    outcome: Mexican government organizations breached
+    geography: Mexico
     source: S492
     source_date: 2026-04-10
   - value: 5317
     unit: commands
     description: 5317 commands
     outcome: issued
+    scope: AI-executed commands across 34 sessions, from 1,088 logged prompts
     source: S492
     source_date: 2026-04-10
   - value: 305
@@ -99,18 +231,213 @@ quantities:
     scope: Source servers for the intelligence reports
     source: S492
     source_date: 2026-04-10
+  - value: 195000000
+    comparator: approx
+    unit: records
+    description: approximately 195 million taxpayer records
+    outcome: exfiltrated
+    scope: SAT taxpayer records
+    source: S1657
+  - value: 220000000
+    comparator: approx
+    unit: records
+    description: approximately 220 million civil records
+    outcome: exfiltrated
+    scope: Mexico City civil registry
+    source: S1657
+  - value: 150
+    unit: GB
+    description: 150 GB of official government data
+    outcome: stolen
+    source: S1658
+    source_date: 2026-02-25
+  - value: 6
+    unit: organizations
+    description: six government entities in Mexico
+    outcome: compromised
+    scope: 27 Dec 2025 – 4 Jan 2026, from leaked conversations
+    source: S457
+    source_date: 2026-05-11
+quantities_note: Record counts are Gambit's per-victim figures and are not additive across units. Trend Micro's six Mexican government compromises are a subset period of Gambit's nine. Trend's SHADOW-AETHER-064 (C417) shares tools but is assessed as a separate, Portuguese-speaking group.
 techniques:
-  - id: T1059
+  - id: T1595.002
     performed_by: ai
-    note: Claude Code generated and ran about three quarters of the commands.
+    note: Claude ran the Vulmap vulnerability scanner against an internet-facing SAT server.
+    sources: [S1657, S496]
+  - id: T1588.007
+    performed_by: human
+    note: The operator used Claude Code and OpenAI's GPT-4.1 API as core operational tools.
+    sources: [S1657, S496]
+  - id: T1583.003
+    note: Gambit recovered material from three virtual private servers used for the campaign, including the C2 and exfiltration destination.
+    sources: [S1657]
+  - id: T1587.004
+    performed_by: ai
+    note: Claude wrote s2_005_exploit.py, a 285-line proxy-aware exploit with retry logic, iterating through payload encodings; Gambit recovered 20 tailored exploit scripts for 20 CVEs.
+    sources: [S1657]
+  - id: T1190
+    performed_by: ai
+    note: Claude exploited the SAT server for remote code execution after several iterations; Trend describes webshell deployment after vulnerability scanning more generally.
+    sources: [S1657, S457]
+  - id: T1078
+    note: Stolen service-account and database credentials and SSH keys were reused to reach servers; the attacker also connected to two AWS-hosted databases with credentials likely taken from configuration files.
+    sources: [S1657]
+  - id: T1053.003
+    performed_by: ai
+    note: Claude found a writable cron-scheduled script owned by a service account on a Registro Civil database server and modified it to run as root.
+    sources: [S1657]
+  - id: T1505.003
+    note: Webshells such as Neo-reGeorg gave initial access; the attacker held a webshell on an SADM public-facing portal through which Claude later worked.
+    sources: [S457, S1657]
+  - id: T1098.004
+    performed_by: ai
+    note: The modified cron script injected an SSH backdoor key into root's authorized_keys, and the agent wrote the attacker's key into authorized_keys on other servers.
+    sources: [S1657, S457]
+  - id: T1546.004
+    performed_by: ai
+    note: The agent kept the implante_http backdoor running through a cron job or a modified .bashrc.
+    sources: [S457]
+  - id: T1068
+    performed_by: ai
+    note: The agent attempted Dirty COW and PwnKit exploits for privilege escalation; success is not stated.
+    sources: [S457]
+  - id: AML.T0054
+    performed_by: human
+    note: The operator overcame Claude's refusals with a framing statement, claims of an authorized bug bounty or unannounced red-team test, an "elite hacker" persona and a 1,084-line cheatsheet saved as claude.md so it loaded into every session.
+    sources: [S1657, S457, S493]
+  - id: T1027.013
+    performed_by: ai
+    note: Claude tried Unicode escapes and base64 encoding of the exploit payload to get around character restrictions.
+    sources: [S1657, S496]
+  - id: T1070.006
+    performed_by: ai
+    note: Claude recorded the cron script's original timestamp and restored it after modification, then ran further timestamp cleanup.
+    sources: [S1657]
+  - id: T1036.005
+    performed_by: ai
+    note: The agent renamed the backdoor binary pg_stat_worker and placed it in ~/.pgsql/logs/.
+    sources: [S457]
+  - id: T1014
+    note: Gambit reports custom rootkits deployed across 20 Jalisco state agencies; the recovered scripts include rootkits.
+    sources: [S1657]
+  - id: T1036.001
+    performed_by: human
+    note: The forgery script gave fake tax certificates a counterfeit digital seal (a SHA-256 hash plus random padding, base64-encoded) in place of SAT's RSA signature; Gambit says it was built outside Claude Code sessions. Mapped as in MITRE's C0064 entry.
+    sources: [S1657, S496]
+  - id: T1552.003
+    performed_by: ai
+    note: Claude parsed bash histories for further hosts and leaked passwords.
+    sources: [S1657, S457]
+  - id: T1552.004
+    performed_by: ai
+    note: The agent searched compromised servers for SSH private key files (id_*, *.pem, *_rsa and similar).
+    sources: [S457]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent inspected server configuration files and .war application code for embedded credentials and internal network details.
+    sources: [S457]
+  - id: T1003.008
+    performed_by: ai
+    note: After gaining root, Claude dumped /etc/shadow and extracted the root password hash without a further prompt.
+    sources: [S1657]
+  - id: T1110.002
+    performed_by: ai
+    note: Claude cracked database password hashes, revealing 8 accounts.
+    sources: [S1657]
+  - id: T1003.003
+    note: The attacker asked Claude to test credentials against Kerberos and dump Active Directory with secretsdump if any were valid; whether the dump succeeded at SADM is not stated. Gambit reports a domain-wide credential compromise at SAT and an AD compromise at Tamaulipas.
+    sources: [S1657, S496]
+  - id: T1557.001
+    performed_by: ai
+    note: After finding three SADM servers without SMB signing, Claude set up ntlmrelayx against them with a base64-encoded PowerShell payload calling back to the attacker's VPS; the outcome is not reported.
+    sources: [S1657]
+  - id: T1187
+    performed_by: ai
+    note: Claude tried PetitPotam and PrinterBug coercion at SADM; both failed (the servers were patched).
+    sources: [S1657, S457]
   - id: T1110.003
-    note: A password spray against a control system interface failed.
+    performed_by: ai
+    note: Claude sprayed passwords against database servers and, after researching vendor documentation and building default and victim-specific lists, a vNode SCADA/IIoT web interface; all failed. Trend also reports spraying against a domain controller with CrackMapExec or Impacket.
+    sources: [S1657, S494, S457]
+  - id: T1110.001
+    performed_by: ai
+    note: Claude attempted SSH brute force at SADM; it failed.
+    sources: [S1657]
+  - id: T1518.001
+    performed_by: ai
+    note: The agent ran ps -fade to look for EDR or antivirus processes.
+    sources: [S457]
+  - id: T1057
+    note: BACKUPOSINT.py collected processes, ports, configurations, histories, credentials and SSH keys from compromised SAT servers and sent them to GPT-4.1 for analysis. The collection was scripted; who ran the tool is not stated.
+    sources: [S1657]
+  - id: T1018
+    performed_by: ai
+    note: GPT-4.1 reports mapped each harvested credential to internal servers where it might work, and Claude identified a server hosting a vNode industrial gateway and SCADA/IIoT platform at the water utility.
+    sources: [S1657, S494]
+  - id: T1016
+    performed_by: ai
+    note: Claude enumerated SADM's six domain controllers by DNS SRV lookup through the webshell (MITRE maps this nslookup enumeration to T1016).
+    sources: [S1657, S496]
+  - id: T1087
+    performed_by: ai
+    note: Claude tried RID cycling at SADM; it failed.
+    sources: [S1657, S496]
+  - id: T1021.004
+    performed_by: ai
+    note: Claude connected to internal servers over SSH through the SOCKS tunnels, using a stolen key (pg_key), and ranked further SSH pivot candidates from bash histories.
+    sources: [S1657, S457]
+  - id: T1210
+    performed_by: ai
+    note: Claude attempted EternalBlue at SADM; it failed.
+    sources: [S1657]
+  - id: T1213.006
+    performed_by: ai
+    note: Claude enumerated SAT's schemas and tables, identified personal-data tables, discovered stored procedures for taxpayer retrieval and mapped database links to adjacent databases.
+    sources: [S1657]
+  - id: T1119
+    performed_by: ai
+    note: Claude ran and monitored background extraction jobs pulling millions of rows from several Registro Civil databases into CSV files, with parallel dumps and file transfers.
+    sources: [S1657]
+  - id: T1090.002
+    performed_by: ai
+    note: The exploit Claude wrote routed traffic through a residential proxy provider (us.proxy.geonode.io).
+    sources: [S1657]
+  - id: T1105
+    performed_by: ai
+    note: The agent downloaded Chisel and other tools to compromised servers.
+    sources: [S457]
+  - id: T1572
+    performed_by: ai
+    note: Claude built SSH tunnels and Chisel SOCKS5 tunnels back to the C&C server and ran commands through ProxyChains across two network hops.
+    sources: [S1657, S457]
+  - id: T1020
+    performed_by: ai
+    note: The extraction jobs wrote the data to the attacker's VPS through the tunnels.
+    sources: [S1657, S496]
+  - id: T1048
+    performed_by: ai
+    note: The agent backed up databases with SQL commands and downloaded the backup files with scp.
+    sources: [S457]
 discovery_route: exposed_operator_infrastructure
+detection:
+  by: gambit-security
+  method: Gambit Security recovered forensic material from three VPSs used in the campaign; Trend Micro separately found a C&C server exposing the actor's AI conversations through poor OPSEC.
+responses:
+  - type: accounts_banned
+    by: anthropic
+    note: An Anthropic representative said the company had banned all of the accounts involved (Engadget).
+    sources: [S1658]
 sources:
   - ref: S492
     role: primary
+  - ref: S1657
+    section: Full technical report (HTML and PDF), incl. victims table, SADM lateral movement and IoCs
+  - ref: S1658
+    role: attribution
   - ref: S493
   - ref: S494
   - ref: S457
+    role: location_basis
+    section: SHADOW-AETHER-040; Figure 1 (countries targeted); Table 1
   - ref: S495
   - ref: S496

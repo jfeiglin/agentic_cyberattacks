@@ -2,16 +2,22 @@
 id: C676
 title: 'Unit 42 CL-CRI-1131: operator relays errors to a self-hosted AI chat to steal Active Directory data in Mexico'
 kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C443
+    note: Unit 42 cites Gambit's report on the AI-assisted breach of Mexico's government as describing February 2026 activity of the cluster it tracks as CL-CRI-1131, and says CloudSEK tracks the same cluster as Operation Escaneo. CloudSEK says the Gambit breach was not attributed to Mexican Mafia but that the actor it analysed "is following the same footsteps". Whether the operators are the same is not established.
+    sources: [S458, S1720]
 summary: During an April 2026 intrusion in Mexico the attacker repeatedly failed to dump the SAM hive and the domain controller's NTDS.dit, kept fixing numbered batch scripts and created shadow copies; Unit 42 says the attackers used NextChat, a self-hosted chat interface to commercial models, to generate the scripts that finally obtained the Active Directory database.
 dates:
   activity:
-    start: 2026-04
+    start: 2026-02
     end: 2026-06
+    note: Unit 42 dates the first certificate for the m-doxa infrastructure to 27 Feb 2026, the host intrusion to April 2026 and new certificates to 20 Apr and 19 Jun 2026. CloudSEK, whose Operation Escaneo Unit 42 equates with this cluster, gives an activity period of 2025–2026 and a 13-day Chisel session window (28 Jan–10 Feb) without stating the year.
   disclosed: 2026-09-03
 ai:
   role: attacker_operated_agent
   autonomy: human_directed
-  evidence: Unit 42 researchers told Clarín they confirmed the attackers used NextChat to generate the scripts; the exposed server revealed the prompt history.
+  evidence: Unit 42 says the trial-and-error batch-script fixes are "consistent with LLM usage", found NextChat, an open-source multi-model chat interface, on TCP 3000 of 178.128.87[.]160, a host used in the April and June 2026 compromises, and assesses "that the attackers relied on LLMs to generate the required workaround scripts" (S458). Unit 42 researchers told Clarín they confirmed the attackers used that interface, connected to commercial models, to generate the scripts that overcame the obstacle, and that the exposed chat interface and script directories gave access to the prompt history (S988). CloudSEK's analysis of the attacker's staging server 62.171.185[.]97 describes no AI use (S1720).
   harnesses:
     - ref: nextchat
       status: reported
@@ -42,54 +48,169 @@ ai:
 
     Unnamed commercial models via NextChat. Claude and GPT-4.1 were reported for related activity
   agent:
-    note: The operator ran scripts and relayed errors to a chat interface for revisions.
+    note: 'The operator ran scripts and relayed errors to a chat interface for revisions. Unit 42 researchers told Clarín: "Ese ritmo de prueba y error, de ''corregir y volver a intentar'', es la huella de un operador que pega errores en un chatbot de IA y vuelve a pegar el script corregido"; human operators chose what to do and ran the tools, while the models gave technical assistance (S988).'
   phases:
-    - phase: credential_access
+    - phase: resource_development
       performed_by: unknown
-      note: After failed attempts to dump SAM and NTDS.dit, the intruders used shadow copies to extract the Active Directory database. Unit 42 assesses that AI generated the scripts.
+      note: The attackers registered DuckDNS subdomains under an m-doxa naming scheme, obtained Let's Encrypt certificates (27 Feb, 20 Apr and 19 Jun 2026) and hosted a NextChat instance on attacker infrastructure.
+      sources: [S458]
+    - phase: credential_access
+      performed_by: human
+      note: After failed attempts to dump SAM and NTDS.dit, the intruders used shadow copies to extract the Active Directory database. Unit 42 assesses that AI generated the scripts; Unit 42 researchers told Clarín the human operators ran the tools and the models gave technical assistance.
       sources: [S458, S988]
+    - phase: collection
+      performed_by: human
+      note: Numbered batch scripts collected sensitive data from the compromised host into a collection directory, with a permissions check added to ensure files could be written there; Unit 42 reads the successive fixes as LLM-assisted.
+      sources: [S458, S988]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The attackers troubleshot connectivity to 62.171.185[.]97, which Unit 42 identifies as the exfiltration host. CloudSEK describes Netcat streaming and Wget POSTs to the same server.
+      sources: [S458, S1720]
 victims:
-  - description: Transportation organization; ministries and municipal water utilities (Mexico, Ecuador)
-    sector: [transportation_logistics, public_administration, energy_utilities]
-    sector_detail: Transportation, government ministries and municipal water services
+  - description: A transportation organization in Mexico
+    sector: [transportation_logistics]
+    sector_detail: Transportation organization (Unit 42 tag "Shipping and Transportation")
+    note: Unit 42 researchers told Clarín the Mexican victims included a transportation organization, federal government ministries and municipal water services (S988). CloudSEK reports more than 1.3 million records extracted from a single transportation provider (S1720).
+  - description: Federal government ministries (Mexico)
+    sector: [public_administration]
+    sector_detail: Federal government ministries
+    note: Unit 42 reads the m-doxa subdomain names as indicating intended Mexican federal government targets (S458).
+  - description: Municipal water utilities
+    sector: [energy_utilities]
+    sector_detail: Municipal water services
+  - description: Tax authority, telecommunications, aviation and financial-services targets listed by CloudSEK for Operation Escaneo, including a European financial institution
+    sector: [public_administration, telecommunications, transportation_logistics, finance_insurance]
+    sector_detail: Tax authority, utilities, telecommunications and aviation infrastructure, financial services
+    role: cohort_member
+    note: CloudSEK, whose Operation Escaneo Unit 42 equates with CL-CRI-1131, gives Mexico as the primary, Ecuador as the secondary and Portugal as the tertiary focus, and names no victim organization; it reports RCE callbacks from at least five victim IPs, a compromised Cisco router and a 407 MB Active Directory dataset (S1720).
 victim_countries:
-  value: [ECU, MEX]
+  value: [ECU, MEX, PRT]
   status: reported
   source_confidence: confirmed
-  note: Countries named in the cited reporting.
+  by: Unit 42; CloudSEK
+  sources: [S458, S988, S1720]
+  note: Unit 42 says the campaign impacted organizations in Mexico and Ecuador; its researchers told Clarín the transportation, ministry and water-utility victims were in Mexico. Portugal is from CloudSEK's Operation Escaneo report, which lists it as the tertiary focus and describes activity against a European financial institution via a Chisel tunnel pivot; that link rests on Unit 42 equating the two clusters.
 actor:
   refs: [cl-cri-1131]
-  label: CL-CRI-1131 (Unit 42 criminal activity cluster)
+  label: CL-CRI-1131 (Unit 42 criminal activity cluster); Operation Escaneo (CloudSEK), attributed with medium confidence to MexicanMafia aka PanchoVilla
   type:
     value: criminal
     status: reported
     source_confidence: assessed
     by: Unit 42
     sources: [S458]
-    note: 'Actor type follows the attribution: Unit 42 tracks the activity as a criminal cluster and names no group.'
-  attribution: Unit 42 tracks the activity as a criminal cluster and names no group.
+    note: 'Actor type follows the attribution: Unit 42 tracks the activity as a criminal cluster (CL-CRI prefix) and names no group. CloudSEK assesses motivations including data theft, financial exploitation and possible strategic espionage (S1720).'
+  attribution: 'Unit 42 tracks the activity as criminal cluster CL-CRI-1131 and names no group; it says CloudSEK tracks the same activity as Operation Escaneo and that Gambit''s report describes its February 2026 activity (S458). CloudSEK: "Based on the available information, we have attributed this campaign with medium confidence to MexicanMafia aka PanchoVilla" (S1720).'
   origin:
     value: [latin_america]
-    cues: [attribution]
+    cues: [attribution, language, targeting]
     status: inferred
-    confidence: medium
-    sources: [S458]
-    note: 'Attribution: Unit 42 presents CL-CRI-1131 among diverse threat groups in Latin America; no country named; only the region is identified.'
+    confidence: low
+    sources: [S458, S1720]
+    note: 'Attribution: CloudSEK attributes Operation Escaneo, which Unit 42 equates with CL-CRI-1131, with medium confidence to MexicanMafia aka PanchoVilla, whose previous claimed breaches it lists are all against Mexican institutions; CloudSEK does not state where the group operates, so no country is assigned. Unit 42 presents CL-CRI-1131 among "diverse threat groups in Latin America". Language: Spanish words in the m-doxa subdomains (apodo, vacunas) and Spanish-language password patterns (S458, S1720); Spanish alone gives only a region. Targeting: Mexico, Ecuador and Portugal. Confidence lowered from medium on 21 Dec 2026: Unit 42''s wording places the activity in Latin America without stating the operators'' location.'
+  language:
+    value: [es]
+    status: inferred
+    confidence: low
+    sources: [S458, S1720]
+    note: Unit 42 reads two of the operator's m-doxa subdomains as Spanish words (apodo, vacunas); CloudSEK found Spanish-language regex and password-cracking patterns in the credential-harvesting scripts, which it reads as regional focus. Neither source states the operator's language.
 outcome:
-  summary: Credential database taken.
-  data_access: Active Directory database (NTDS.dit).
+  summary: Credential database taken in the April 2026 intrusion; CloudSEK's wider Operation Escaneo findings include more than 1.3 million records and a 407 MB Active Directory dataset exfiltrated.
+  data_access: Active Directory database (NTDS.dit). CloudSEK additionally reports Oracle customer records, BloodHound AD data, SSL private keys, SAP service-account hashes, browser credentials and router configurations taken from Operation Escaneo victims.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-  note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [credentials, personal, system]
+    integrity: [software_installation, modify_configuration]
+  note: Unit 42 describes the Active Directory database taken. CloudSEK reports customer PII, AD datasets, keys and router configurations exfiltrated, webshells and tunnelling tools installed and a GRE tunnel configured on a compromised Cisco router. Service effects are unreported.
+initial_access: [exploited_vulnerability, valid_accounts]
+vulnerabilities:
+  - cve: CVE-2020-1472
+    product: Windows Netlogon (Zerologon)
+    note: CloudSEK says Zerologon was validated against a victim domain controller (S1720).
+  - cve: CVE-2021-4034
+    product: Linux polkit pkexec (PwnKit)
+    note: CloudSEK lists PwnKit source, binary and chunked delivery on the staging server, with root validated via id and an /etc/shadow read; it does not name the hosts (S1720).
+  - cve: CVE-2021-44228
+    product: Apache Log4j (Log4Shell)
+    note: CloudSEK records a Log4Shell JNDI callback from a victim IP to the attacker's server (S1720).
+  - cve: CVE-2022-42475
+    product: Fortinet FortiOS SSL-VPN
+    note: Exploit chain staged on the attacker's server and aimed at FortiGate SSL-VPN devices; CloudSEK does not tie a successful compromise to this CVE (S1720).
+  - cve: CVE-2023-27997
+    product: Fortinet FortiOS SSL-VPN
+    note: Several XORtigate exploit variants with reverse-shell payloads staged on the attacker's server; success not stated (S1720).
+  - cve: CVE-2024-21762
+    product: Fortinet FortiOS SSL-VPN
+    note: CloudSEK lists exploit_21762.py with "reverse shell logs confirming exploitation" (forti_revshell.log); the victim is not identified (S1720).
+  - cve: CVE-2023-46805
+    product: Ivanti Connect Secure
+    note: Authentication-bypass chain with CVE-2024-21887 staged on the attacker's server; success not stated (S1720).
+  - cve: CVE-2024-21887
+    product: Ivanti Connect Secure
+    note: Command-injection half of the Ivanti chain; success not stated (S1720).
 techniques:
+  - id: T1595.002
+    note: CloudSEK's analysis of the staging server 62.171.185[.]97 shows the Kimera framework chaining subdomain enumeration, port scanning and nuclei vulnerability scanning against government and aviation targets.
+    sources: [S1720]
+  - id: T1583.001
+    note: The attackers used DuckDNS dynamic-DNS subdomains with an m-doxa prefix (apodo, geo, intel, vacunas and others) whose names Unit 42 reads as operational functions and Mexican government targets.
+    sources: [S458]
+  - id: T1588.004
+    note: Let's Encrypt certificates for the m-doxa domains were obtained on 27 Feb, 20 Apr and 19 Jun 2026, rotating hosts between them.
+    sources: [S458]
+  - id: T1588.007
+    performed_by: human
+    note: The attackers self-hosted NextChat on 178.128.87[.]160 (TCP 3000) to reach commercial models and keep prompts on their own infrastructure.
+    sources: [S458, S988]
+  - id: T1190
+    note: CloudSEK describes exploitation of internet-facing FortiGate SSL-VPN, Ivanti Connect Secure, Tomcat AJP and Java application servers, with RCE callbacks received from at least five victim IPs. Which CVE produced each callback is not stated.
+    sources: [S1720]
+  - id: T1078
+    note: CloudSEK says cleartext credentials decrypted from FortiGate configuration dumps were used for legitimate VPN authentication where exploitation was not viable.
+    sources: [S1720]
+  - id: T1059.003
+    performed_by: human
+    note: A series of numbered batch scripts ran on the compromised Windows host to collect data; Unit 42 reads their successive fixes as LLM-generated.
+    sources: [S458, S988]
+  - id: T1505.003
+    note: CloudSEK describes Neo-reGeorg and PHP, JSP, CFM and WSDL webshells deployed across Java, .NET and PHP stacks, and a ZipSlip dropper to redeploy them.
+    sources: [S1720]
+  - id: T1068
+    note: CloudSEK lists PwnKit (CVE-2021-4034) staged with chunked delivery, validating root via id and an /etc/shadow read; the compromised hosts are not identified.
+    sources: [S1720]
   - id: T1003.002
     note: The intruders repeatedly attempted to dump SAM. No successful SAM dump is documented.
     sources: [S458, S988]
   - id: T1003.003
-    note: After initial failures the intruders extracted the Active Directory database from shadow copies using scripts Unit 42 assesses were AI-generated.
+    performed_by: human
+    note: After initial failures the intruders created volume shadow copies across multiple drives and extracted the Active Directory database using scripts Unit 42 assesses were AI-generated; Clarín's account has the human operator running the scripts.
     sources: [S458, S988]
+  - id: T1558.003
+    note: CloudSEK reports GetUserSPNs Kerberoasting and about 11 KB of Kerberoastable hashes recovered.
+    sources: [S1720]
+  - id: T1110.003
+    note: Password-spraying scripts and victim-aware hash cracking with Spanish-language patterns (CloudSEK).
+    sources: [S1720]
+  - id: T1087.002
+    note: BloodHound/SharpHound collection produced a 407 MB Active Directory dataset (CloudSEK).
+    sources: [S1720]
+  - id: T1210
+    note: CloudSEK describes Zerologon validated against a domain controller and EternalBlue, SMBGhost, MS08-067 and SambaCry exploits staged for lateral movement; only Zerologon validation is stated as an outcome.
+    sources: [S1720]
+  - id: T1074.001
+    performed_by: human
+    note: The batch scripts copied data into a local collection directory after a permissions check added to make the writes succeed.
+    sources: [S458]
+  - id: T1572
+    note: Chisel reverse tunnels (3,708 sessions logged) and a GRE tunnel configured on a compromised Cisco router pointing at the attacker's VPS (CloudSEK).
+    sources: [S1720]
+  - id: T1219
+    note: CloudSEK found AnyDesk configurations and N-able RMM impersonation via crafted LNK files for persistent remote access.
+    sources: [S1720]
+  - id: T1048
+    note: Unit 42 identifies 62.171.185[.]97 as the exfiltration host and saw the attackers troubleshoot connectivity to it; CloudSEK describes SSL private keys streamed to a Netcat listener on that server and Wget POSTs.
+    sources: [S458, S1720]
 discovery_route: incident_response
 sources:
   - ref: S458
@@ -99,3 +220,6 @@ sources:
     role: model_evidence
   - ref: S1102
     role: model_evidence
+  - ref: S1720
+    role: attribution
+    note: CloudSEK's Operation Escaneo report, which Unit 42 equates with CL-CRI-1131; source of the MexicanMafia attribution and of the staging-server TTPs.

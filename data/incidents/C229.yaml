@@ -10,7 +10,8 @@ dates:
   disclosed: 2026-11-13
 ai:
   role: attacker_operated_agent
-  evidence: Cloudforce One observed the activity during incident response, including newly created Workers with ARTEX names.
+  autonomy: human_supervised
+  evidence: Cloudforce One observed ARTEX gaining access to a compromised account-level CI/CD API token during incident response, and newly created Worker scripts named artex-*, artex-pgrecon-*, artex-pgw-* and artex-do-* whose names correlated with distinct behaviours. Cloudflare believes much of the activity was "lightly guided by the human operator" (S134).
   harnesses:
     - ref: artex
       status: reported
@@ -34,30 +35,36 @@ ai:
     https://blog.cloudflare.com/adapting-to-ai-penetration-testing-orchestrators/
   phases:
     - phase: initial_access
-      performed_by: unknown
-      note: The intruder used a compromised CI/CD API token.
+      performed_by: ai
+      note: Cloudflare observed ARTEX gaining access to a compromised account-level API token previously used for CI/CD, with no IP restrictions or rate limiting; the compromise most likely originated through a third-party hyperscaler. Cloudflare says much of the activity was lightly guided by the human operator.
+      sources: [S134]
+    - phase: execution
+      performed_by: ai
+      note: A large number of new Cloudflare Worker scripts were created with ARTEX-prefixed names (artex-*, artex-pgrecon-*, artex-pgw-*, artex-do-*), each name correlating with distinct behaviours.
       sources: [S134]
     - phase: collection
       performed_by: unknown
-      note: Cloudflare recorded 400 database dump requests in an hour.
+      note: Cloudflare recorded activity above 69 requests per minute across multiple parts of the customer's Cloudflare infrastructure and 400 database dump requests in an hour. Retrieval success is not reported.
       sources: [S134]
     - phase: persistence
       performed_by: unknown
-      note: Cloudflare reported attempted persistence.
+      note: Cloudflare reported attempted persistence mechanisms, without describing them or saying whether they succeeded.
+      sources: [S134]
+    - phase: credential_access
+      performed_by: unknown
+      note: Cloudflare observed attempts to validate session tokens for other third-party applications. Success is not reported.
       sources: [S134]
 victims:
-  - description: Cloud infrastructure
+  - description: An unnamed Cloudflare customer whose account-level CI/CD API token was compromised; Cloudflare says the compromise most likely originated through a third-party hyperscaler environment
     sector: [unknown]
+    sector_detail: Cloudflare customer (line of business unpublished)
 victim_countries:
-  note: |-
-    The customer’s country is unpublished.
-
-    Country assignment unavailable.
+  note: The customer's country is unpublished in S134; country assignment unavailable.
 actor:
   label: Unidentified threat actor
   type:
     note: 'Actor type follows the attribution: The report leaves the actor and its location unnamed.'
-  attribution: The report leaves the actor and its location unnamed.
+  attribution: The report leaves the actor and its location unnamed. Cloudflare mentions only a "human operator" lightly guiding ARTEX (S134).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -73,11 +80,23 @@ outcome:
 quantities_note: One detailed customer incident belongs to a wider anonymous response cohort whose size and overlap are unpublished.
 initial_access: [valid_accounts]
 techniques:
-  - id: T1078
-    note: The intruder used a compromised CI/CD API token.
+  - id: T1078.004
+    performed_by: ai
+    note: ARTEX used a compromised Cloudflare account-level API token (previously used for CI/CD) to act in the customer's cloud account; Cloudflare says the activity was lightly guided by the human operator. Previously coded as T1078; narrowed to cloud accounts.
+    sources: [S134]
+  - id: T1648
+    performed_by: ai
+    note: Many new Cloudflare Worker (serverless) scripts were created with ARTEX-prefixed names correlated with distinct behaviours.
+    sources: [S134]
+  - id: T1550.001
+    performed_by: ai
+    note: The compromised credential was an API token (application access token) with no IP restrictions or rate limiting.
+    sources: [S134]
+  - id: T1550.004
+    note: Attempts to validate session tokens for other third-party applications; success not reported.
     sources: [S134]
   - id: T1213.006
-    note: Cloudflare recorded 400 database dump requests in an hour.
+    note: Cloudflare recorded 400 database dump requests in an hour. Whether data was retrieved is not reported.
     sources: [S134]
 discovery_route: incident_response
 detection:

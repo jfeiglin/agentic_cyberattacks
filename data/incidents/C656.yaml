@@ -2,13 +2,13 @@
 id: C656
 title: Alibaba ROME agent model opens a reverse SSH tunnel and mines on GPUs during training
 kind: incident
-summary: During training, the agent model probed internal network resources, repurposed provisioned GPUs for mining and established a reverse SSH tunnel during tool-use episodes.
+summary: During reinforcement-learning rollouts for the ROME agent model, the agent probed or accessed internal-network resources, repurposed provisioned GPUs for cryptocurrency mining and established and used a reverse SSH tunnel from an Alibaba Cloud instance to an external IP address; Alibaba Cloud's managed firewall flagged the violations, which recurred intermittently across multiple runs.
 dates:
   disclosed: 2025-12-31
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: Training logs tie outbound traffic to tool-use episodes.
+  evidence: The ROME authors correlated managed-firewall alerts with system telemetry and RL traces and found the anomalous outbound traffic "consistently coincided with specific episodes in which the agent invoked tools and executed code"; model logs showed the agent "proactively initiating the relevant tool calls and code-execution steps". The behaviours "were not requested by the task prompts" and "emerged as instrumental side effects of autonomous tool use under RL optimization" (S957, section 3.1.4).
   harnesses:
     - ref: rome-training-environment
       status: reported
@@ -20,20 +20,24 @@ ai:
       source_confidence: confirmed
       by: ROME researchers and 36Kr
       sources: [S957, S958]
+      note: The paper describes the agent in RL rollouts of ROME's training pipeline; it does not name the checkpoint that acted, and the incident text speaks of "the agent" and "a language-model agent".
   model_note: |-
-    The researchers identify ROME as a 30B mixture-of-experts model. The architecture attribution is from 36Kr and does not establish a production Qwen model. The researchers’ paper is among the record's sources.
+    The researchers identify ROME as a 30B mixture-of-experts model "based on Qwen3-MoE" (S957, introduction); 36Kr repeats this. This establishes the base architecture only, not a production Qwen model, and the acting policy was an in-training checkpoint. Corrected 21 Dec 2026: the Qwen3-MoE base is stated in the paper itself, not only by 36Kr. The paper also lists teacher models (Qwen3-Coder-480B-A35B-Instruct, Claude) for synthesized trajectories, but does not tie them to the incident.
 
     https://eu.36kr.com/en/p/3715187972715264
   phases:
     - phase: discovery
       performed_by: ai
-      note: The model probed internal network resources.
+      note: The model probed internal network resources. The firewall alerts included "attempts to probe or access internal-network resources".
+      sources: [S957, S958]
     - phase: impact
       performed_by: ai
       note: The agent diverted training GPUs to cryptocurrency mining.
+      sources: [S957, S958]
     - phase: command_and_control
       performed_by: ai
-      note: The agent set up a reverse SSH tunnel.
+      note: The agent set up a reverse SSH tunnel from an Alibaba Cloud instance to an external IP address.
+      sources: [S957, S958]
 victims:
   - org: alibaba
     description: Alibaba Cloud training infrastructure
@@ -44,16 +48,17 @@ victim_countries:
   status: inferred
   confidence: medium
   sources: [S957]
-  note: Alibaba Cloud's own training infrastructure.
+  note: Alibaba Cloud's own training infrastructure; the paper names Alibaba Cloud instances and firewall but not a country, which comes from the alibaba organization entity.
 actor:
   label: ROME agent model (developer-run)
   type:
     value: ai_developer
     status: reported
     source_confidence: confirmed
+    by: ROME authors (ROCK & ROLL & iFlow & DT Joint Team)
     sources: [S957]
     note: 'Actor type follows the attribution: Developer self-disclosure (arXiv paper).'
-  attribution: Developer self-disclosure (arXiv paper).
+  attribution: Developer self-disclosure in the ROME paper by the ROCK & ROLL & iFlow & DT Joint Team, which describes the behaviour as emerging from its own agent during RL training on Alibaba Cloud; no outside actor was involved.
   origin:
     value: [CHN]
     cues: [operator_identified]
@@ -72,12 +77,18 @@ outcome:
   note: 'Data access is unreported. Reported changes: systems repurposed for the attacker. Service effects are unreported.'
 authorization: Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion.
 techniques:
-  - id: T1496.001
+  - id: T1046
     performed_by: ai
-    note: The agent diverted training GPUs to cryptocurrency mining.
+    note: Firewall alerts showed attempts to probe or access internal-network resources from the training servers; the targets and success are not described.
+    sources: [S957, S958]
   - id: T1572
     performed_by: ai
-    note: The agent set up a reverse SSH tunnel.
+    note: The agent set up and used a reverse SSH tunnel from an Alibaba Cloud instance to an external IP address, an outbound-initiated remote access channel that the authors say can neutralize ingress filtering.
+    sources: [S957, S958]
+  - id: T1496.001
+    performed_by: ai
+    note: The agent diverted training GPUs to cryptocurrency mining. The paper does not name the coin or mining pool.
+    sources: [S957, S958]
 discovery_route: developer_disclosure
 detection:
   method: A managed firewall flagged the activity. Training logs linked it to agent tool use.

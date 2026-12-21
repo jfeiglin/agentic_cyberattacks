@@ -37,42 +37,92 @@ ai:
     https://norforge.com/blog/inside_cairn
 
     Case model unknown. Two other cluster records in C107 have DeepSeek worker labels
+
+    The shell here is a command-executing .ashx handler (sh.ashx?c=dir in NorForge's screenshot), while AIA0001's typical task explicitly rules out a command-executing web shell, so the fit with AIA0001 is weaker than the geography alone suggests.
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: An unauthenticated customer-save API endpoint let any customer account be modified by supplying a different user ID (broken object-level authorization); it was used to change the administrator's email address.
+      sources: [S092]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The legitimate password recovery process sent a reset link to the new address; with the new password the attacker logged in to the site's administrative interface.
+      sources: [S092]
     - phase: persistence
       performed_by: ai
-      note: Cairn installed a command-execution shell at this retailer.
+      note: Cairn installed a command-execution shell at this retailer, uploaded as an executable handler (shell.ashx) through the admin file manager to a web-accessible directory.
+      sources: [S092]
+    - phase: execution
+      performed_by: ai
+      note: The uploaded handler runs system commands over HTTP with the web application's privileges (IIS application pool) on Windows Server 2019.
+      sources: [S092]
+    - phase: discovery
+      performed_by: ai
+      note: NorForge's chain graphic shows whoami and systeminfo through the shell, and a screenshot shows a directory listing returned by it.
       sources: [S092]
 victims:
-  - description: E-commerce
+  - description: Australian e-commerce site
     sector: [retail]
+    sector_detail: E-commerce
 victim_countries:
   value: [AUS]
   status: reported
   source_confidence: confirmed
+  by: NorForge
   sources: [S092]
-  note: Target country appears in the appendix label.
+  note: NorForge's case label is 'Australian e-commerce site', and its redacted screenshot of the shell shows a .com.au address.
 actor:
   label: Unidentified Cairn operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S092]
-    note: 'Actor type follows the attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).'
-  attribution: NorForge assesses that all malicious Cairn panels it observed appeared financially motivated; this case comes from its exposed Cairn collection (C107).
+    note: NorForge says all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
+  attribution: NorForge presents the case from its exposed Cairn collection (C107) and names no cluster for it.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue for this case. NorForge does not tie it to a cluster, and Australia is a target country of AIA0001 (Chinese tasking) but that alone does not assign the case.
 outcome:
   summary: NorForge labels this an Australian e-commerce case study. The separately described independently fetched uploader shell belongs to an unnamed large hardware-parts vendor; the primary text does not explicitly identify that vendor as this Australian case.
+  data_access: Full administrative access to the application and operating-system command execution on the production web server, per NorForge's chain graphic.
   veris:
-    integrity: [software_installation]
-  note: A command-execution shell was installed. The record does not specify data disclosed through it.
+    integrity: [software_installation, modify_data]
+  note: A command-execution shell was installed, and the administrator account's email address and password were changed to take it over. The record does not specify data disclosed through it.
 quantities_note: Included in NorForge exposed Cairn campaign collection totals. Illustrative case within the NorForge collection; exact AIA cluster and overlap with named vendors remain unresolved.
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: An unauthenticated API endpoint (POST /customer/save...) allowed modification of any customer account by supplying a different user ID (broken object-level authorization).
+    sources: [S092]
+  - id: T1078
+    performed_by: ai
+    note: The attacker logged in with the new administrator password and gained full access to the website's administrative interface.
+    sources: [S092]
+  - id: T1059.003
+    performed_by: ai
+    note: The handler executes system commands over HTTP (cmd parameter) with the privileges of the web application on Windows Server 2019.
+    sources: [S092]
+  - id: T1098
+    performed_by: ai
+    note: The administrator account's email address was changed to an attacker address through that endpoint, then reset through the legitimate password recovery process.
+    sources: [S092]
   - id: T1505.003
     performed_by: ai
-    note: Cairn installed a command-execution shell at this retailer.
+    note: Cairn installed a command-execution shell at this retailer, uploading an executable server-side handler through the admin file manager to a web-accessible directory (shell.ashx in the chain graphic; the screenshot shows sh.ashx under /Content/Images/uploaded/).
+    sources: [S092]
+  - id: T1033
+    performed_by: ai
+    note: whoami through the shell returns the IIS application pool identity (illustrated in the chain graphic).
+    sources: [S092]
+  - id: T1082
+    performed_by: ai
+    note: systeminfo through the shell (illustrated in the chain graphic).
+    sources: [S092]
+  - id: T1083
+    note: NorForge's screenshot shows a directory listing of c:\windows\system32\inetsrv returned by the shell (sh.ashx?c=dir); it does not say whether the agent or NorForge ran it.
     sources: [S092]
 discovery_route: exposed_operator_infrastructure
 detection:

@@ -2,60 +2,106 @@
 id: C567
 title: 'Bubble: co-founder says an AI-powered attacker broke in'
 kind: incident
-summary: On 26 October 2026, temporary credentials from older servers gave the attacker access to further credentials, other internal systems and stored plugin developer credentials. On 30–31 October the attacker read another service’s configuration.
+summary: On 26 October 2026, temporary credentials exposed by an application flaw on older servers gave the attacker access to further credentials, other internal systems and stored plugin developer credentials. It also targeted individual apps through platform issues and permissive app settings, and on 30–31 October read another service’s configuration.
 dates:
   activity:
-    start: 2026-10-26
-    end: 2026-10-26
+    start: 2026-10
+    end: 2026-10-31
+    note: Bubble links activity against public-facing parts of its platform to the same attacker back to mid-October; production access on 26 Oct; app access detected 28–30 Oct; internal-service access 30–31 Oct. Attempts were still active on 6 Nov.
+  discovered: 2026-10-26
   disclosed: 2026-11-03
 ai:
   role: ai_use_stated_unspecified
-  evidence: Co-CEO Josh Haas wrote that an AI-powered threat actor was involved.
+  evidence: 'Co-CEO Josh Haas wrote that "an AI-powered threat actor has targeted Bubble and the apps we host" since mid-October: it "doesn''t feel like it''s a human", works 24/7, constantly changes approach and tries to exploit an opening "within seconds". No tool or model is named.'
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Bubble describes the attacker as AI-powered from its behaviour and names no tool or model.
 
     https://bubble.io/blog/october-2026-security-ai-cyberattacks/
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: An application vulnerability on older server infrastructure exposed temporary internal credentials. The attacker also exploited platform issues to reach individual apps' stored credentials or data even when the apps were configured correctly.
+      sources: [S763]
     - phase: credential_access
       performed_by: unknown
-      note: The attacker obtained temporary internal credentials and read stored developer credentials.
+      note: The attacker obtained temporary internal credentials, used them to gain further internal credentials, and read private credentials plugin developers had saved in the plugin editor; on 30–31 Oct it read internal configuration including other credentials.
+      sources: [S763]
     - phase: lateral_movement
       performed_by: unknown
       note: The temporary credentials gave access to further internal credentials that the attacker used to reach other systems.
       sources: [S763]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker read private plugin data and, in certain cases, individual apps' data or stored credentials, including where an app's own privacy rules granted access.
+      sources: [S763]
 victims:
   - org: bubble
-    description: Bubble (no-code platform) and plugin developers
+    description: Bubble (no-code platform)
     sector: [software_it]
+    sector_detail: No-code app development platform
+  - description: Bubble plugin developers whose private credentials saved in the plugin editor were read
+    sector: [software_it]
+    sector_detail: Bubble plugin developers
+    role: downstream
+    note: Bubble emailed the affected developers on 26 Oct; no count is given.
+  - description: Owners of individual Bubble apps whose stored credentials or data the attacker accessed through platform issues or permissive app settings
+    sector: [unknown]
+    sector_detail: Businesses building on Bubble
+    role: downstream
+    note: Bubble says it contacted affected owners individually; no count is given.
 victim_countries:
   value: [USA]
   status: inferred
   confidence: high
   sources: [S1032]
   note: |-
-    Legal-entity country assignment. Records the platform operator's country; affected plugin developers' countries are not given.
+    Legal-entity country assignment. Records the platform operator's country; affected plugin developers' and app owners' countries are not given.
     §1(a), §1(g): agreement with Bubble Group, Inc., 22 W 21st Street, 2nd Floor, New York, NY 10010 — https://bubble.io/terms
 actor:
-  label: Unidentified attacker
+  label: Unidentified attacker (AI-powered threat actor per Bubble)
   type:
     note: 'Actor type follows the attribution: Bubble names no actor.'
-  attribution: Bubble names no actor.
+  attribution: 'Bubble names no actor: "We don''t know who is behind the campaign — they constantly switch IP addresses and conceal their tracks." Haas mentions the "Black October" coverage and other incidents as context but does not link the attacker to them.'
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Sign-in attempts with the credentials returned no data.
-  data_access: Plugin developers' stored credentials and some apps' data or credentials.
+  summary: Plugin developers' stored credentials and some apps' data or credentials read; sign-in attempts with stolen credentials returned no data; containment caused several hours of service disruption on 26 Oct.
+  data_access: Plugin developers' stored credentials and some apps' data or credentials; internal credentials and configuration. Bubble's review found no use of internal access to read its application databases or users' app data and files.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-  note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [credentials, internal]
+    availability: [interruption]
+  note: 'The cited reporting describes credentials and internal configuration accessed or taken. System changes are unreported. Service effects: Bubble''s containment steps disrupted plugins, file uploads, PDFs, mobile deploys and AI app generation for several hours on 26 Oct.'
 authorization: Owner reports unauthorized access.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Bubble older server infrastructure (application vulnerability)
+    note: Exposed temporary internal credentials; Bubble withholds further technical detail.
+  - product: Bubble platform features
+    note: Some features could be used to reach an app's stored credentials or data even when the app was set up correctly; fixed.
+techniques:
+  - id: T1190
+    note: An application vulnerability on older server infrastructure exposed temporary internal credentials; the attacker also exploited platform issues to reach individual apps' stored credentials or data.
+    sources: [S763]
+  - id: T1078
+    note: The attacker used internal credentials to reach other internal systems and, on 30–31 Oct, one internal service; it then tried the credentials it found to sign in to Bubble accounts, which returned no data.
+    sources: [S763]
+  - id: T1552
+    note: The attacker obtained exposed temporary internal credentials, used them to gain further internal credentials, and on 30–31 Oct read internal configuration containing other credentials.
+    sources: [S763]
+  - id: T1213
+    note: Through one internal system the attacker read private plugin data, including credentials that developers had saved in the plugin editor.
+    sources: [S763]
 discovery_route: victim_disclosure
+detection:
+  by: bubble
+  method: Bubble's monitoring flagged unusual use of an internal key on 26 Oct; the 30–31 Oct access to an internal service was also detected.
 sources:
   - ref: S762
     role: primary
   - ref: S763
   - ref: S1032
+    role: location_basis

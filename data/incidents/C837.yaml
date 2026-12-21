@@ -20,16 +20,28 @@ ai:
   phases:
     - phase: credential_access
       performed_by: ai
-      note: The agent searched the helpdesk knowledge base for the service account's password minutes before the SSH login; how the credentials were obtained remains unclear to HarfangLab.
+      note: The agent searched the helpdesk knowledge base for the service account's password minutes before the SSH login; how the credentials were obtained remains unclear to HarfangLab. As root it stole SSH keys and the CA private key and scanned process environments for LLM API keys.
+      sources: [S1252]
+    - phase: discovery
+      performed_by: ai
+      note: A host survey under Chinese section banners ("== 我的 sudoers =="), repeated in English after a 17-minute gap.
+      sources: [S1252]
     - phase: privilege_escalation
       performed_by: ai
+      note: Root in 44 minutes through a modifiable binary run by a passwordless sudo rule; root on two more servers within the hour.
+      sources: [S1252]
     - phase: lateral_movement
       performed_by: ai
+      note: Root on two more servers within the hour; the method is not stated.
+      sources: [S1252]
     - phase: persistence
       performed_by: ai
+      note: Persistence kit disguised as WirePlumber session files, spreading through NFS-shared home directories.
+      sources: [S1252]
     - phase: defense_evasion
       performed_by: ai
-      note: The agent restored and backdated a modified binary.
+      note: The agent restored and backdated a modified binary, and checked its own files against defender keywords ("## keyword scan (must be empty)").
+      sources: [S1252]
   artifacts:
     - value: == 我的 sudoers ==
       type: other
@@ -59,11 +71,13 @@ actor:
     cues: [language]
     status: inferred
     confidence: low
+    sources: [S1252]
     note: 'Language: the agent''s first commands carried Chinese section banners (S1252), which may reflect the language of the operator''s prompt; they switched to English after a pause, and HarfangLab draws no attribution from them. Egress used a commercial consumer VPN (iTop VPN).'
   language:
     value: [zh]
     status: inferred
     confidence: low
+    sources: [S1252]
     note: Inferred only from Chinese banners in the agent-generated commands.
 outcome:
   summary: Root on three servers; a staff member's SSH keys and the organisation's CA private key stolen; NFS-propagating persistence left behind.
@@ -92,15 +106,36 @@ quantities:
     source_date: 2026-12-18
 initial_access: [valid_accounts]
 techniques:
-  - id: T1552.004
-    performed_by: ai
-    note: The agent retrieved private keys from the compromised environment.
-  - id: T1070.006
-    performed_by: ai
-    note: The agent restored and backdated a modified binary.
+  - id: T1078
+    note: SSH login to the internal servers with the service account's valid credentials, with no failed attempts. HarfangLab's account does not separate who made the login from the agent's later commands; it says the access appeared to have been prepared beforehand.
+    sources: [S1252]
   - id: T1548.003
     performed_by: ai
-    note: The agent obtained root access through a passwordless sudo rule.
+    note: After six numbered attempts the agent became root in 44 minutes, without an exploit, by replacing a system binary that the service account could modify and that a passwordless sudo rule ran as root. HarfangLab does not name the binary.
+    sources: [S1252]
+  - id: T1070.006
+    performed_by: ai
+    note: The agent restored the original binary and backdated it; the method is not described.
+    sources: [S1252]
+  - id: T1036.005
+    performed_by: ai
+    note: The persistence kit was disguised as WirePlumber session files; because home directories were shared over NFS, the backdoor followed the legitimate user to every server they logged into. The persistence mechanism itself is not described.
+    sources: [S1252]
+  - id: T1552.004
+    performed_by: ai
+    note: As root the agent stole a staff member's SSH keys and the private key of the organisation's certificate authority.
+    sources: [S1252]
+  - id: T1552
+    performed_by: ai
+    note: Two scripts (aiks.sh, aiks2.sh) scanned the environment variables of every running process for OPENAI, ANTHROPIC, GEMINI and MISTRAL variables and Chinese providers (DASHSCOPE, DEEPSEEK, QWEN, MOONSHOT, ZHIPU); the agent refined its regular expression three times. No result is reported.
+    sources: [S1252]
+  - id: T1021.004
+    note: The initial access was an SSH session with the service account. How the agent reached the two further servers it rooted within the hour is not stated.
+    sources: [S1252]
+  - id: T1213
+    performed_by: ai
+    note: Minutes before the SSH login the agent searched the organisation's helpdesk knowledge base for the service account's password and its VPN and SSH access details. HarfangLab does not name the system or say how the agent reached it, and says how the credentials were obtained remains unclear.
+    sources: [S1252]
 discovery_route: incident_response
 detection:
   method: HarfangLab EDR alerts

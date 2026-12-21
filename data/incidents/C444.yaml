@@ -2,15 +2,17 @@
 id: C444
 title: 'KOMSCO: voucher app chak leaks customer data, AI attack suspected'
 kind: incident
-summary: On 13 Nov 2026 abnormal access exploited an interface authentication flaw.
+summary: On 13 Nov 2026 an attacker abused an authentication flaw in the API of a peripheral system that logs communications with partner institutions such as card companies, querying personal data of 3,083 chak customers. Monitoring treated the requests as normal; KOMSCO blocked a suspicious overseas IP, then all overseas IPs as bypass attempts continued, and suspects an AI-based attack because the number of connecting IPs surged in a short time.
 dates:
   activity:
     start: 2026-11-13
     end: 2026-11-13
+    note: Abnormal access first seen at about 09:30 on 13 Nov 2026; the attacked system was stopped at about 11:56 the same day.
+  discovered: 2026-11-13
   disclosed: 2026-11-16
 ai:
   role: ai_use_stated_unspecified
-  evidence: Yonhap reports KOMSCO suspects an AI-based attack.
+  evidence: KOMSCO suspects the attack used AI ("인공지능(AI)을 이용한 공격을 받아 이뤄진 것으로 공사는 추정", Yonhap). Chungcheong Today reports the suspicion rests on the number of connecting IPs, first from Indonesia and Mexico, surging within a short time. No AI artefacts are described.
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
@@ -19,33 +21,49 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker exploited an authentication flaw in the voucher app interface.
+      note: The attacker exploited an authentication flaw in the API (server-to-server channel) of the partner-institution communication log management system, a peripheral system linked to the main chak system. KOMSCO found no server takeover or full database extraction.
+      sources: [S497, S498, S499]
+    - phase: collection
+      performed_by: unknown
+      note: Through the flaw an unauthorized party queried customers' personal data; KOMSCO says monitoring saw the requests as normal information requests.
+      sources: [S497, S499]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: After KOMSCO blocked a suspicious overseas IP at about 10:04, bypass attacks continued, and it blocked all overseas addresses at about 11:12. The access came from a rapidly growing set of IP addresses.
+      sources: [S498, S499]
 victims:
   - org: komsco
     description: chak regional voucher platform (KOMSCO)
     sector: [finance_insurance]
-    sector_detail: Regional gift voucher payment app
+    sector_detail: Mobile regional gift voucher platform used by 84 local governments (about 4.3 million users)
+  - description: 3,083 chak customers whose personal data was exposed
+    sector: [individuals]
+    sector_detail: Users of the chak mobile regional voucher app
+    role: downstream
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: Yonhap
+  sources: [S497]
+  note: KOMSCO (Korea Minting, Security Printing & ID Card Operating Corporation) runs chak for 84 South Korean local governments.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: KOMSCO names no actor.'
-  attribution: KOMSCO names no actor.
+  attribution: KOMSCO names no actor; it is investigating the intrusion route with related agencies. Yonhap reports that the attack followed a pattern similar to recent attacks on major banks and securities firms.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The first overseas IPs used were in Indonesia and Mexico (Chungcheong Today); KOMSCO does not read them as the attacker's location, so they are recorded only as infrastructure.
+  infrastructure_countries: [IDN, MEX]
 outcome:
-  summary: Leak contained.
-  data_access: Data on 3,083 customers (names, birth dates, mobile and account numbers, encrypted card numbers).
+  summary: Personal data of 3,083 customers exposed; no voucher balance theft or fraudulent payments found. Leak contained the same day.
+  data_access: Names, dates of birth, mobile numbers, bank account numbers, connecting information (CI), email addresses and encrypted card numbers; 3,072 customers had two or fewer items exposed and 11 had three to five.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, bank]
-  note: The cited reporting describes personal data and bank account data accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes personal data and bank account data accessed. KOMSCO itself stopped the attacked system at about 11:56 and restored it at 22:38 after security measures; this defensive shutdown is not coded as an attack effect. System changes are unreported. Mobile ID and Onnuri voucher systems were physically separate and unaffected.
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 3083
@@ -54,16 +72,29 @@ quantities:
     outcome: data leaked
     source: S497
     source_date: 2026-11-16
+    as_of: 2026-11-14
 initial_access: [exploited_vulnerability]
 vulnerabilities:
-  - product: KOMSCO chak
-    note: KOMSCO identified an authentication flaw in an interface.
+  - product: KOMSCO chak partner-institution communication log management system (API)
+    note: KOMSCO identified an authentication flaw in the server-to-server API.
 techniques:
   - id: T1190
-    note: The attacker exploited an authentication flaw in the voucher app interface.
+    note: The attacker exploited an authentication flaw in the API of chak's partner-institution communication log management system, an internet-reachable peripheral system.
+    sources: [S497, S498, S499]
+  - id: T1213
+    note: Through the API flaw the attacker queried customer personal data, which monitoring treated as normal requests.
+    sources: [S497, S499]
 discovery_route: victim_disclosure
+detection:
+  method: KOMSCO detected abnormal access in the partner-institution communication log management system at about 09:30 on 13 Nov 2026 and identified a possible leak at 14:30.
+responses:
+  - type: regulatory_notice
+    date: 2026-11-14
+    note: KOMSCO reported the incident on 14 Nov to the Korea Internet and Security Agency, the Personal Information Protection Commission, the Financial Supervisory Service, the Ministry of Economy and Finance and the National Intelligence Service, and notified affected customers by text message.
+    sources: [S498, S499]
 sources:
   - ref: S497
     role: primary
   - ref: S498
   - ref: S499
+    section: Initial overseas IPs (Indonesia, Mexico) and basis for the AI suspicion

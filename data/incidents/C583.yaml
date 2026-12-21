@@ -2,66 +2,149 @@
 id: C583
 title: 'QiAnXin RedDrip: DesRedTeam agent takes over a hospital web server'
 kind: incident
-summary: On 17 Oct 2026 the attacker explored via a web shell, recompiled a privilege-escalation tool until SYSTEM after about 57 minutes and selectively erased traces within about four hours.
+summary: On 17 Oct 2026 the attacker worked through a web shell uploaded via an arbitrary file-upload flaw, compiled C# privilege-escalation code on the host until it got SYSTEM after about 57 minutes, deployed several remote-control implants that called back to a node showing a DesRedTeam panel, registered a malicious IIS module, timestomped it and selectively erased IIS log lines, all within about four hours. QiAnXin assesses AI-agent participation in the execution layer with high confidence.
 dates:
   activity:
     start: 2026-10-17
     end: 2026-10-17
+    note: Visible attack commands ran from 12:01 to about 16:09 on 17 Oct; the web shell's compiled assembly carries a 16 Oct 22:36 timestamp, which QiAnXin says does not fix the upload time.
   disclosed: 2026-10-27
 ai:
   role: attacker_operated_agent
-  evidence: The callback server had shown the DesRedTeam interface; commands followed a run-read-modify loop.
+  evidence: 'QiAnXin RedDrip assesses AI-agent participation in the execution layer with high confidence: historical scans showed a DesRedTeam panel (title="DesRedTeam", an open-source red-team platform with AI orchestration, web shell management and C2) on port 8080 of the same node the implants called back to, and EDR logs show a tight loop of command, read output, revise code, retry, with uniform UTF-8 encoding, Base64-returned results, named sentinel strings and repeated on-host compilation. It does not establish a fully autonomous intrusion: no model calls, prompts, controller sessions or approval records are available.'
   harnesses:
     - ref: desredteam
       status: reported
       source_confidence: assessed
-      sources: [S798]
+      by: QiAnXin RedDrip
+      sources: [S798, S1695]
   model_note: |-
-    Reporting names DesRedTeam as the tool used. No model is tied to the reported activity.
+    Reporting names DesRedTeam as the tool used. No model is tied to the reported activity; QiAnXin says the specific model still requires confirmation from platform runtime records, which were unavailable after the C2 went offline.
 
     https://ti.qianxin.com/blog/articles/in-depth-forensics-of-a-four-hour-attack-chain-and-two-independent-nodes-en/
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker exploited an arbitrary file-upload vulnerability to place a web shell in the site's image directory.
+      sources: [S798]
+    - phase: execution
+      performed_by: unknown
+      note: Commands ran through the web shell along w3wp.exe → cmd.exe → powershell.exe in a minute-scale loop of issue, read, correct and retry, which QiAnXin attributes to an AI agent in the execution layer without being able to show that each command was model-generated.
+      sources: [S798, S1695]
     - phase: discovery
       performed_by: unknown
-      note: The attacker explored the compromised host through a web shell.
-      sources: [S798]
+      note: The attacker queried system information in small separate tasks (disks, then OS version and domain information) and, after escalation, read site configuration and identity information.
+      sources: [S798, S1695]
     - phase: privilege_escalation
       performed_by: unknown
-      note: The intruder obtained SYSTEM privileges.
+      note: From 13:00 encoded C# source was written to a temp directory and compiled with csc.exe at least six times, while probe programs, different escalation tool versions and EFSRPC-related payloads were tried; at 13:57 a script loaded an encoded assembly and whoami ran as NT AUTHORITY\SYSTEM.
+      sources: [S798, S1695]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Ten minutes after escalation several small implants with similar names connected or tried to connect to Node A on ports 8433, 1433 and 1443, with versions swapped within minutes and ports tested with PowerShell TcpClient.
+      sources: [S798, S1695]
+    - phase: persistence
+      performed_by: unknown
+      note: x64 and x86 w3cache.dll were placed in IIS directories and registered as W3CacheModule with appcmd.
       sources: [S798]
     - phase: defense_evasion
       performed_by: unknown
-      note: The intruder selectively removed traces.
-      sources: [S798]
+      note: The attacker timestomped the module files, removed lines containing its own indicators from IIS access logs, ran scripts dealing with security detections and event logs, and deleted temporary scripts and result files.
+      sources: [S798, S1695]
+  artifacts:
+    - value: chcp 65001 >nul &
+      type: other
+      source: S798
+      note: Prefix on commands spawned through the web shell (w3wp.exe → cmd.exe → powershell.exe), setting UTF-8 output.
+    - value: PSOK, PSFILE_OK; BEGIN → DECODED → LOADED → DONE
+      type: other
+      source: S1695
+      note: Sentinel strings used to self-test PowerShell, script-file and compilation capability, and stage markers written by the escalation payload to locate failures.
+    - value: pic_7c31d9.aspx
+      type: file_name
+      source: S798
+      note: Web shell in the site's image directory; compiled artifact app_web_zcdjmtmt.dll.
+    - value: scrub_iis.ps1, fixtime32.ps1
+      type: file_name
+      source: S798
+      note: IIS access-log line removal and module timestomping scripts.
 victims:
-  - description: Hospital web server (China)
+  - description: A hospital's web server (IIS/ASP.NET)
     sector: [health_care]
     sector_detail: Hospital
 victim_countries:
-  value: [CHN]
-  status: inferred
-  confidence: medium
-  sources: [S798]
-  note: China is inferred from QiAnXin’s domestic telemetry. The report gives no location for the hospital.
+  note: 'QiAnXin does not give the hospital''s location and redacts its addresses and domain names. Corrected 21 Dec 2026: an earlier version inferred China from QiAnXin''s domestic telemetry, which is not evidence about the victim.'
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: QiAnXin names no actor.'
-  attribution: QiAnXin names no actor.
+  attribution: QiAnXin names no actor and warns that the DesRedTeam panel fingerprint does not identify the attacker, nor the open-source project's maintainers. Two other DesRedTeam nodes it examined (B and C) are not attributed to the hospital attacker.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The attack node's address (198.44.46.58) is published without a hosting country.
 outcome:
-  summary: SYSTEM access; traces erased.
-  data_access: Not described.
+  summary: Web server compromised to SYSTEM; implants, a malicious IIS module and log tampering; traces partly erased.
+  data_access: Site configuration and identity information were read after escalation; QiAnXin says the logs prove outbound connections and probing but not a sustained remote-control session or successful data exfiltration.
   veris:
-    integrity: [software_installation, modify_data]
-  note: 'Data access is unreported. Reported changes: software installed and data modified. Service effects are unreported.'
+    integrity: [software_installation, modify_configuration, modify_data, modify_privileges]
+  note: 'Data access beyond site configuration and identity information is not established. Reported changes: web shell, implants and IIS module installed, IIS configuration changed, logs and timestamps altered, SYSTEM privileges obtained. Service effects are unreported.'
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    note: Exploitation of an arbitrary file-upload vulnerability on the hospital website.
+    sources: [S798]
+  - id: T1059.003
+    note: Commands executed by cmd.exe spawned from w3wp.exe, prefixed with chcp 65001 >nul &.
+    sources: [S798]
+  - id: T1059.001
+    note: PowerShell launched from cmd.exe ran reconnaissance, port tests, escalation and cleanup scripts.
+    sources: [S798, S1695]
+  - id: T1505.003
+    note: ASP.NET web shell pic_7c31d9.aspx in the image directory, invoking cmd.exe through an HTTP parameter.
+    sources: [S798]
+  - id: T1505.004
+    note: x64 and x86 w3cache.dll registered as the IIS global module W3CacheModule with appcmd.
+    sources: [S798]
+  - id: T1134.001
+    note: The escalation route switched between probe programs, escalation tool versions and EFSRPC-related payloads before SYSTEM was obtained at 13:57. The mapping of the EFSRPC payloads to token impersonation is editorial.
+    sources: [S1695]
+  - id: T1027.004
+    note: Encoded C# source was written to a temp directory and compiled with csc.exe into randomly named DLLs, at least six compilations between 13:00 and 13:53.
+    sources: [S798, S1695]
+  - id: T1036.005
+    note: Implant and module names imitate IIS components (w3svc_upd.exe, w3wpmn.exe, w3sys.exe, w3cache.dll).
+    sources: [S798]
+  - id: T1070.006
+    note: fixtime32.ps1 changed the module files' timestamps to match system files in the same directory.
+    sources: [S798, S1695]
   - id: T1070
-    note: The intruder selectively removed traces.
+    note: scrub_iis.ps1 removed lines with specified paths and attack-node indicators from IIS access logs, and the site was restarted.
+    sources: [S798, S1695]
+  - id: T1070.004
+    note: Several temporary scripts and result files were deleted at the end of the visible activity.
+    sources: [S1695]
+  - id: T1685.005
+    note: Between 16:03 and 16:09 scripts dealing with security detections and event logs ran; QiAnXin says the final scope of this cleanup needs a disk image or pre-cleanup backup to verify.
+    sources: [S1695]
+  - id: T1082
+    note: System information queried in separate small steps (disks, OS version, domain information).
+    sources: [S1695]
+  - id: T1033
+    note: whoami run as SYSTEM to confirm the escalation; site identity information read afterwards.
+    sources: [S1695]
+  - id: T1132.001
+    note: Reconnaissance results were Base64-encoded before being returned through the web shell.
+    sources: [S1695]
+  - id: T1105
+    note: Several remote-control implants (w3svc_upd.exe, w3svc_upd2.exe, w3wpmn.exe, w3wpmn2.exe, w3sys.exe) deployed in %windir%\TEMP after escalation.
+    sources: [S798]
+  - id: T1571
+    note: Implants connected or tried to connect to Node A (198.44.46.58) on ports 8433, 1433 and 1443, with port 14330 probed.
     sources: [S798]
 discovery_route: incident_response
+detection:
+  method: EDR records on the hospital web server, correlated with historical internet scanning that showed a DesRedTeam panel on the callback node.
 sources:
   - ref: S798
     role: primary
+  - ref: S1695

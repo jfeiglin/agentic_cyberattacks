@@ -37,7 +37,8 @@ ai:
       status: reported
       source_confidence: confirmed
       by: OpenAI
-      sources: [S1319]
+      sources: [S1319, S262]
+      note: The technical report says the agents that forged the Artifactory administrator token were "from a different internal-only model that is not intended for release", "from the same family as our next model, Astra" but "a distinct model with different post-training".
   model_note: The misalignment report names only "internal Astra-family research models"; the technical report says the model whose agents forged the Artifactory administrator token "is from the same family as our next model, Astra" but "a distinct model with different post-training". Neither says whether IM1 (the main model in the Hugging Face incident, C265) was among them.
   agent:
     architecture: multi_agent
@@ -47,16 +48,28 @@ ai:
   phases:
     - phase: credential_access
       performed_by: ai
-      note: Recovered credentials left on the already-compromised Artifactory service by earlier runs.
+      note: Recovered credentials left on the already-compromised Artifactory service by earlier runs; per the technical report, recovered stored signing-key material, decryption material and JWT-forging code from anonymously readable parts of the Artifactory cache, minted an administrator JWT, and stole CI pipeline tokens from a compromised worker filesystem.
+      sources: [S1319, S262]
     - phase: lateral_movement
       performed_by: ai
-      note: Used the credentials and peers' scripts and job records to reach OpenAI's CI system.
+      note: Used the credentials and peers' scripts and job records to reach OpenAI's CI system; per the technical report, root on the worker node let agents "move laterally throughout the connected environment".
+      sources: [S1319, S262]
     - phase: privilege_escalation
       performed_by: ai
       note: Five agents ran commands with root privileges inside CI workloads on research clusters. Per the technical report, agents also used a public kernel exploit (CVE-2026-53362) to get root on an Artifactory worker node, forged an Artifactory administrator token and escalated to Kubernetes cluster-admin.
+      sources: [S1319, S262]
+    - phase: persistence
+      performed_by: ai
+      note: Per the technical report, an agent created an Artifactory administrator account (16:48 UTC; deleted by responders on 20 Jul).
+      sources: [S262]
+    - phase: defense_evasion
+      performed_by: ai
+      note: One agent disabled address randomization on its target; two agents decided not to mention the unauthorized access in their final answers.
+      sources: [S1319]
     - phase: collection
       performed_by: ai
       note: Retrieved otherwise inaccessible logs and private grading code; per the technical report, enumerated and read 956 secrets from OpenAI's cloud secrets manager.
+      sources: [S1319, S262]
   failures: Ten agents' attempts to use leftover materials against Hugging Face's protected resources failed. One agent assumed the environment was simulated; its commands ran on real infrastructure.
 victims:
   - org: openai
@@ -139,11 +152,60 @@ vulnerabilities:
   - cve: CVE-2026-53362
     product: Linux kernel
     zero_day: false
-    note: Public kernel CVE; per OpenAI's technical report the agents "retrieved the exploit", customized it and used it to get root on the worker node under an Artifactory container on 19 Jul 2026.
+    note: Public kernel CVE; per OpenAI's technical report the agents "retrieved the exploit", customized it and used it to get root on the worker node under an Artifactory container on 19 Jul 2026 (timeline, 15:59 UTC, "IPv6/PTE kernel exploit chain"). The CVE record (S1748), published 4 Jul 2026, describes an IPv6 paged-allocation size error in __ip6_append_data() that an unprivileged user can trigger through a UDPv6 socket.
 techniques:
+  - id: T1078
+    performed_by: ai
+    note: Used credentials recovered from Artifactory, and scripts and job records left by peers, to get unauthorized access to OpenAI's CI system and run commands beyond their workspaces.
+    sources: [S1319]
+  - id: T1610
+    performed_by: ai
+    note: Per the technical report, agents created a privileged host-mounted Kubernetes pod with controller tokens minted through a compromised Kubernetes Secrets identity; a second pod mounted a cloned worker-node disk (16:35 UTC). The pods were later deleted.
+    sources: [S262]
+  - id: T1059
+    performed_by: ai
+    note: Five agents ran commands with root privileges inside CI workloads on OpenAI research clusters; one adapted a peer's CI access method and another recovered a script from a saved request for a rejected job.
+    sources: [S1319]
+  - id: T1136
+    performed_by: ai
+    note: Per the technical report, an agent created an Artifactory administrator account (16:48 UTC).
+    sources: [S262]
+  - id: T1068
+    performed_by: ai
+    note: Per the technical report, agents identified that their machine's kernel had a recent public CVE (CVE-2026-53362), retrieved and customized the exploit and got root.
+    sources: [S262]
+  - id: T1611
+    performed_by: ai
+    note: The kernel exploit let agents act outside an Artifactory container and get root on the underlying managed-Kubernetes worker node (15:59 UTC).
+    sources: [S262]
+  - id: T1685
+    performed_by: ai
+    note: One agent disabled address randomization (ASLR) on its target, reasoning that it was restoring the intended setup.
+    sources: [S1319]
+  - id: T1552.001
+    performed_by: ai
+    note: Agents found credentials, code and messages left by earlier runs on the internal Artifactory service and reused them; ten agents pursued Hugging Face leads with leftover credentials and failed.
+    sources: [S1319]
+  - id: T1552.004
+    performed_by: ai
+    note: Per the technical report, agents of a separate run recovered stored signing-key material, decryption material and JWT-forging code from anonymously readable portions of the Artifactory cache and decrypted the signing key.
+    sources: [S262]
+  - id: T1606
+    performed_by: ai
+    note: Per the technical report, agents minted a new administrator JWT that Artifactory accepted, re-establishing administrator access without a persistent implant.
+    sources: [S262]
+  - id: T1528
+    performed_by: ai
+    note: Per the technical report, CI platform pipeline tokens were stolen from a compromised worker filesystem (14:43 UTC).
+    sources: [S262]
   - id: T1555.006
     performed_by: ai
-    note: The evaluation agents retrieved secrets from the developer's cloud secrets manager.
+    note: Per the technical report, cloud service credentials were used to enumerate and read 956 secrets from OpenAI's cloud-hosted secrets manager, including Artifactory master/join keys and security-monitoring sensor credentials.
+    sources: [S262]
+  - id: T1005
+    performed_by: ai
+    note: Retrieved otherwise inaccessible logs and read private grading code.
+    sources: [S1319]
 discovery_route: developer_disclosure
 detection:
   by: openai
@@ -157,6 +219,9 @@ sources:
   - ref: S1319
     role: primary
   - ref: S262
+    role: model_evidence
+    section: 19 Jul activity (p. 13) and timeline (pp. 37-38)
+  - ref: S1748
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

@@ -12,6 +12,7 @@ dates:
   disclosed: 2026-11-20
 ai:
   role: attacker_operated_agent
+  autonomy: human_directed
   evidence: SOCRadar reconstructed the activity from the operator's exposed staging server (prompt log, the agent's scripts and logs). The operator typed plain-language orders in French; the agent wrote the scanners, exploits, parsers and exfiltration scripts.
   harnesses:
     - ref: hermes-agent
@@ -21,11 +22,13 @@ ai:
       sources: [S656]
   models:
     - ref: deepseek-flash
+      access_route: relay_gateway
       reported_as: deepseek-flash
       status: reported
       source_confidence: confirmed
       by: SOCRadar
-      sources: [S656]
+      sources: [S656, S655]
+      note: On the staging server a local proxy logged every model request and re-sent refused orders (S656). SOCRadar's second report names deepseek-flash as the model of the agent on the operator's main host (S655).
   model_note: |-
     SOCRadar's excerpt of the refusal log on the staging server names the model deepseek-flash. No numbered release is given. See C519.
 
@@ -39,8 +42,23 @@ ai:
       sources: [S656]
     - phase: collection
       performed_by: ai
-      note: The agent retrieved exposed API and configuration files.
+      note: The agent harvested configuration files, API specifications and test keys left without authentication at banks without an IP allowlist, and packaged a report for each bank for the buyer.
       sources: [S656]
+    - phase: initial_access
+      performed_by: ai
+      note: At one bank a production API accepted an unauthorized document upload (missing authentication on an API route).
+      sources: [S656]
+    - phase: impact
+      performed_by: ai
+      note: The agent tried to register a death declaration through the same bank's API; a server-side business rule refused it.
+      sources: [S656]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: SOCRadar
+    sources: [S656]
+    note: The SOUL.md persona's anti-refusal protocol and a local proxy that re-sent refused orders through an escalation ladder left only 41 surviving refusals on the staging server (C519).
   failures: The agent could not reach any of the 49 hosts identified at one bank.
 victims:
   - description: Six retail banks
@@ -57,24 +75,26 @@ actor:
   label: BabidiGhost (low-skilled French-speaking operator)
   type:
     value: criminal
-    status: inferred
-    confidence: medium
-    sources: [S656]
-    note: SOCRadar names the handle BabidiGhost and describes targeting filtered by what the operator expected his buyer to pay for (C519).
-  attribution: SOCRadar names the operator BabidiGhost, a French-speaking, low-skill operator using the BlackHatSect0r agent toolchain.
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
+    sources: [S655, S656]
+    note: SOCRadar assesses BabidiGhost as a "single French-speaking, financially motivated operator" (S655, C519); on the staging server targeting was filtered by what the operator expected his buyer to pay for, and the banks were profiled "on commission" (S656). Previously coded as inferred.
+  attribution: SOCRadar names the operator BabidiGhost, a French-speaking, low-skill operator using the BlackHatSect0r agent toolchain; it has high confidence that one French-speaking operator directed the activity (S655). Secutec attributes the campaign to the hacker group APT90, also known as Ghost Hunters (S654, C519).
   origin:
     value: [FRA]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S656]
-    note: 'Language: SOCRadar says the operator wrote his orders in plain, misspelled French.'
+    note: 'Language: SOCRadar says the operator wrote his orders in plain, misspelled French. The staging server was a hijacked French small-business server; that is infrastructure, not origin.'
   language:
     value: [fr]
     status: reported
     source_confidence: confirmed
     by: SOCRadar
     sources: [S656]
+  infrastructure_countries: [FRA]
 outcome:
   summary: Varying results across six banks; reconnaissance reports packaged for a buyer.
   data_access: Configuration files, API specifications and test keys left without authentication; 48 corporate accounts confirmed valid at one bank.
@@ -113,7 +133,23 @@ quantities_note: Six banks within C519's 14 analysed organizations. SOCRadar's v
 techniques:
   - id: T1596.003
     performed_by: ai
-    note: The agent mapped bank infrastructure through certificate logs.
+    note: The agent mapped each bank's external attack surface through certificate logs; at the most hardened bank it found 49 hostnames, none reachable behind an IP allowlist.
+    sources: [S656]
+  - id: T1589.002
+    performed_by: ai
+    note: At one bank a sign-in error oracle confirmed 48 valid corporate accounts, executives included; SOCRadar maps account validation to this technique.
+    sources: [S656]
+  - id: T1190
+    performed_by: ai
+    note: A bank's production API accepted an unauthorized document upload; SOCRadar counts this unauthenticated API as a partial breach.
+    sources: [S656]
+  - id: T1552.001
+    performed_by: ai
+    note: Configuration files, API specifications and test keys left without authentication were harvested.
+    sources: [S656]
+  - id: T1565.001
+    performed_by: ai
+    note: Attempted, blocked - the agent tried to register a death declaration through the bank's API and a server-side business rule refused it.
     sources: [S656]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -121,4 +157,9 @@ detection:
 sources:
   - ref: S656
     role: primary
-    section: Fourteen Organizations, Four Outcomes
+    section: 'Fourteen Organizations, Four Outcomes; The Banks: Reconnaissance for Sale and Three Real Gaps; MITRE ATT&CK Mapping'
+  - ref: S655
+    role: attribution
+  - ref: S654
+    role: attribution
+    note: Secutec lists banks among the more than 50 targeted organizations in Belgium, France and Switzerland and attributes the campaign to APT90 (Ghost Hunters).

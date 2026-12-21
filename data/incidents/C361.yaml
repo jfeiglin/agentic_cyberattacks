@@ -8,7 +8,7 @@ relationships:
     record: C693
     note: Gambit's 6 Dec 2026 post describes this case at "a large US transportation company" and the archived-credentials case (C693) at "a US transportation company". It does not say whether they are the same company; unresolved.
     sources: [S1003]
-summary: Through a known CMS flaw the agent read a configuration file with keys, studied the source on GitHub, forged an admin session and, when the WAF blocked an upload, placed the file via Azure storage with a stolen key.
+summary: Through a local file inclusion flaw in the company's CMS the agent read web.config, which held the ASP.NET machine keys, database credentials and an Azure Blob Storage account key. It forged an administrator cookie, and when the WAF blocked malicious XSLT in POST bodies it hosted the stylesheet in the company's own blob container and pulled it in with an xsl:include, running code through the CMS's XSLT preview page and deleting each blob after use. The earlier account of Gambit's talk adds that the agent studied the CMS source on GitHub.
 dates:
   disclosed: 2026-09-22
 ai:
@@ -17,6 +17,7 @@ ai:
   harness_note: Operator harness is unreported.
   models:
     - ref: deepseek-v4.1-flash
+      role: worker
       basis: related_activity
       status: inferred
       confidence: low
@@ -35,15 +36,19 @@ ai:
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited a CMS flaw on the transport company’s site.
+      note: The agent abused a local file inclusion vulnerability in the company's CMS to read web.config.
       sources: [S1003]
     - phase: credential_access
       performed_by: ai
-      note: The agent retrieved keys from a configuration file and forged an administrator session.
+      note: web.config held the ASP.NET machine keys, the database credentials and an Azure Blob Storage account key; with the machine keys the agent forged an administrator cookie for the CMS.
       sources: [S1003]
     - phase: execution
       performed_by: ai
-      note: The agent achieved code execution through the administrator panel.
+      note: The agent ran code through the CMS developer panel's XSLT preview page, which compiles a stylesheet whose script block can hold C# code that starts a process.
+      sources: [S1003]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The WAF blocked POST bodies containing <xsl:stylesheet or <msxsl:script, so the agent uploaded the stylesheet to the company's static blob container and posted only an xsl:include line; it deleted each blob after the command ran, writing no file to the web server's disk.
       sources: [S1003]
 victims:
   - description: Large US transportation company (multibillion-dollar US enterprise in the September account)
@@ -79,7 +84,7 @@ actor:
     note: Gambit describes Chinese prompts and a Chinese-speaking operator in C085. The assessment applies at campaign level.
 outcome:
   summary: Code execution through the admin panel.
-  data_access: Passwords, keys and password hashes.
+  data_access: Passwords, keys and password hashes; per Gambit's 6 Dec 2026 post, the ASP.NET machine keys, database credentials and an Azure Blob Storage account key from web.config.
   veris:
     confidentiality:
       value: 'yes'
@@ -91,15 +96,27 @@ initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited a CMS flaw on the transport company’s site.
+    note: The agent abused a local file inclusion vulnerability in the company's CMS that let it read web.config.
+    sources: [S1003]
+  - id: T1220
+    performed_by: ai
+    note: The CMS developer panel's XSLT preview page compiles a stylesheet on the server; with scripting on, the stylesheet can hold C# code that starts a process. The agent ran its commands this way. Server-side XSLT compilation, not msxsl.exe; editorial mapping.
+    sources: [S1003]
+  - id: T1070
+    performed_by: ai
+    note: For each command the agent's tool uploaded a new stylesheet and deleted the blob after the command ran, so no file was written to the web server's disk.
     sources: [S1003]
   - id: T1552.001
     performed_by: ai
-    note: The agent retrieved keys from a configuration file and forged an administrator session.
+    note: web.config held the ASP.NET machine keys, the database credentials and an Azure Blob Storage account key.
     sources: [S1003]
-  - id: T1606
+  - id: T1606.001
     performed_by: ai
-    note: The agent retrieved keys from a configuration file and forged an administrator session.
+    note: With the ASP.NET machine keys the agent forged an administrator cookie for the CMS.
+    sources: [S1003]
+  - id: T1105
+    performed_by: ai
+    note: The agent uploaded each malicious stylesheet to the company's static Azure blob container (using the stolen storage account key) and posted only an xsl:include pointing at it, so the server fetched the stylesheet itself and the WAF's blocked strings never appeared in the POST body.
     sources: [S1003]
 discovery_route: exposed_operator_infrastructure
 sources:
@@ -107,6 +124,7 @@ sources:
     role: primary
   - ref: S370
   - ref: S1003
+    section: Unconventional techniques seen in the wild, "3. WAF bypass through the victim's Azure Blob Storage"
   - ref: S1055
     role: model_evidence
   - ref: S1077

@@ -6,51 +6,77 @@ summary: On 11 October 2026 an attacker exploited a configuration flaw to read p
 dates:
   activity:
     start: 2026-10-11
-    end: 2026-10-11
-  disclosed: 2026-10-23
+    end: 2026-10-13
+    note: Arcadia's timeline starts with access at 06:26 on 11 Oct, config.ini retrieved at 16:39, and the attacker's phishing run from 01:17 to 07:16 on 13 Oct.
+  discovered: 2026-10-11
+  disclosed: 2026-10-13
 ai:
   role: ai_use_stated_unspecified
-  evidence: President Seiichi Tenpaku cited ten-hour entry with attempts a human would abandon.
+  evidence: President Seiichi Tenpaku said at a 23 Oct press conference that the brute-force attack left traces of large numbers of IDs and passwords and that "it is only a guess, but it was probably not humanly possible" (推測でしかないが、人間わざではないのではないか) (S810); Sankei reports he indicated AI may have been used (S812), and Nikkei headlines him saying "AI was used in the attack" (S813). No artifact is cited.
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Arcadia's own references to LLMs concern its in-house LLM-based vulnerability assessment and code review after the incident.
 
     https://www.asahi.com/articles/ASVBR34VDVBRULFA00QM.html
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: From 06:26 on 11 Oct the attacker fetched JavaScript files, explored the mobile (/m/) and registration paths, checked for directory traversal, session fixation and SQL injection, and brute-forced paths under /register?aid=.
+      sources: [S815]
     - phase: initial_access
       performed_by: unknown
-      note: A configuration flaw exposed internal program files containing credentials. The attacker stole those credentials and repeatedly attempted to log in. Arcadia describes this as brute force.
-      sources: [S814, S810]
+      note: A directory path traversal on the media server that publishes attachments exposed internal URLs; at 16:39 the attacker retrieved config.ini. The final report calls it a program configuration flaw (vulnerability) that let internal program files be read from outside.
+      sources: [S815, S814]
     - phase: credential_access
       performed_by: unknown
-      note: Arcadia describes repeated login attempts using the stolen credentials as brute force.
-      sources: [S814]
+      note: The config file held the secret key for service-to-service login. Using it, the attacker brute-forced account IDs (総当たり攻撃) and logged into some accounts. Asahi reports login attempts with large numbers of IDs and passwords from domestic IP addresses.
+      sources: [S815, S814, S810]
+    - phase: collection
+      performed_by: unknown
+      note: Internal information was obtained from the logged-in sessions; traces of unauthorized access were found in the NET119, former 119RAIDEN and internal accounting subsystem databases. Arcadia found no trace of personal data being taken outside.
+      sources: [S815, S814]
+    - phase: persistence
+      performed_by: unknown
+      note: An added WordPress plugin was found on 12 Oct and a backdoor was found on 13 Oct; a service had been created from the raiden3 owner page. The final report later says no unintended file additions or tampering remained.
+      sources: [S815, S814]
+    - phase: impact
+      performed_by: unknown
+      note: Multiple rewritten entries were found in the raiden3 database and fixed by hand. A program installed by the intruder tested mail sending (DKIM, DMARC) and then sent phishing emails, many posing as credit-card balance checks, ramping from 5 to 1,000 per batch.
+      sources: [S815, S814]
 victims:
   - org: arcadia
     description: Arcadia SpeeCAN RAIDEN (disaster alert emails for municipalities)
     sector: [software_it]
+    sector_detail: Disaster-information email services for municipalities (SpeeCAN RAIDEN, 119RAIDEN, NET119)
+  - description: Customer municipalities, fire departments, prefectural police and schools whose contact data was potentially exposed
+    sector: [public_administration, education]
+    sector_detail: 715 municipalities, 312 fire headquarters, 22 prefectural police forces and 584 schools, among 1,875 customer entities
+    role: downstream
 victim_countries:
   value: [JPN]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  sources: [S810, S812, S814]
+  note: Arcadia is based in Minoh, Osaka, and its customers are Japanese municipalities, fire departments, prefectural police and schools.
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: Arcadia names no actor.'
+    note: 'Actor type follows the attribution: Arcadia names no actor. Osaka Prefectural Police are investigating under the Unauthorized Access Prohibition Act (S812).'
   attribution: Arcadia names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Asahi reports the login attempts came from domestic (Japanese) IP addresses; that is infrastructure, not a stated attacker location.
+  infrastructure_countries: [JPN]
 outcome:
-  summary: Service abused for phishing.
-  data_access: More than three million records may be affected; no evidence taken.
+  summary: Service abused for phishing; some services stopped for emergency checks and restored on 15 Oct.
+  data_access: More than three million records may be affected (about 3,136,000 email addresses in SpeeCAN RAIDEN alone); no evidence taken.
   veris:
     confidentiality:
-      value: potentially
-      data: [personal]
-    integrity: [misrepresentation, repurpose]
-  note: 'Personal data exposed to the attacker; reading or taking it is unconfirmed. Reported changes: false or forged content presented as genuine and systems repurposed for the attacker. Service effects are unreported.'
+      value: 'yes'
+      data: [secrets, personal]
+    integrity: [misrepresentation, repurpose, modify_data, software_installation]
+    availability: [interruption]
+  note: 'The service-to-service secret key in config.ini was stolen. Personal data was exposed to the attacker; reading or taking it is unconfirmed. Reported changes: phishing sent from Arcadia''s systems, a WordPress plugin and backdoor installed, and rewritten raiden3 database entries. Service effects: some services emergency-stopped and some servers down for 52 hours over three days.'
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 3000000
@@ -61,13 +87,68 @@ quantities:
     scope: Emails confirmed sent through the attacker’s program. At least half the addresses were absent from Arcadia’s database.
     source: S814
     source_date: 2026-11-30
-quantities_note: Arcadia’s final report (S814) supplies the confirmed email total. It does not count unique individuals.
+  - value: 3136000
+    comparator: approx
+    unit: email addresses
+    description: Email addresses registered as contacts in SpeeCAN RAIDEN and Raiden School
+    outcome: potentially leaked
+    scope: Also about 105,000 phone and 15,000 fax numbers; 119RAIDEN adds about 97,000 email addresses
+    source: S814
+    source_date: 2026-11-30
+  - value: 9020
+    unit: report records
+    description: NET119 emergency-report history records (duplicates included), with reporter and emergency-contact details
+    outcome: potentially leaked
+    source: S814
+    source_date: 2026-11-30
+  - value: 1875
+    unit: organizations
+    description: Municipalities, companies and other customer entities (cumulative) whose information may have leaked
+    outcome: potentially affected
+    scope: 715 municipalities, 312 fire headquarters, 22 prefectural police forces and 584 schools among them
+    source: S810
+    source_date: 2026-10-23
+quantities_note: Arcadia’s final report (S814) supplies the confirmed email total; its 19 Oct report counted 1,423,428 and Asahi reported 1.42 million on 23 Oct. The personal-data counts are potentially exposed records, not unique individuals, and overlap across services.
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1595.003
+    note: Brute-force path exploration under /register?aid= and exploration of /m/ and /register paths.
+    sources: [S815]
+  - id: T1595.002
+    note: Checks for directory traversal, session fixation and SQL injection on 11 Oct.
+    sources: [S815]
+  - id: T1190
+    note: A directory path traversal on the attachment media server let the attacker read internal source files and retrieve config.ini.
+    sources: [S815, S814]
+  - id: T1078
+    note: The attacker logged into some accounts and viewed and obtained internal information from the sessions.
+    sources: [S815, S814]
+  - id: T1566
+    note: The intruder's program tested DKIM/DMARC, then sent phishing emails, many imitating credit-card balance checks, to addresses partly brought in from outside Arcadia's database.
+    sources: [S815, S814]
+  - id: T1505
+    note: An added WordPress plugin was found on 12 Oct, and a backdoor was found on 13 Oct when mass mail sending exposed it; the final report says the intruder's program sent the phishing emails.
+    sources: [S815, S814]
+  - id: T1552.001
+    note: config.ini held the secret key for service-to-service login, which the attacker took.
+    sources: [S815, S814]
   - id: T1110
-    note: Arcadia describes repeated login attempts using the stolen credentials as brute force.
-    sources: [S814]
+    note: Mass login attempts at /api2/login began before config.ini was taken (15:51–16:00 on 11 Oct); with the stolen secret key the attacker then brute-forced account IDs (総当たり攻撃) and logged into some accounts.
+    sources: [S815, S814, S810]
+  - id: T1213.006
+    note: Traces of unauthorized access were found in the NET119, former 119RAIDEN and internal accounting subsystem databases; exfiltration was not confirmed.
+    sources: [S815, S814]
+  - id: T1565.001
+    note: Multiple rewritten entries were found in the raiden3 database on 14 Oct and fixed by hand.
+    sources: [S815]
 discovery_route: victim_disclosure
+detection:
+  by: arcadia
+  method: Internal system monitoring detected an abnormal database load at 23:40 on 11 Oct; mass sending through the backdoor was detected on 13 Oct.
+responses:
+  - type: regulatory_notice
+    note: Arcadia reported to the Personal Information Protection Commission, the Ministry of Internal Affairs and Communications' Kinki Bureau, JIPDEC and its ISMS certifier, and submitted a damage statement to Osaka Prefectural Police on 2 Nov; police are investigating under the Unauthorized Access Prohibition Act.
+    sources: [S814, S812]
 sources:
   - ref: S810
     role: primary

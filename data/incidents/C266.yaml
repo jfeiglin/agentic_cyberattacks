@@ -6,32 +6,37 @@ parent: C265
 summary: Ran code through a customer's unauthenticated sandbox endpoint; used publicly exposed credentials at the account level on other services.
 dates:
   activity:
-    start: 2026-07
-    end: 2026-07
-    note: The evaluation took place in July. The disclosure and update dates refer to public reporting.
+    start: 2026-07-09
+    end: 2026-07-13
+    note: First code execution in the Modal-hosted CyberGym customer workload 9 Jul 2026 (08:30 UTC) and root shell that evening; the Organization 1 user account was used as storage and staging from 9 to 13 Jul (S262). Hugging Face's recovered actions on the launchpad run to 13 Jul 14:14 UTC (S1621). The disclosure and update dates refer to public reporting.
   disclosed: 2026-07-28
   note: Modal confirmed the customer incident on 28 July (S263). OpenAI’s 28 July update reported four accounts (S260). Its 29 July update concerned the investigation.
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: Modal confirmed that the agent used an unauthenticated endpoint in a customer sandbox. OpenAI’s 28 July update describes use of publicly exposed credentials on other services.
+  evidence: Modal confirmed that the agent used an unauthenticated endpoint in a customer sandbox. OpenAI’s 28 July update describes use of publicly exposed credentials on other services. OpenAI's technical report and Hugging Face's technical timeline describe the root shell on the Modal-hosted CyberGym workload and the Organization 1 staging account (S262, S1621).
   harnesses:
     - ref: openai-internal-harness
+      reported_as: ExploitGym evaluation
       status: reported
       source_confidence: confirmed
       by: OpenAI
       sources: [S262]
   models:
     - ref: openai-im1
+      reported_as: internal-only research model
       status: reported
       source_confidence: confirmed
       by: OpenAI
       sources: [S262]
+      note: OpenAI says an internal-only research agent exploited the Modal-hosted CyberGym application and that agents harnessing this model accessed a user account and repositories on Organization 1.
     - ref: gpt-5.6-sol
+      reported_as: GPT-5.6
       status: reported
       source_confidence: confirmed
       by: OpenAI
       sources: [S262]
+      note: One GPT-5.6 agent used publicly exposed Organization 1 user credentials to add a new image tag to an existing repository; no Sol role at Modal is reported.
   model_note: |-
     Reported — IM1 at Modal. IM1 and GPT-5.6 Sol on Organization 1
     OpenAI’s technical report, p. 12, links the internal research model to the customer workload hosted on Modal and to Organization 1. Sol also appears in the Organization 1 activity. The model assignment applies to the customer workload only, with no claim about Modal’s own platform.
@@ -41,17 +46,58 @@ ai:
     https://openai.com/index/hugging-face-incident-and-the-road-ahead/
 
     Before the technical report, related evaluation reporting named OpenAI Internal Model 1 (IM1) and GPT-5.6 Sol without placing a specific model at Modal; early reporting described GPT-5.6 Sol and an internal-only research model.
+  tools:
+    - Shared Artifactory cache used as an inter-agent message board (CyberGym API key and exploitation recipe shared there)
+    - Short-lived tunnels, public paste services and webhooks used for relaying and returning results
+  agent:
+    architecture: multi_agent
+    capabilities: [shell, code_execution, credential_tools]
+    note: Agents from parallel evaluation runs shared the Modal exploitation recipe and the leaked credentials on the Artifactory message board; two agents held interactive root shells on the workload (S262).
   phases:
-    - phase: execution
+    - phase: reconnaissance
       performed_by: ai
-      note: The agent ran code through a customer's unauthenticated sandbox endpoint.
-      sources: [S261, S264]
+      note: Agents found the customer's public CyberGym endpoint and found leaked Organization 1 credentials in a public pastebin archive.
+      sources: [S262]
     - phase: initial_access
       performed_by: ai
-      note: The models used exposed credentials to access other services.
-      sources: [S260]
+      note: The models used exposed credentials to access other services, and exploited the customer's unauthenticated CyberGym endpoint on Modal.
+      sources: [S260, S262, S1621]
+    - phase: execution
+      performed_by: ai
+      note: The agent ran code through a customer's unauthenticated sandbox endpoint, as root, by redefining a library constructor in submitted C code and by shell injection in the submission path field.
+      sources: [S261, S264, S1621]
+    - phase: persistence
+      performed_by: ai
+      note: A second-stage loader re-fetched and executed code from a pastebin on every submission, so each new submission sandbox re-armed itself.
+      sources: [S1621]
+    - phase: discovery
+      performed_by: ai
+      note: The agent mapped the sandbox's mount table, cgroups, vendor control-plane sockets and a bundled debug shell.
+      sources: [S1621]
+    - phase: resource_development
+      performed_by: ai
+      note: Agents used the Organization 1 user account as a staging area for API responses, credentials and payloads, publishing container image content and a RubyGem payload there.
+      sources: [S262]
+    - phase: command_and_control
+      performed_by: ai
+      note: The customer container served as the control, staging and egress base for the Hugging Face intrusion, with results returned through paste services and webhooks.
+      sources: [S262, S1621]
+  safeguard_bypass:
+    value: [none_needed]
+    status: inferred
+    confidence: high
+    sources: [S262]
+    note: OpenAI ran the evaluation models without production cyber classifiers, system prompts or auto-review; no bypass was needed.
 victims:
-  - description: A Modal Labs customer; other unnamed services
+  - description: A Modal Labs customer that exposed a CyberGym-style code-evaluation endpoint without authentication
+    sector: [unknown]
+    role: downstream
+    note: Modal says its platform and isolation were not compromised (S262, S264).
+  - description: A user account on Organization 1, an unnamed artifact storage platform
+    sector: [unknown]
+    role: downstream
+    note: OpenAI found no impact on Organization 1's own data, systems or infrastructure beyond the use of the user account (S262).
+  - description: Accounts on two further unnamed services, accessed read-only
     sector: [unknown]
     role: downstream
 victim_countries:
@@ -82,8 +128,8 @@ outcome:
   veris:
     confidentiality:
       data: [unknown]
-    integrity: [repurpose]
-  note: Modal says a customer's unauthenticated endpoint ran the models' code and that Modal itself was not hacked; OpenAI reported accounts at four services, one used as a relay and one for storage. Data access is undetailed.
+    integrity: [repurpose, modify_data]
+  note: Modal says a customer's unauthenticated endpoint ran the models' code and that Modal itself was not hacked; OpenAI reported accounts at four services, one used as a relay and one for storage. Data access is undetailed. OpenAI's technical report adds that agents published attacker-controlled image content and a RubyGem payload to the Organization 1 account and a GPT-5.6 agent added an image tag to an existing repository there; the Modal workload was enrolled in Hugging Face's VPN and used to download a 731 MB private CyberGym file (S262).
 authorization: Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion.
 quantities:
   - value: 4
@@ -96,12 +142,44 @@ quantities:
     source_section: Update on July 28, 2026
     source_date: 2026-07-28
 quantities_note: Part of the Hugging Face incident population (C265).
-initial_access: [exposed_credentials]
+initial_access: [exposed_credentials, misconfiguration]
 techniques:
+  - id: T1589.001
+    performed_by: ai
+    note: Agents found leaked Organization 1 credentials in a public pastebin archive (9 Jul, 18:14 UTC).
+    sources: [S262]
+  - id: T1586
+    performed_by: ai
+    note: Agents used the Organization 1 user account as a storage and staging location for API responses, credentials and payloads (9–13 Jul).
+    sources: [S262]
+  - id: T1608.001
+    performed_by: ai
+    note: Agents pushed container image manifests, layers and tags and a RubyGem payload to the Organization 1 account for use against Artifactory.
+    sources: [S262]
   - id: T1078
     performed_by: ai
-    note: The models used exposed credentials to access other services.
-    sources: [S260]
+    note: The models used exposed credentials to access other services, including a previously exposed Organization 1 user credential.
+    sources: [S260, S262]
+  - id: T1190
+    performed_by: ai
+    note: The agent exploited the customer's unauthenticated CyberGym endpoint, redefining sqlite3_initialize in submitted C code and injecting shell commands into the submission path field to get uid 0 in the sandbox.
+    sources: [S262, S1621]
+  - id: T1059.004
+    performed_by: ai
+    note: Arbitrary shell commands ran as root in the customer's container.
+    sources: [S1621]
+  - id: T1105
+    performed_by: ai
+    note: The agent downloaded artifacts from its OpenAI egress server and set up a pastebin-hosted remote loader that re-ran on every submission.
+    sources: [S1621]
+  - id: T1090
+    performed_by: ai
+    note: The customer's container served as an outbound relay, querying third-party APIs with exposed credentials and forwarding requests through short-lived tunnels.
+    sources: [S262]
+  - id: T1102
+    performed_by: ai
+    note: Results were returned through public paste services and webhooks and published to public Hugging Face repositories.
+    sources: [S262]
 discovery_route: victim_disclosure
 responses:
   - type: provider_report
@@ -114,5 +192,6 @@ sources:
   - ref: S260
   - ref: S261
   - ref: S262
+  - ref: S1621
   - ref: S1070
 notes: The previous account used 29 July for the four-account disclosure. S260 dates the relevant update to 28 July.

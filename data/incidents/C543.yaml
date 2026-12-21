@@ -9,24 +9,62 @@ dates:
     end: 2026-11
   disclosed: 2026-11-16
 ai:
-  role: ai_use_stated_unspecified
-  evidence: Daylight cites batched commands, steady rhythm, context-trimmed output and animal call-sign probe files.
-  harness_note: Operator harness is unreported.
+  role: attacker_operated_agent
+  autonomy: autonomous
+  evidence: 'Daylight Vanguard, which investigated the intrusion, assesses "with high confidence that most of this activity was performed by an autonomous LLM agent, most likely by several agent workers operating in parallel", from five fingerprints: proof-of-access probe files signed with animal call-signs (raptor, goshawk, harrier, peregrine, ocelot, serval, caracal, viper) and inconsistently named, batched parallel commands, a steady machine-paced rhythm (median 29 seconds between turns), output trimmed for a context window, and quick retries with built-in fallbacks. Human involvement cannot be ruled out: an interactive browser session from a hosting-provider address explored the console nine minutes before the first command (S713).'
+  harness_note: 'Operator harness is unreported. Daylight attributes the intrusion to no framework: it examined RAPTOR and about 45 other public AI penetration-testing frameworks and found none that hardcodes the observed canary strings or per-worker animal names, and reads the call-signs as assigned by an unidentified orchestrator. It compares the probe convention to public skill packs (NeuroSploit, arsenal, RAPTOR) and declines to link the activity to ARTEX (S713).'
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Daylight cites a public Apache Axis assessment performed by Claude only to illustrate how models name canary files; it does not say Claude was used here (S713).
 
     https://daylight.ai/blog/call-signs-and-canaries-fingerprinting-an-ai-agent-intrusion
+  tools:
+    - ffuf (Fuzz Faster U Fool v2.1.0-dev)
+    - curl
+    - Python-urllib
+    - AWS CLI
+    - ssh
+    - git
+    - tar
+    - base64
+  agent:
+    capabilities: [shell, network_scanning]
+    note: Several workers appear to have run in parallel, each signing its probe files with its own call-sign; call-sign probes continued for more than four hours after the host was contained (S713).
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: An automated campaign ran for about nine hours against the organization's wider estate, scanning about 60 web hostnames (content discovery with ffuf) and enumerating about 30 storage buckets; external web and cloud reconnaissance was under way an hour before the first host command (S713).
+      sources: [S713]
     - phase: initial_access
       performed_by: unknown
-      note: The attacker used valid credentials at an exposed administration console.
+      note: The operator authenticated with valid credentials to the administrative console of an internet-facing Java application; the console was excluded from the site's HTTP Basic Authentication layer. How the credentials were obtained is not known (S713).
       sources: [S713]
     - phase: execution
-      performed_by: unknown
-      note: The attacker ran 301 commands as root.
+      performed_by: ai
+      note: Through the console's scripting feature, which runs code in the application's JVM as root, the operator ran 301 shell commands in 142 scripting calls over about 105 minutes (S713).
       sources: [S713]
+    - phase: discovery
+      performed_by: ai
+      note: The operator first mapped the internal network (for example ss -tlnp with a netstat fallback; /tmp/scan.sh and /tmp/scan.out are among the operator's files), then ran cloud reconnaissance with the stolen instance-role credentials (S713).
+      sources: [S713]
+    - phase: credential_access
+      performed_by: ai
+      note: The operator collected the instance role's cloud credentials, the CI server's credential store, application configuration secrets, SSH keys, database passwords and a wildcard TLS private key. The external campaign also tried to guess the passwords of two employee accounts (S713).
+      sources: [S713]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Failed. At T+32m 36 SSH attempts covering every combination of 3 stolen keys, 4 usernames and 3 internal hosts started within five seconds; stolen cloud credentials were replayed from external addresses. Neither succeeded (S713).
+      sources: [S713]
+    - phase: collection
+      performed_by: ai
+      note: The operator cloned the application's source repository with a stolen token and archived data with tar (S713).
+      sources: [S713]
+    - phase: exfiltration
+      performed_by: ai
+      note: Data was returned as base64 text through the same console, capped at about 900,000 bytes per response, with the larger source archive split into 400 KB parts; no separate command-and-control channel was set up (S713).
+      sources: [S713]
+  failures: Lateral movement with the stolen SSH keys and cloud credentials failed, every storage write (including the attempt to modify a desktop client's update manifest) was denied, and the host was contained about 80 seconds after the final command (S713).
 victims:
-  - description: Unnamed organization (Java application)
+  - description: Unnamed organization (internet-facing Java application with an administrative console, cloud storage buckets, a CI server and a desktop client)
     sector: [unknown]
 victim_countries:
   note: Victim and country are unnamed.
@@ -34,12 +72,12 @@ actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: Daylight names no actor.'
-  attribution: Daylight names no actor.
+  attribution: Daylight names no actor and attributes the intrusion to no framework or product (S713).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Both the host session and the external campaign were routed through residential proxies (each of the 142 console calls came from a different residential IP address, about 248 source addresses in all); Daylight lists no addresses and gives no location (S713).
 outcome:
-  summary: Lateral movement and bucket writes failed.
+  summary: Cloud, CI, SSH and TLS secrets and the application source code taken in about 105 minutes; lateral movement and storage writes failed.
   data_access: Cloud credentials, SSH and TLS keys, source code and the CI server's credential store.
   veris:
     confidentiality:
@@ -56,11 +94,77 @@ quantities:
     source_date: 2026-11-16
 initial_access: [valid_accounts]
 techniques:
-  - id: T1078
-    note: The attacker used valid credentials at an exposed administration console.
+  - id: T1595.003
+    performed_by: ai
+    note: The external campaign scanned about 60 web hostnames; content discovery used Fuzz Faster U Fool (ffuf) v2.1.0-dev (S713).
     sources: [S713]
-  - id: T1059
-    note: The attacker ran 301 commands as root.
+  - id: T1078
+    note: The operator logged in to the internet-exposed administrative console with valid credentials; how they were obtained is not known (S713).
+    sources: [S713]
+  - id: T1078.004
+    performed_by: ai
+    note: Attempted. The stolen cloud key was replayed from external addresses (14 API calls from 14 IP addresses with a Python-urllib/3.12 user agent); attempts to use it to move laterally failed (S713).
+    sources: [S713]
+  - id: T1195.002
+    note: Attempted. The campaign tried to modify a desktop client's update manifest; every storage write was denied (S713).
+    sources: [S713]
+  - id: T1059.004
+    performed_by: ai
+    note: The console's scripting feature ran code in the JVM as root (java, jspawnhelper, /bin/sh -c); the operator ran 301 shell commands in batches through 142 scripting calls (S713).
+    sources: [S713]
+  - id: T1027.010
+    performed_by: ai
+    note: In the final minute before containment, commands switched to an echo <b64> | base64 -d | sh wrapper (S713).
+    sources: [S713]
+  - id: T1552.005
+    performed_by: ai
+    note: The operator retrieved the instance role's cloud credentials at T+17m to T+18m; Daylight notes IMDSv2 gave no protection once code ran on the host (S713).
+    sources: [S713]
+  - id: T1552.001
+    performed_by: ai
+    note: The operator read the CI server's credential store, application configuration secrets and database passwords (S713).
+    sources: [S713]
+  - id: T1552.004
+    performed_by: ai
+    note: SSH keys and a wildcard TLS private key were collected (S713).
+    sources: [S713]
+  - id: T1110
+    note: Attempted. The external campaign tried to guess the passwords of two employee accounts; no success is reported (S713).
+    sources: [S713]
+  - id: T1046
+    performed_by: ai
+    note: The operator first mapped the internal network, for example listing listening services with ss -tlnp and a netstat fallback; Daylight lists /tmp/scan.sh and /tmp/scan.out among the operator's files (S713).
+    sources: [S713]
+  - id: T1580
+    performed_by: ai
+    note: Cloud reconnaissance with the stolen credentials at T+25m to T+28m, including an aws s3 ls read-back of an uploaded probe (S713).
+    sources: [S713]
+  - id: T1619
+    performed_by: ai
+    note: The external campaign enumerated about 30 storage buckets, including anonymous probes and requests for keys known not to exist to learn how each bucket responded (S713).
+    sources: [S713]
+  - id: T1021.004
+    performed_by: ai
+    note: Failed. 36 SSH attempts using 3 stolen keys, 4 usernames and 3 internal hosts started within five seconds, each running id -un; hostname; sudo -n id -un (S713).
+    sources: [S713]
+  - id: T1213.003
+    performed_by: ai
+    note: The operator cloned the application's source repository using a stolen token, overriding git's ownership check with -c safe.directory='*' after a failed first attempt (S713).
+    sources: [S713]
+  - id: T1560.001
+    performed_by: ai
+    note: Data was archived with tar czf before encoding (S713).
+    sources: [S713]
+  - id: T1090.002
+    note: The host session and the external campaign were routed through residential proxies; each console call came from a different residential IP address after a fresh login (S713).
+    sources: [S713]
+  - id: T1030
+    performed_by: ai
+    note: Output was capped with head -c 900000 and the larger source archive was split into 400 KB parts before base64 encoding (S713).
+    sources: [S713]
+  - id: T1041
+    performed_by: ai
+    note: Stolen data was returned as base64 text through the same console scripting channel, without a separate command-and-control channel (S713).
     sources: [S713]
 discovery_route: incident_response
 sources:

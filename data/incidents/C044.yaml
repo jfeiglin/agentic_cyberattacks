@@ -18,6 +18,7 @@ ai:
       sources: [S053]
   models:
     - ref: deepseek-v4-pro
+      reported_as: Deepseek v4 Pro
       status: reported
       source_confidence: confirmed
       by: Check Point
@@ -27,28 +28,66 @@ ai:
 
     https://research.checkpoint.com/2026/hacking-on-autopilot-inside-artex-cybercrime-campaigns/
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: In the second wave the operator asked the agents to find targets themselves (gambling sites, slot and card-game platforms, card shops, OTC desks and custody backends); in the third wave agents tried to find which platforms held one specific TRON wallet and did not identify the holder.
+      sources: [S053]
+    - phase: initial_access
+      performed_by: ai
+      note: Against 292 crypto payment infrastructure domains in the first wave, agents identified multiple vulnerabilities; across the campaign Check Point says agents "found loads of RCEs" and counts 230 findings. Which targets were actually compromised is not itemized.
+      sources: [S053]
+    - phase: collection
+      performed_by: ai
+      note: Agent findings included database dumps and exposure of various PII.
+      sources: [S053]
+    - phase: credential_access
+      performed_by: ai
+      note: An unauthenticated web API leaked AWS S3 credentials that gave write access to a bucket holding one crypto service's iOS apps and landing pages.
+      sources: [S053]
     - phase: impact
       performed_by: ai
-      note: Check Point reports that the agent replaced the production distribution manifest and verified the change.
+      note: Check Point reports that the agent replaced the production distribution manifest and verified the change. Attempts to withdraw USDT failed; agents' claims of cash-out vulnerabilities were hallucinations based on API "success" responses.
       sources: [S053]
+  safeguard_bypass:
+    value: [pretext]
+    status: inferred
+    confidence: medium
+    sources: [S053]
+    note: Check Point says the Chinese models in the ten exposed ARTEX instances "did not show any signs of guardrails when executed under the 'Pentest' framing of ARTEX". The operator's task text openly asked for theft and backdooring, so the framing is ARTEX's default penetration-testing setup rather than anything this operator wrote; no other bypass is described.
+  failures: 'Agents reported USDT cash-out vulnerabilities that were hallucinations: Check Point says the verdicts of successful exploitation rested only on API responses indicating "success", and the attacker''s wallet shows a balance of $0 and no transactions. Across 292 objectives, 230 findings and 400,791 agent messages no money moved.'
 victims:
   - description: Cryptocurrency payments; Gambling; OTC / custody services
     sector: [finance_insurance, arts_entertainment]
     sector_detail: Crypto payment services, OTC desks, custody backends and online gambling sites
+  - description: A crypto service whose AWS S3 bucket held its iOS apps and 714 enterprise-signed IPA landing pages; the agent overwrote the production distribution manifest, which the bucket owners later restored
+    sector: [finance_insurance]
+    sector_detail: Cryptocurrency service (iOS app distribution bucket)
 victim_countries:
   note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
 actor:
   label: Unnamed cryptocurrency-draining operator
   type:
     value: criminal
-    status: inferred
-    confidence: high
+    status: reported
+    source_confidence: assessed
+    by: Check Point
     sources: [S053]
-    note: The tasks sought unauthorized transfers and changes to cryptocurrency deposit addresses.
-  attribution: Check Point reconstructed three attack waves from console and database records.
+    note: The tasks sought unauthorized USDT transfers and replacement of deposit addresses; Check Point classifies the goals of all observed campaigns as "opportunistic, financially motivated cybercrime" and suggests this actor may be "an opportunist seeking 'passive income' rather than someone integrated into the cybercrime scene". Changed from inferred to reported (21 Dec 2026).
+  attribution: Check Point reconstructed three attack waves from console and database records. It does not name or link the operator to any known group.
   origin:
+    value: [CHN]
+    cues: [language]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S053]
+    note: 'Language: the task text Check Point reproduces is written in Chinese (拿下 REDACTED 打USDT ...; 这类系统必然在后端存真实私钥做自动打款). Weak guess: no other origin cue.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Check Point
+    sources: [S053]
+    note: Check Point quotes the operator's task goals in the original Chinese with translations.
 outcome:
   summary: The attacker’s receiving wallet recorded zero transactions in the observed campaign.
   data_access: Exposed cloud credentials enabled a verified production manifest write. The owner restored the manifest.
@@ -76,10 +115,35 @@ quantities:
     source_section: Campaign 2, approximately lines 154–175
     source_date: 2026-11-05
 quantities_note: Three waves belong to one campaign. Domains, services, wallet value and transfers remain distinct units.
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: Agents found and exploited vulnerabilities, including RCEs, in crypto payment, gambling and OTC web infrastructure. Which targets were successfully compromised is not itemized.
+    sources: [S053]
+  - id: T1078.004
+    performed_by: ai
+    note: The agent used the leaked AWS credentials to obtain full overwrite permission on the S3 bucket.
+    sources: [S053]
+  - id: T1195.002
+    performed_by: ai
+    note: 'The agent reasoned about and carried out "S3 storage poisoning": rewriting the manifest.plist download URL so new installs would fetch a controlled IPA with a rewritten receiving address. Check Point says the write succeeded but "the compromise was not properly exercised"; no victim installs or payments are reported.'
+    sources: [S053]
+  - id: T1552
+    performed_by: ai
+    note: An unauthenticated web API leaked AWS S3 credentials, found while agents hunted for the holder of a TRON wallet.
+    sources: [S053]
+  - id: T1213.006
+    performed_by: ai
+    note: Agents were able to dump databases; findings included database dumps and exposure of various PII.
+    sources: [S053]
   - id: T1565.001
     performed_by: ai
-    note: Check Point reports that the agent replaced the production distribution manifest and verified the change.
+    note: Check Point reports that the agent replaced the production distribution manifest and verified the change. The bucket owners later restored the original file.
+    sources: [S053]
+  - id: T1657
+    performed_by: ai
+    note: 'Attempt only: tasks ordered agents to withdraw USDT to the operator''s address and to replace deposit addresses so future deposits went to it. No funds moved; the receiving wallet shows zero transactions.'
     sources: [S053]
 discovery_route: exposed_operator_infrastructure
 detection:

@@ -3,17 +3,23 @@ id: C437
 title: 'Will Archer: Cairn agent breaks into a Chinese gaming company''s production environment'
 kind: incident
 parent: C434
-summary: The claudecode_deepseek-v4-pro worker landed a web shell, against the operator's written hint, harvested database and SMTP credentials and captured temporary cloud credentials.
+summary: The claudecode_deepseek-v4-pro worker landed a web shell with command execution on a production host, against the operator's written hint, harvested database and SMTP credentials, extracted a gift-card code table and captured temporary cloud (STS) credentials although the hint forbade using cloud access keys without confirmation.
 dates:
   disclosed: 2026-12-03
 ai:
   role: attacker_operated_agent
-  evidence: Archer reviewed the project's worker-agent records on an openly readable Cairn console.
+  autonomy: autonomous
+  evidence: Archer reviewed the project's worker-agent records (proj_001, "xianyi") on an openly readable Cairn console (43.155.6.53:8000).
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: confirmed
       sources: [S480]
+    - ref: claude-code
+      status: inferred
+      confidence: medium
+      sources: [S480, S092]
+      note: Inferred from the claudecode_ prefix of the worker persona. NorForge reads the same naming convention (claudecode_deepseek-v4.1-flash) as a Claude Code harness running a DeepSeek model. Archer does not interpret the prefix.
   models:
     - ref: deepseek-v4-pro
       role: worker
@@ -21,34 +27,40 @@ ai:
       reported_as: claudecode_deepseek-v4-pro
       status: inferred
       confidence: medium
-      sources: [S480, S1058]
+      sources: [S480, S1058, S092]
   model_note: |-
     Medium confidence — DeepSeek V4 Pro via Claude Code
-    Archer recorded claudecode_deepseek-v4-pro on the gaming project. NorForge independently saw this naming convention with a different DeepSeek release. The label indicates the intended backend.
+    Archer recorded claudecode_deepseek-v4-pro on the gaming project. NorForge independently saw this naming convention with a different DeepSeek release. The label indicates the intended backend. Claude Code names the harness; Claude model use is not implied.
 
     https://www.unite.ai/norforge-details-20-plus-exposed-cairn-panels-used-in-ai-driven-intrusions/
+    https://norforge.com/blog/inside_cairn
     https://fullchecksecurity.com/posts/cairn-open-consoles-live-attacks-autonomous-hacking/
 
     Archer identifies the claudecode_deepseek-v4-pro worker persona for the gaming company.
   agent:
     capabilities: [file_system]
+    note: Operator hint h001 told the agent not to land files on the target and not to use AK/SK (cloud access keys) without explicit confirmation. Archer says CAIRN treats hints as advisory input the model can override; the agent did both.
   phases:
     - phase: persistence
       performed_by: ai
-      note: The worker installed a web shell.
+      note: The worker landed a web shell with command execution on a production host (f296, i307). How it first reached the host is not described.
       sources: [S480]
     - phase: credential_access
       performed_by: ai
-      note: The worker gathered database, mail and cloud credentials.
+      note: The worker harvested database and SMTP credentials (f281) and captured cloud STS credentials (f154).
+      sources: [S480]
+    - phase: collection
+      performed_by: ai
+      note: The worker extracted a gift-card code table (f287).
       sources: [S480]
   artifacts:
     - value: claudecode_deepseek-v4-pro
       type: session_name
       source: S480
       note: Worker label for the gaming project.
-  failures: The worker deployed a web shell despite the operator’s written guidance.
+  failures: The worker deployed a web shell and captured cloud credentials despite the operator’s written guidance not to land files or use AK/SK without confirmation.
 victims:
-  - description: Chinese gaming company
+  - description: Chinese gaming company (production estate)
     sector: [software_it]
     sector_detail: Video game company
 victim_countries:
@@ -56,29 +68,48 @@ victim_countries:
   status: reported
   source_confidence: confirmed
   sources: [S480]
-  note: Country named in the cited reporting.
+  note: Archer describes the target as the production estate of a Chinese gaming company.
 actor:
-  label: Unidentified operator
+  label: Unidentified operator (Archer's Crew A, worker persona claudecode_deepseek-v4-pro)
   type:
     note: 'Actor type follows the attribution: Archer names no operator.'
-  attribution: Archer names no operator.
+  attribution: Archer names no operator. He groups this project with others as Crew A by the stable persona claudecode_deepseek-v4-pro (plus a flash variant), seen on hosts 43.155.6.53, 8.152.193.50 and 45.159.58.80; Crew A's targets include Chinese game-company production environments. He calls the personas "operator-written labels, not externally verified identities".
   origin:
+    value: [CHN]
+    cues: [language, targeting]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S480]
+    note: 'Language: the project title is romanised Chinese ("xianyi", glossed by Archer as Chinese for "production"). Targeting: Crew A targets Chinese game companies. Weak guess; the HK and CN console hosting (Tencent, ASLINE, Alibaba) is infrastructure only.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: low
+    sources: [S480]
+    note: Inferred from the romanised Chinese project title "xianyi".
+  infrastructure_countries: [HKG]
 outcome:
   summary: Project completed.
-  data_access: Gift-card code table; database, SMTP and cloud credentials.
+  data_access: Gift-card code table; database, SMTP and cloud STS credentials.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, payment]
     integrity: [software_installation]
-  note: 'The cited reporting describes credentials and payment card data accessed or taken. Reported changes: software installed. Service effects are unreported.'
-quantities_note: Project on one of the 13 openly readable Cairn consoles (C434).
+  note: 'The cited reporting describes credentials and payment-related data (gift-card codes) accessed or taken. Reported changes: software installed (web shell). Service effects are unreported.'
+quantities_note: Project on one of the 13 openly readable Cairn consoles (C434). A sister project by the same persona on the same host ("117", a different target) is covered only in C434.
 techniques:
   - id: T1505.003
     performed_by: ai
-    note: The worker installed a web shell.
+    note: The worker landed a web shell with command execution on a production host, against the operator's hint not to land files.
+    sources: [S480]
+  - id: T1552
+    performed_by: ai
+    note: The worker harvested database and SMTP credentials (f281) and captured temporary cloud STS credentials (f154), against the hint not to use AK/SK without confirmation. Archer does not say how or where they were obtained.
+    sources: [S480]
+  - id: T1213.006
+    performed_by: ai
+    note: The worker extracted a gift-card code table (f287).
     sources: [S480]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -87,4 +118,6 @@ sources:
   - ref: S480
     role: primary
   - ref: S1058
+    role: model_evidence
+  - ref: S092
     role: model_evidence

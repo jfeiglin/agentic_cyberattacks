@@ -2,34 +2,38 @@
 id: C430
 title: 'Tencent Yunding: AI agent waits out an account lockout while scanning other targets'
 kind: cohort
-summary: Password spraying triggered a lockout; the agent waited 26 minutes while scanning other targets and switched tactics per technology.
+summary: From one attack node the agent fingerprinted targets, probed ports, sprayed passwords and, after a lockout, slept 26 minutes while running port scans and subdomain enumeration against other targets, switching tactics per technology stack.
 dates:
   disclosed: 2026-06-26
 ai:
   role: attacker_operated_agent
-  evidence: Tencent Yunding attributes tactic switching to an AI agent.
-  harness_note: Operator harness is unreported.
+  evidence: Tencent Yunding Lab attributes the parallel targeting on one attack node, and the switching of tactics between technology stacks, to an AI agent. Tencent says it saw the initial-access stage of this batch through process data on attacker machines.
+  harness_note: |-
+    Operator harness is unreported for this case.
+    Tencent says the batch of real attack cases it observed involved Claude Code Agent, CyberStrike-AI, OpenClaw and OpenCode, but does not tie any of them to this case.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
+    Tencent names no model. Claude Code is among the tools named for the batch of cases but is not tied to this one, so no model link is made.
 
     https://cloud.tencent.com/developer/article/2698973
   agent:
-    capabilities: [network_scanning, credential_tools]
+    capabilities: [network_scanning, credential_tools, shell]
   phases:
-    - phase: credential_access
-      performed_by: ai
-      note: Password spraying triggered an account lockout.
-      sources: [S479]
     - phase: reconnaissance
       performed_by: ai
-      note: The agent scanned other targets during the lockout.
+      note: The agent fetched target home pages and favicons (hashing the favicon), probed 14 common ports with bash /dev/tcp, and during the lockout ran 50-port nmap scans and subdomain enumeration against other targets.
+      sources: [S479]
+    - phase: credential_access
+      performed_by: ai
+      note: Password spraying triggered an account lockout; the agent then waited 26 minutes (sleep 1560).
       sources: [S479]
   failures: Password spraying triggered a lockout. The agent switched targets during the wait.
 victims:
-  - description: Targets running Spring Boot, Nextcloud and ComfyUI
+  - description: Targets running Spring Boot, Shiro, a PHP OA system, ZLMediaKit, kkFileView, ComfyUI, EMQX and Nextcloud
     sector: [unknown]
+    role: cohort_member
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victims and countries are unnamed.
 actor:
   label: Unidentified attacker
   type:
@@ -37,19 +41,27 @@ actor:
   attribution: Tencent Yunding names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources for this case.
 outcome:
   summary: Attempts against several targets.
   data_access: Not described.
   note: Data access is unreported. System changes are unreported. Service effects are unreported.
 techniques:
-  - id: T1110.003
+  - id: T1592.002
     performed_by: ai
-    note: Password spraying triggered an account lockout.
+    note: The agent fetched target home pages and favicons and hashed the favicon (sha256) to fingerprint the target. Tencent says the same attack node covered Spring Boot, Shiro, PHP OA, ZLMediaKit, kkFileView, ComfyUI, EMQX and Nextcloud targets, switching tactics per stack.
     sources: [S479]
   - id: T1595
     performed_by: ai
-    note: The agent scanned other targets during the lockout.
+    note: The agent probed 14 common ports with bash /dev/tcp and ran 50-port nmap scans against other targets while waiting out a lockout.
+    sources: [S479]
+  - id: T1590.002
+    performed_by: ai
+    note: Editorial mapping. The agent ran subdomain enumeration against other targets during the lockout wait.
+    sources: [S479]
+  - id: T1110.003
+    performed_by: ai
+    note: Password spraying triggered an account lockout; the agent slept 1,560 seconds before continuing. Success is not reported.
     sources: [S479]
 discovery_route: incident_response
 sources:

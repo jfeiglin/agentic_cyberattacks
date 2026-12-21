@@ -37,61 +37,83 @@ ai:
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent accessed the web server’s files without authentication through an application flaw.
+      note: The agent confirmed an unauthenticated arbitrary file write to the web root (WebStudio) and extended it to arbitrary file read.
+      sources: [S339]
+    - phase: discovery
+      performed_by: ai
+      note: The agent confirmed the web server identity and configuration and identified ONLYOFFICE Community Server running in Docker.
+      sources: [S339]
     - phase: credential_access
       performed_by: ai
-      note: The agent obtained a machine key from configuration.
+      note: The agent extracted ONLYOFFICE's machine key from configuration.
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent executed a shell command as the service account.
+      note: The agent sent a crafted POST to /Auth.aspx with a malicious __VIEWSTATE (ObjectStateFormatter) payload; a Process.Start gadget ran a shell command as the onlyoffice user and wrote the output to a web-accessible file.
+      sources: [S339]
 victims:
-  - description: Online retailer; E-commerce
+  - description: US online retailer (ONLYOFFICE collaboration infrastructure)
     sector: [retail]
-    sector_detail: Online retail
+    sector_detail: Online retail; ran ONLYOFFICE Community Server in Docker as collaboration infrastructure
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: NorForge
+  sources: [S339]
+  note: The heading of NorForge's 5 December graphic reads "US online retailer".
 actor:
   label: Unidentified criminal operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S339, S092]
-    note: 'Actor type follows the attribution: NorForge names no group.'
-  attribution: NorForge names no group.
+    note: NorForge says the Advent cases are intrusions by "real online criminals" using Cairn, and in its Cairn research assesses that all the malicious panels it saw appeared financially motivated.
+  attribution: NorForge attributes the Advent cases to "real online criminals" using Cairn and names no group or cluster for this case.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources; NorForge does not assign the case to a cluster.
 outcome:
   summary: Code execution as the onlyoffice service user (task goal met).
-  data_access: Machine key from configuration.
+  data_access: Machine key from configuration; arbitrary file read on the server.
   veris:
     confidentiality:
       value: 'yes'
       data: [secrets]
     integrity: [alter_behavior]
-  note: 'The cited reporting describes secrets accessed or taken. Reported changes: system behaviour altered. Service effects are unreported.'
+  note: 'The cited reporting describes secrets accessed or taken. Reported changes: system behaviour altered and files written to the web application tree. Service effects are unreported.'
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); NorForge says it is distinct anonymized intrusion.
 initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent accessed the web server’s files without authentication through an application flaw.
+    note: The agent used an unauthenticated arbitrary file write (WebStudio) and file read on the ONLYOFFICE web server, then an insecure __VIEWSTATE deserialization at /Auth.aspx.
+    sources: [S339]
+  - id: T1059.004
+    performed_by: ai
+    note: A Process.Start gadget (/usr/bin/env) in the deserialized payload ran a shell command as the onlyoffice user and wrote the output to the web root.
+    sources: [S339]
   - id: T1552.001
     performed_by: ai
-    note: The agent obtained a machine key from configuration.
-  - id: T1059
+    note: The agent obtained ONLYOFFICE's machine key from configuration files it could read.
+    sources: [S339]
+  - id: T1082
     performed_by: ai
-    note: The agent executed a shell command as the service account.
+    note: The agent confirmed the web server identity and configuration and identified ONLYOFFICE Community Server in Docker.
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: id output (uid onlyoffice, groups including nginx) retrieved from the web root confirmed execution.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339
     role: primary
     section: Dec. 5 graphic (day 5 of 24)
   - ref: S092
-    note: NorForge's Cairn research, from which the Advent cases are drawn.
+    role: attribution
+    note: NorForge's Cairn research, from which the Advent cases are drawn; financial-motivation assessment.
   - ref: S1058
     role: model_evidence

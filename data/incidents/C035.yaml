@@ -2,6 +2,11 @@
 id: C035
 title: Japanese-company campaign
 kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C008
+    note: GMO cites CrowdStrike's report of ARTEX use against Korean financial institutions from late September and says it can be inferred (推察されます) that Japanese companies are being attacked with the same method; read together with CrowdStrike, it sees campaigns narrowed by country and sector, each with its own attack host. This is a hedged inference, not an actor attribution.
+    sources: [S037]
 summary: GMO examined exposed infrastructure and confirmed ARTEX traces in the initial set targeting approximately 20 Japanese companies. Nikkei and Yomiuri report approximately 80 Japanese targets in the broader six-server investigation.
 dates:
   activity:
@@ -11,18 +16,25 @@ dates:
   disclosed: 2026-10-19
 ai:
   role: attacker_operated_agent
-  evidence: Investigator-confirmed ARTEX
+  evidence: GMO Cybersecurity by Ierae examined the attack-source infrastructure behind intrusions at Japanese companies and confirmed that ARTEX, an AI autonomous penetration-testing system, was in use, supporting its earlier estimate from forensic logs that the attacks were AI-driven (S037). GMO's 15 October post, which the 19 October post calls its predecessor (前回の記事), says it is almost certain AI was used in "this series of attacks", based on its research in telling human from AI attacks in forensic logs (S1555, S037). Jiji reports all six servers used ARTEX (S1557).
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
-      sources: [S037]
+      by: GMO Cybersecurity by Ierae
+      sources: [S037, S1556, S1557]
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
       status: inferred
       confidence: low
       sources: [S037, S1047, S1048]
+    - ref: deepseek-v4.1-flash
+      basis: related_activity
+      status: inferred
+      confidence: low
+      sources: [S037, S019]
+      note: GMO's hedged inference that the Japanese attacks use the same method as the Korean ARTEX campaign, in which CrowdStrike found DeepSeek v4.1-flash as the primary ARTEX backend (C008). A tentative campaign link only.
   model_note: |-
     The case report identifies ARTEX. DeepSeek V4.1 Flash variants led Check Point’s small ARTEX sample (5 of 17 model entries across 10 instances). This is a tool-based guess only. No case-specific model evidence. The sample covers financial crime, which may differ from this case.
 
@@ -30,26 +42,37 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://gmo-cybersecurity.com/blog/20261019/
 
-    GMO identifies ARTEX in the Japanese campaign. The report does not establish which model ran it.
+    GMO identifies ARTEX in the Japanese campaign. The report does not establish which model ran it; ITmedia notes that GMO does not name the models used in the Japanese case, while CrowdStrike named DeepSeek v4.1-flash with GLM-5.3 and Grok 4.6 in the Korean case (S1556, S019). The DeepSeek v4.1 Flash link rests only on GMO's hedged link to that Korean campaign.
 
     https://gmo-cybersecurity.com/blog/20261019/
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: GMO's 15 October post, a trend analysis of the many cases it handled rather than of a specific case, says attackers use AI to find "shadow vulnerabilities" in software versions not listed in CVE entries and simply fire attack code at public-facing systems. GMO judges AI was almost certainly used, but no step is assigned to the agent.
+      sources: [S1555, S037, S1556]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: GMO says "this series of attacks" used several WAF-bypass techniques; to stay under per-IP rate limits the attacks switched to another IP address just below the threshold, rotating through several hundred addresses in total.
+      sources: [S1555, S037, S1556]
 victims:
-  - description: Japanese companies, sectors unspecified
-    sector: [unknown]
+  - description: About 20 Japanese companies targeted from the first attack infrastructure GMO examined, nine of them sites in the same sector; six further attack servers almost exclusively targeted Japanese companies. Eight targeted companies had published information-leak notices in September–October 2026.
+    sector: [retail, education, manufacturing, professional_services, finance_insurance, media_internet, transportation_logistics]
+    sector_detail: 'Main sectors per attack server: digital gifts and retail distribution; education, gifts and printing; point gifts and marketing; insurance and finance; e-commerce, media and logistics; e-commerce'
+    note: Sector list from GMO (S037); Jiji reports finance and logistics companies (S1557) and Nikkei says the attackers narrowed targets to sectors such as finance (S038). The leaking companies are not named.
 victim_countries:
   value: [JPN]
   status: reported
   source_confidence: confirmed
-  sources: [S037]
-  note: Country explicitly identified in primary incident/campaign reporting.
+  sources: [S037, S038]
+  note: GMO says the attack infrastructure targeted almost only Japanese companies; Nikkei reports that nearly all targets of the six servers were Japanese IP addresses. GMO was still examining whether other countries were attacked.
 actor:
-  label: Unidentified
+  label: Unidentified attack group (GMO)
   type:
-    note: 'Actor type follows the attribution: GMO describes attack infrastructure and assesses attack-group relationships; it names no actor.'
-  attribution: GMO describes attack infrastructure and assesses attack-group relationships; it names no actor.
+    note: 'No actor assessment: GMO says multiple leaks were caused by the same attack group (同一の攻撃グループ) but names no actor and gives no motive.'
+  attribution: GMO says the leaks show multiple incidents by the same attack group, which runs campaigns narrowed by country and sector with a separate attack host per campaign, and shared its findings with law enforcement. It names no actor. On 21 October GMO added that the open-source developer being a Chinese engineer has no connection to who is attacking with the software (S037). Yomiuri's headline speaks of a "Chinese-language AI agent" and Nikkei and Jiji call ARTEX a Chinese-linked tool; that describes the tool, not the operator (S039, S038, S1557).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The tool's Chinese origin and interface language are not operator cues, as GMO itself stresses.
 outcome:
   summary: Approximately 20 initial-cluster targets, approximately 80 broader overlapping targets, and eight public leak notices.
   data_access: Eight companies in the broader investigated target population had publicly disclosed information leaks. Per-target content and framework allocation are unpublished.
@@ -90,8 +113,13 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-10-19
 quantities_note: Initial 20-company group and broader approximately 80-company group overlap. Eight leak notices are an outcome subset; six servers are infrastructure.
+techniques:
+  - id: T1190
+    note: GMO's trend analysis of the cases it handled (it says it refers to no specific case) says attackers use AI to find vulnerabilities in software versions not listed in CVEs and fire attack code at public-facing services regardless of version. GMO's 19 October post on the Japanese ARTEX campaign presents itself as the follow-up to this post (S037); ITmedia only says GMO had described these techniques. Which intrusions succeeded this way is not stated.
+    sources: [S1555, S037, S1556]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: gmo-cybersecurity
   method: GMO examined exposed infrastructure and identified ARTEX traces.
 sources:
   - ref: S037
@@ -102,3 +130,10 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+  - ref: S019
+    role: model_evidence
+    note: Korean ARTEX campaign that GMO links by method; used for comparison only.
+  - ref: S1555
+    note: GMO's earlier post on the same series of attacks (WAF bypass, IP rotation, AI judgement).
+  - ref: S1556
+  - ref: S1557

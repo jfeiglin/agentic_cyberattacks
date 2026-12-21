@@ -2,47 +2,97 @@
 id: C604
 title: 'Cyber Security Cloud: one attacker hits Japanese sites from 326 IPs, possibly an AI agent'
 kind: incident
-summary: An identifier links more than 1,200 requests from 326 IPs in about 40 minutes; the attacker tried SQL injection login bypass, then signed in with a pre-made account and probed points systems.
+relationships:
+  - type: possible_overlap
+    record: C596
+    note: Cyber Security Cloud started from the two "priority" IP addresses Macnica published (210.149.87.120 and 69.10.51.162); JPCERT/CC lists both as indicators of the AI-assisted attacks on Japanese organizations it investigated (C596), under app analysis to find API endpoints and keys. Cyber Security Cloud does not say its observed attacker is the actor JPCERT/CC describes.
+    sources: [S841, S1700, S830, S831]
+summary: An identifier links more than 1,200 requests from 326 IPs in about 40 minutes, seen several times. The attacker probed login forms with SQL injection to bypass authentication or steal data, then signed in with an account it appears to have made in advance, probed post-login functions for SQL injection, and on sites with loyalty points looked for ways to steal other users' points, switching between sqlmap, curl and a Dart HTTP client and posing as Windows browsers, Android devices and smartphone apps. Cyber Security Cloud infers an AI agent or similar from the behaviour.
 dates:
+  activity:
+    start: 2026-09
+    end: 2026-10
+    note: The attacks fall within Cyber Security Cloud's observation window, 18 September to 8 October 2026 (logs for 18–28 September cover only some environments); it gives no dates for the individual attacks.
   disclosed: 2026-10-09
 ai:
   role: ai_use_stated_unspecified
-  evidence: Cyber Security Cloud infers AI from behaviour only.
+  evidence: 'Cyber Security Cloud infers possible AI from behaviour only: request volume a person could hardly produce, without the mechanical regularity of tools, choosing each next step from the previous response. It says it found no trace directly showing AI use, and Macnica, which published the starting IP addresses, likewise found no log or trace confirming AI (S1700).'
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
 
     https://www.cscloud.co.jp/news/report/202610099351/
+  tools:
+    - sqlmap
+    - curl
+    - Dart HTTP client (dart:io)
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker attempted SQL injection at login before using an existing account.
+      note: The attacker attempted SQL injection at login to bypass authentication; when that failed it logged in with an account it appears to have created in advance.
       sources: [S841]
+    - phase: discovery
+      performed_by: unknown
+      note: After logging in, the attacker probed the post-login screens and functions for SQL injection again.
+      sources: [S841]
+    - phase: impact
+      performed_by: unknown
+      note: On sites with a points system the attacker probed whether it could steal other users' points; success is not reported.
+      sources: [S841]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Rotated across 326 IP addresses in about 40 minutes, with few requests per address, and used user agents imitating Windows browsers, Android devices and smartphone apps.
+      sources: [S841]
+  artifacts:
+    - value: Dart/3.11 (dart:io)
+      type: user_agent
+      source: S841
+    - value: sqlmap/1.10.9#pip (https://sqlmap.org)
+      type: user_agent
+      source: S841
+    - value: Dalvik/2.1.0 (Linux; U; Android 13; SM-S918B Build/TP1A.220624.014)
+      type: user_agent
+      source: S841
+    - value: EmoPar/13.2.13 (Linux; U; Android 14; SH-51B Build/UKQ1.231003.002)
+      type: user_agent
+      source: S841
+    - value: t13d3113h2_e8f1e7e78f70_ce5650b735ce
+      type: other
+      source: S841
+      note: One of six JA4 TLS fingerprints Cyber Security Cloud lists; all may also match legitimate users.
 victims:
-  - description: Japanese websites (some with loyalty programs)
+  - description: Japanese websites and smartphone-app APIs (some with loyalty points programs)
     sector: [unknown]
+    sector_detail: Websites and app APIs observed by a Japanese WAF vendor; some run points programs
 victim_countries:
   value: [JPN]
   status: reported
   source_confidence: confirmed
+  by: Cyber Security Cloud
   sources: [S841]
-  note: Country named in the cited reporting.
+  note: Cyber Security Cloud describes the attacks as part of the wave of unauthorized access at domestic (Japanese) organizations and observed them in its own customers' traffic.
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: The vendor names no actor.'
-  attribution: The vendor names no actor.
+    value: criminal
+    status: reported
+    source_confidence: suspected
+    by: Cyber Security Cloud
+    sources: [S841]
+    note: Cyber Security Cloud surmises that information theft and financial gain are the main aims, since the attacker probed authentication bypass, data theft and functions with direct monetary value such as points.
+  attribution: The vendor names no actor. It judges the requests to come from a single attacker because the same identifier was reused across 326 IP addresses and the same IP did not attack several sites at once.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Linked to a wave of Japanese data leaks reported by Macnica.
-  data_access: Not described.
-  note: Data access is unreported. System changes are unreported. Service effects are unreported.
+  summary: SQL injection, login and points-theft attempts against Japanese sites; success not reported.
+  data_access: Not described. The attacker probed for data theft by SQL injection and for theft of other users' points.
+  note: Cyber Security Cloud reports the attack steps but not whether any data or points were taken. System changes are unreported. Service effects are unreported. The case sits in the wave of Japanese data leaks Macnica and JPCERT/CC describe, but no leak is tied to it.
 quantities:
   - value: 326
     unit: IP addresses
     description: 326 IPs
+    quote: 約40分間で326のIPアドレスを使い分け
     outcome: observed
     scope: Request sources over about 40 minutes
     source: S841
@@ -51,18 +101,31 @@ quantities:
     comparator: gt
     unit: requests
     description: 1200 requests
+    quote: 約40分間に1,200件を超えるアクセスが行われる攻撃が複数回確認されました
     outcome: recorded
-    scope: About 40 minutes
+    scope: About 40 minutes, seen several times
     source: S841
     source_date: 2026-10-09
 initial_access: [valid_accounts]
 techniques:
   - id: T1190
-    note: The attacker attempted SQL injection at login before using an existing account.
+    note: Probed login forms with SQL injection, sometimes with sqlmap, to bypass authentication or steal data, and probed post-login functions the same way; no success reported.
+    sources: [S841]
+  - id: T1078
+    note: When SQL injection failed, logged in with an account the attacker appears to have created in advance.
+    sources: [S841]
+  - id: T1657
+    note: On sites with a points system, probed whether other users' points could be stolen; Cyber Security Cloud does not say any were.
     sources: [S841]
 discovery_route: vendor_telemetry
 detection:
-  method: Cyber Security Cloud correlated more than 1,200 requests across 326 IP addresses using a shared identifier.
+  method: Cyber Security Cloud searched its own telemetry for the two priority IP addresses Macnica published and correlated more than 1,200 requests across 326 IP addresses using a shared identifier, IP, user-agent and JA4 combinations.
 sources:
   - ref: S841
     role: primary
+  - ref: S1700
+    note: Macnica's analysis of the wave of Japanese web data leaks; publishes the two priority IP addresses and says no log or trace confirmed AI use.
+  - ref: S830
+    note: JPCERT/CC alert; lists 210.149.87.120 and 69.10.51.162 under case B(a), analysis of public smartphone apps to find API endpoints and keys.
+  - ref: S831
+    note: JPCERT/CC lists both addresses as indicators of the AI-assisted attacks it investigated.

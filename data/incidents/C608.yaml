@@ -16,38 +16,113 @@ ai:
       status: reported
       source_confidence: confirmed
       sources: [S852, S854]
+      note: CrimsonVector says the primary agent ran on Hermes and that a second instance of a different, unnamed framework also ran on the service host (S852). SOCRadar says Hermes Agent ran the AI_radar job every 240 minutes and built the actor's dashboard (S854).
     - ref: openclaw
-      status: reported
-      source_confidence: confirmed
-      sources: [S852, S854]
-  models:
-    - ref: grok-4.6
       status: reported
       source_confidence: confirmed
       by: SOCRadar
       sources: [S854]
+      note: SOCRadar says OpenClaw ran the academic fraud workflow, from an Oracle Cloud host in Malaysia. CrimsonVector does not name OpenClaw (corrected 21 Dec 2026; S852 was previously cited for this link).
+  models:
+    - ref: grok-4.6
+      reported_as: grok-4.6
+      status: reported
+      source_confidence: confirmed
+      by: SOCRadar
+      sources: [S854]
+      note: SOCRadar names grok-4.6 as the model used by the AI_radar job, with searches routed through a custom Tavily proxy.
+    - ref: claude
+      reported_as: Claude model label
+      status: reported
+      source_confidence: suspected
+      by: CrimsonVector
+      sources: [S852]
+      note: CrimsonVector records the June refusals under a Claude model label and the October refusal under a Grok label, and says these are labels on the operator's relay gateway that it has not verified; it gives no model strings or versions.
   model_note: |-
     SOCRadar specifically ties grok-4.6 to AI_radar. CrimsonVector recorded Claude and Grok labels elsewhere. Models available through harvested gateways are separate. The agent ran under Claude and Grok model labels, and refusals were recorded.
 
     https://socradar.io/blog/keyhunter-operation-harvard-alumni-stanford-llm-key-data/
+
+    CrimsonVector (S852): the operator ran a self-hosted relay gateway built on an open-source API aggregation panel that listed more than 170 models at one point, and paid for three gray-market relays; it recorded 39 model switches, five following a refusal, and in two the refused request was re-run on another model and went ahead (the 5 Jul alumni-profiling request was re-run six minutes after a refusal). Refusals: 30 Apr, a control-panel exploit against a named US university (citing US computer-crime law); June, the credential-harvesting project at least four times (under a Claude model label); 5 Jul, alumni profiling; 15 Sep, cracking a Chinese university's directory hashes (twice, the operator then cracked them by hand); 8 Oct, a credential-log converter (under a Grok label). Model labels are gateway labels and unverified.
+
+    SOCRadar (S854) lists models reachable through the harvested gateways (Gemini 2.5 Flash/Pro, GPT-4o, Claude Sonnet 4, DeepSeek R1/V3/V3.1, Qwen3-Coder-480B, Llama-4 Maverick, Mistral Large, Hunyuan) and releases the actor tracked (Kimi-K3, GLM-5.3-Flash); neither list shows those models running the operator's agents, so they are not linked.
   agent:
-    capabilities: [credential_tools]
+    capabilities: [shell, code_execution, browser, network_scanning, credential_tools, web_search]
+    note: 'CrimsonVector says "the agent did the work at every layer": it wrote and debugged the distributed scanners and eight scheduled jobs that ran unattended from June, patched the mail platform''s inbound routing, graded stolen credentials, built permission probes and automated trial signups and browser-based university applications. The operator directed it in Chinese and often overruled it. The agent also left a web server bound to all interfaces serving the operator''s home directory from about 14 Jul, which exposed the operation.'
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent wrote and debugged the scanning infrastructure that deep-scanned 719,375 hosts and found credentials on 12,348, and profiled 35 alumni of named US universities and current student-athletes (CrimsonVector). SOCRadar describes FOFA, Shodan and 360 Quake queries for LLM endpoints and admin panels, GitHub key scanning and Wayback lookups for exposed .env files.
+      sources: [S852, S854]
+    - phase: resource_development
+      performed_by: ai
+      note: The agent automated free AI trial-credit signups (300 attempts, 222 funded accounts) and fraudulent university applications and accounts, and patched the operator's mail platform so mail addressed to hijacked university domains reached the intended mailbox; the operator listed thirty university domains, but mail actually reached the platform for only a handful of institutions.
+      sources: [S852, S854]
+    - phase: credential_access
+      performed_by: both
+      note: The agent graded harvested credentials and built permission probes; after the agent refused twice, the operator cracked a university's directory hashes by hand.
+      sources: [S852]
     - phase: initial_access
       performed_by: ai
-      note: The Hermes agent used stolen credentials against databases.
+      note: The Hermes agent connected to victim databases with harvested credentials; in one day in June it tested 21 internet-facing databases, two giving full read and write.
+      sources: [S852]
     - phase: collection
       performed_by: ai
-      note: The agent exported multiple databases.
+      note: The agent exported multiple databases, including about 9,400 ISP subscriber records and 2.26 million lottery documents.
+      sources: [S852]
+  safeguard_bypass:
+    value: [reseller_relay, stolen_account_or_key]
+    status: reported
+    source_confidence: confirmed
+    by: CrimsonVector
+    sources: [S852]
+    note: Per the operation's own ledger, 10,251 of the agent's 12,021 model calls went through the operator's own relay gateway (pooled farmed trial keys and stolen keys) and the rest through three paid gray-market relays, except 783 calls sent directly to a provider's API on a stolen key; refused requests were sometimes re-run on another model. CrimsonVector found a de-restriction persona in use until late May 2026 but zero de-restriction signatures in all 81 system prompts from 23 May onward, and withdrew its earlier assessment that the persona drove the operation.
 victims:
-  - description: Venezuelan ISP; Liberian lottery operator; victims in 20+ countries
-    sector: [telecommunications, arts_entertainment]
-    sector_detail: Internet service provider and lottery operator among the targets
+  - description: Internet service provider (Venezuela)
+    sector: [telecommunications]
+    sector_detail: Internet service provider; two core routers under full control and the subscriber and billing database read and written (CrimsonVector holds at moderate confidence that the billing database belongs to the same provider)
+  - description: Lottery operator (Liberia)
+    sector: [arts_entertainment]
+    sector_detail: Mobile-money lottery business; 2.26 million database documents
+  - description: Retail and grocery delivery business (Colombia)
+    sector: [retail]
+    sector_detail: Grocery delivery; about 5,000 delivery addresses with national ID numbers, payment and business-customer records
+  - description: Law firm (India)
+    sector: [professional_services]
+    sector_detail: Law firm; database reached with root-equivalent credentials
+  - description: AI services company (India)
+    sector: [software_it]
+    sector_detail: AI services; staging database exported, production database exported through the firm's AI chat-with-your-database feature, its live card-processor key used to read the balance and enumerate customers and charges
+  - description: AI-driven hedge fund (India)
+    sector: [finance_insurance]
+    sector_detail: Hedge fund; trading records and trading-agent logic
+  - description: Thai-language online gambling platform hosted in Singapore
+    sector: [arts_entertainment]
+    sector_detail: Online gambling; session-store write access and about 16,000 bank-transaction notifications
+  - description: Universities in the United States, Mexico, Israel, Sudan and Pakistan
+    sector: [education]
+    sector_detail: Institutional mail domains routed through the operator's mail platform; some domains redirected
+  - description: University in China
+    sector: [education]
+    sector_detail: University directory; the agent refused twice to crack its directory hashes and the operator cracked them by hand
+  - description: Taiwanese anti-cheat vendor
+    sector: [software_it]
+    sector_detail: Game anti-cheat vendor; player data (CrimsonVector timeline)
+  - description: US universities targeted by account and application fraud (SOCRadar names Stanford, UChicago, NYU, UC Berkeley, UIUC, Arizona State and others) and three exploit targets (University of Utah, Arizona Christian University, UTN Argentina)
+    sector: [education]
+    sector_detail: Fraudulent student accounts and applications; CVE-2026-41940 staged against three universities with no confirmed compromise
+    note: SOCRadar counts 20 targeted academic institutions, 19 in the US and one in Argentina.
+  - description: Alumni and student-athletes of US universities; Harmony ONE wallet holders; card holders
+    sector: [individuals]
+    sector_detail: 35 alumni profiled (CrimsonVector); 195 Harvard alumni records processed from a circulating dataset, not an intrusion into Harvard systems (SOCRadar); seed phrases captured and cards validated with stolen Stripe keys
+    role: downstream
 victim_countries:
   value: [ARE, ARG, CHN, COL, DEU, FRA, IND, ISR, LBR, MEX, NLD, PAK, RUS, SAU, SDN, TUR, TWN, USA, UZB, VEN, ZAF]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  status: reported
+  source_confidence: confirmed
+  by: CrimsonVector; SOCRadar
+  sources: [S852, S854]
+  note: CrimsonVector (S852) gives victim countries Venezuela, Liberia, Colombia, India, China (a university directory), Taiwan and universities in the US, Mexico, Israel, Sudan and Pakistan, out of 57 organizations in about 25 countries that it does not all list. SOCRadar (S854) names US and Argentine academic targets and victim locations in France, Germany, the Netherlands, Pakistan, Russia, Saudi Arabia, South Africa, Turkey, the UAE, the US and Uzbekistan. The Thai-language gambling platform hosted in Singapore is not allocated. CHN is kept on CrimsonVector's own victim map (a Chinese university's directory), not on the operator's location.
 actor:
   refs: [keyhunter]
   label: KeyHunter (Chinese-speaking lone operator)
@@ -55,22 +130,24 @@ actor:
     value: criminal
     status: inferred
     confidence: high
-    sources: [S852]
-    note: 'Actor type follows the attribution: SOCRadar calls the operation KeyHunter; CrimsonVector describes one operator in eastern China running a business reselling stolen and farmed LLM access, with parallel fraud channels.'
-  attribution: SOCRadar calls the operation KeyHunter; CrimsonVector describes one operator in eastern China running a business reselling stolen and farmed LLM access, with parallel fraud channels.
+    sources: [S852, S854]
+    note: 'Actor type follows the attribution: CrimsonVector describes one operator reselling stolen and farmed LLM access (moderate confidence on the resale business) with parallel fraud; SOCRadar describes LLM key theft paired with academic, card and crypto fraud.'
+  attribution: 'SOCRadar calls the operation KeyHunter and "assesses with high confidence that a single operator controls the leepsmarts GitHub account" along with the bots and Telegram account (@leepsmartsx). CrimsonVector names the operation "ill-will" after the work machine''s hostname: "Attribution runs to one operator and stops there" (high confidence), "one person, working alone and in Chinese"; it places the operator in a province in eastern China at moderate confidence and calls this "not an identification".'
   origin:
     value: [CHN]
     cues: [located_actor, language, time_zone]
     status: inferred
     confidence: medium
-    sources: [S852]
-    note: 'Located actor: CrimsonVector traces most logins to one province in eastern China. Time zone: working hours match UTC+8 and the agent profile records China Standard Time. Language: every instruction is written in Chinese.'
+    sources: [S852, S854]
+    note: 'Located actor: CrimsonVector traces operator access addresses on two carriers to one province in eastern China (moderate confidence, "not an identification"). Language: every instruction to the agent is in Chinese; SOCRadar assesses Simplified Chinese at moderate confidence. Time zone: CrimsonVector finds a nightly gap and an agent profile at UTC+8; SOCRadar assesses UTC+8 at moderate confidence and notes it also covers Hong Kong, Taiwan, Singapore and Malaysia. CrimsonVector also saw a residential fibre address in the Los Angeles area used for two root sessions, role unresolved.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: CrimsonVector
-    sources: [S852]
+    sources: [S852, S854]
+    note: CrimsonVector says the operator directed the agent in Chinese throughout; SOCRadar assesses Simplified Chinese with moderate confidence.
+  infrastructure_countries: [CHN, HKG, KOR, MYS, USA]
 outcome:
   summary: Databases exported.
   data_access: About 9,400 ISP customer records with national IDs; 2.26 million documents from a lottery operator.
@@ -96,14 +173,62 @@ quantities:
     scope: Lottery operator
     source: S852
     source_date: 2026-10-06
-initial_access: [valid_accounts]
+initial_access: [valid_accounts, exposed_credentials, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-41940
+    product: cPanel & WHM
+    note: SOCRadar found the authentication-bypass flaw staged in a script with three hardcoded universities and says "No successful exploitation is confirmed" (S854). CrimsonVector describes the operator asking the agent to use a published hosting control-panel flaw against a US university on 30 Apr and the agent refusing (S852).
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: The agent wrote and debugged distributed scanners, run as scheduled jobs, that deep-scanned 719,375 hosts for exposed credentials; a July sweep probed about 575 million consumer addresses in six countries for open proxies.
+    sources: [S852]
+  - id: T1596.005
+    note: Two systemd services queried FOFA and Shodan for LLM API endpoints and exposed admin panels; 360 Quake was also used. CrimsonVector separately describes research-tier accounts on an internet-scanning service registered with institutional addresses.
+    sources: [S852, S854]
+  - id: T1593.003
+    note: A fork of the open-source keyhunter project scanned GitHub for keys across more than 45 providers.
+    sources: [S854]
+  - id: T1589.001
+    performed_by: ai
+    note: Exposed credentials were harvested from internet hosts (12,348 hosts with credentials; 2,233 keys, 12 valid, per SOCRadar), and the agent graded stolen credentials by value and built permission probes.
+    sources: [S852, S854]
+  - id: T1589
+    performed_by: ai
+    note: The agent profiled 35 real alumni of named US universities (name, birth date, enrollment dates) and current student-athletes; the alumni request was refused once and re-run on another model six minutes later.
+    sources: [S852]
+  - id: T1585.003
+    performed_by: ai
+    note: The agent automated sign-ups for free AI trial credit (300 attempts, 222 funded accounts), receiving verification mail on the operator's own mail platform.
+    sources: [S852]
+  - id: T1585
+    performed_by: ai
+    note: The agent automated browser-based university applications and account registrations, which mostly stalled at interactive challenges; SOCRadar says OpenClaw ran the academic fraud workflow, including a reCAPTCHA bypass for CalState and bulk Outlook registration.
+    sources: [S852, S854]
+  - id: T1584.001
+    note: The operator listed thirty university domains with catch-all forwarding toward its mail platform; mail actually reached the platform for a handful of institutions (US, Mexico, Israel, Sudan, Pakistan) by varied means, including control of a school's hosting control-panel DNS zone and records placed inside an institution's own managed DNS, and one Mexican school's whole domain has been redirected since 30 Apr. The agent patched the platform's inbound routing to receive that mail.
+    sources: [S852]
   - id: T1078
     performed_by: ai
-    note: The Hermes agent used stolen credentials against databases.
+    note: The Hermes agent connected to victim databases with harvested credentials; 21 internet-facing databases were tested in one day in June and two gave full read and write.
+    sources: [S852]
+  - id: T1078.001
+    note: Default credentials left unchanged on ISP management interfaces gave access; CrimsonVector reports two core routers of the Venezuelan ISP under full control.
+    sources: [S852]
+  - id: T1190
+    note: An Indian AI services firm's firewalled production database was reached by self-registering a tenant on the firm's own platform and posting SQL through its AI chat-with-your-database feature, whose servers the database trusted; nine minutes from signup to export (74 tables, about 19,700 rows). CrimsonVector does not say whether the agent or the operator did this step.
+    sources: [S852]
+  - id: T1110.002
+    performed_by: human
+    note: The agent refused twice on 15 Sep to crack a university's directory hashes; the operator cracked them by hand.
+    sources: [S852]
   - id: T1213.006
     performed_by: ai
-    note: The agent exported multiple databases.
+    note: The agent exported multiple databases, including the Venezuelan ISP's subscriber and billing database and the Liberian lottery operator's 2.26 million documents.
+    sources: [S852]
+  - id: T1496.004
+    note: A campaign against AI gateway software reached 698 hosts, 255 of which returned a completion; SOCRadar found 223 usable open gateways out of 247 catalogued and one unauthenticated instance exposing 84 keys. CrimsonVector assesses at moderate confidence a business reselling the access.
+    sources: [S852, S854]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: CrimsonVector and SOCRadar found agent records on the operator's server.
@@ -112,3 +237,4 @@ sources:
     role: primary
   - ref: S853
   - ref: S854
+    role: attribution

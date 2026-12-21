@@ -5,17 +5,20 @@ kind: incident
 summary: Dragos's canary prompts showed one attacker had compromised two AI hosting providers; the attacker used the canary AWS keys, switched tools twice and on 1 Nov 2026 brought in ARTEX to check access.
 dates:
   activity:
-    start: 2026-07
+    start: 2026-10
     end: 2026-11
+    note: Corrected 21 Dec 2026 (previously from July). Dragos seeded the keys in this attacker's two-provider breach in "a few short windows in late October" and watched its tooling over three weeks, with ARTEX added on 1 November; one key seeded on 21 October was first used the next day and still in use three weeks later. The mid-July breach Dragos describes is at a different provider and is not tied to this attacker.
   disclosed: 2026-11-19
 ai:
   role: attacker_operated_agent
-  evidence: Dragos observed ARTEX calls with its canary credentials (user agents artex-agent, artex-judge).
+  evidence: 'Dragos observed ARTEX calls with its canary credentials: AWS CloudTrail recorded the user agents artex-agent and artex-judge-r121. Dragos says ARTEX "did very little": it made a handful of calls to confirm that keys the attacker already held were still live. Earlier the attacker used non-AI tooling: a script posing as Chrome on Windows, then Boto3 inside OrbStack, then the AWS CLI on Kali Linux.'
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
+      by: Dragos
       sources: [S671]
+      note: Dragos calls ARTEX "an LLM-driven penetration testing framework" and identifies it from the user agents in CloudTrail; self-identification appeared in only a small fraction of the attacker's traffic.
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -30,22 +33,52 @@ ai:
     https://www.dragos.com/blog/ai-supply-chain-security-canary-tokens
 
     The case reporting identifies ARTEX as a tool or framework but ties no model to the reported activity.
+  tools:
+    - script posing as Chrome on Windows
+    - Boto3 in OrbStack
+    - AWS CLI on Kali Linux
   phases:
     - phase: credential_access
       performed_by: ai
       note: Dragos observed ARTEX checking access with instrumented decoy credentials.
       sources: [S671]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker copied customer requests, including Dragos's canary prompts, at two AI hosting providers; in the largest breach some stolen keys came from requests the provider rejected before a model ran, so copying happened at the provider's front door. How the providers were breached is not described.
+      sources: [S671]
+    - phase: discovery
+      performed_by: unknown
+      note: Stolen canary keys were used to list S3 buckets and search Secrets Manager and Parameter Store (the path Dragos describes for its stolen AWS keys).
+      sources: [S671]
+    - phase: persistence
+      performed_by: unknown
+      note: Attackers tried to create Bedrock API keys and add their own IAM users to keep access.
+      sources: [S671]
+  artifacts:
+    - value: artex-agent
+      type: user_agent
+      source: S671
+      note: ARTEX user agent recorded by AWS CloudTrail; Dragos found it in no public indicator list.
+    - value: artex-judge-r121
+      type: user_agent
+      source: S671
+      note: ARTEX user agent recorded by AWS CloudTrail; Dragos found it in no public indicator list.
 victims:
   - description: Two AI model-hosting providers (plus a third breached provider)
     sector: [software_it]
     sector_detail: AI model hosting
+    note: Dragos found attackers stealing data from three hosting providers, none of which knew until notified; one adversary appears to have compromised two of them at the same time. The third provider's breach (from mid-July, internal credentials also compromised) is not tied to this adversary. One provider has published a preliminary security notice. Real customer requests processed alongside the bait were almost certainly copied too.
+  - description: Customers of the providers whose prompts were copied
+    sector: [unknown]
+    sector_detail: AI inference customers, including requests flagged Zero Data Retention
+    role: downstream
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: Dragos names no actor.'
-  attribution: Dragos names no actor.
+  attribution: Dragos names no actor ("one adversary appears to have compromised two of these providers").
   origin:
     sources: [S671]
     note: Dragos traces the hosting-provider intrusions to a rented server. It links the French broadband connection to a different attacker who took passwords from canary prompts. The earlier origin estimate conflated the two actors.
@@ -56,7 +89,7 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [credentials, internal]
-  note: The cited reporting describes credentials and internal data accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes credentials and internal data accessed or taken. Dragos's bait keys were used for tens of thousands of AWS API calls against empty, logged accounts; attempts to enable Bedrock models, create Bedrock API keys and add IAM users are reported as tried, and their success is not stated. Service effects are unreported.
 quantities:
   - value: 2
     unit: hosting providers
@@ -65,9 +98,34 @@ quantities:
     scope: Providers identified through Dragos canary prompts
     source: S671
     source_date: 2026-11-19
+techniques:
+  - id: T1078.004
+    note: The attacker tested each stolen canary AWS key to see whether it was live, in some cases within hours, using a script posing as Chrome on Windows, Boto3 in OrbStack and later the AWS CLI on Kali Linux.
+    sources: [S671]
+  - id: T1078.004
+    performed_by: ai
+    note: From 1 November ARTEX made a handful of calls confirming that keys the attacker already held were still live.
+    sources: [S671]
+  - id: T1098.001
+    note: Attempted - stolen keys were used to try creating Bedrock API keys; success is not stated.
+    sources: [S671]
+  - id: T1136.003
+    note: Attempted - attackers tried adding their own IAM users to keep access; success is not stated.
+    sources: [S671]
+  - id: T1555.006
+    note: Stolen keys were used to search Secrets Manager and Parameter Store (Dragos's general description of key use).
+    sources: [S671]
+  - id: T1619
+    note: Stolen keys were used to list S3 buckets. Dragos describes this as the path followed with its stolen AWS keys, not specifically this adversary's.
+    sources: [S671]
+  - id: T1496.004
+    note: Attempted - stolen keys were used to try enabling hosted models in AWS Bedrock; success is not stated.
+    sources: [S671]
 discovery_route: honeypot
 detection:
+  by: dragos
   method: Dragos observed requests using planted credentials and reviewed the associated canary prompts.
+  note: Over July to November 2026 Dragos sent about two million prompts with unique canary URLs and AWS keys tied to empty, fully logged accounts; each key was sent in exactly one request to one provider, so its use identified the provider whose data was taken.
 sources:
   - ref: S671
     role: primary

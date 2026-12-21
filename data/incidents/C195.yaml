@@ -3,7 +3,7 @@ id: C195
 title: Afghan government application
 kind: incident
 parent: C193
-summary: Laravel source, credentials, citizen complaints, session tokens and exploit development.
+summary: An Afghan government citizen-complaint application was compromised; Laravel 5.8.38 source code, encryption keys, database credentials and mail code were dumped, the credentials gave access to citizen complaints, and the operators built a custom Laravel deserialization RCE exploit. CSRF tokens were taken from live sessions and six versions of the complaint form copied.
 dates:
   activity:
     start: 2026-06
@@ -11,7 +11,7 @@ dates:
   disclosed: 2026-07-14
 ai:
   role: attacker_operated_agent
-  evidence: Recovered logs show Claude Code handling execution and persistence while DeepSeek V4 Pro supplied reasoning. The workspace contained TencShell and other C2 tooling.
+  evidence: Hunt.io's recovered logs show Claude Code 2.1.165 as the execution engine (bash commands, session persistence, task parallelization) and DeepSeek-v4-pro as the reasoning model across the campaign's country operations. Hunt.io does not assign individual steps of this case to either model. The workspace held TencShell, VShell and other C2 tooling.
   harnesses:
     - ref: claude-code
       version: 2.1.165
@@ -21,6 +21,7 @@ ai:
       sources: [S105]
   models:
     - ref: deepseek-v4-pro
+      reported_as: DeepSeek-v4-pro
       status: reported
       source_confidence: confirmed
       by: Hunt.io
@@ -29,49 +30,89 @@ ai:
     Hunt.io maps the campaign’s reasoning to DeepSeek V4 Pro and execution to Claude Code 2.1.165. No separate Claude model version is reported.
 
     https://hunt.io/blog/chinese-operators-claude-deepseek-government-intrusion
-  tools: [TencShell, Rshell, Gshell, VShell]
+  tools:
+    - custom Python exploit (Laravel deserialization)
+    - TencShell
+    - Rshell
+    - Gshell
+    - VShell
   phases:
     - phase: collection
       performed_by: unknown
-      note: Hunt.io documented access to source code and citizen complaints.
+      note: Application source code appeared in [victim]_git/ and [victim]_git_dump/ directories; citizen complaints were accessed and six versions of the complaint form copied.
       sources: [S105]
     - phase: credential_access
       performed_by: unknown
-      note: The case documents credentials and session tokens.
+      note: Encryption keys and database credentials were dumped with the source; CSRF tokens were extracted from live user sessions.
+      sources: [S105]
+    - phase: resource_development
+      performed_by: unknown
+      note: Using the recovered credentials, the operators developed a custom Python exploit targeting Laravel deserialization for RCE; its use is not reported.
+      sources: [S105]
+    - phase: discovery
+      performed_by: unknown
+      note: File-upload parameters were enumerated.
       sources: [S105]
 victims:
-  - description: Afghan government application
+  - description: Afghan government web application for citizen complaint submissions
     sector: [public_administration]
+    sector_detail: Government complaint and grievance submission application
 victim_countries:
   value: [AFG]
   status: reported
   source_confidence: confirmed
+  by: Hunt.io
   sources: [S105]
-  note: The report identifies Afghanistan for this activity.
+  note: Hunt.io describes "An Afghan government application".
 actor:
-  label: Unidentified Chinese-speaking operators
+  label: Suspected Chinese operators
   type:
-    note: 'Actor type follows the attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.'
-  attribution: Hunt.io bases its assessment on Chinese-language code and notes, linked Hong Kong infrastructure and targeting.
-  origin:
-    value: [CHN]
-    cues: [language]
-    status: inferred
-    confidence: low
-    sources: [S105]
-    note: 'Language: Hunt.io bases a suspected Chinese-operator assessment on Chinese-language code and notes; Hong Kong servers are infrastructure only.'
-  language:
-    value: [zh]
     status: inferred
     confidence: medium
     sources: [S105]
+    note: Follows the campaign (C193). Hunt.io finds the indicators "consistent with China-based threat actor activity" and stops "short of naming a group"; it makes no state or criminal attribution.
+  attribution: 'Hunt.io: "Observable indicators: Simplified Chinese in code and documentation, Hong Kong infrastructure clustering, and multi-continent targeting, are consistent with China-based threat actor activity", "though we stop short of naming a group".'
+  origin:
+    value: [CHN]
+    cues: [suspicion, language, infrastructure, targeting]
+    status: inferred
+    confidence: medium
+    sources: [S105]
+    note: 'Follows the campaign (C193). Suspicion: Hunt.io calls them suspected Chinese operators. Language: Simplified Chinese attack notes and code. Infrastructure: Hunt.io itself counts the Hong Kong server clustering as an indicator. Targeting: multi-continent targeting cited by Hunt.io.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: high
+    sources: [S105]
+    note: Simplified Chinese throughout the attack notes, code and documentation.
+  infrastructure_countries: [HKG]
 outcome:
+  data_access: Laravel source code, encryption keys, database credentials, mail-handling code, citizen-submitted complaints and CSRF tokens from live sessions.
   veris:
     confidentiality:
       value: 'yes'
-      data: [copyrighted, credentials, personal, internal, system]
-  note: The Afghan record contains Laravel source, credentials, citizen complaints and session tokens. Exploit development is recorded, but a completed target-side change is unspecified.
-quantities_note: Included in Hunt Claude Code/DeepSeek government campaign totals. Included in the Hunt Claude Code/DeepSeek government campaign totals.
+      data: [source_code, credentials, secrets, personal, internal, system]
+  note: Hunt.io says the application "was compromised" and its source code exfiltrated, and that the database credentials gave access to citizen complaints. A deserialization exploit was developed, but its execution and any target-side change are not reported.
+quantities_note: Included in the Hunt Claude Code/DeepSeek government campaign totals.
+vulnerabilities:
+  - product: Laravel 5.8.38
+    note: Custom Python exploit targeting Laravel's deserialization mechanisms for RCE, built using the recovered credentials; no CVE given and use not reported.
+techniques:
+  - id: T1587.004
+    note: Custom Python exploit for Laravel deserialization RCE; use against the target not reported.
+    sources: [S105]
+  - id: T1078
+    note: The database credentials "provided access to citizen-submitted complaints and grievances".
+    sources: [S105]
+  - id: T1552.001
+    note: Encryption keys, database credentials and mail-handling code were dumped with the source.
+    sources: [S105]
+  - id: T1213.003
+    note: Application source code collected into [victim]_git/ and [victim]_git_dump/ directories; how the repository was obtained is not stated.
+    sources: [S105]
+  - id: T1213.006
+    note: Citizen complaint submissions accessed in the application database.
+    sources: [S105]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Investigators examined recovered agent logs and workspace files.

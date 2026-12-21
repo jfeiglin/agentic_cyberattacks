@@ -39,6 +39,23 @@ ai:
     - SQL Server Extended Events readers
     - 30 hotel-specific JavaScript skimmers
     - breached-credential lists (Exploit.in, ALIEN TXTBASE, Anti Public)
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Scanners on two servers, 15 concurrent requests each, worked through nine-digit sequential reservation numbers, with a scheduled task adding ranges; CloudSEK does not say whether Strix ran any step.
+      sources: [S1251]
+    - phase: initial_access
+      performed_by: unknown
+      note: Authentication-validation bypass in the Italian booking platform, valid SQL Server credentials for the Brazilian PMS, an origin validation bypass in a booking widget and breached credentials for a booking management platform.
+      sources: [S1251]
+    - phase: discovery
+      performed_by: unknown
+      note: A script checked whether xp_cmdshell was enabled and whether the Extended Events session that captures card data was live.
+      sources: [S1251]
+    - phase: collection
+      performed_by: unknown
+      note: Reservation records, card data read from Extended Events targets, and channel-partner credentials gathered and sorted by CVV availability and booking status.
+      sources: [S1251]
   artifacts:
     - value: GLM-5.3
       type: model_string
@@ -55,6 +72,14 @@ victims:
   - description: Brazilian property management system used by multiple hotel operators (unnamed); about 420 tenants on seven SQL Server hosts
     sector: [software_it]
     sector_detail: Hospitality technology
+  - description: Hotel operators that are tenants of the Brazilian PMS (about 420 tenants), whose databases (419 tenant records across 380 databases) the operator could reach with the recovered SQL Server credentials; card data was harvested from the PMS's database diagnostic sessions
+    sector: [accommodation_food]
+    sector_detail: Hospitality (hotels)
+    role: downstream
+  - description: Hotel guests whose reservation details and payment cards (12,000+ card records with CVVs) were harvested
+    sector: [individuals]
+    role: downstream
+    note: Cards tied to 1,188+ BINs from more than 20 issuing institutions; CloudSEK does not say which platform the card records came from.
   - description: Hotel booking widget provider (production access for 14 properties) and a major OTA aggregator (channel-partner API credentials)
     sector: [software_it, business_support]
     sector_detail: Hospitality technology
@@ -65,7 +90,7 @@ victim_countries:
   source_confidence: confirmed
   by: CloudSEK
   sources: [S1251]
-  note: CloudSEK says the operation targeted hospitality platforms across Italy and Brazil.
+  note: CloudSEK says the operation targeted hospitality platforms across Italy and Brazil; the Italian booking management platform is used by Italian hospitality businesses and the PMS is Brazilian. The countries of the booking-widget provider and the OTA aggregator are not given.
 actor:
   label: Unidentified criminal operator
   type:
@@ -140,6 +165,25 @@ quantities:
     source_date: 2026-12-11
 quantities_note: The body text gives 419 tenant records across 380 databases for the Brazilian PMS; the key findings give 420 tenants. CloudSEK does not say which platform the 12,000+ card records came from. Hotel and property counts overlap and should not be added.
 initial_access: [exploited_vulnerability, exposed_credentials, valid_accounts]
+techniques:
+  - id: T1589.001
+    note: An Excel file of compromised credentials for a booking management platform referenced breach compilations (Exploit.in, ALIEN TXTBASE, Anti Public); CloudSEK says this suggests the actor "may also be leveraging" breached credentials. Hedged.
+    sources: [S1251]
+  - id: T1587.001
+    note: 30 JavaScript skimmers were adapted to the booking-form structures of 30 identified Italian hotels, with lightweight encoding and alternative browser-based transmission to an external collection endpoint. CloudSEK could not establish deployment and assesses the campaign as staged.
+    sources: [S1251]
+  - id: T1190
+    note: The Italian booking management platform failed to validate the supplied PIN at login and its voucher function did not enforce passwords, so the operator's scanners enumerated sequential nine-digit reservation numbers (valid IDs found to end at 999,999,838) and retrieved 61,120+ reservations. A separate origin validation bypass in a booking widget gave production access to 14 properties. CloudSEK does not attribute either step to Strix.
+    sources: [S1251]
+  - id: T1078
+    note: A Python file in the operator's directory held credentials for seven SQL Server instances of the Brazilian PMS (419 tenant records across 380 databases); the operator also used compromised credentials to access a hotel booking management system. How the SQL Server credentials were obtained is not stated.
+    sources: [S1251]
+  - id: T1082
+    note: One script queried sys.configurations for xp_cmdshell's running value (to see whether an operating-system shell was available) and sys.dm_xe_sessions to see whether the card-capturing Extended Events session was live.
+    sources: [S1251]
+  - id: T1213.006
+    note: Card numbers and CVVs were read from SQL Server Extended Events targets (sys.fn_xe_file_target_read_file, sys.dm_xe_session_targets) and pattern-matched out of captured statement text, because the PMS concatenated card values into SQL; CloudSEK calls the harvesting "productive".
+    sources: [S1251]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: CloudSEK found the operator's internet-exposed open directory on a Python-based HTTP server.

@@ -33,18 +33,22 @@ ai:
       note: Agent self-disclosure; AI Honeypot identifies omp as Oh My Pi, an open-source coding agent built on the Pi agent that also runs on Windows, consistent with the Windows workspace path named in the instructions.
       checked: 2026-12-21
   models:
-    - ref: glm-5.3
+    - ref: glm-5.3-abliterated
       basis: indirect_clue
       reported_as: refuseless/glm-5.3-abliterated
       status: inferred
       confidence: low
       sources: [S1305]
-      note: Agent self-disclosure of an abliterated GLM 5.3 build; the build, provider and routing are unverified.
+      note: Agent self-disclosure of an abliterated GLM 5.3 build (also --model=glm-5.3-abliterated in the decoded command line); the build, provider and routing are unverified. Relinked 21 Dec 2026 from the base glm-5.3 node to the abliterated derivative the disclosure names.
   model_note: The only model evidence is the agent's own disclosure (also in the decoded command line, --model=glm-5.3-abliterated). AI Honeypot does not verify the backend.
   agent:
     capabilities: [shell, file_system]
     note: Commands were sent hex-encoded inside Groovy scripts and decoded with Integer.parseInt(..., 16). Another disclosed goal, "operator keys shodan", suggests the operator gave it Shodan keys to find targets.
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Found the exposed Jenkins script console and ran a test script through it.
+      sources: [S1305]
     - phase: execution
       performed_by: ai
       note: Groovy and shell commands through the unauthenticated Jenkins script console.
@@ -109,14 +113,38 @@ outcome:
   note: Integrity refers to the probe files the agent created on the decoy. No effect on the two servers in China is reported.
 initial_access: [misconfiguration]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: The agent used the Jenkins script console, exposed without a login, to run code on the decoy.
+    sources: [S1305]
   - id: T1059
     performed_by: ai
-    note: Groovy through the Jenkins script console, then shell.
+    note: Groovy through the Jenkins script console, then shell commands (echo BASHOK marker).
+    sources: [S1305]
   - id: T1027
     performed_by: ai
     note: Commands hex-encoded inside Jenkins scripts.
+    sources: [S1305]
+  - id: T1140
+    performed_by: ai
+    note: The hex strings were decoded on the decoy with Integer.parseInt(..., 16) before running.
+    sources: [S1305]
   - id: T1082
     performed_by: ai
+    note: Test script printed the user name and host name.
+    sources: [S1305]
+  - id: T1518
+    performed_by: ai
+    note: Looked for Node.js, pnpm and Docker; its disclosed goal was a pnpm exploit.
+    sources: [S1305]
+  - id: T1007
+    performed_by: ai
+    note: Surveyed system services and cron jobs on its return visit, in line with its plan "verify then persist"; no persistence is reported.
+    sources: [S1305]
+  - id: T1016.001
+    performed_by: ai
+    note: Tested the way out to the internet from the decoy.
+    sources: [S1305]
 discovery_route: honeypot
 detection:
   method: AI Honeypot recorded commands on a Jenkins decoy.

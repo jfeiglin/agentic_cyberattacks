@@ -5,53 +5,98 @@ kind: incident
 summary: From 21 Oct 2026 the attacker probed and from 27 Oct exploited a shell-injection flaw in the MCP server, extracting MCP users' session tokens and acting in their names in 56 projects; on 12 Nov it broke into mittwald.de via an unknown Neos CMS flaw.
 dates:
   activity:
-    start: 2026-10-27
-    end: 2026-10-27
+    start: 2026-10-21
+    end: 2026-11-19
+    note: First test of the MCP flaw on 21 Oct, targeted exploitation from 27 Oct, lockout on 4 Nov; a second phase from 9 Nov included the Neos break-in on 12 Nov, and single attempts continued from 18 Nov (last dated access on 19 Nov). Mittwald describes the second phase as ongoing on 25 Nov.
+  discovered: 2026-11-04
   disclosed: 2026-11-25
 ai:
   role: ai_use_stated_unspecified
-  evidence: Mittwald's post-mortem cites seconds between steps and parallel actions.
+  evidence: Mittwald's post-mortem cites seconds between steps and parallel actions and says it therefore assumes the attacker used AI tools itself ("Wir gehen deshalb davon aus, dass der Angreifer selbst KI-Werkzeuge eingesetzt hat"). Its 7 Nov notice says the extremely fast progress through its systems points to the use of AI tools.
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. Mittwald infers AI use from the speed and parallelism of the attacker's actions and names no tool or model. The MCP server that was attacked is an interface for customers' own AI assistants (Claude, ChatGPT and others); it is the target, not evidence of the attacker's model.
 
     https://www.mittwald.de/blog/mittwald/postmortem-wie-ein-angreifer-ueber-unseren-mcp-server-und-neos-eindrang
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The attacker probed the service before exploitation.
+      note: The attacker first tested the MCP flaw on the evening of 21 Oct; from 23 Oct it registered test accounts, tried extensions and tested simple injections. In the second phase it probed Mittwald's mail infrastructure from compromised hosting accounts and other servers (9–11 Nov).
+      sources: [S757, S758]
+    - phase: resource_development
+      performed_by: unknown
+      note: The attacker created its own mStudio accounts and customer accounts under an invented identity made to look like a penetration-testing service provider, and later many disposable accounts through rotating proxy addresses.
+      sources: [S757]
     - phase: initial_access
       performed_by: unknown
-      note: The attacker exploited the MCP service and later a CMS flaw.
+      note: Shell injection in the MCP server's SSH-key tool (27 Oct, re-exploited 3 Nov); in the second phase known WordPress plugin and theme flaws in customer sites, passwords of eight hosting accounts not taken from Mittwald's systems, and on 12 Nov an unauthenticated file-upload zero-day in Neos/Flow on mittwald.de.
+      sources: [S757, S1690]
+    - phase: execution
+      performed_by: unknown
+      note: Injected shell commands ran in the MCP container (output of id, the hostname and a curl call were left in key comments); later webshells ran on hosting accounts and on mittwald.de.
+      sources: [S757]
     - phase: credential_access
       performed_by: unknown
-      note: The attacker extracted MCP user session tokens.
+      note: The attacker read the MCP session store and took several thousand OAuth tokens (several hundred still valid), including staff tokens; it collected configuration files, keys and credential files from projects and the n8n credential encryption key.
+      sources: [S757]
+    - phase: persistence
+      performed_by: unknown
+      note: The attacker created SSH users and API tokens in victims' names and its own API tokens, invited its account as owner of a customer account (not accepted), and on mittwald.de created two admin accounts and overwrote a backend password; cron jobs with webshells were set up on hosting accounts.
+      sources: [S757]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker searched for staff accounts and Mittwald-run projects, made the platform send requests to internal services through more than 2,000 changes of an extension webhook URL (SSRF), and scanned adjacent network segments from the MCP container and from mittwald.de without result.
+      sources: [S757]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Using stolen tokens, the attacker acted in other users' names in their projects from 16:25 on 27 Oct, starting with a staff account; in the second phase it jumped to another hosting account on the same server.
+      sources: [S757]
+    - phase: collection
+      performed_by: unknown
+      note: Short-lived containers mounted neighbouring containers' volumes and gathered configuration files, keys, database dumps and credential files for pickup, mostly from Mittwald's own projects; on mittwald.de the attacker read the configuration and the database.
+      sources: [S757]
+    - phase: command_and_control
+      performed_by: unknown
+      note: The attacker built a reverse tunnel from the MCP container to an external server (night to 4 Nov) and a tunnel out from mittwald.de (12 Nov); its requests ran through constantly changing proxy addresses.
+      sources: [S757]
 victims:
   - org: mittwald
-    description: 'Mittwald (German web host): mStudio MCP server; mittwald.de'
+    description: 'Mittwald (German web host): mStudio MCP server, its own container-hosting projects (databases, backups, internal tool automation) and websites mittwald.de, developer.mittwald.de and agenturen.mittwald.de'
     sector: [software_it]
+    sector_detail: Web hosting
+  - description: Mittwald customers whose MCP sessions were taken and whose projects the attacker acted in, including n8n instances whose owner accounts and credential encryption key were taken
+    sector: [unknown]
+    sector_detail: Hosting customers (agencies and businesses)
+    role: downstream
+    note: 56 projects were classed as compromised; Mittwald says customer projects were hit only occasionally and its own projects were most affected.
+  - description: Customer hosting accounts managed in the Kundencenter, entered through a WordPress Hotel Booking plugin flaw, a customer's passwords that Mittwald says did not come from its systems, and (from 18 Nov) outdated customer applications
+    sector: [unknown]
+    sector_detail: Hosting customers
+    role: downstream
 victim_countries:
   value: [DEU]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  sources: [S757]
+  note: Mittwald is a German web host (German-language post-mortem; Mittwald CM Service GmbH & Co. KG). Customers' countries are not given and stay unallocated.
 actor:
   label: Unidentified attacker
   type:
-    note: 'Actor type follows the attribution: Mittwald names no actor.'
-  attribution: Mittwald names no actor.
+    note: 'Actor type follows the attribution: Mittwald names no actor and gives no assessment of motive.'
+  attribution: Mittwald names no actor. It says the attacker targeted Mittwald itself, searching for staff accounts and Mittwald-run projects, created its accounts under an invented identity meant to look like a penetration-testing provider, apparently to disguise its activity as a commissioned security test, and routed requests through constantly changing proxy addresses. Mittwald reported the incident to law enforcement and data protection authorities and does not comment on ongoing proceedings.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The attacker used rotating proxy addresses; no location is given.
 outcome:
-  summary: Actions in 56 customer projects.
-  data_access: Session tokens of MCP users including staff.
+  summary: Actions in 56 customer and Mittwald projects; mittwald.de configuration and database read; mStudio login, SSH and Kundencenter shut down for several days.
+  data_access: Several thousand MCP users' OAuth tokens (some hundred still valid), including staff tokens; configuration files, keys, database dumps and credential files from projects, mainly Mittwald's own; n8n owner accounts and credential encryption key; a token for Mittwald's internal version control (not usable per logs); mittwald.de configuration and database including Neos backend users' password hashes. SSRF yielded only internal service metadata.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-    integrity: [alter_behavior]
-  note: 'The cited reporting describes credentials accessed or taken. Reported changes: system behaviour altered. Service effects are unreported.'
+      data: [credentials, secrets, internal]
+    integrity: [alter_behavior, created_account, software_installation]
+    availability: [interruption]
+  note: 'The cited reporting describes credentials, secrets and internal data accessed or taken. Reported changes: SSH users, API tokens and admin accounts created, webshells installed, a backend password overwritten. Service effects: Mittwald took mStudio login, SSH, extensions and orders offline from 5 to 7 Nov, and restricted SSH and the mStudio and Kundencenter logins again on 12–13 Nov; its own websites were offline; customer websites stayed up apart from a short restart.'
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 56
@@ -61,19 +106,108 @@ quantities:
     scope: Customer projects
     source: S757
     source_date: 2026-11-25
-initial_access: [exploited_vulnerability]
+initial_access: [exploited_vulnerability, valid_accounts]
 vulnerabilities:
   - product: Mittwald MCP server
-    note: The company reported shell injection affecting session tokens.
+    note: Shell injection in the MCP tool for creating SSH keys; the comment and passphrase parameters were inserted into an execSync command line. Mittwald says the server was built largely with AI coding agents and the code came from a test path.
+  - product: mittwald Extensions webhook URLs
+    note: Webhook URLs were not checked, allowing server-side request forgery against internal services; Mittwald says the attempts yielded only metadata.
+  - product: Neos Flow (file upload)
+    zero_day: true
+    note: Unauthenticated file upload processed before the action's security policy, with gaps in the forbidden-extension list (.phar passed); advisory GHSA-7wrr-qcrp-4hhf, fixed 13 Nov 2026 after Mittwald's report (CVSS 9.8).
+  - cve: CVE-2023-5991
+    product: MotoPress Hotel Booking (WordPress plugin)
+    note: Used in two customer hosting accounts to read the configuration file with database credentials.
+  - cve: CVE-2022-1386
+    product: Avada WordPress theme (forms)
+    note: Abused in another customer's installation from 11 Nov to send requests to Mittwald's networks.
 techniques:
-  - id: T1595
-    note: The attacker probed the service before exploitation.
+  - id: T1595.002
+    note: The attacker first tested the MCP server flaw on 21 Oct and from 23 Oct tested simple injections as an ordinary-looking user. Corrected from T1595 to the vulnerability-scanning sub-technique.
+    sources: [S757, S758]
+  - id: T1585
+    note: The attacker registered test and customer accounts under an invented identity resembling a penetration-testing provider, ordered hosting products (stopped by fraud detection), and later created many disposable mStudio accounts.
+    sources: [S757]
+  - id: T1584
+    note: The attacker used several Kundencenter hosting accounts it had compromised, some since late October, as its working environment for the second phase.
+    sources: [S757]
   - id: T1190
-    note: The attacker exploited the MCP service and later a CMS flaw.
+    note: Exploited shell injection in the MCP server's SSH-key tool on 27 Oct and again on 3 Nov; in the second phase exploited the MotoPress Hotel Booking (CVE-2023-5991) and Avada (CVE-2022-1386) flaws in customer sites, an outdated phpMyAdmin, and on 12 Nov the Neos/Flow upload zero-day on mittwald.de.
+    sources: [S757, S1690]
+  - id: T1078
+    note: On 27 Oct the attacker tried a staff member's mStudio password on internal systems and was stopped by mandatory second factor; in the second phase it logged in to a customer's server with the passwords of eight hosting accounts not taken from Mittwald's systems.
+    sources: [S757]
+  - id: T1195
+    note: After the lockout, numerous malicious pull requests to Mittwald's public GitHub repositories tried to run their own code in CI pipelines; no success is reported.
+    sources: [S757]
+  - id: T1059.004
+    note: Injected commands ran through /bin/sh in the MCP container; traces in three leftover key comments show the output of id, the container hostname and a curl call sending data out.
+    sources: [S757]
+  - id: T1610
+    note: On 28 Oct the attacker started short-lived containers in projects the taken accounts could reach; they mounted neighbouring containers' volumes and were removed afterwards.
+    sources: [S757]
+  - id: T1053.003
+    note: Cron jobs with webshells were created on a customer's server.
+    sources: [S757]
+  - id: T1136
+    note: The attacker created SSH users in many projects (about 10 more on 30 Oct), usually removed after minutes; on mittwald.de and developer.mittwald.de it created an SSH user through staff accounts, and on mittwald.de two Neos admin accounts.
+    sources: [S757]
+  - id: T1098.001
+    note: The attacker created API tokens in victims' names and, on 29 Oct, its own API tokens.
+    sources: [S757]
+  - id: T1098
+    note: The attacker invited its own account as owner of a customer account (the invitation was not accepted), took over the owner account of several n8n instances, and overwrote the password of a Neos backend account on mittwald.de.
+    sources: [S757]
+  - id: T1505.003
+    note: The attacker uploaded a webshell to mittwald.de through the Neos upload flaw and set up cron jobs with webshells in hosting accounts; it kept trying to call its webshells until 13 Nov.
+    sources: [S757]
+  - id: T1611
+    note: Attempted to break out of the hosting accounts' isolated environment to the server; unsuccessful.
+    sources: [S757]
+  - id: T1036.010
+    note: The SSH users carried names that sounded like maintenance or audit accounts.
+    sources: [S757]
   - id: T1528
-    note: The attacker extracted MCP user session tokens.
+    note: The attacker read the MCP server's session store and took the OAuth access and refresh tokens it held for all users, including staff; several thousand tokens in all, some hundred still valid. On 3 Nov it re-read the store and tested the tokens against the API, filtering for staff accounts.
+    sources: [S757]
+  - id: T1552.001
+    note: The containers gathered configuration files, keys and credential files; the attacker copied a valid internal version-control token (unusable per logs), took the n8n credential encryption key, and found credentials for further services in mittwald.de's configuration.
+    sources: [S757]
+  - id: T1110
+    note: After the 4 Nov lockout, publicly reachable logins were targets of brute-force attempts, alongside 78 password-reset requests for staff accounts (3–4 Nov), none completed. Mittwald attributes these to the same attacker.
+    sources: [S757]
+  - id: T1046
+    note: The attacker changed an extension's webhook URL more than 2,000 times to internal addresses so the platform queried internal services (SSRF), obtaining metadata such as the Kubernetes control-plane version; it also scanned adjacent network segments from the MCP container and from mittwald.de without result.
+    sources: [S757]
+  - id: T1550.001
+    note: From 16:25 on 27 Oct the attacker used stolen tokens to act in other users' names through the regular API, first with a staff account; through a staff account it also obtained extension-contributor rights.
+    sources: [S757]
+  - id: T1074
+    note: The collecting containers laid out configuration files, keys, database dumps and credential files for pickup.
+    sources: [S757]
+  - id: T1213.006
+    note: Through the webshell the attacker read mittwald.de's database, including all Neos backend accounts with their password hashes.
+    sources: [S757]
+  - id: T1105
+    note: The attacker placed its own tools in the writable MCP container, such as a Redis client absent from the image.
+    sources: [S757]
+  - id: T1572
+    note: In the night to 4 Nov the attacker built a reverse tunnel from the MCP container to an external server and worked in the container through it; on 12 Nov it built a tunnel out from mittwald.de.
+    sources: [S757]
+  - id: T1090
+    note: Requests ran through constantly changing proxy addresses; from 11 Nov a customer's WordPress installation (Avada flaw) served as a relay toward Mittwald's networks.
+    sources: [S757]
 discovery_route: victim_disclosure
+detection:
+  by: mittwald
+  method: On the morning of 4 Nov Mittwald noticed unexplained changes in mStudio accounts (new API keys and SSH users); the Neos break-in was noticed shortly after the first webshell call on 12 Nov.
+responses:
+  - type: regulatory_notice
+    date: 2026-11-04
+    note: Mittwald informed law enforcement and data protection authorities on 4 Nov and says it is working closely with them.
+    sources: [S757]
 sources:
   - ref: S757
     role: primary
   - ref: S758
+  - ref: S1690

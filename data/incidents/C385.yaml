@@ -2,25 +2,44 @@
 id: C385
 title: 'Theori: suspected LLM agent probes for days and reaches a database'
 kind: incident
-summary: The attacker scanned for web flaws for days, enumerated APIs, generated brute-force credentials, explored S3 with stolen keys and secured database access.
+summary: The attacker scanned for web flaws for days, enumerated APIs, generated brute-force credentials, explored S3 with obtained access keys and secured database access.
 dates:
   disclosed: 2026-06-08
 ai:
-  role: ai_use_stated_unspecified
-  evidence: CEO Brian Pak describes the pattern across recent engagements on LinkedIn.
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: 'Theori CEO Brian Pak writes on LinkedIn, of a few recent incident-response engagements: "An attacker we believe was an LLM agent spent days scanning for web vulnerabilities without stopping." He cites non-stop scanning, adaptive handling of errors and code the attacker rewrote itself, and says a human dropped in occasionally to review one or two things the AI had surfaced, "almost like a reviewer".'
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
     https://www.linkedin.com/posts/brianairb_over-the-past-few-incident-response-ir-activity-7469684808206532609-DqA-
+  agent:
+    note: Pak describes a human who dropped in only occasionally to look at what the agent had surfaced; the agent picked open-source tools itself and changed method when blocked.
   phases:
     - phase: reconnaissance
-      performed_by: unknown
-      note: The attacker scanned for web vulnerabilities for several days.
+      performed_by: ai
+      note: The suspected agent scanned for web vulnerabilities for several days without stopping, enumerated API endpoints by swapping parameters and pulled in specification paths such as Swagger.
+      sources: [S413]
+    - phase: resource_development
+      performed_by: ai
+      note: The suspected agent reached for open-source tools it judged useful rather than writing everything itself.
+      sources: [S413]
+    - phase: credential_access
+      performed_by: ai
+      note: The suspected agent generated credentials for brute-force attempts.
       sources: [S413]
     - phase: discovery
-      performed_by: unknown
-      note: The attacker explored S3 using stolen keys.
+      performed_by: ai
+      note: The attacker explored S3 using access keys it had obtained.
+      sources: [S413]
+    - phase: lateral_movement
+      performed_by: ai
+      note: When direct database access failed, it spun up a temporary server inside the internal network to reach the database indirectly, and changed method again when that failed.
+      sources: [S413]
+    - phase: collection
+      performed_by: ai
+      note: It selected S3 data worth taking and eventually secured database access.
       sources: [S413]
 victims:
   - description: Unnamed organizations (Theori IR engagements)
@@ -45,7 +64,36 @@ outcome:
   note: The cited reporting describes internal data accessed or taken. System changes are unreported. Service effects are unreported.
 techniques:
   - id: T1595.002
-    note: The attacker scanned for web vulnerabilities for several days.
+    performed_by: ai
+    note: The attacker scanned for web vulnerabilities for several days. It also enumerated API endpoints by swapping parameters and pulled in specification paths such as Swagger.
+    sources: [S413]
+  - id: T1588.002
+    performed_by: ai
+    note: The suspected agent picked open-source tools it judged useful and put them to work.
+    sources: [S413]
+  - id: T1078.004
+    performed_by: ai
+    note: Once it obtained access keys it used them against S3. The post does not say how the keys were obtained.
+    sources: [S413]
+  - id: T1110
+    performed_by: ai
+    note: The suspected agent generated credentials for brute-force attempts; success is not stated.
+    sources: [S413]
+  - id: T1619
+    performed_by: ai
+    note: The suspected agent explored S3 buckets with the obtained keys.
+    sources: [S413]
+  - id: T1530
+    performed_by: ai
+    note: It selected data worth taking from the S3 buckets. The post does not say whether the data left the environment.
+    sources: [S413]
+  - id: T1213.006
+    performed_by: ai
+    note: The suspected agent eventually secured database access.
+    sources: [S413]
+  - id: T1090.001
+    performed_by: ai
+    note: When it could not reach the database directly, it spun up a temporary server inside the internal network to reach it indirectly (editorial mapping as an internal relay).
     sources: [S413]
 discovery_route: incident_response
 sources:

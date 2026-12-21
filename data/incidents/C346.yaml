@@ -2,7 +2,7 @@
 id: C346
 title: 'Gambit (Eyal Sela): ARTEX rebrand "Ling" on a Railway-attacker server targets two AI companies'
 kind: cohort
-summary: From 10 to 15 Nov 2026 Ling analysed an AI platform's Android app for SSRF to the cloud metadata service, and at a runtime startup obtained a VM with throwaway emails and ran four scripts collecting metadata and secrets.
+summary: From 10 to 15 Nov 2026 Ling, a rebranded ARTEX on a server Railway had tied to its attacker, analysed an AI platform's Android and web apps, wrote Python clients for its private API and looked for SSRF to the cloud metadata service. At an AI-agent runtime startup it registered with throwaway mail.tm addresses, obtained a VM and ran four scripts that collect cloud metadata, user data and secrets and send them to webhook.site.
 dates:
   activity:
     start: 2026-11-10
@@ -10,16 +10,18 @@ dates:
   disclosed: 2026-11-18
 ai:
   role: attacker_operated_agent
-  evidence: Gambit links the server identified by Railway to Ling, described as a rebranded version of ARTEX.
+  evidence: Sela (Gambit) says a server whose IP Railway shared as the threat actor's has hosted "Ling - a rebranded version of ARTEX" since mid-October, with a web console at ling.uuun[.]de; exposed artifacts show Ling's tasks against the two companies. Gambit's later post says the agent kept screenshots documenting its attempts.
   harnesses:
     - ref: artex
       status: reported
       source_confidence: assessed
-      sources: [S342]
+      by: Gambit Security
+      sources: [S342, S1003]
     - ref: ling
       status: reported
       source_confidence: assessed
-      sources: [S342]
+      by: Gambit Security
+      sources: [S342, S1003]
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -33,30 +35,62 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://x.com/eyalsela/status/2123112306179469705
 
-    Reporting identifies Ling as the tool or framework; no model is tied to the reported activity.
+    Reporting identifies Ling as the tool or framework; no model is tied to the reported activity. Railway, whose attacker Gambit treats as the same actor, says that attacker used "abliterated models with no safeguards" (S016) but names none. The server also hosted an "llm-api-key-checker" service and, on 18 Nov, a fake OpenAI chat API; neither shows which model Ling used.
+  tools:
+    - llm-api-key-checker (service on the same server)
+    - paste.rs (script hosting)
+    - webhook.site (collection endpoint)
+    - mail.tm (disposable email)
   agent:
     capabilities: [code_execution]
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Ling examined a company’s mobile application for weaknesses.
+      note: Ling analysed the AI platform provider's Android and web applications and wrote Python clients for the Android app's private API.
+      sources: [S342, S1003]
+    - phase: initial_access
+      performed_by: ai
+      note: Attempt; Ling looked for endpoints vulnerable to SSRF against the cloud metadata service. At the runtime startup it registered as a customer with throwaway mail.tm addresses and obtained a VM.
+      sources: [S342, S1003]
     - phase: execution
       performed_by: ai
-      note: Ling ran four collection scripts. Their results are unverified.
+      note: Ling ran four collection scripts hosted on paste.rs inside the VM. Their results are unverified.
+      sources: [S342]
+    - phase: credential_access
+      performed_by: ai
+      note: The scripts collect cloud metadata and secrets from environment variables and files; Gambit says the agent was looking for exposed secrets and access to the provider's cloud infrastructure. Success is not reported.
+      sources: [S342, S1003]
+    - phase: exfiltration
+      performed_by: ai
+      note: The scripts send their results to webhook.site. Whether anything was sent is not reported.
+      sources: [S342]
+  safeguard_bypass:
+    value: [modified_weights]
+    status: inferred
+    confidence: low
+    sources: [S016, S342, S1003]
+    note: Railway says its attacker used "abliterated models with no safeguards"; Gambit treats that attacker and Ling as the same actor through shared infrastructure. Nothing ties a modified model to these two targets.
 victims:
-  - description: AI platform provider; AI-agent runtime startup
+  - description: AI platform provider with an Android app and a private API
     sector: [software_it]
-    sector_detail: AI platforms and agent runtimes
+    sector_detail: AI platform provider
+  - description: Startup that provides runtime environments (virtual machines) for AI agents
+    sector: [software_it]
+    sector_detail: AI-agent runtime environments
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified operator (linked to the Railway attacker IP)
   type:
-    note: 'Actor type follows the attribution: Attribution rests on Sela''s post; linked to infrastructure from the Railway breach (C007).'
-  attribution: Attribution rests on Sela's post; linked to infrastructure from the Railway breach (C007).
+    value: criminal
+    status: inferred
+    confidence: low
+    sources: [S016, S342, S1003]
+    note: Railway believes its attacker targeted AI-provider credentials to sell to "distributed transfer stations" (S016). Gambit calls the Railway attacker and Ling "the same threat actor", and the Ling server also ran an "llm-api-key-checker" service (S342). The motive is not stated for these two targets.
+  attribution: Sela (Gambit) says the server is at an IP Railway shared as one of "the threat actor's IPs" and that "the actor does not try hard to hide its activity or intent". Gambit's 6 Dec post calls it "the same threat actor, or more precisely “Ling” - its rebranded ARTEX" as in the Railway breach (C007). No actor is named.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The weak Chinese-context guess for the Railway attacker (C007) concerns a different intrusion and is not carried over.
 outcome:
   summary: Secret-collection scripts executed at one company; whether any data reached the operator is unverified.
   data_access: Scripts built to collect cloud metadata, user data and secrets and send them to webhook.site; the sources do not confirm what was collected or sent.
@@ -68,20 +102,64 @@ quantities:
     comparator: ge
     unit: companies
     description: 2 AI companies targeted
+    quote: Between Nov 10 and Nov 15, Ling targeted at least two other companies.
     outcome: targeted
+    source: S342
+    source_date: 2026-11-18
+  - value: 33
+    comparator: ge
+    unit: tasks
+    description: Ling tasks seen in exposed artifact paths
+    quote: Paths in exposed artifacts show that Ling was given at least 33 "tasks" (likely corresponding to the number of targeted organizations).
+    outcome: tasked
+    scope: All Ling tasks on the server; Sela says they likely correspond to targeted organizations. Not additive with the two companies described.
     source: S342
     source_date: 2026-11-18
 quantities_note: Gambit links this operator to the Railway attacker's IP (C007); separate targets.
 techniques:
+  - id: T1594
+    performed_by: ai
+    note: Ling analysed the AI platform provider's Android and web applications and wrote Python clients for the app's private API.
+    sources: [S342, S1003]
+  - id: T1585.002
+    performed_by: ai
+    note: Ling signed up with throwaway mail.tm email addresses.
+    sources: [S342]
+  - id: T1585.003
+    performed_by: ai
+    note: Ling registered as a customer of the runtime startup and obtained a virtual machine on its platform.
+    sources: [S342, S1003]
+  - id: T1608.002
+    note: Four collection scripts were hosted on paste.rs.
+    sources: [S342]
+  - id: T1190
+    performed_by: ai
+    note: Attempt; Ling looked for private-API endpoints vulnerable to SSRF against the cloud metadata service. No success is reported.
+    sources: [S342, S1003]
   - id: T1059
     performed_by: ai
-    note: Ling ran four collection scripts. Their results are unverified.
+    note: Ling ran four collection scripts in the VM. Their results are unverified.
+    sources: [S342]
+  - id: T1552.005
+    performed_by: ai
+    note: The scripts collect cloud metadata; Gambit says the agent looked for access to the provider's underlying cloud infrastructure. Success is not reported.
+    sources: [S342, S1003]
+  - id: T1552.001
+    performed_by: ai
+    note: The scripts collect user data and secrets from environment variables and files. What they found is not reported.
+    sources: [S342]
+  - id: T1567.004
+    performed_by: ai
+    note: The scripts send their results to webhook.site. Whether data was sent is not reported.
+    sources: [S342]
 discovery_route: incident_response
 sources:
   - ref: S342
     role: primary
   - ref: S343
   - ref: S1003
+  - ref: S016
+    role: attribution
   - ref: S1047
     role: model_evidence
   - ref: S1048

@@ -2,34 +2,93 @@
 id: C247
 title: 'Shadowserver: exposed agentic attack-framework instances and honeypot activity'
 kind: aggregate
-summary: Scanning and exploitation attempts recorded by honeypot sensors.
+summary: 'Shadowserver''s daily internet-wide scans found about 4,200 exposed instances of agentic AI attack frameworks on 23 Nov 2026, about 70% of them ARTEX. Between 9 and 23 Nov its honeypots logged more than 10,000 events from more than 80 IPs fingerprinted as running such frameworks (nearly nine in ten as ARTEX Gateway): proxy-relay attempts, discovery requests, searches for VPN gateways, vSphere, Jenkins, Metabase and GeoServer, credential hunting and exploit payloads for four known CVEs.'
 dates:
   activity:
+    start: 2026-11-09
     end: 2026-11-23
-    note: Daily scans through 23 Nov 2026; published 25 Nov 2026
+    note: Honeypot window 9–23 Nov 2026; daily scans through 23 Nov 2026; published 25 Nov 2026.
   disclosed: 2026-11-25
 ai:
   role: attacker_operated_agent
-  evidence: Shadowserver identified exposed framework instances through internet-wide scans and reports ARTEX as the most common; its honeypots recorded attacks from such infrastructure.
+  evidence: Shadowserver identified exposed framework instances through internet-wide scans and reports ARTEX as the most common; its honeypots recorded attacks from IPs it fingerprinted as running agentic AI attack frameworks, and it describes the activity as largely automated (dozens of requests a minute at peak; some IPs active every hour over several days, consistent with around-the-clock automation).
   harnesses:
     - ref: artex
+      reported_as: ARTEX; ARTEX Gateway
       status: reported
       source_confidence: assessed
       sources: [S216]
+      note: About 70% of exposed instances on most days; nearly nine in ten honeypot source IPs were fingerprinted as ARTEX Gateway.
+    - ref: cyberstrikeai
+      status: reported
+      source_confidence: assessed
+      sources: [S216]
+      note: Around 500 exposed instances; five or fewer honeypot source IPs.
+    - ref: pentagi
+      reported_as: PentAGI (shown as VXControl)
+      status: reported
+      source_confidence: assessed
+      sources: [S216]
+      note: Exposed instances fell from over 400 on 17 Nov to below 200; only two honeypot source IPs, but one was the busiest IP observed.
+    - ref: cairn
+      status: reported
+      source_confidence: assessed
+      sources: [S216]
+      note: Five or fewer honeypot source IPs.
+    - ref: redamon
+      reported_as: RedAmon
+      status: reported
+      source_confidence: assessed
+      sources: [S216]
+      note: Five or fewer honeypot source IPs.
+    - ref: antifox
+      status: reported
+      source_confidence: assessed
+      sources: [S216]
+      note: ARTEX fork; exposed instances grew from a handful to around 200. Not reported among honeypot source IPs.
+    - ref: pentestcode
+      reported_as: PentestCode
+      status: reported
+      source_confidence: assessed
+      sources: [S216]
+      note: About 600 exposed instances after tripling on 23 Nov. Not reported among honeypot source IPs.
+  harness_note: Shadowserver scans for 15 named frameworks (also BugTraceAI, Decepticon, Luanniao, PentestGPT, ScopeWeaver, Strix, T3MP3ST Dashboard and Xalgorix); the post gives no individual counts for these, saying only that "the other seven frameworks together accounted for fewer than 100" exposed instances, and none of them is reported among honeypot source IPs. Exposed instances can include legitimate testing deployments; the honeypot attribution counts each IP once, under the framework most of its events were associated with.
+  models:
+    - ref: deepseek-flash
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+      sources: [S053, S1048]
   model_note: |-
-    Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
+    Reporting identifies ARTEX and other frameworks; Shadowserver names no model for the exposed instances or the honeypot activity.
 
     https://www.shadowserver.org/news/agentic-ai-attack-frameworks-in-the-wild-what-our-scans-and-honeypots-show/
+
+    Tool-based guess only, resting on ARTEX's share of the activity: DeepSeek V4.1 Flash variants led Check Point's ARTEX model-usage chart (5 of 17 model entries), and Check Point's write-up of 10 exposed ARTEX instances says models of the DeepSeek Flash family were the most prevalent. No case-specific model evidence; the other frameworks here may run different models.
+
+    https://research.checkpoint.com/2026/hacking-on-autopilot-inside-artex-cybercrime-campaigns/
+    https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: Honeypot sensors recorded scanning.
+      note: About a third of requests were general discovery (such as home-page requests); the most active IPs searched for VPN and remote-access gateways, VMware vSphere, Jenkins, Metabase and GeoServer, and a smaller number probed AI and automation services.
+      sources: [S216]
     - phase: initial_access
       performed_by: unknown
-      note: Honeypot sensors recorded exploitation attempts.
+      note: About one in ten IPs sent exploit or injection payloads; some tried default logins. Attempts against honeypot sensors.
+      sources: [S216]
+    - phase: credential_access
+      performed_by: unknown
+      note: About one in ten IPs looked for credentials (.env files, Git metadata); two IPs tried to guess Telnet passwords.
+      sources: [S216]
+    - phase: command_and_control
+      performed_by: unknown
+      note: About six in ten IPs tried to tunnel traffic through the sensors as a relay.
+      sources: [S216]
 victims:
   - description: Internet-exposed services and honeypot sensors
     sector: [decoy]
+    sector_detail: Shadowserver honeypot sensors emulating VPN and virtualization platforms, web and business applications, developer tools such as CI servers, and IoT devices
 victim_countries:
   note: |-
     Global scan and honeypot telemetry; victim countries unallocated.
@@ -39,12 +98,13 @@ actor:
   label: Multiple unidentified operators
   type:
     note: 'Actor type follows the attribution: Shadowserver names no actor.'
-  attribution: Shadowserver names no actor.
+  attribution: Shadowserver names no actor and advises against attributing the activity by source IP or country alone.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue. Honeypot source IPs geolocated to more than 20 countries, concentrated in the United States and Hong Kong and almost all on cloud networks; Shadowserver says this likely reflects hosting location rather than operator location (S216).
+  infrastructure_countries: [USA, HKG]
 outcome:
-  summary: About 4,200 exposed agentic attack-framework instances as of 23 Nov 2026.
+  summary: About 4,200 exposed agentic attack-framework instances as of 23 Nov 2026; more than 10,000 honeypot events from more than 80 framework-fingerprinted IPs, 9–23 Nov 2026.
   data_access: Not applicable.
   veris:
     confidentiality:
@@ -59,14 +119,71 @@ quantities:
     scope: Agentic attack frameworks as of 23 Nov 2026
     source: S216
     source_date: 2026-11-25
-quantities_note: Infrastructure count, not a victim count. Secondary summaries cite 4,262.
+  - value: 80
+    comparator: gt
+    qualifier: more than
+    unit: IP addresses
+    description: Honeypot source IPs fingerprinted as running an agentic AI attack framework
+    outcome: observed attacking honeypot sensors
+    scope: Shadowserver honeypots, 9–23 Nov 2026
+    source: S216
+    source_date: 2026-11-25
+  - value: 10000
+    comparator: gt
+    qualifier: more than
+    unit: events
+    description: Honeypot events generated by framework-fingerprinted IPs
+    outcome: recorded by honeypot sensors
+    scope: Shadowserver honeypots, 9–23 Nov 2026; a handful of IPs accounted for most events
+    source: S216
+    source_date: 2026-11-25
+quantities_note: Infrastructure and event counts, not victim counts. Secondary summaries cite 4,262 exposed instances; the post also gives a week-high of over 4,300 on 23 Nov. Per framework, ARTEX was about 70% of instances on most days, PentestCode about 600, CyberStrikeAI around 500, AntiFox around 200 and PentAGI below 200 by the end of the week.
+vulnerabilities:
+  - cve: CVE-2023-38646
+    product: Metabase
+    note: Exploit payloads sent to honeypots.
+  - cve: CVE-2017-9841
+    product: PHPUnit
+    note: Exploit payloads sent to honeypots.
+  - cve: CVE-2023-20198
+    product: Cisco IOS XE
+    note: Exploit payloads sent to honeypots.
+  - cve: CVE-2024-36401
+    product: GeoServer
+    note: Exploit payloads sent to honeypots.
 techniques:
   - id: T1595
-    note: Honeypot sensors recorded scanning.
+    note: Honeypot sensors recorded scanning; about a third of requests were general discovery such as home-page requests.
+    sources: [S216]
+  - id: T1595.002
+    note: The most active IPs searched for VPN and remote-access gateways, VMware vSphere, Jenkins, Metabase and GeoServer; a smaller share targeted IoT devices such as digital signage and routers.
+    sources: [S216]
+  - id: AML.T0006
+    note: A smaller number of IPs probed AI and automation services - n8n, Dify, Flowise, MLflow, LLM model-listing endpoints, agent and LLM-provider APIs, and MCP endpoints.
+    sources: [S216]
+  - id: T1190
+    note: About one in ten IPs sent exploit or injection payloads, most often for Metabase CVE-2023-38646, PHPUnit CVE-2017-9841, Cisco IOS XE CVE-2023-20198 and GeoServer CVE-2024-36401. Attempts against honeypots; no real compromise.
+    sources: [S216]
+  - id: T1078.001
+    note: Attempted default logins such as admin/admin on Jenkins. Attempts against honeypots.
+    sources: [S216]
+  - id: T1552.001
+    note: IPs looked for credentials in .env files (sometimes via path traversal) and Git metadata.
+    sources: [S216]
+  - id: T1110.001
+    note: Two IPs tried to guess Telnet passwords.
+    sources: [S216]
+  - id: T1090
+    note: About six in ten IPs tried to tunnel traffic through the sensors; payment, banking and crypto services drew over 40% of relay requests (mostly from two IPs), with online shops and SSH, MySQL and CouchDB servers among other destinations.
+    sources: [S216]
 discovery_route: honeypot
 detection:
-  method: Shadowserver honeypot sensors recorded scanning and exploitation attempts.
+  method: Shadowserver daily internet-wide scans (device_type "ai-attack-framework" in its Device Identification report) and honeypot sensors that fingerprinted source IPs as running agentic attack frameworks.
 sources:
   - ref: S216
     role: primary
   - ref: S217
+  - ref: S053
+    role: model_evidence
+  - ref: S1048
+    role: model_evidence

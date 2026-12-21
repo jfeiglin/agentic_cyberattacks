@@ -11,12 +11,15 @@ dates:
   disclosed: 2026-11-23
 ai:
   role: attacker_operated_agent
-  evidence: Attacker-created resources carried a csai- prefix; Wiz reconstructed the intrusion from defender records and exposed attacker files that included an ARTEX checkout.
+  evidence: 'Wiz paired its own telemetry with the attacker''s leaked material and states that "CyberStrikeAI ran the operation": a csai- prefix marked nearly everything the attacker created (csai-escape pods, a csai-pentest-role IAM role, a csai-probe runner). The exposed operator workspace also held an ARTEX checkout.'
   harnesses:
     - ref: cyberstrikeai
       status: reported
       source_confidence: confirmed
+      by: Wiz
       sources: [S249]
+      note: Wiz says CyberStrikeAI ran the operation; the csai- prefix appears on attacker-created resources.
+  harness_note: An ARTEX checkout sat in the same operator workspace, and Wiz says the same server ran ARTEX tooling against several other organizations that month, unsuccessfully. Wiz does not say ARTEX was used in this intrusion, so it is not linked.
   models:
     - ref: deepseek
       basis: tool_prevalence
@@ -24,50 +27,73 @@ ai:
       confidence: low
       sources: [S1061]
   model_note: |-
-    Wiz observed CyberStrikeAI and ARTEX together. Brandefense documented a separate operator using DeepSeek with this same pairing. This is a stack comparison only and other models remain plausible.
+    Wiz observed CyberStrikeAI and ARTEX together. Brandefense documented a separate operator (open directory on a Japan-hosted server) running both tools with deepseek-v4.1-flash configured as the LLM for each. This is a stack comparison only and other models remain plausible.
 
     https://brandefense.io/odin-research/reports/autonomous-ai-offense-and-llm-gateway-attacks/
     https://www.wiz.io/blog/agentic-attacks-artex-offensive-ai-frameworks
 
-    Wiz describes a CyberStrikeAI workspace and stolen Anthropic keys. The model that powered the agent is unverified.
+    Wiz names no model for this case. The operator workspace held .claude, .grok and .agents directories next to the ARTEX checkout; these are client configuration folders and do not establish which model powered the agent. Anthropic appears in Wiz's account only as a target: Anthropic API keys were harvested from 50 victim hosts. Wiz does not say the stolen keys were used to run the agent.
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intruders used a stolen cloud session.
-      sources: [S249]
-    - phase: privilege_escalation
-      performed_by: unknown
-      note: The intruders escaped from a pod to the host.
-      sources: [S249]
-    - phase: defense_evasion
-      performed_by: unknown
-      note: Wiz documented a rootkit on the host.
+      note: A stolen Terraform-runner session was the initial foothold; how it was stolen is unpublished.
       sources: [S249]
     - phase: credential_access
       performed_by: unknown
-      note: The attackers accessed cloud secrets in Secrets Manager.
+      note: The stolen session read the kubelet kubeconfig. Later the attacker read Secrets Manager, decrypted the bastion database to expose 50 SSH private keys, dumped GitHub Actions secrets, harvested Anthropic API keys from 50 hosts and mined employees' AI coding-assistant session histories for production SSO credentials (the last four from the attacker's leaked material).
+      sources: [S249]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: The attacker created a privileged pod and a cluster-admin binding, then escaped from a pod to the nodes.
+      sources: [S249]
+    - phase: execution
+      performed_by: unknown
+      note: Remote code execution on the Jenkins controller opened a reverse shell to the attacker's server; the method is unpublished.
+      sources: [S249]
+    - phase: persistence
+      performed_by: unknown
+      note: After the pod escape a custom loader was placed on the nodes as an ld.so.preload userland rootkit.
+      sources: [S249]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The rootkit was disguised as a fontconfig service and had zero VirusTotal detections.
+      sources: [S249]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Node, IRSA and Terraform-runner credentials were used from the attacker's own server to read Terraform state and Secrets Manager and to open SSM sessions; beacons were pushed to 19 bastion hosts (leaked material). The activity spanned two AWS accounts and seven EKS clusters.
+      sources: [S249]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker read Terraform state off-platform and, per its leaked material, reached 3,392 identity-provider users and their live session tokens through forged admin tokens.
       sources: [S249]
     - phase: command_and_control
       performed_by: unknown
-      note: Wiz documented a DNS tunnel.
+      note: The node rootkit carried a DNS-tunnel channel; the Jenkins foothold used a reverse shell to the attacker's server.
       sources: [S249]
+  artifacts:
+    - value: csai- prefix (csai-escape pods, csai-pentest-role IAM role, csai-probe runner)
+      type: other
+      source: S249
+      note: Wiz says the prefix is on nearly everything the attacker created.
 victims:
-  - description: Anonymized organization; Cloud and Kubernetes
+  - description: Anonymized organization running two AWS accounts and seven EKS clusters
     sector: [unknown]
+    sector_detail: Cloud (AWS, EKS) environment with Jenkins and GitHub Actions CI/CD, an identity provider and a bastion
+    note: Wiz names neither the organization nor its industry.
 victim_countries:
   note: The victim's country is unpublished.
 actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: Wiz publishes no actor identity; the operator''s own report claimed an authorised red-team test with no documented owner permission.'
-  attribution: The operator's auto-generated Chinese-language report described an authorised red-team test with 58 findings.
+  attribution: Wiz names no actor. Wiz says the operator's own auto-generated Chinese-language report masks the intrusion as an "authorised red-team pentest" and claims 58 findings.
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S249]
-    note: 'Language: the operator''s auto-generated report was written in Chinese (Wiz).'
+    note: 'Language: the operator''s auto-generated report was written in Chinese (Wiz). The report was generated by the operator''s tooling, so the language may reflect configuration rather than the operator.'
   language:
     value: [zh]
     status: inferred
@@ -131,19 +157,55 @@ quantities_note: 'One anonymized organization. May overlap C236 (Elastic: CyberS
 initial_access: [valid_accounts]
 techniques:
   - id: T1078.004
-    note: The intruders used a stolen cloud session.
+    note: A stolen Terraform-runner session gave the initial foothold; node, IRSA and Terraform-runner credentials were later used from the attacker's own server.
+    sources: [S249]
+  - id: T1610
+    note: The attacker created a privileged pod (csai-escape pods).
+    sources: [S249]
+  - id: T1574.006
+    note: The node loader was installed through ld.so.preload.
+    sources: [S249]
+  - id: T1651
+    note: Stolen credentials were used from the attacker's server to open SSM sessions.
+    sources: [S249]
+  - id: T1677
+    note: The production Jenkinsfile was modified to run before its approval gate, exposing production secrets (leaked material).
+    sources: [S249]
+  - id: T1098.006
+    note: The attacker created a cluster-admin binding.
     sources: [S249]
   - id: T1611
-    note: The intruders escaped from a pod to the host.
+    note: A pod escape put a custom loader on the nodes.
     sources: [S249]
   - id: T1014
-    note: Wiz documented a rootkit on the host.
+    note: Wiz describes the loader as a userland rootkit with zero VirusTotal detections.
+    sources: [S249]
+  - id: T1036.004
+    note: The rootkit was disguised as a fontconfig service.
+    sources: [S249]
+  - id: T1552.001
+    note: The stolen session read the kubelet kubeconfig.
     sources: [S249]
   - id: T1555.006
-    note: The attackers accessed cloud secrets in Secrets Manager.
+    note: Stolen credentials were used from the attacker's server to read AWS Secrets Manager.
+    sources: [S249]
+  - id: T1606
+    note: Forged admin tokens gave access to 3,392 identity-provider users and their live session tokens. Seen only in the attacker's leaked material, not in Wiz telemetry.
+    sources: [S249]
+  - id: T1552.004
+    note: The bastion's database was decrypted, exposing 50 SSH private keys (leaked material).
+    sources: [S249]
+  - id: T1552
+    note: GitHub Actions secrets were dumped, Anthropic API keys were harvested from 50 hosts and employees' AI coding-assistant session histories were mined for production SSO credentials (leaked material).
+    sources: [S249]
+  - id: T1570
+    note: Beacons were pushed to 19 bastion hosts (leaked material).
     sources: [S249]
   - id: T1572
-    note: Wiz documented a DNS tunnel.
+    note: The rootkit carried a DNS-tunnel channel.
+    sources: [S249]
+  - id: T1071.004
+    note: Wiz describes the rootkit as carrying a DNS-tunnel channel; the commands carried over it are not described.
     sources: [S249]
 discovery_route: incident_response
 detection:

@@ -6,11 +6,13 @@ summary: On 17 Oct 2026 intruders took over an admin account with self-made toke
 dates:
   activity:
     start: 2026-10-16
-    end: 2026-10-16
-  disclosed: 2026-10-21
+    end: 2026-10-18
+    note: Activity began on the afternoon of 16 Oct with automated login attempts; admin access on the evening of 17 Oct; the customer database was downloaded in the early hours of 18 Oct. TeamUpdraft's 29 Oct update says a plugin left on some sites was later used to create a new admin account after disconnection.
+  discovered: 2026-10-18
+  disclosed: 2026-10-19
 ai:
   role: ai_use_stated_unspecified
-  evidence: TeamUpdraft cites exploit speed and initially faulty backdoors.
+  evidence: 'TeamUpdraft (21 Oct update): "The speed of the exploits following the breach combined with the initially faulty backdoor plugins suggest that the hackers used AI to accelerate their attack."'
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
@@ -19,17 +21,37 @@ ai:
   phases:
     - phase: credential_access
       performed_by: unknown
-      note: The attackers generated their own authentication tokens.
+      note: The attacker created several ordinary customer accounts and made many automated login attempts against staff accounts (TeamUpdraft has no evidence any succeeded), then used a compromised key to create login tokens the site accepted as genuine.
+      sources: [S821]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: The forged tokens gave the attacker administrator access to TeamUpdraft's site on the evening of 17 Oct.
+      sources: [S821]
     - phase: collection
       performed_by: unknown
-      note: The attackers downloaded the customer database.
+      note: After several failed attempts, the attackers downloaded the customer database (names, emails, billing addresses, order history, hashed passwords, 2FA settings, UpdraftCentral/UpdraftVault/UpdraftClone connection keys).
+      sources: [S821]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The attackers used stolen UpdraftCentral connection keys, which can send commands to connected sites, to reach customer WordPress sites.
+      sources: [S821]
     - phase: persistence
       performed_by: unknown
-      note: The attackers created administrator accounts and installed backdoored plugins.
+      note: The attackers created administrator accounts and installed backdoored plugins on connected customer sites; a plugin left behind was later used to create a new admin account.
+      sources: [S821]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The malicious plugins can hide themselves and unauthorised accounts from the WordPress admin screens, and some remove evidence when deleted.
+      sources: [S821]
 victims:
   - org: teamupdraft
-    description: TeamUpdraft (UpdraftPlus maker) and connected customer sites
+    description: TeamUpdraft (UpdraftPlus maker)
     sector: [software_it]
+    sector_detail: WordPress plugin developer (UpdraftPlus, UpdraftCentral)
+  - description: Customer WordPress sites connected to UpdraftCentral
+    sector: [unknown]
+    sector_detail: Sites of UpdraftPlus customers; their businesses are not described
+    role: downstream
 victim_countries:
   value: [GBR]
   status: inferred
@@ -47,8 +69,8 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Backdoored plugins installed on customer sites.
-  data_access: Customer database with remote-management keys.
+  summary: Backdoored plugins and admin accounts on some connected customer sites; UpdraftCentral connections revoked and all customers asked to change passwords.
+  data_access: Customer database (names, emails, billing addresses, order history, hashed passwords, 2FA settings, and UpdraftCentral, UpdraftVault and UpdraftClone connection keys); no card details were stored.
   veris:
     confidentiality:
       value: 'yes'
@@ -57,13 +79,43 @@ outcome:
   note: 'The cited reporting describes credentials and personal data accessed or taken. Reported changes: accounts created and software installed. Service effects are unreported.'
 authorization: Owner reports unauthorized access.
 techniques:
-  - id: T1606
-    note: The attackers generated their own authentication tokens.
-  - id: T1213.006
-    note: The attackers downloaded the customer database.
+  - id: T1199
+    note: Stolen UpdraftCentral connection keys, which can send commands to connected sites, were used to act on customer sites.
+    sources: [S821]
   - id: T1136
-    note: The attackers created administrator accounts and installed backdoored plugins.
+    note: The attackers created administrator accounts on connected customer sites (example names data-ops43, media-staff96); a leftover plugin later created another admin account.
+    sources: [S821]
+  - id: T1505
+    note: Backdoored WordPress plugins (e.g. Site Health Cache, Asset Forge 2, Core Smith, Data Engine Cc0, Image Forge, Quick Pack, Seo Helper, WP Forge) were installed on customer sites; they were initially faulty.
+    sources: [S821]
+  - id: T1564
+    note: The plugins can hide themselves from the Plugins screen and hide unauthorised accounts from the Users screen.
+    sources: [S821]
+  - id: T1070
+    note: Some plugins contain mechanisms to remove evidence when deleted through WordPress.
+    sources: [S821]
+  - id: T1110
+    note: Many automated login attempts against staff accounts from 16 Oct, after creating several customer accounts; TeamUpdraft has no evidence any succeeded.
+    sources: [S821]
+  - id: T1606
+    note: The attackers "were able to create login tokens that our site accepted as genuine", using "a compromised key"; how the key was obtained is not stated.
+    sources: [S821]
+  - id: T1213.006
+    note: After several failed attempts the attackers downloaded a copy of the customer database.
+    sources: [S821]
 discovery_route: victim_disclosure
+detection:
+  by: teamupdraft
+  method: The team noticed unusual activity on the evening of 18 Oct and removed admin access within minutes.
+responses:
+  - type: keys_revoked
+    by: teamupdraft
+    date: 2026-10-19
+    note: UpdraftPlus 1.26.13 / 2.26.13 revoked UpdraftCentral connection keys made before 13:07 BST on 18 Oct; the login-token secret key and other live-service secrets were replaced.
+    sources: [S821]
+  - type: regulatory_notice
+    note: TeamUpdraft contacted the police and the Information Commissioner's Office.
+    sources: [S821]
 sources:
   - ref: S821
     role: primary

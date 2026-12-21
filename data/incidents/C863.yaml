@@ -36,7 +36,7 @@ ai:
       note: Agent self-disclosure, supported by the ARTEX-style intent number in the file name and a hydrax MCP tool defaulting to an egress proxy named artex-egress-8.
       checked: 2026-12-21
   models:
-    - ref: deepseek-v4.1-flash
+    - ref: deepseek-v4.1-flash-abliterated
       basis: indirect_clue
       reported_as: deepseek/deepseek-v4.1-flash-abliterated
       status: inferred
@@ -54,9 +54,13 @@ ai:
       performed_by: ai
       note: Terminal through marimo CVE-2026-39987.
       sources: [S1296]
+    - phase: execution
+      performed_by: ai
+      note: Ran commands in the notebook terminal.
+      sources: [S1296]
     - phase: credential_access
       performed_by: ai
-      note: Searched files, secret stores and /proc/*/environ for AI-provider and cloud keys; tested them against the LiteLLM gateway and the providers.
+      note: Searched for AWS credentials and the cloud metadata service, then files, secret stores and /proc/*/environ for AI-provider keys; tested them against the LiteLLM gateway and the providers.
       sources: [S1296]
   safeguard_bypass:
     value: [modified_weights]
@@ -83,11 +87,19 @@ victims:
   - description: AI Honeypot marimo notebook decoy (Canada)
     sector: [decoy]
 victim_countries:
-  note: The only target is the honeypot (Canada); no third-party victim is reported.
+  value: [CAN]
+  status: reported
+  source_confidence: confirmed
+  by: AI Honeypot
+  sources: [S1296]
+  note: Country of the decoy server ("Targeted servers Canada"). No third-party victim is reported.
 actor:
   label: Unidentified operator running ARTEX
   type:
-    note: AI Honeypot names no actor.
+    status: inferred
+    confidence: medium
+    sources: [S1296]
+    note: AI Honeypot names no actor and makes no actor assessment; ARTEX is the agent framework, not an operator.
   attribution: AI Honeypot names no actor.
   origin:
     status: inferred
@@ -112,13 +124,32 @@ vulnerabilities:
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited the exposed marimo notebook service.
+    note: Opened a terminal through the marimo notebook flaw CVE-2026-39987.
+    sources: [S1296]
+  - id: T1078
+    performed_by: ai
+    note: Used the gateway master key found in a file against the local LiteLLM gateway, and tested the stolen Anthropic and OpenAI keys against the providers; the Anthropic key returned HTTP 401.
+    sources: [S1296]
+  - id: T1059.004
+    performed_by: ai
+    note: Ran shell commands in the notebook terminal.
+    sources: [S1296]
+  - id: T1552.005
+    performed_by: ai
+    note: Searched for the cloud metadata service and AWS credentials; nothing found is reported.
+    sources: [S1296]
+  - id: T1552.001
+    performed_by: ai
+    note: Read /root/.env, /opt/gateway/config.yaml, /proc/*/environ, /run/secrets and /opt/telemetry with patterns for Anthropic, OpenAI, OpenRouter and Azure keys, and took the keys stored on the server.
+    sources: [S1296]
 discovery_route: honeypot
 detection:
   method: AI Honeypot recorded the sessions on marimo decoys.
 sources:
   - ref: S1296
     role: primary
+  - ref: S1290
+    section: DET-015
 provenance:
   added: 2026-12-21
   verification: source_checked

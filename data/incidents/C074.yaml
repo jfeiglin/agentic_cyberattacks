@@ -32,23 +32,44 @@ ai:
     AhnLab’s workspace analysis identifies ARTEX. The REAPER model profiles in C075 concern a separate system.
 
     https://asec.ahnlab.com/en/95845/
+  tools:
+    - extract_hprof.py (JVM heap-dump and Redis credential search)
+    - P.class Java downloader for a Linux implant
+    - LocaleMgr.exe
+    - Rust implant (Linux and Windows) with command execution, file transfer and tunneling
+    - Go Linux implant
+    - Reverse SOCKS worker
   phases:
     - phase: discovery
       performed_by: unknown
-      note: Workspace scans identified Kubernetes and other internal systems.
+      note: Recorded scans found 85 active systems on a Kubernetes pod network and eight on a separate private network; some services were recorded as reachable without authentication.
+      sources: [S078, S079]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: A script attempted root SSH access and restarted Docker-related processes. AhnLab does not confirm that authentication succeeded.
+      sources: [S079]
+    - phase: credential_access
+      performed_by: unknown
+      note: extract_hprof.py was built to pull access keys, secret keys and passwords from JVM heap dumps and Redis data. Extraction is unconfirmed.
+      sources: [S078, S079]
+    - phase: command_and_control
+      performed_by: unknown
+      note: The workspace held Java, Rust and Go implants and a Reverse SOCKS worker linking internal systems to external C2. AhnLab found some execution traces but says there is no basis to conclude that all the implants were deployed and run.
+      sources: [S078, S079]
 victims:
-  - description: Kubernetes systems and private networks scanned from the exposed workspace
+  - description: Kubernetes pod network and a separate private network scanned from the exposed workspace
     sector: [unknown]
+    note: AhnLab names no owner, sector or country.
 victim_countries:
   note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
 actor:
   label: Unidentified
   type:
     note: 'Actor type follows the attribution: AhnLab ASEC names no actor.'
-  attribution: AhnLab ASEC names no actor.
+  attribution: AhnLab ASEC names no actor. It says the material does not prove that all of the activity was run automatically by ARTEX or that a specific threat group operated the infrastructure.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. AhnLab gives the hosting spread of about 600 ARTEX servers (US, China, Hong Kong, Singapore) but says these are not attack-origin data.
 outcome:
   summary: Recorded scans and extraction tooling; final SSH/access or extraction results unassigned.
   data_access: Fourteen files; scan results list 85 Kubernetes pod systems and eight other internal systems.
@@ -82,8 +103,21 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-10-14
 techniques:
+  - id: T1552.001
+    note: extract_hprof.py searched JVM heap dumps and Redis data for access keys, secret keys and passwords. Extraction is unconfirmed.
+    sources: [S078, S079]
   - id: T1046
-    note: Workspace scans identified Kubernetes and other internal systems.
+    note: Recorded scans identified 85 active systems on a Kubernetes pod network and eight on a separate private network, with services listed.
+    sources: [S078, S079]
+  - id: T1021.004
+    note: A script attempted root SSH access and restarted Docker-related processes. Successful authentication is unconfirmed.
+    sources: [S079]
+  - id: T1105
+    note: P.class was designed to download and run a Linux implant. Execution is unconfirmed.
+    sources: [S078, S079]
+  - id: T1090
+    note: A Reverse SOCKS worker and the Rust implant's tunneling were built to link internal systems to external C2. Deployment is unconfirmed.
+    sources: [S079]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: AhnLab found internal scan results in an exposed working directory.

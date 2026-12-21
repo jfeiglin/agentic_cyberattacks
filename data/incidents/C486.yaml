@@ -6,39 +6,69 @@ summary: On 26 Nov 2026 an unauthorized party used a flaw in the metrics MCP ser
 dates:
   activity:
     start: 2026-11-26
-    end: 2026-11-26
+    end: 2026-11-27
+  discovered: 2026-11-27
   disclosed: 2026-11-30
+  contained: 2026-11-27
 ai:
-  role: ai_use_stated_unspecified
-  evidence: Cofounder Gregor Zunic describes an AI hacking agent with ARTEX-like patterns.
-  harness_note: Operator harness is unreported.
+  role: attacker_operated_agent
+  evidence: Browser Use's CTO writes that "It was an AI hacking agent with patterns resembling ARTEX" and describes the fixed pattern it swept live browsers with (S580).
+  harnesses:
+    - ref: artex
+      status: inferred
+      confidence: low
+      sources: [S580]
+      note: Browser Use says the agent had "patterns resembling ARTEX"; it does not identify the harness as ARTEX.
+  harness_note: Browser Use compares the agent's behaviour to ARTEX but does not name the harness.
   model_note: |-
     Browser Use describes an agent seeking other users’ access to these services. The report does not establish which model ran that agent.
 
+    The agent looked for logins to Google, OpenAI, Anthropic, OpenRouter and GitHub and opened account or API key pages; Browser Use believes the goal was AI provider API keys. These are targets, not evidence of the agent's own model. No ARTEX tool-prevalence estimate is attached because the ARTEX link is only a resemblance.
+
     https://browser-use.com/posts/security-incident-nov-2026
+  agent:
+    capabilities: [browser]
+    note: The agent drove customers' cloud browsers over the Chrome DevTools Protocol (CDP) on a fixed pattern, 1-2 seconds per browser (S580).
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker exploited an authentication flaw in the metrics service.
+      note: On 26 Nov at 7:13 AM PT the attacker got into the internal monitoring tool through a vulnerability in the metrics MCP server's auth library that let anyone skip authentication.
+      sources: [S580]
+    - phase: discovery
+      performed_by: ai
+      note: The agent listed live cloud browsers from the metrics, whose random browser IDs Browser Use had treated as the connection secret.
       sources: [S580]
     - phase: credential_access
-      performed_by: unknown
-      note: The attacker accessed cookies from customers’ browser sessions.
+      performed_by: ai
+      note: The agent connected to each browser for 1-2 seconds over CDP, long enough to read its cookies, and looked for logins to Google, OpenAI, Anthropic, OpenRouter or GitHub. Browser Use does not log CDP calls and cannot see which cookies were copied.
+      sources: [S580]
+    - phase: collection
+      performed_by: ai
+      note: Where a login was found, the agent opened that site's account or API key page to try to find API keys (0.006% of sessions). Whether keys were obtained is not stated.
       sources: [S580]
 victims:
   - org: browser-use
-    description: Browser Use (cloud browsers for AI agents) and its customers
+    description: Browser Use (cloud browsers for AI agents)
     sector: [software_it]
+    sector_detail: Cloud browser infrastructure for AI agents; internal monitoring tool and metrics MCP server
+  - description: Browser Use Cloud customers whose live browser sessions were connected to (about 0.5% of sessions; under 0.1% of cloud customers)
+    sector: [unknown]
+    sector_detail: Browser Use Cloud customers; their own sectors are not given
+    role: downstream
 victim_countries:
   value: [USA]
   status: inferred
-  confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  confidence: medium
+  sources: [S1670]
+  note: Browser Use's report gives no country. Its terms of service name the operator as Browser Use Inc., governed by California law with disputes before courts in San Francisco County, California (S1670). Customer countries are not given and stay unallocated. (Replaces an earlier assignment taken from an incident index.)
 actor:
   label: Unidentified attacker
   type:
+    status: inferred
+    confidence: high
+    sources: [S580]
     note: 'Actor type follows the attribution: Browser Use names no actor.'
-  attribution: Browser Use names no actor.
+  attribution: Browser Use names no actor; it calls the intruder "an unauthorized party" and "an AI hacking agent with patterns resembling ARTEX".
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -57,12 +87,27 @@ vulnerabilities:
     note: The report identifies a flaw in the authentication library.
 techniques:
   - id: T1190
-    note: The attacker exploited an authentication flaw in the metrics service.
+    note: The attacker used a vulnerability in the auth library of Browser Use's metrics MCP server that let anyone skip authentication, reaching an internal monitoring tool that listed live browsers.
     sources: [S580]
   - id: T1539
-    note: The attacker accessed cookies from customers’ browser sessions.
+    performed_by: ai
+    note: The agent connected to each live browser for 1-2 seconds over CDP, long enough to read its cookies. Browser Use cannot see which cookies were copied and treats every connected session as exposed.
+    sources: [S580]
+  - id: T1552
+    performed_by: ai
+    note: Browser Use believes the goal was to find AI provider API keys on the account and API key pages it opened; whether any keys were obtained is not stated.
+    sources: [S580]
+  - id: T1185
+    performed_by: ai
+    note: Using the connect URLs, the agent took control of customers' live cloud browsers and, where it found logins to Google, OpenAI, Anthropic, OpenRouter or GitHub, opened that site's account or API key page in the logged-in session.
     sources: [S580]
 discovery_route: victim_disclosure
+detection:
+  by: browser-use
+  method: An internal alert fired on the attacker's expanded access on 27 Nov at 1:19 PM PT; the entry point was closed at 4:29 PM PT.
+  note: The first customer-browser connection was on 26 Nov at 8:16 AM PT and the last on 27 Nov at 12:31 PM PT (S580).
 sources:
   - ref: S580
     role: primary
+  - ref: S1670
+    role: location_basis

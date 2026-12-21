@@ -13,6 +13,7 @@ dates:
   note: The Flemish government says the incident was reported to Belgium's Centre for Cybersecurity (CCB) on 16 November 2026; the CCB and Digitaal Vlaanderen issued a joint list of affected municipalities on 30 November.
 ai:
   role: attacker_operated_agent
+  autonomy: human_directed
   evidence: SOCRadar reconstructed the activity from the operator's exposed staging server (prompt log, the agent's scripts and logs). The operator typed plain-language orders in French; the agent wrote the scanners, exploits, parsers and exfiltration scripts.
   harnesses:
     - ref: hermes-agent
@@ -22,11 +23,13 @@ ai:
       sources: [S656]
   models:
     - ref: deepseek-flash
+      access_route: relay_gateway
       reported_as: deepseek-flash
       status: reported
       source_confidence: confirmed
       by: SOCRadar
-      sources: [S656]
+      sources: [S656, S655]
+      note: On the staging server a local proxy logged every model request and re-sent refused orders (S656). SOCRadar's second report names deepseek-flash as the model of the agent on the operator's main host (S655).
   model_note: |-
     SOCRadar's excerpt of the refusal log on the staging server names the model deepseek-flash. No numbered release is given. See C519.
 
@@ -36,55 +39,69 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The service provider's exposed storage interface accepted a weak administrator password.
+      note: The service provider's exposed storage interface accepted a weak administrator password (SOCRadar). The Flemish government instead says a server was hacked through an unpatched critical vulnerability and credentials from it opened the storage server. Neither says who performed the entry.
+      sources: [S656, S658]
     - phase: collection
       performed_by: ai
-      note: The agent retrieved 23 archives.
+      note: With three download scripts the agent took 23 archives, about 8.6 GB.
+      sources: [S656]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: SOCRadar
+    sources: [S656]
+    note: The SOUL.md persona's anti-refusal protocol and a local proxy that re-sent refused orders through an escalation ladder left only 41 surviving refusals on the staging server (C519).
 victims:
   - org: total-waste-solutions
     description: Recycling-centre (containerpark) data provider for Flemish municipalities and intercommunales
     sector: [software_it]
+    sector_detail: Recycling-centre visitor data management for municipalities and intercommunales
+    note: SOCRadar describes the storage server as run by a shared IT provider that keeps visitor data for Flemish recycling centres; Secutec says the central server also held passwords, client data were not separated from each other, access was insufficiently protected and files were not encrypted (S654). SOCRadar's second report separately describes a "Belgian waste-management SaaS provider" compromised through Metabase on 7–9 November with backups covering about 25 communes (S655); it does not say whether that is this provider.
   - description: Flemish municipalities and other public bodies whose recycling-centre visitor data the provider held
     sector: [public_administration]
     sector_detail: Municipal and other public services
     role: downstream
+    note: Secutec found folders for 65 municipalities on the server and data for 17 more in an intercommunale's folder, across all five Flemish provinces; Oost-Vlaanderen was hardest hit (S654, S657). Passwords from municipal configuration files were also taken (S654).
 victim_countries:
   value: [BEL]
   status: inferred
   confidence: high
-  sources: [S656, S658]
-  note: The affected municipalities are Flemish; the sources do not state the provider's own country.
+  sources: [S656, S658, S654]
+  note: The affected municipalities and intercommunales are Flemish (Belgium); Secutec places them in all five Flemish provinces. The sources do not state the provider's own country.
 actor:
   refs: [babidighost]
   label: BabidiGhost (low-skilled French-speaking operator)
   type:
     value: criminal
-    status: inferred
-    confidence: medium
-    sources: [S656]
-    note: SOCRadar names the handle BabidiGhost and describes targeting filtered by what the operator expected his buyer to pay for (C519).
-  attribution: SOCRadar names the operator BabidiGhost, a French-speaking, low-skill operator using the BlackHatSect0r agent toolchain.
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
+    sources: [S655, S656]
+    note: SOCRadar assesses BabidiGhost as a "single French-speaking, financially motivated operator" (S655, C519); on the staging server targeting was filtered by what the operator expected his buyer to pay for, and the banks were profiled "on commission" (S656). Previously coded as inferred.
+  attribution: SOCRadar names the operator BabidiGhost, a French-speaking, low-skill operator using the BlackHatSect0r agent toolchain; it has high confidence that one French-speaking operator directed the activity (S655). Secutec attributes the campaign to the hacker group APT90, also known as Ghost Hunters (S654, C519).
   origin:
     value: [FRA]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S656]
-    note: 'Language: SOCRadar says the operator wrote his orders in plain, misspelled French.'
+    note: 'Language: SOCRadar says the operator wrote his orders in plain, misspelled French. The staging server was a hijacked French small-business server; that is infrastructure, not origin.'
   language:
     value: [fr]
     status: reported
     source_confidence: confirmed
     by: SOCRadar
     sources: [S656]
+  infrastructure_countries: [FRA]
 outcome:
   summary: 23 archives (about 8.6 GB) taken from the provider's storage server; data on about 1.2 million people.
-  data_access: Recycling-centre visitor data for municipalities and public bodies, from names, addresses and national register numbers to IBANs.
+  data_access: Recycling-centre visitor data for municipalities and public bodies, from names, addresses and national register numbers to IBANs; Secutec adds dates of birth, gender, ID card numbers, some licence plates and passwords from municipal configuration files.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal, bank]
-  note: 'SOCRadar counts this as one of two confirmed data breaches among the 14 organizations it analysed. Accounts of the entry differ: SOCRadar describes an exposed management interface and a weak administrator password (a "weak NAS password" in its outcome figure); the Flemish government says a server was hacked through an unpatched critical vulnerability and credentials from it gave access to TWS''s storage server (NAS). One provider and one credential opened every client''s data: not 82 intrusions.'
+      data: [personal, bank, credentials]
+  note: 'SOCRadar counts this as one of two confirmed data breaches among the 14 organizations it analysed. Accounts of the entry differ: SOCRadar describes an exposed management interface and a weak administrator password (a "weak NAS password" in its outcome figure); the Flemish government says a server was hacked through an unpatched critical vulnerability and credentials from it gave access to TWS''s storage server (NAS). One provider and one credential opened every client''s data: not 82 intrusions. Secutec says data of at least one municipality was sold externally and data of several municipalities had already been shared; VRT reports that data of some municipalities was on sale on the dark web and that the hacker worked for a client interested in Belgian data (S654, S657). The Centre for Cybersecurity Belgium could not confirm the figures (S657).'
 quantities:
   - value: 23
     unit: archives
@@ -120,17 +137,42 @@ quantities:
     source: S656
     source_section: 'The Municipalities: One Password, 1.2 Million People'
     source_date: 2026-11-20
+  - value: 65
+    unit: municipalities
+    description: municipalities with their own folder on the server
+    outcome: data taken
+    scope: Subset of the 82; the other 17 were reached through an intercommunale's folder.
+    source: S654
+    source_date: 2026-11-25
 quantities_note: One provider. The 1.2 million people and 82 municipalities describe the data on its server, not separate intrusions, and are not additive with C519's 1,093 Metabase instances.
 initial_access: [valid_accounts]
 techniques:
   - id: T1078
-    note: The service provider's exposed storage interface accepted a weak administrator password.
+    note: The service provider's exposed storage management interface accepted a weak administrator password (SOCRadar); who entered it is not stated.
+    sources: [S656]
+  - id: T1190
+    note: The Flemish government's account of the entry, which conflicts with SOCRadar's - a server was hacked through an unpatched critical vulnerability. Unclear whether this describes the same step.
+    sources: [S658]
+  - id: T1552
+    note: In the Flemish government's account, credentials taken from the first server gave access to TWS's storage server (NAS).
+    sources: [S658]
+  - id: T1005
+    performed_by: ai
+    note: Three download scripts written by the agent took 23 archives from the storage server; SOCRadar maps storage archives to Data from Local System.
+    sources: [S656]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: SOCRadar analyzed prompts, scripts and logs from an exposed staging server.
+  note: Secutec, which mapped the Belgian impact, informed Belgium's Centre for Cybersecurity (CCB) on 16 November 2026; the CCB informed police and the prosecutor, and the Oost-Vlaanderen prosecutor's office (Dendermonde division) opened an investigation (S657).
 sources:
   - ref: S656
     role: primary
     section: 'The Municipalities: One Password, 1.2 Million People'
   - ref: S658
     note: Names TWS (Total Waste Solutions) as the supplier and describes the server and NAS compromise; does not mention AI.
+  - ref: S654
+    note: Secutec's report on the Belgian impact; attributes the campaign to APT90 (Ghost Hunters).
+  - ref: S655
+    role: attribution
+  - ref: S657
+    note: VRT; prosecutor's investigation, dark-web sale and CCB response.

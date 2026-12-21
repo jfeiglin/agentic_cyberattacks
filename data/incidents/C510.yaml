@@ -7,11 +7,12 @@ relationships:
     record: C509
     note: 'KEPCO reports two separate breaches: its customer platform KEPCO ON (this record) and its e-procurement system SRM (C509). Same disclosure, different systems and data.'
     sources: [S632]
-summary: Outside attackers presumably broke into KEPCO ON on 19 Nov 2026.
+summary: On 19 Nov 2026 an outside attacker presumably abused KEPCO ON's call-centre "simple lookup" (간편조회) feature to query customer data without authorization. KEPCO noticed access delays, blocked overseas IPs, saw the attacker continue from domestic IPs, disabled the feature that afternoon and confirmed the leak of 650,487 customers' data early on 20 Nov.
 dates:
   activity:
     start: 2026-11-19
     end: 2026-11-19
+    note: 'KBS (from KEPCO''s report to lawmakers): KEPCO first noticed KEPCO ON access delays at 09:37 on 19 Nov, blocked all overseas IPs at 11:44, and disabled the simple lookup feature at 14:00; the leak was confirmed early on 20 Nov. Jodal Economy and YTN instead say the leak came to light on 20 Nov (about 16:30) while KEPCO investigated access delays.'
   discovered: 2026-11-20
   disclosed: 2026-11-22
 ai:
@@ -19,35 +20,55 @@ ai:
   evidence: KEPCO's statement, as Yonhap and Newspim relay it, presumes that an external attacker broke into "the two systems" (KEPCO ON and SRM) and stole data while "cyberattack methods exploiting AI and other advanced technology" grow more sophisticated; Seoul Shinmun quotes a KEPCO official as saying the attacker presumably exploited AI and other advanced technology to break into the two systems. The statement covers both systems alike and gives no incident-specific AI evidence. KEPCO's Form 6-K says only that "An external attacker is presumed to have gained unauthorized access to the systems" and mentions AI in its plan to counter "emerging hacking techniques, including those involving the unauthorized use of artificial intelligence". Kukmin Ilbo adds that KEPCO said expanding open services such as simple authentication made it a target of AI-exploiting attacks. AI involvement rests on this hedged owner presumption and general remarks; no incident-specific AI evidence is reported.
   harness_note: Operator harness is unreported.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. KEPCO names no AI tool or model.
 
     https://www.newspim.com/news/view/20261122000118
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: KEPCO reported to the climate ministry and the National Intelligence Service that the leak was presumably unauthorized lookups of customer information by abusing KEPCO ON's simple lookup function, which lets a customer who phones the call centre view their own information while waiting for an agent.
+      sources: [S634]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: After KEPCO blocked all overseas IPs at 11:44, KEPCO believes the hacker continued the leak by detouring through domestic IPs.
+      sources: [S634]
+    - phase: collection
+      performed_by: unknown
+      note: Twelve categories of customer data were taken, including resident or foreign registration numbers, bank account and card numbers. KEPCO stored the identity, account and card numbers encrypted, but the leaked data was readable in decrypted form; KEPCO says the encryption key was not leaked.
+      sources: [S634, S1117]
 victims:
   - org: korea-electric-power-corporation
-    description: KEPCO ON (electricity billing platform)
+    description: KEPCO ON (integrated customer service platform for electricity bill lookup and payment)
     sector: [energy_utilities]
+    sector_detail: Electric utility; customer billing and payment platform
+  - description: 650,487 KEPCO ON electricity customers whose identity numbers, contact details, bank account and card data were leaked
+    sector: [individuals]
+    sector_detail: Electricity customers
+    role: downstream
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
   sources: [S1117]
-  note: Country named in the cited reporting.
+  note: KEPCO is South Korea's state-owned electric utility and KEPCO ON serves its electricity customers. Customers' own countries are not given; foreign registration numbers are among the leaked fields.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: KEPCO names no actor.'
-  attribution: KEPCO names no actor.
+  attribution: KEPCO names no actor. KBS reports that KEPCO believes the hackers who attacked KEPCO ON and the e-procurement system (C509) belong to different groups.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. KEPCO blocked overseas IPs and believes the attacker then continued through domestic (South Korean) IPs; neither is read by KEPCO as the attacker's location, and rented or relayed addresses are not used for origin.
+  infrastructure_countries: [KOR]
 outcome:
-  summary: Breach announced 22 Nov.
+  summary: Data on 650,487 customers (7.1% of KEPCO ON's 9.2 million users) taken; KEPCO blocked external IP access, disabled the simple lookup feature and suspended the service. Breach announced 22 Nov.
   data_access: Data on 650,487 customers including resident registration, bank account and card numbers.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, bank, payment]
-  note: The cited reporting describes personal data, bank account data and payment card data accessed or taken. System changes are unreported. Service effects are unreported.
+    availability: [degradation]
+  note: 'The cited reporting describes personal data, bank account data and payment card data accessed or taken. System changes are unreported. Service effects: KEPCO first noticed the attack through access delays on KEPCO ON (KBS); the later service suspension was KEPCO''s response.'
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 650487
@@ -59,14 +80,42 @@ quantities:
     geography: South Korea
     source: S1117
     source_date: 2026-11-24
-quantities_note: KEPCO's Form 6-K counts KEPCO ON (650,487 customers) separately from SRM (426,827 business representatives and 442,934 employees, C509). There is no deduplicated combined number; do not add them. The existing note that KEPCO believes different groups attacked SRM and KEPCO ON could not be re-checked; the Form 6-K and Yonhap do not distinguish attackers.
+quantities_note: KEPCO's Form 6-K counts KEPCO ON (650,487 customers) separately from SRM (426,827 business representatives and 442,934 employees, C509). There is no deduplicated combined number; do not add them. KBS (4 Dec) reports that KEPCO believes different groups attacked SRM and KEPCO ON.
+techniques:
+  - id: T1190
+    note: KEPCO presumes the attacker abused the internet-facing KEPCO ON simple lookup function to look up customer information without authorization. The exact flaw is not described.
+    sources: [S634]
+  - id: T1213
+    note: Customer records in 12 categories (customer number, name, resident or foreign registration number, phone, address, bank, account number, account holder, card company, card number, cardholder, billing data) were taken from KEPCO ON.
+    sources: [S634, S1117]
+  - id: T1090
+    note: KEPCO believes that after it blocked all overseas IPs at 11:44 on 19 Nov the hacker detoured through domestic IPs to continue taking data.
+    sources: [S634]
 discovery_route: victim_disclosure
+detection:
+  by: korea-electric-power-corporation
+  method: KEPCO noticed access delays on KEPCO ON on the morning of 19 Nov (KBS); other reports place the discovery during an investigation of access delays on 20 Nov.
+responses:
+  - type: regulatory_notice
+    country: KOR
+    date: 2026-11-22
+    note: KEPCO reported the leak to the Personal Information Protection Commission on 22 Nov at about 18:00; it had filed an incident report with the climate ministry and the National Intelligence Service on 20 Nov.
+    sources: [S1680, S634]
+  - type: regulatory_action
+    country: KOR
+    date: 2026-11-23
+    note: The Personal Information Protection Commission formed an initial response team and began an on-site inspection of KEPCO covering the intrusion route, the data exfiltration and KEPCO's compliance with its safety-measure and notification duties.
+    sources: [S1680, S1681]
 sources:
   - ref: S632
     role: primary
   - ref: S634
+    role: attribution
+    note: KBS (4 Dec 2026) on KEPCO's incident report naming abuse of the simple lookup feature, the 19 Nov timeline and KEPCO's view that different groups attacked the two systems.
   - ref: S635
   - ref: S633
   - ref: S1117
     note: KEPCO's Form 6-K of 24 Nov 2026 with the owner's separate figures for each system.
   - ref: S1118
+  - ref: S1680
+  - ref: S1681

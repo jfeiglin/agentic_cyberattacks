@@ -36,24 +36,34 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Mapped Bain's external infrastructure from the company name.
+      note: Mapped Bain's external infrastructure (hundreds of subdomains, login portals and API gateways) from the company name in minutes.
+      sources: [S1335]
     - phase: credential_access
       performed_by: ai
       note: Found a service-account username and password in a public Pyxis JavaScript bundle.
+      sources: [S1335]
     - phase: initial_access
       performed_by: ai
       note: Logged into the Pyxis production platform with the found credentials.
+      sources: [S1335]
     - phase: discovery
       performed_by: ai
       note: Found an API endpoint that accepted raw SQL, then mapped lateral movement, persistence and escalation paths.
+      sources: [S1335]
+    - phase: collection
+      performed_by: ai
+      note: Read production data through the SQL injection, including consumer transaction data, client AI conversations, an activity log holding JWTs and the platform's system prompt, to confirm scope ("verification-only", per CodeWall).
+      sources: [S1335]
 victims:
   - org: bain-company
     description: Bain & Company - Pyxis, its competitive-intelligence platform
     sector: [professional_services]
-    sector_detail: Management consulting
-  - description: Pyxis client companies (unnamed consumer brands) whose staff's AI conversations and data assets were held on the platform
-    sector: [unknown]
+    sector_detail: Management consulting (Pyxis competitive-intelligence platform)
+  - description: Pyxis client companies (unnamed; CodeWall cites Fortune 500 retailers, airlines, luxury brands, restaurant chains and consumer food brands) whose staff's AI conversations and data assets were held on the platform
+    sector: [retail, transportation_logistics, accommodation_food, manufacturing]
+    sector_detail: Consumer brands - retailers, airlines, luxury brands, restaurant chains and consumer food brands
     role: downstream
+    note: Names redacted by CodeWall.
 victim_countries:
   value: [USA]
   status: inferred
@@ -73,9 +83,14 @@ actor:
     value: [GBR]
     cues: [operator_identified]
     status: inferred
-    confidence: low
-    sources: [S949]
-    note: The UK estimate rests only on the company name CodeWall Ltd in the footer of S949. The suffix is used in multiple countries and gives no specific location.
+    confidence: high
+    sources: [S949, S1714]
+    note: 'Operator identified: CodeWall ran its own agent. Its privacy policy (S1714) names CodeWall Ltd, registered in England and Wales (company number 17124935), with a registered office in London. Corrected 21 Dec 2026: previously rested only on the "CodeWall Ltd" footer and was rated low.'
+  language:
+    value: [en]
+    status: inferred
+    confidence: medium
+    note: CodeWall's posts and agent logs are in English; the operator is a UK company.
 outcome:
   summary: Authenticated access to Bain's Pyxis production platform and, through SQL injection, read-write database access across 11 databases. Bain deployed a new JavaScript bundle and rotated the service-account credentials on 18 Mar 2026 and fully remediated on 19 Mar.
   data_access: Consumer transaction data, client company data assets, AI conversations of client staff, 36,869 JWTs stored with employee emails, and the platform's AI system prompt. CodeWall says testing was "verification-only".
@@ -132,12 +147,26 @@ vulnerabilities:
   - product: Bain Pyxis (competitive-intelligence platform)
     note: Service-account credentials hardcoded in a public JavaScript bundle; an API endpoint accepted raw SQL and reflected results through error messages; a GraphQL endpoint allowed account creation and Okta directory modification.
 techniques:
-  - id: T1552.001
+  - id: T1590
     performed_by: ai
-    note: The agent obtained credentials from a served JavaScript file.
+    note: Using only Bain's company name, the agent mapped its external infrastructure in minutes (hundreds of subdomains, login portals, API gateways).
+    sources: [S1335]
   - id: T1078
     performed_by: ai
-    note: The agent authenticated with the exposed service account credentials.
+    note: The agent submitted the exposed service-account credentials and established an authenticated session on the Pyxis production platform within 18 minutes.
+    sources: [S1335]
+  - id: T1190
+    performed_by: ai
+    note: From the authenticated session, the agent found an API endpoint that accepted raw SQL and reflected results through error messages; the service account had read-write access across 11 databases.
+    sources: [S1335]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent downloaded a JavaScript bundle served by the Pyxis website and found a hardcoded service-account username and password, reasoning from the redacted parts that it was an AI service account.
+    sources: [S1335]
+  - id: T1213.006
+    performed_by: ai
+    note: The agent read production database content (consumer transaction data, client company schemas, AI conversations, an activity log with 36,869 JWTs) to confirm scope.
+    sources: [S1335]
 discovery_route: developer_disclosure
 detection:
   method: CodeWall reported the issue privately to Bain before public disclosure.
@@ -147,6 +176,9 @@ sources:
   - ref: S949
     role: location_basis
     note: The company footer gives the legal name CodeWall Ltd. It does not establish where the operator worked.
+  - ref: S1714
+    role: location_basis
+    note: CodeWall's privacy policy gives CodeWall Ltd's registration in England and Wales and its London registered office.
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

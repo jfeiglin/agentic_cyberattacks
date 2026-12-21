@@ -11,7 +11,7 @@ dates:
   disclosed: 2026-09-22
 ai:
   role: attacker_operated_agent
-  evidence: The source identifies Strix, Cairn and Hermes for the campaign; individual stages retain the source-specific attribution.
+  evidence: The source identifies Strix, Cairn and Hermes for the campaign; individual stages retain the source-specific attribution. Gambit's 6 December post (S1003) describes the S3 injection at a US beauty retailer as the agent's work, done on an operator instruction.
   harnesses:
     - ref: strix
       status: reported
@@ -41,31 +41,32 @@ ai:
       confidence: medium
       sources: [S089, S1055]
   model_note: |-
-    Medium confidence — DeepSeek V4.1 Flash and Claude Opus 4.6
-    Gambit mapped C085’s Cairn workers to DeepSeek V4.1 Flash and its Hermes coordinator to Opus 4.6. Strix used GLM 5.2 and later DeepSeek V4 Pro for discovery. Which stages ran for this victim is unclear.
+    Gambit reports the models per harness for the whole campaign (C085): Hermes (console and orchestrator) on Anthropic’s opus-4.6, Strix (vulnerability search) on GLM 5.2 and later DeepSeek v4 Pro, and Cairn (end-to-end exploitation) on DeepSeek v4.1 Flash, all through OpenRouter. It does not say which harness or model acted at this victim, so the links here are parent-campaign estimates.
 
+    Gambit's 6 December post (S1003) says "the agent" injected the skimmer and checked the bucket's restore options after a Chinese operator instruction. Operator prompts went to the Hermes console, which ran on opus-4.6, but Gambit does not say which harness made the S3 changes.
+
+    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
     https://labs.cloudsecurityalliance.org/research/csa-research-note-cairn-autonomous-agent-web-intrusions-2026/
-    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
-
-    Gambit links Hermes to Opus 4.6, Strix to GLM 5.2 and later DeepSeek V4 Pro, and Cairn to DeepSeek V4.1 Flash. This case has no separate model assignment.
-
-    https://gambit.security/blog-posts/autonomous-ai-agents-online-retailers-25-a-company
-
-    Model unconfirmed for this target. C085 used Claude Opus 4.6, GLM 5.2, DeepSeek V4 Pro and V4.1 Flash
   phases:
     - phase: collection
-      performed_by: unknown
-      note: The attackers distributed a skimmer through the retailer's CDN.
+      performed_by: ai
+      note: With a static AWS access key that could write to the bucket behind the store's CDN, the agent injected a skimmer into six script files, so store pages loaded the payload from the victim's own CDN host.
+      sources: [S089, S1003]
+    - phase: discovery
+      performed_by: both
+      note: After the operator ordered "make it persistent, do not let the JS roll back", the agent checked the bucket's versioning, lifecycle and replication rules to rule out restoration.
+      sources: [S1003]
 victims:
-  - description: Retail/e-commerce
+  - description: An unnamed US beauty retailer
     sector: [retail]
-    sector_detail: Beauty retail
+    sector_detail: Beauty retail (online store served from an S3-backed CDN)
+    note: Gambit's 22 September report and its 6 December post both describe S3 skimmer poisoning at a US beauty retailer. The 6 December post does not say the case belongs to this campaign; the record treats them as the same victim.
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
   sources: [S089]
-  note: Country follows the target description. Card-issuer countries are a separate measure.
+  note: Gambit describes the victim as a US beauty retailer. Card-issuer countries are a separate measure.
 actor:
   label: Gambit retailer operator
   type:
@@ -73,39 +74,51 @@ actor:
     status: inferred
     confidence: medium
     sources: [S089]
-    note: 'Actor type follows the attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.'
-  attribution: Gambit attributes the online-retailer campaign (C085) to a financially motivated operator; this case is one of its victims.
+    note: Gambit calls the operator of the online-retailer campaign (C085) "a financially motivated threat actor"; this case is one of the campaign's victims, so the type is taken from the campaign.
+  attribution: Gambit describes the campaign (C085) as run by "a financially motivated threat actor" and does not tie it to a named group or country; this case is one of its victims.
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S089]
-    note: The low-confidence country estimate rests on Chinese-language prompts and a Chinese system persona in the campaign. Gambit does not locate the operator.
+    note: The low-confidence country estimate rests on Chinese-language prompts, including the operator's instruction for this victim, and a Chinese system persona in the campaign. Gambit does not locate the operator.
   language:
     value: [zh]
-    status: inferred
-    confidence: medium
-    sources: [S089]
-    note: Gambit reports Chinese prompts and a Chinese-language persona for the wider campaign (C085). Applying this cue to the individual case is an inference.
+    status: reported
+    source_confidence: confirmed
+    by: Gambit
+    sources: [S1003, S089]
+    note: Gambit quotes the operator's instruction for this victim in Chinese (要持久化 不要让js回滚, "make it persistent, do not let the JS roll back"), and reports Chinese prompts across the campaign (C085).
 outcome:
-  summary: Skimmer distributed through the victim CDN.
-  data_access: Skimmer distributed through the victim CDN.
+  summary: Skimmer injected into six S3-hosted script files and served through the victim's CDN.
+  data_access: Write access to the S3 bucket behind the store's CDN through an AWS access key; skimmer served on store pages.
   veris:
     confidentiality:
       value: potentially
       data: [payment]
     integrity: [modify_data, software_installation]
-  note: A checkout skimmer was deployed. The subcase establishes tampering and exposure risk; it supplies no separate count or confirmation of card records captured at this victim.
+  note: A skimmer was injected into six script files in the S3 bucket behind the CDN. The subcase establishes tampering and exposure risk; it supplies no separate count or confirmation of card records captured at this victim.
 quantities_note: Included in Gambit multi-harness online-retailer campaign totals. Nested campaign example; individual examples may overlap the card-theft, skimmer and aggregate counts.
 techniques:
+  - id: T1078.004
+    performed_by: ai
+    note: The agent used a static AWS access key with write permission to the S3 bucket behind the store's CDN. Gambit does not say how the key was obtained.
+    sources: [S089, S1003]
   - id: T1056.003
-    note: The attackers distributed a skimmer through the retailer's CDN.
+    performed_by: ai
+    note: The agent injected a skimmer into six script files in the S3 bucket behind the store's CDN, so store pages loaded it from the victim's own CDN host.
+    sources: [S089, S1003]
+  - id: T1580
+    performed_by: both
+    note: On the operator's order to stop the JavaScript rolling back, the agent checked the bucket's versioning, lifecycle and replication rules to rule out restoration of the original files. Gambit does not say what, if anything, it changed.
+    sources: [S1003]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S089
     role: primary
-    section: lines 121
+    section: Skimmer injection methods (S3 poisoning)
   - ref: S1003
+    section: Examples, 4. Preventing restoration of modified S3 files
   - ref: S1055
     role: model_evidence

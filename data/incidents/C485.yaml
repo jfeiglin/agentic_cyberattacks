@@ -28,15 +28,21 @@ ai:
 
     The case reporting identifies ARTEX as a tool or framework but ties no model to the reported activity.
   agent:
-    capabilities: [file_system, credential_tools]
+    architecture: orchestrator_workers
+    capabilities: [file_system, credential_tools, code_execution]
+    note: 'Cyera says ARTEX "works like a small team": an orchestrator holds the goal and splits it into intents, and workers write and run a small script for each intent and report facts back. Probe file names point to separate permission-testing and verifier agents and a repeat from another conversation (S579).'
   phases:
     - phase: credential_access
       performed_by: ai
-      note: ARTEX tried passwords for multiple accounts.
+      note: ARTEX tried passwords for a small group of user accounts; all failed. After the integration credential was in use, the same source made more sign-in attempts with a different client string. Cyera's habit section describes a source with a valid credential guessing in two waves while file collection ran.
       sources: [S579]
     - phase: initial_access
       performed_by: ai
-      note: ARTEX used integration account credentials to access a file store.
+      note: Minutes after the failed guesses, the same source used an integration account's credential, with a client that account had never used, to reach a file store. Cyera does not say how the credential was obtained.
+      sources: [S579]
+    - phase: discovery
+      performed_by: ai
+      note: The agents wrote and deleted three throwaway files within seconds each to test write permission, then searched the store for "config" and "json", which Cyera reads as a hunt for stored credentials.
       sources: [S579]
     - phase: impact
       performed_by: ai
@@ -44,18 +50,32 @@ ai:
       sources: [S579]
     - phase: collection
       performed_by: ai
-      note: ARTEX retrieved dozens of files from the store.
+      note: ARTEX retrieved dozens of files in two short bursts, then after a long pause a last burst. Cyera identified files holding sensitive personal and financial records.
       sources: [S579]
+  artifacts:
+    - value: _artex_probe_conv<N>.txt
+      type: file_name
+      source: S579
+      note: One of three throwaway files written to the file store and deleted within seconds as a permission probe; the others were _az_perm_probe_<date>.txt and _verifier_<N>_probe.txt.
+    - value: ArtexProbe/1.0
+      type: user_agent
+      source: S579
+      note: Cyera also lists clients o365_full/1.0 (artex-...) and o365_phase/2.0 (artex-1), and task-named clients calib3/1.0, corpus_microspray/1.0, spray/1.0, strike/1.0, breachbrute/1.0, br3/1.0 and probe, some prefixed with Mozilla/5.0. These were read across the ARTEX campaigns Cyera studied, from one source over two days of password guessing; Cyera does not say they all belong to this session.
+  failures: Cyera describes ARTEX as "loud by design". In this session the source made more sign-in attempts after it already held a valid credential (Cyera's habit section describes such guessing in two waves while file collection ran), and the integration account wrote, deleted and searched for the first time in months of history, which Cyera's behaviour analytics flagged after the fact.
 victims:
   - description: Unnamed organization (file store)
     sector: [unknown]
+    note: Cyera says it reconstructed the session after the fact from its customer platform data and shared the evidence with the impacted organizations; it names no organization, sector or country.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified attacker
   type:
+    status: inferred
+    confidence: high
+    sources: [S579]
     note: 'Actor type follows the attribution: Cyera names no actor.'
-  attribution: Cyera names no actor.
+  attribution: Cyera names no actor. It says ARTEX's addresses belong to rotating cloud and hosting providers and that this session's source was on no public indicator list.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -70,17 +90,33 @@ outcome:
   note: 'The cited reporting describes personal data and bank account data accessed or taken. Reported changes: data modified. Service effects are unreported.'
 initial_access: [valid_accounts]
 techniques:
-  - id: T1110.001
-    performed_by: ai
-    note: ARTEX tried passwords for multiple accounts.
-    sources: [S579]
   - id: T1078
     performed_by: ai
-    note: ARTEX used integration account credentials to access a file store.
+    note: ARTEX used an integration (non-human) account's credential, with a client the account had never used, to access a file store. How the credential was obtained is not stated.
+    sources: [S579]
+  - id: T1110.001
+    performed_by: ai
+    note: ARTEX tried passwords for a small group of user accounts; all failed. After the integration credential was in use it made more sign-in attempts with another client string (Cyera's habit section describes two waves while collection ran).
+    sources: [S579]
+  - id: T1110.003
+    performed_by: ai
+    note: Cyera reads client names calib3, corpus_microspray, spray, strike and breachbrute as a plan to calibrate lockout, spray a small password list across accounts, then strike promising accounts. These clients were seen across the campaigns Cyera studied (largest case over 10,000 failed sign-ins); their link to this exact session is not stated.
+    sources: [S579]
+  - id: T1552.001
+    performed_by: ai
+    note: Cyera says the "config"/"json" search targets configuration files where credentials are kept, each new credential becoming a new intent for another agent. Whether credentials were found in this session is not stated.
+    sources: [S579]
+  - id: T1083
+    performed_by: ai
+    note: After write-then-delete permission probes, the agents searched the file store for "config" and "json".
+    sources: [S579]
+  - id: T1530
+    performed_by: ai
+    note: Dozens of files were pulled from the file store in bursts; Cyera identified files with sensitive personal and financial records. The store's platform is not named (one probe file name begins _az_perm_probe).
     sources: [S579]
   - id: T1565.001
     performed_by: ai
-    note: ARTEX modified a business file.
+    note: ARTEX modified one existing business file. Cyera does not describe the change or its purpose.
     sources: [S579]
 discovery_route: vendor_telemetry
 detection:

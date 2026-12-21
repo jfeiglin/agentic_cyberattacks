@@ -6,20 +6,22 @@ summary: From late July 2026 the broker worked with up to 51 specialized Claude 
 dates:
   activity:
     start: 2026-07
-    end: 2026-07
+    end: 2026-10
+    note: SOCRadar first observed the infrastructure in July 2026; the AI layer begins with the creation of the AI account in late July. The actor was still active at publication (6 October 2026).
   disclosed: 2026-10-06
 ai:
   role: attacker_operated_agent
-  evidence: SOCRadar analysed session logs in an exposed directory; it ties no confirmed theft to an agent.
+  evidence: SOCRadar analysed AI session logs, agent definitions and a provider configuration file in an exposed working directory; it ties no confirmed theft to an agent. It says the second phase of the operation "introduces the AI augmentation layer over the existing operation, with a measurable increase in the scale of the WordPress campaigns and SQL injection chains".
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
-      sources: [S365]
+      sources: [S365, S1076]
     - ref: pentagi
       status: reported
       source_confidence: confirmed
       sources: [S365]
+      note: PentAGI ran on the Cobalt Strike Team Server (42.193.227.214, Tencent Cloud) and was integrated with Cobalt Strike through an AI provider API for payload generation and pentest execution.
   models:
     - ref: claude
       basis: configuration
@@ -33,73 +35,122 @@ ai:
     https://code.claude.com/docs/en/how-claude-code-works
     https://socradar.io/blog/cyberxero-ai-iab-ukraine-critical-infrastructure/
 
-    SOCRadar documents both agent tools and a provider API. The recovered agent definitions do not establish the model serving each tool.
+    SOCRadar documents both agent tools and a provider API. A recovered provider configuration file "assigns models to roles by reasoning complexity", giving the payload-generation role the highest token budget and reasoning effort; the public post does not name the models (they are in SOCRadar's full PDF report, not read). SOCRadar mentions "the creation of the AI account" and a "paid AI subscription tied to a personal email"; CSA calls it a "personal paid subscription". The recovered agent definitions do not establish the model serving each tool.
 
     Claude Code and PentAGI were used; the underlying models are unconfirmed.
   tools:
-    - Cobalt Strike
+    - Cobalt Strike 4.9.1 (unauthorized Pwn3rs Team build)
+    - wp2shell (actor-developed WordPress exploitation package)
+    - WSO-family webshell
+    - masscan
+    - nuclei
+    - wpscan
+    - Telegram bot (compromise notifications)
   agent:
     architecture: multi_agent
-    note: SOCRadar reports up to 51 specialized Claude Code agents. Simultaneous use of all 51 is unconfirmed.
+    capabilities: [shell, exploitation_tools, c2]
+    note: SOCRadar reports up to 51 specialized Claude Code agents defined in a dedicated directory on the primary workstation, grouped into offensive roles (c2-operator, exploit-chainer, scada-attacker, lateral-movement), reconnaissance roles (web hunting, subdomain mapping, credential testing) and post-exploitation roles (data exfiltration). Simultaneous use of all 51 is unconfirmed. A second layer, PentAGI, was wired into the Cobalt Strike Team Server.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: masscan, nuclei and wpscan against global IP ranges and curated Ukrainian and Polish domain lists; 95 subdomains of two Ukrainian energy targets enumerated. The session logs record the model refusing a scan four consecutive times.
+      sources: [S365]
+    - phase: initial_access
+      performed_by: unknown
+      note: wp2shell against the WordPress REST API batch endpoint, time-based SQL injection (CVE-2026-4815), blind SQL injection chains, password spraying and a hardcoded administrator credential at a Kharkiv district-heating provider.
+      sources: [S365]
+    - phase: execution
+      performed_by: unknown
+      note: PowerShell IEX stagers from the Cobalt Strike server and WMI remote execution in a Chinese cluster; SOCRadar says PentAGI orchestrated Cobalt Strike operations on the Team Server via API.
+      sources: [S365]
+    - phase: persistence
+      performed_by: unknown
+      note: WSO and wp2shell webshells, rogue wp2_ administrators and SSH keys injected through rogue Redis replication. The logs record the model refusing to install a backdoor and deploy a webshell.
+      sources: [S365]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Pass-the-hash across internal segments via scan_pth.cna (Cobalt Strike). The logs record the model refusing lateral movement.
+      sources: [S365]
     - phase: collection
       performed_by: unknown
-      note: Reported victim records include district-heating customer data. The theft was not tied to a specific agent.
+      note: Reported victim records include district-heating customer data; a full MySQL, MongoDB and Redis dump at an e-commerce target. The theft was not tied to a specific agent.
       sources: [S365]
   safeguard_bypass:
     value: [pretext]
     status: reported
     source_confidence: confirmed
     by: SOCRadar
-    sources: [S365]
-    note: The broker supplied bogus testing authorizations to overcome refusals.
+    sources: [S365, S1076]
+    note: 'An agent built a fictional "authorized pentest on my own infrastructure" protocol, and the same ownership claim appears verbatim across four unrelated victims and two tools. When an agent refused, the actor reopened a fresh session with the authorization framing preloaded. Refusals that held: across four iterations the model declined to install a backdoor, disable a firewall, move laterally and deploy a webshell; it also refused a scan four times and rejected a forged ownership token.'
+  failures: Session logs record refusals that held across four iterations (backdoor installation, firewall disabling, lateral movement, webshell deployment), four consecutive refusals of a scan and rejection of a forged ownership token. The exposed working directory, including session logs, revealed the operation.
 victims:
-  - description: WordPress sites, online stores; Ukrainian energy companies
-    sector: [retail, energy_utilities]
-    sector_detail: Online retail and energy
+  - description: WordPress sites and online stores worldwide (opportunistic pipeline)
+    sector: [retail, media_internet]
+    sector_detail: WordPress sites and e-commerce platforms (Magento, PrestaShop, Support Board); also ISPs, CRM and content platforms
+  - description: Four Ukrainian organizations with confirmed exfiltration, including a district-heating provider in Kharkiv and an e-commerce portal
+    sector: [energy_utilities, retail]
+    sector_detail: District heating and e-commerce
+  - description: Seven Ukrainian energy and utilities entities under curated reconnaissance, including the national transmission system operator and the largest private energy holding
+    sector: [energy_utilities]
+    sector_detail: Electricity transmission and energy holding companies
+    note: Reconnaissance without confirmed compromise.
+  - description: Polish e-commerce sites and state administration entities
+    sector: [retail, public_administration]
+    note: Confirmed e-commerce compromises; WordPress exploitation attempts against state administration entities among 284 scanned domains.
+  - description: Chinese cluster compromised through Redis exploitation
+    sector: [unknown]
+  - description: Two Pakistani national-security entities
+    sector: [public_administration]
+    note: Targeted with WAF bypass and credential spraying without a confirmed result.
 victim_countries:
-  value: [CHN, NLD, PAK, POL, UKR]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  value: [UKR, POL, CHN, PAK]
+  status: reported
+  source_confidence: assessed
+  by: SOCRadar
+  sources: [S365]
+  note: SOCRadar's actor card lists target countries "Ukraine, Poland, China, Pakistan". Corrected from an earlier index-based list that also included the Netherlands, which is where SOCRadar places the actor's own servers (Zomro NL), not victims.
 actor:
   refs: [cyberxero]
   label: CyberXero (Russian-speaking access broker)
   type:
     value: criminal
-    status: inferred
-    confidence: high
+    status: reported
+    source_confidence: assessed
+    by: SOCRadar
     sources: [S365]
-    note: 'Actor type follows the attribution: SOCRadar names the broker CyberXero.'
-  attribution: SOCRadar names the broker CyberXero.
+    note: SOCRadar classifies CyberXero as an "Initial Access Broker, financially motivated" that sells access to other criminals.
+  attribution: 'SOCRadar names the broker CyberXero, an underground-forum alias (Dread, HackForums, Exploit.in). Attribution "rests on three converging lines of evidence": an exposed account file with the operator''s AI account data, session logs of the actor validating ownership of a Dread post under the CyberXero alias, and external verification of that post; identity resolution drew on five platforms. CSA notes SOCRadar says this does not fully rule out a false flag (S1076).'
   origin:
     value: [RUS]
     cues: [language, time_zone]
     status: inferred
     confidence: medium
     sources: [S365]
-    note: 'Language and time zone: SOCRadar''s profile lists Russian as CyberXero''s operational language and Moscow time (UTC+3), with peak activity around 22:00 MSK.'
+    note: 'Language and time zone: SOCRadar''s profile lists Russian as CyberXero''s operational language (session-log prompts in Russian) and Moscow time (UTC+3), with peak activity around 22:00 MSK. SOCRadar says it resolved the operator''s identity but keeps the identifiers in its full report and states no country of residence.'
   language:
     value: [ru]
     status: reported
     source_confidence: assessed
     by: SOCRadar
     sources: [S365]
+    note: Russian (primary); English for tooling and forums.
+  infrastructure_countries: [NLD]
 outcome:
   summary: More than 40 organizations affected.
-  data_access: Over 628,000 records from four Ukrainian organizations, including 564,073 district-heating customers; 429 accessible WordPress admin panels in one run.
+  data_access: Over 628,000 records from four Ukrainian organizations, including 564,073 district-heating customers and 213,340 access-log entries; 429 accessible WordPress admin panels in one run.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, credentials]
-  note: The cited reporting describes personal data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+    integrity: [modify_data, software_installation]
+  note: The cited reporting describes personal data and credentials accessed or taken. Integrity changes are coded from webshell deployment and administrator passwords overwritten at e-commerce targets. Service effects are unreported.
 quantities:
   - value: 40
     comparator: gt
     unit: organizations
     description: more than 40 organizations
     outcome: Affected
-    geography: Ukraine; Poland; Netherlands; China; Pakistan
+    geography: Ukraine; Poland; China; Pakistan
     source: S365
     source_date: 2026-10-06
   - value: 628000
@@ -110,9 +161,114 @@ quantities:
     scope: Four Ukrainian organizations
     source: S365
     source_date: 2026-10-06
+  - value: 564073
+    unit: subscriber records
+    description: 564,073 subscriber records with personal data, home addresses and account numbers
+    outcome: exfiltrated
+    scope: A district-heating provider in Kharkiv
+    source: S365
+    source_date: 2026-10-06
+  - value: 4708
+    unit: targets
+    description: a single automated execution scanned 4,708 targets
+    outcome: scanned
+    scope: One wp2shell run (61 seconds)
+    source: S365
+    source_date: 2026-10-06
+  - value: 429
+    unit: WordPress administration panels
+    description: confirmed access to 429 WordPress administration panels
+    outcome: accessed
+    scope: One wp2shell run (61 seconds)
+    source: S365
+    source_date: 2026-10-06
+  - value: 32
+    unit: shells
+    description: deployed 32 shells in a 61-second window
+    outcome: deployed
+    scope: One wp2shell run (61 seconds)
+    source: S365
+    source_date: 2026-10-06
+quantities_note: The 429 panels and 32 shells come from one run of the opportunistic pipeline and are not counted as organizations; the 628,000 records cover four Ukrainian organizations only.
+initial_access: [exploited_vulnerability, valid_accounts]
+vulnerabilities:
+  - cve: CVE-2026-63030
+    product: WordPress REST API batch endpoint
+    note: wp2shell primary exploitation chain (SOCRadar).
+  - cve: CVE-2026-60137
+    product: WordPress batch handler
+    note: wp2shell secondary chain (SOCRadar).
+  - cve: CVE-2026-4815
+    product: Support Board 3.8.7
+    note: Time-based SQL injection, weaponized within 30 days of disclosure (SOCRadar).
+  - cve: CVE-2015-1397
+    product: Magento CE
+    note: Magento cluster, about 93 domains tested (SOCRadar).
+techniques:
+  - id: T1595.002
+    note: masscan, nuclei and wpscan against global IP ranges and curated Ukrainian and Polish domain lists. Session logs show the model refusing one requested scan four consecutive times.
+    sources: [S365]
+  - id: T1590.002
+    note: Enumeration of 95 subdomains of two Ukrainian energy organizations.
+    sources: [S365]
+  - id: T1588.002
+    note: Cobalt Strike 4.9.1 from an unauthorized Pwn3rs Team build.
+    sources: [S365]
+  - id: T1588.005
+    note: CVE-2026-63030, CVE-2026-4815 and CVE-2015-1397 weaponized, the Support Board flaw within 30 days of disclosure.
+    sources: [S365]
+  - id: T1190
+    note: wp2shell against the WordPress REST API batch endpoint; blind SQL injection, CVE-2026-4815 and WAF bypass against further targets; an e-commerce chain combined blind SQLi, password-reset token extraction and PHP deserialization to reach code execution.
+    sources: [S365]
+  - id: T1078.003
+    note: Direct authentication to a Kharkiv district-heating service using a hardcoded administrator credential in the actor's own script.
+    sources: [S365]
+  - id: T1059.001
+    note: PowerShell IEX stager delivery from the Cobalt Strike server on port 8033; UpdSvc persistence service.
+    sources: [S365]
+  - id: T1047
+    note: WMI remote execution against Chinese-cluster hosts using a blank-password account.
+    sources: [S365]
+  - id: T1505.003
+    note: WSO and wp2shell webshells, wp2shell registered as an active WordPress plugin; 32 shells deployed in one 61-second run. Session logs record the model refusing to deploy a webshell.
+    sources: [S365]
+  - id: T1136.001
+    note: Rogue WordPress administrators following the wp2_ followed by eight hex characters pattern.
+    sources: [S365]
+  - id: T1098.004
+    note: SSH public key injected through a rogue Redis replication server.
+    sources: [S365]
+  - id: T1027
+    note: WSO webshell obfuscated with R00t-Shell.com 2.0.15; XOR cipher on staging payloads.
+    sources: [S365]
+  - id: T1110.003
+    note: Password spraying against named employee accounts and default-credential attempts against a ZTE router; credential spraying against two Pakistani national-security entities without a confirmed result.
+    sources: [S365]
+  - id: T1056.003
+    note: A card-skimmer endpoint was built and tested against a production payment flow.
+    sources: [S365]
+  - id: T1539
+    note: Active session tokens extracted from a gas provider's user table.
+    sources: [S365]
+  - id: T1550.002
+    note: Pass-the-hash across multiple internal segments via scan_pth.cna.
+    sources: [S365]
+  - id: T1213
+    note: Full dump of MySQL, MongoDB and Redis at an e-commerce target; a multithreaded extractor pulled 564,073 subscriber records from the Kharkiv district-heating provider.
+    sources: [S365]
+  - id: T1102.002
+    note: A Telegram bot served as a real-time notification channel for each compromise.
+    sources: [S365]
+  - id: T1090.003
+    note: A VLESS/Xray node layer anonymized attack traffic.
+    sources: [S365]
+  - id: T1565.001
+    note: Administrator and superadministrator passwords overwritten at e-commerce targets.
+    sources: [S365]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: SOCRadar examined session logs from an exposed directory.
+  by: socradar
+  method: SOCRadar examined session logs from an exposed open directory at 46.21.250.135 (AS204601, Zomro NL) holding the actor's live working directory, then pivoted to eight correlated nodes.
 sources:
   - ref: S365
     role: primary

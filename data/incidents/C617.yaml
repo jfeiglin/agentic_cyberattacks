@@ -6,24 +6,29 @@ summary: Etugen found a ToShell agent configured to act without waiting for appr
 dates:
   activity:
     start: 2026-09-17
-    end: 2026-09-17
+    end: 2026-09-18
+    note: Run records span 17 Sep 19:11 (first server startup) to 18 Sep 08:01 (last session update); no time zone is stated.
   disclosed: 2026-09-22
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: Etugen found the framework and run records on an exposed server.
+  evidence: Etugen found the ToShell team server, its configuration and run records in an open directory on the operator's server. The agent's "intel" table holds its free-text reasoning for each run, written in Chinese; Etugen says the model was handed 82 tools, configured to act without waiting for approval, and that "the human operator had been largely cut out of the chain".
   harnesses:
     - ref: toshell
+      version: 1.3.1
       status: reported
       source_confidence: confirmed
       sources: [S877]
+      note: ToShell Team Server v1.3.1, the open-source Go C2 framework (iQingshan/Toshell); Etugen says the AI layer is built into the framework since v1.2.0 and the operator added modifications.
   models:
     - ref: grok-4.6
+      access_route: relay_gateway
       basis: configuration
       reported_as: grok-4.6
       status: inferred
       confidence: high
       sources: [S877]
+      note: Etugen says "in the deployed configuration the model is grok-4.6 and the provider is a third-party broker" reached through an OpenAI-compatible endpoint. The broker is not named.
   model_note: |-
     High confidence — Grok 4.6
     Etugen recovered grok-4.6 as the deployed broker setting. The intermediary leaves actual upstream routing unverified.
@@ -31,23 +36,80 @@ ai:
     https://etugen.io/blog/toshell-ai-c2-operation/
     https://www.ully.com/en/ai-hacking-incidents/?cases=key
 
-    Etugen identifies the deployed model field and the intermediary. The label is configuration evidence.
+    Etugen identifies the deployed model field and the intermediary. The label is configuration evidence. The leaked secrets included an API key belonging to the language model provider.
+  tools:
+    - ToShell Team Server v1.3.1
+    - nanodump
+    - Impacket 0.13.1
+    - PrintSpoofer
+    - EfsPotato
+    - PrintNotify
+    - GodPotato
+    - RoguePotato
+    - RTCore64 driver (BYOVD)
+    - exploit scripts for 19 products
   agent:
-    capabilities: [credential_tools, c2]
-    note: The agent had 82 tools and was configured to act without waiting for approval. The database contains 224 attack runs.
+    architecture: single_agent
+    capabilities: [credential_tools, c2, shell, network_scanning, exploitation_tools]
+    note: A ReAct-style loop with 82 tools and consent_mode set to auto, so the agent does not wait for human approval on operations affecting a session; an auto_relay_ladder flag automates domain-level chains. The database contains 224 attack runs, each "the chain the agent works end to end against a single target".
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Etugen says initial access came mostly through MSSQL (its chain diagram gives xp_cmdshell); in 20 of the 42 sessions the implant ran inside the sqlservr.exe process. How the operator obtained SQL Server access (e.g. weak sa credentials) is not stated.
+      sources: [S877]
+    - phase: execution
+      performed_by: ai
+      note: The records hold the agent's PowerShell implant delivery command (powershell -w hidden -nop -ep bypass) downloading from the team server.
+      sources: [S877]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent's getsystem tasks tried PrintSpoofer, EfsPotato, PrintNotify, GodPotato and RoguePotato in sequence, succeeding with PrintSpoofer on at least one machine.
+      sources: [S877]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent dumped LSASS with nanodump (236 dump files), saved SAM, SYSTEM and SECURITY hives (often failing for lack of privilege) and guessed an SMB administrator password.
+      sources: [S877]
+    - phase: discovery
+      performed_by: ai
+      note: The agent ran LAN reconnaissance and port scans and placed a 10.0.41.x network on its priority list.
+      sources: [S877]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The records hold hundreds of SMB execution attempts and failed pass-the-hash operations; none of the machines was domain-joined.
+      sources: [S877]
+    - phase: persistence
+      performed_by: ai
+      note: Scheduled-task, service, RunOnce, startup and WMI persistence; on two machines a new SYSTEM session opened every 30 minutes.
+      sources: [S877]
+    - phase: command_and_control
+      performed_by: ai
+      note: ToShell implants and SOCKS5 proxies on ports 1080-1095 gave access to internal networks.
+      sources: [S877]
+    - phase: exfiltration
+      performed_by: ai
+      note: 740 transfer records totalling about 7.46 GB were pulled over the C2 channel, chiefly LSASS dumps.
+      sources: [S877]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: medium
+    sources: [S877]
+    note: Etugen says the model was called through a third-party broker's OpenAI-compatible endpoint rather than the developer's API; whether the broker was chosen to avoid safeguards is not stated.
   artifacts:
     - value: grok-4.6
       type: model_string
       source: S877
       note: Broker setting. The upstream model is unverified.
 victims:
-  - description: Windows machines in several countries (mostly via SQL Server)
+  - description: 18 Windows machines in several countries, reached mostly through Microsoft SQL Server; none domain-joined, several in workgroups
     sector: [unknown]
+    note: Etugen does not identify the owners or their industries.
 victim_countries:
   value: [BRA, IND, KOR, MYS, NPL, SGP, TWN, USA]
   status: inferred
   confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  sources: [S877]
+  note: Etugen's text says victims "are spread from Brazil to India, from the United States to Singapore"; its victim map is an image. South Korea, Malaysia, Taiwan and Nepal come from the ully.com index's reading of that map and were not confirmed in the text.
 actor:
   label: Unidentified operator
   type:
@@ -55,7 +117,7 @@ actor:
   attribution: Etugen names no actor.
   origin:
     status: inferred
-    note: 'Tooling only: ToShell is a public C2 framework by Chinese developers; the operator ran it with Grok through a third-party broker on a hosting address. Not used on its own.'
+    note: 'Tooling only: ToShell is a public C2 framework by Chinese developers (iQingshan, Q1lintu, c0ffee), and the agent''s reasoning records are in Chinese, which may follow the framework''s prompts rather than the operator; the operator''s own language is not stated. The server sits on AS402253 (SKN Subnet & Telecom); Etugen gives no hosting country and no attribution. Not used on its own.'
 outcome:
   summary: Credential theft.
   data_access: 7.46 GB, chiefly LSASS memory dumps.
@@ -82,9 +144,70 @@ quantities:
     scope: Primarily memory dumps
     source: S877
     source_date: 2026-09-22
+techniques:
+  - id: T1190
+    note: Etugen maps initial access to T1190, chiefly MSSQL xp_cmdshell on internet-facing SQL Servers; the first victim "fell through MSSQL". Whether the agent or the operator obtained the SQL access is not stated.
+    sources: [S877]
+  - id: T1059.003
+    note: Etugen's chain diagram gives MSSQL xp_cmdshell as the entry point; in 20 of 42 sessions the implant ran inside sqlservr.exe as the MSSQL service account. How SQL Server access was obtained is not described.
+    sources: [S877]
+  - id: T1059.001
+    performed_by: ai
+    note: Hidden PowerShell with execution-policy bypass downloaded the implant from the team server.
+    sources: [S877]
+  - id: T1053.005
+    performed_by: ai
+    note: Scheduled task toshell_check is listed among the persistence artefacts; on two machines a new SYSTEM session opened every 30 minutes, which Etugen reads as scheduled-task or service-based respawning.
+    sources: [S877]
+  - id: T1543.003
+    note: Service toshell_svc listed among the operation's persistence artefacts.
+    sources: [S877]
+  - id: T1134.001
+    performed_by: ai
+    note: getsystem tasks tried Potato token-impersonation tools in sequence; PrintSpoofer succeeded on at least one machine.
+    sources: [S877]
+  - id: T1686
+    note: Inbound firewall rules named TSSVC-<port> listed as indicators.
+    sources: [S877]
+  - id: T1003.001
+    performed_by: ai
+    note: LSASS memory dumped with nanodump; 236 dump files (about 4.02 GB) were collected.
+    sources: [S877]
+  - id: T1003.002
+    performed_by: ai
+    note: SAM, SYSTEM and SECURITY hives saved with reg save; in 124 runs the agent checked the session's privilege level, and many attempts failed for lack of privilege.
+    sources: [S877]
+  - id: T1110.001
+    performed_by: ai
+    note: SMB password guessing cracked a workgroup Administrator password; a circuit breaker paused after four failures in 30 minutes to avoid lockout.
+    sources: [S877]
+  - id: T1046
+    performed_by: ai
+    note: port_scan and recon_lan runs; the agent prioritized a 10.0.41.x network after reconnaissance.
+    sources: [S877]
+  - id: T1021.002
+    performed_by: ai
+    note: Hundreds of SMB remote-execution attempts (smbexec, psexec and similar); mostly unsuccessful.
+    sources: [S877]
+  - id: T1550.002
+    performed_by: ai
+    note: Pass-the-hash attempts, which the records show failing.
+    sources: [S877]
+  - id: T1105
+    performed_by: ai
+    note: The implant was downloaded from the team server's /api/v1/implant path.
+    sources: [S877]
+  - id: T1090.001
+    performed_by: ai
+    note: SOCKS5 proxies on ports 1080-1095 gave access to internal networks.
+    sources: [S877]
+  - id: T1041
+    performed_by: ai
+    note: 740 file_download transfers totalling about 7.46 GB over the C2 channel.
+    sources: [S877]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Etugen found the framework and run records on an exposed server.
+  method: Etugen found an open directory on port 8088 of the operator's server (1,101 files) exposing ToShell source, configuration, logs, the run database and secrets, including the model provider's API key and a plaintext root password.
 sources:
   - ref: S877
     role: primary

@@ -5,6 +5,7 @@ kind: incident
 summary: Used an existing IIS web shell to pull Chisel and open a reverse SOCKS proxy; scanned internal hosts, read files through script endpoints and sprayed passwords against SMB, WinRM, FTP and the fleet login.
 dates:
   disclosed: 2026-11-20
+  note: GIL issued a private victim notification on 15 Nov 2026 and published the redacted public edition on 20 Nov 2026. The report gives only relative days; the session ran 20:08 to 20:35 UTC on Day 1, and an unrecognised client tried to reach the tunnel server on Day 7.
 ai:
   role: attacker_operated_agent
   evidence: The working folder sat on an attacker server running ARTEX.
@@ -29,31 +30,53 @@ ai:
     Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
   tools: [Chisel]
   phases:
-    - phase: persistence
+    - phase: execution
       performed_by: unknown
-      note: The intruder used an existing web shell.
+      note: A small .aspx web shell on a non-standard IIS port ran attacker commands; GIL says it was in place from an earlier task. Command and file-push helpers were staged.
+      sources: [S308]
     - phase: command_and_control
       performed_by: unknown
-      note: The intruder established a reverse proxy.
+      note: The foothold downloaded chisel.exe from the attacker (confirmed in the attacker's access log) and opened a reverse SOCKS tunnel to a chisel server, giving a proxy into the LAN.
+      sources: [S308]
     - phase: discovery
       performed_by: unknown
-      note: The intruder scanned internal hosts.
+      note: Port probes from the foothold and SMB discovery of internal hosts through the tunnel.
+      sources: [S308]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder sprayed passwords against multiple services.
+      note: Password sprays against SMB, WinRM, FTP and the CMSV6 web login; the recorded sprays found no valid passwords.
+      sources: [S308]
+    - phase: collection
+      performed_by: unknown
+      note: Two script endpoints on an internal web server, triggered by a custom request header (ttxdownLoad 1), were used to read files and run commands.
+      sources: [S308]
+  artifacts:
+    - value: zz1023.aspx
+      type: file_name
+      source: S308
+      note: IIS web shell; GIL describes the name as task-numbered.
+    - value: C:\Windows\Temp\<6 hex chars>_<name>
+      type: file_name
+      source: S308
+      note: Pattern GIL gives for files pushed by the attacker's file-push helper.
 victims:
-  - description: GPS fleet-tracking operator
+  - description: GPS fleet-tracking operator running a CMSV6 fleet platform
     sector: [software_it]
-    sector_detail: GPS fleet tracking
+    sector_detail: GPS fleet tracking (GIL index sector "Fleet telematics")
+    note: GIL's index lists one organisation, reported to the national CERT. GIL assesses with medium confidence that the same attack task set targeted several other vehicle-tracking companies in the same country, with password lists reusing their naming themes; they are not counted here.
 victim_countries:
   status: reported
   source_confidence: confirmed
+  by: GIL
   sources: [S305]
   note: GIL’s index gives the region in entry GIL-TR-2026-004-P. The public case report withholds the victim’s country.
   regions: [south_asia]
 actor:
   label: Unidentified attacker
   type:
+    status: inferred
+    confidence: high
+    sources: [S308]
     note: 'Actor type follows the attribution: GIL names no actor; details come from the operator''s exposed files.'
   attribution: GIL names no actor; details come from the operator's exposed files.
   origin:
@@ -70,15 +93,26 @@ outcome:
   note: 'The cited reporting describes internal data accessed or taken. Reported changes: software installed. Service effects are unreported.'
 techniques:
   - id: T1505.003
-    note: The intruder used an existing web shell.
-  - id: T1090
-    note: The intruder established a reverse proxy.
-  - id: T1046
-    note: The intruder scanned internal hosts.
+    note: A small .aspx web shell (zz1023.aspx) on a non-standard IIS port ran attacker commands; it was already in place from an earlier task and how it was planted is unknown.
+    sources: [S308]
   - id: T1110.003
-    note: The intruder sprayed passwords against multiple services.
+    note: Password sprays against SMB, WinRM, FTP and the CMSV6 fleet web login; the recorded sprays found no valid passwords.
+    sources: [S308]
+  - id: T1046
+    note: Port probes from the foothold, and scanning and SMB discovery of internal hosts through the tunnel.
+    sources: [S308]
+  - id: T1105
+    note: The foothold downloaded chisel.exe from the attacker's server, confirmed in the attacker's access log; other files were pushed to C:\Windows\Temp.
+    sources: [S308]
+  - id: T1572
+    note: Chisel connected back to the attacker's chisel server, tunnelling traffic out of the IIS host (GIL's hunt cites long-lived outbound sessions on 9443 or other high ports).
+    sources: [S308]
+  - id: T1090.001
+    note: The chisel reverse tunnel provided a SOCKS proxy into the victim's internal network, through which internal hosts were scanned and attacked.
+    sources: [S308]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: global-intelligence-laboratory
   method: GIL analysed files on exposed operator infrastructure.
 sources:
   - ref: S308

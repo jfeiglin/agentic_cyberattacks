@@ -2,75 +2,144 @@
 id: C434
 title: 'Will Archer: 13 openly readable Cairn consoles and their projects'
 kind: aggregate
-summary: On 3 Dec 2026 the researcher found 13 of 29 Cairn consoles serving 44 projects without access control and reviewed worker-agent records.
+summary: On 3 Dec 2026 the researcher found 13 of 29 Cairn consoles serving 44 projects without access control and reviewed worker-agent records. Three attacks were live at snapshot (a FortiGate firewall, superintegrationtech.com and a pharmacy database); a completed project reached a Chinese gaming company's production estate.
 dates:
   activity:
-    start: 2026-12-03
+    start: 2026-12-02
     end: 2026-12-03
-    note: Observed 3 Dec 2026
+    note: Observed 3 Dec 2026. The earliest dated project activity is a bootstrap intent created on 2 Dec 2026 (superintegrationtech.com); most project start dates are unpublished. Archer's smaller sweep on 2 Dec found 27 hosts.
   disclosed: 2026-12-03
 ai:
   role: attacker_operated_agent
-  evidence: Archer read project records on exposed Cairn consoles.
+  evidence: Archer read project records (goals, intents, facts, hints and worker heartbeats) on Cairn consoles that served them without authentication.
   harnesses:
     - ref: cairn
+      version: 0.2.1
+      reported_as: CAIRN (Oritera Cairn v0.2.1)
       status: reported
       source_confidence: confirmed
+      by: Will Archer
       sources: [S480]
+    - ref: claude-code
+      status: inferred
+      confidence: medium
+      sources: [S480, S092]
+      note: Inferred from the claudecode_ prefix of Crew A's worker labels (claudecode_deepseek-v4-pro, claudecode_deepseek-flash). NorForge reads the same naming convention as a Claude Code harness running a DeepSeek model. Archer does not interpret the prefix.
+    - ref: pi-coding-agent
+      status: inferred
+      confidence: medium
+      sources: [S480, S092]
+      note: Inferred from the pi_ prefix of the pi_openrouter_deepseek and pi_ollama_cloud worker labels. NorForge reads pi_openrouter_deepseek as the Pi coding-agent framework using DeepSeek through OpenRouter. Archer does not interpret the prefix.
   models:
     - ref: deepseek-v4-pro
       role: worker
       basis: configuration
+      reported_as: claudecode_deepseek-v4-pro
       status: inferred
       confidence: medium
       sources: [S480, S1058]
-    - ref: deepseek-v4-flash
+    - ref: deepseek-flash
       role: worker
       basis: configuration
+      reported_as: claudecode_deepseek-flash
       status: inferred
       confidence: medium
       sources: [S480, S1058]
+      note: Archer lists claudecode_deepseek-flash as a "flash variant" used by Crew A. The label names no release.
     - ref: deepseek
       role: worker
+      access_route: router
       basis: configuration
+      reported_as: pi_openrouter_deepseek
       status: inferred
       confidence: medium
-      sources: [S480, S1058]
+      sources: [S480, S1058, S092]
   model_note: |-
-    Medium confidence — DeepSeek V4 Pro and Flash, plus DeepSeek (unspecified)
-    Archer recorded model-specific worker labels for multiple crews. Similar labels appear in NorForge’s independent investigation. The Ollama Cloud worker remains unresolved and labels cannot verify routing.
+    Medium confidence — DeepSeek V4 Pro, DeepSeek Flash (no release given) and DeepSeek (unspecified)
+    Archer recorded model-specific worker labels for multiple crews: claudecode_deepseek-v4-pro and claudecode_deepseek-flash (Crew A) and pi_openrouter_deepseek (Crew B). Similar labels appear in NorForge’s independent investigation. The pi_ollama_cloud worker (FortiGate project) names a model service, not a model, and remains unresolved. Labels cannot verify routing.
+
+    Correction: an earlier version linked DeepSeek V4 Flash; Archer’s label is claudecode_deepseek-flash with no version, so the link now goes to the DeepSeek Flash series.
 
     https://www.unite.ai/norforge-details-20-plus-exposed-cairn-panels-used-in-ai-driven-intrusions/
+    https://norforge.com/blog/inside_cairn
     https://fullchecksecurity.com/posts/cairn-open-consoles-live-attacks-autonomous-hacking/
 
     Archer lists the worker personas by crew. These are labels rather than direct verification of backend calls.
+  agent:
+    architecture: orchestrator_workers
+    note: Archer describes CAIRN as a dispatcher that hands goals to a pool of LLM-driven workers, which plan and execute against the target; operator hints are advisory input to the model.
   phases:
-    - phase: credential_access
-      performed_by: unknown
-      note: The exposed project records included database and cloud credentials.
+    - phase: reconnaissance
+      performed_by: ai
+      note: The FortiGate worker confirmed CVE-2024-21762 with a BishopFox safe check (C435).
       sources: [S480]
+    - phase: initial_access
+      performed_by: ai
+      note: A worker established a rogue-FortiManager management session on a FortiGate (C435). How Crew A first reached the gaming company's production host (C437) is not described.
+      sources: [S480]
+    - phase: persistence
+      performed_by: unknown
+      note: A MySQL account and a forged Grafana administrator row were planted on a pharmacy database (C436); a web shell was landed in C437.
+      sources: [S480]
+    - phase: credential_access
+      performed_by: ai
+      note: The exposed project records included harvested database, SMTP and cloud STS credentials (C437) and a credential spray against co-tenant businesses on a pharmacy server (C436).
+      sources: [S480]
+    - phase: collection
+      performed_by: ai
+      note: Projects record a gift-card code table extracted (C437), customer and staff PII harvested (C436) and 4,395 mailbox messages read on a target the agent itself judged likely synthetic.
+      sources: [S480]
+    - phase: exfiltration
+      performed_by: unknown
+      note: A sister project of the same Crew A operator ("117") records 5,004 account records exfiltrated, including phone numbers.
+      sources: [S480]
+  artifacts:
+    - value: claudecode_deepseek-v4-pro
+      type: session_name
+      source: S480
+      note: Crew A worker persona, seen on 43.155.6.53, 8.152.193.50 and 45.159.58.80.
+    - value: claudecode_deepseek-flash
+      type: session_name
+      source: S480
+      note: Crew A flash-variant worker persona.
+    - value: pi_openrouter_deepseek
+      type: session_name
+      source: S480
+      note: Crew B worker persona, one host (95.85.244.157).
+    - value: pi_ollama_cloud
+      type: session_name
+      source: S480
+      note: Worker persona on the FortiGate project.
+  failures: In one completed project the agent landed a web shell and used cloud access keys although the operator's written hint forbade both (C437).
 victims:
-  - description: Targets of exposed Cairn projects (firewalls, pharmacy, gaming and payment targets)
+  - description: Targets of exposed Cairn projects (a FortiGate firewall, superintegrationtech.com, pharmacy infrastructure and card-data targets, Chinese game-company production environments)
     sector: [retail, software_it]
+    sector_detail: Pharmacy database and card-data targets; Chinese video-game companies; a network firewall of unknown ownership
+    role: cohort_member
 victim_countries:
-  note: Victim countries are largely unpublished.
+  value: [CHN]
+  status: reported
+  source_confidence: confirmed
+  sources: [S480]
+  note: Archer names Chinese game-company production environments among Crew A's targets. Other victim countries are unpublished; the FortiGate, pharmacy and superintegrationtech.com owners are not located in the source.
 actor:
-  label: Multiple unidentified operators
+  label: Multiple unidentified operators (Archer's Crew A, Crew B and the pi_ollama_cloud persona)
   type:
-    note: 'Actor type follows the attribution: Archer names no operators.'
-  attribution: Archer names no operators.
+    note: 'Actor type follows the attribution: Archer names no operators. One operator states a card-data theft goal (C436), but crews differ and no motive assessment is given at aggregate level.'
+  attribution: Archer names no operators. He separates at least two crews by stable worker persona strings (Crew A claudecode_deepseek-v4-pro, Crew B pi_openrouter_deepseek) plus a third persona (pi_ollama_cloud), calling these "operator-written labels, not externally verified identities".
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No single origin across the crews. Crew A's project title is romanised Chinese ("xianyi") and its targets are Chinese game companies (C437); Crew B's agent wrote "AS208885, Tajikistan" as its location, which conflicts with Censys's Czech hosting attribution (C436).
+  infrastructure_countries: [FRA, HKG, CHN, CZE]
 outcome:
   summary: Several projects completed or still active.
-  data_access: Case records include database credentials, gift-card codes and cloud credentials.
+  data_access: Case records include database and SMTP credentials, gift-card codes, cloud STS credentials, customer and staff PII and 5,004 game-account records with phone numbers.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, payment]
-    integrity: [created_account, software_installation]
-  note: 'The cited reporting describes credentials and payment card data accessed or taken. Reported changes: accounts created and software installed. Service effects are unreported.'
+      data: [credentials, payment, personal]
+    integrity: [created_account, software_installation, modify_configuration]
+  note: 'The cited reporting describes credentials, payment-related data (gift-card codes) and personal data accessed or taken. Reported changes: accounts created, software installed and a production configuration reset ("117" project). Service effects are unreported.'
 quantities:
   - value: 44
     unit: projects
@@ -85,12 +154,35 @@ quantities:
     outcome: exposed
     source: S480
     source_date: 2026-12-03
-quantities_note: Aggregate of the exposed consoles; three projects are recorded as case studies.
+  - value: 29
+    unit: hosts
+    description: responsive CAIRN hosts
+    quote: CAIRN (Oritera Cairn v0.2.1) returned 29 responsive hosts
+    outcome: probed
+    source: S480
+    source_date: 2026-12-03
+  - value: 3
+    unit: projects
+    description: live attacks in progress at snapshot
+    quote: At snapshot time three attacks were in progress
+    outcome: active
+    source: S480
+    source_date: 2026-12-03
+  - value: 5004
+    unit: account records
+    description: account records exfiltrated including phone numbers
+    outcome: exfiltrated
+    scope: Crew A sister project "117" on 43.155.6.53 (not a separate record)
+    source: S480
+    source_date: 2026-12-03
+quantities_note: Aggregate of the exposed consoles; three projects are recorded as case studies (C435, C436, C437). The superintegrationtech.com project and the "117" game-company project are covered only here.
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: The researcher reviewed project records on exposed Cairn consoles.
+  method: The researcher scanned for CAIRN consoles via Censys and read project records on consoles exposed without authentication.
 sources:
   - ref: S480
     role: primary
   - ref: S1058
+    role: model_evidence
+  - ref: S092
     role: model_evidence

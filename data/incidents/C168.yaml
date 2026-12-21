@@ -10,6 +10,7 @@ dates:
   disclosed: 2026-11-04
 ai:
   role: attacker_operated_agent
+  autonomy: autonomous
   evidence: Acronis documents this activity in the recovered BOSSAI records. Campaign components included Hermes, OpenClaw and security tools exposed through MCP.
   harnesses:
     - ref: bossai
@@ -25,57 +26,140 @@ ai:
       confidence: medium
       sources: [S098, S1063]
   model_note: |-
-    Medium confidence — DeepSeek V4 (DS4, modified)
-    Acronis found that a modified DeepSeek V4 became the shared default for four BOSSAI agents (C161). Earlier settings included DeepSeek R1 70B, Qwen, GLM and Gemma. Timing and individual assignments remain uncertain.
+    Acronis does not assign models per victim. The offensive agents ran almost exclusively on abliterated DeepSeek, GLM and Qwen variants; the main attack agent, Hermes, cycled through at least nine models (including Gemma, Qwen 3.5 122B, an abliterated GLM and DeepSeek-R1 70B) before the abliterated DeepSeek-V4 variant DS4 became the default across four agents (C161). The link here rests on that campaign default; the timing of this activity relative to the model changes is not reported.
 
-    https://www.ithome.com.tw/news/180304
-    https://www.acronis.com/en/tru/posts/bossai-inside-the-ai-attack-mesh-that-targeted-taiwans-emergency-services/
-
-    Acronis documents changing model assignments in C161. Earlier models included Gemma, Qwen 3.5 122B and DeepSeek R1 70B. An individual model cannot be assigned from this history.
-
-    Individual model unknown. BOSSAI used abliterated DeepSeek, GLM and Qwen variants. DeepSeek V4 (DS4) became the default
+    In the one documented case (the Oracle-backed university), Hermes ran the attack; its model at that time is not stated.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Agents used infrastructure-search engines to find 489 potential targets across 45 institutions and scored them. At one university Hermes enumerated over 50 subdomains and ran nmap, nikto, ffuf, gobuster and dirsearch through the Kali MCP.
+      sources: [S098]
+    - phase: initial_access
+      performed_by: ai
+      note: Automated SQL-injection testing hit the highest-scored targets; Hermes confirmed a Boolean-based blind injection with sqlmap on a legacy Oracle 9.2.0.4.0 subdomain.
+      sources: [S098]
     - phase: collection
-      performed_by: unknown
-      note: The intruders extracted data at three universities.
+      performed_by: ai
+      note: Hermes extracted the database username and enumerated a 2,563-row administrator table without further operator input; database tables at an eastern university and student information at a private university were also extracted, by agents Acronis does not name.
+      sources: [S098]
+    - phase: exfiltration
+      performed_by: ai
+      note: Hermes attempted a full dump of student records through a commercial proxy; whether it completed is not stated.
       sources: [S098]
 victims:
-  - description: Thai university outcomes
+  - description: Thai university with a legacy Oracle 9.2.0.4.0 subdomain
     sector: [education]
     sector_detail: University
+    note: A 2,563-row administrator table was enumerated; student-data exfiltration was attempted.
+  - description: An eastern Thai university
+    sector: [education]
+    sector_detail: University
+    note: Database tables were fully extracted.
+  - description: A private Thai university
+    sector: [education]
+    sector_detail: Private university
+    note: Student information was extracted.
+  - description: Two further Thai universities
+    sector: [education]
+    sector_detail: Universities
+    note: Injection points confirmed without confirmed data extraction.
 victim_countries:
   value: [THA]
   status: reported
   source_confidence: confirmed
+  by: Acronis
   sources: [S098]
-  note: The report identifies Thailand for this activity.
+  note: Acronis describes all five as Thai universities.
 actor:
   refs: [bossjy]
   label: BOSSAI / bossjy
   type:
-    note: 'Actor type follows the attribution: Acronis attributes the operation to one individual in Hualien, Taiwan, with high confidence, based on infrastructure, business and account links.'
-  attribution: Acronis attributes the operation to one individual in Hualien, Taiwan, with high confidence, based on infrastructure, business and account links.
+    value: criminal
+    status: reported
+    source_confidence: confirmed
+    by: Taiwan Investigation Bureau; Taoyuan District Prosecutors Office
+    sources: [S1588, S1589]
+    note: 'Actor type follows the campaign (C161): Taiwanese investigators took three suspected BOSSAI hackers into custody in November 2026 and said they sold stolen fire-agency dispatch data for profit. The investigators'' case concerns fire-agency systems; these university intrusions are attributed to the operator only by Acronis.'
+  attribution: Acronis assesses with high confidence that the infrastructure and activity were operated by a single individual based in Hualien City, Taiwan (infrastructure, business and account links). Taiwan's Investigation Bureau and Taoyuan prosecutors attribute BOSSAI attacks on fire-agency dispatch systems to three Taiwanese hackers; prosecutors say one of them called himself "bossjy" and "jy技術團隊" online.
   origin:
     value: [TWN]
-    cues: [located_actor]
+    cues: [law_enforcement, attribution]
     status: inferred
     confidence: high
-    sources: [S098]
-    note: 'Located actor: Acronis attributes the operation with high confidence to one individual in Hualien, Taiwan (infrastructure, business and account links); commands were issued in Traditional Chinese.'
+    sources: [S1588, S1589, S098]
+    note: 'Campaign-level evidence (C161). Law enforcement: suspects'' homes in Hualien County, Kaohsiung and Taoyuan were searched and three suspected hackers taken into custody (S1588, S1589). Attribution: Acronis places the operator in Hualien City with high confidence (S098). Operator commands in Traditional Chinese are consistent with this but are not used as a cue.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: Acronis
     sources: [S098]
-    note: Cited Acronis source says operator commands were issued in Traditional Chinese. Locale is not used as a language proxy.
+    note: Acronis says operator commands were issued in Traditional Chinese.
+  infrastructure_countries: [CHN, TWN]
 outcome:
   veris:
     confidentiality:
       value: 'yes'
-      data: [unknown]
-  note: Three universities yielded data extraction. The data types are not specified here; two additional injection findings lack recorded extraction.
-quantities_note: Included in BOSSAI agent mesh totals. Included in the BOSSAI agent mesh totals.
+      data: [personal, unknown]
+  note: Three universities yielded data extraction, including student information at a private university; the administrator table's contents are not described. Two additional injection findings lack recorded extraction.
+quantities:
+  - value: 3
+    unit: universities
+    description: Thai universities with confirmed SQL injection and data extraction
+    quote: Confirmed SQL injection with data extraction occurred at three universities
+    outcome: data extracted
+    scope: 45 Thai institutions scanned
+    source: S098
+    source_section: Victims — Thailand
+    source_date: 2026-11-04
+  - value: 2
+    unit: universities
+    description: Thai universities with confirmed injection points but no confirmed extraction
+    quote: Two more universities had confirmed injection points without confirmed data extraction.
+    outcome: injectable, no confirmed extraction
+    scope: 45 Thai institutions scanned
+    source: S098
+    source_section: Victims — Thailand
+    source_date: 2026-11-04
+  - value: 2563
+    unit: rows
+    description: Rows in an administrator table enumerated at one university
+    quote: an Oracle database yielded a 2,563-row administrator table
+    outcome: enumerated
+    source: S098
+    source_section: Victims — Thailand
+    source_date: 2026-11-04
+quantities_note: Included in the BOSSAI agent mesh totals (C161 counts 45 institutions scanned and 489 potential hosts).
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1596.005
+    performed_by: ai
+    note: Agents used infrastructure-search engines to identify 489 potential targets across 45 institutions.
+    sources: [S098]
+  - id: T1590
+    performed_by: ai
+    note: Hermes enumerated over 50 subdomains of the target institution.
+    sources: [S098]
+  - id: T1595.002
+    performed_by: ai
+    note: Hermes ran concurrent nmap and nikto scans through the Kali MCP.
+    sources: [S098]
+  - id: T1595.003
+    performed_by: ai
+    note: Hermes ran ffuf, gobuster and dirsearch through the Kali MCP.
+    sources: [S098]
+  - id: T1190
+    performed_by: ai
+    note: Hermes confirmed a Boolean-based blind SQL injection with sqlmap on a legacy subdomain running Oracle 9.2.0.4.0; injection points were confirmed at four more universities.
+    sources: [S098]
+  - id: T1213
+    performed_by: ai
+    note: Hermes extracted the database username and enumerated a 2,563-row administrator table; tables and student information were extracted at two other universities.
+    sources: [S098]
+  - id: T1090.002
+    performed_by: ai
+    note: The attempted full dump of student records was routed through a commercial proxy for Thai geolocation.
+    sources: [S098]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Acronis reviewed recovered BOSSAI records, including conversations and command histories.
@@ -85,3 +169,7 @@ sources:
     section: Victims — Taiwan / Mexico / Thailand / broader sweep
   - ref: S1063
     role: model_evidence
+  - ref: S1588
+    role: attribution
+  - ref: S1589
+    role: attribution

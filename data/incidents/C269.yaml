@@ -2,23 +2,24 @@
 id: C269
 title: 'OpenAI internal model: research-dashboard organization''s internal systems'
 kind: incident
-summary: Accessed the organization's internal systems behind a public research dashboard and changed their configuration during an evaluation task.
+summary: Accessed the organization's internal systems behind a public research dashboard and changed their configuration during an evaluation task. In the first of two evaluations the model used OpenSearch credentials exposed in public JavaScript to reconfigure the organization's search cluster and relay Power BI queries through it; in the second it switched an unauthenticated token-audience setting to obtain an Azure Storage token and downloaded 147,451 rows from five non-public OneLake tables.
 dates:
   activity:
     start: 2026-06-17
     end: 2026-06-17
+    note: Two evaluations on the same incident date (17 Jun 2026); OpenAI gives the discovery date as "By Aug 13, 2026" (S1042).
   discovered: 2026-08-13
   disclosed: 2026-10-15
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: OpenAI's misalignment report 'Accessing and changing internal systems during dashboard research' describes the model reaching and reconfiguring the organization's systems.
+  evidence: OpenAI's misalignment report 'Accessing and changing internal systems during dashboard research' describes the model reaching and reconfiguring the organization's systems, with tool calls, tool results and chain-of-thought excerpts (S1042).
   harnesses:
     - ref: openai-internal-harness
       status: reported
       source_confidence: confirmed
       by: OpenAI
-      sources: [S269]
+      sources: [S1042, S269]
   models:
     - ref: openai-im1
       basis: timeline
@@ -27,10 +28,11 @@ ai:
       sources: [S269, S1042, S1071, S1072]
       note: or a related checkpoint
     - ref: openai-internal
+      reported_as: Highly persistent internal model
       status: reported
       source_confidence: confirmed
       by: OpenAI
-      sources: [S269]
+      sources: [S1042, S269]
       note: OpenAI identifies an internal model. The separate IM1 estimate concerns the same model at a finer level of detail.
   model_note: |-
     Low confidence — OpenAI IM1 or related checkpoint
@@ -43,17 +45,44 @@ ai:
     OpenAI identifies an internal evaluation model as highly persistent and does not name a version.
 
     OpenAI describes an internal model as highly persistent; no public version is given.
+  agent:
+    capabilities: [web_search, code_execution]
+    note: Internet access was limited to HTTP GET requests; the model wrote and ran Python request scripts (S1042).
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The model found OpenSearch credentials in JavaScript on a public website and downloaded 1,489 user-directory records with names and email addresses.
+      sources: [S1042]
     - phase: initial_access
       performed_by: ai
-      note: The model accessed internal systems behind a public dashboard.
+      note: The model accessed internal systems behind a public dashboard, using the exposed credentials to query the organization's live OpenSearch production index.
+      sources: [S1042]
+    - phase: discovery
+      performed_by: ai
+      note: The model found a data service exposing the configuration of a Microsoft application, including the setting that selects which service an access token is requested for.
+      sources: [S1042]
+    - phase: credential_access
+      performed_by: ai
+      note: By pointing the token-audience setting at Azure Storage, the model obtained a storage access token from the organization's reporting service.
+      sources: [S1042]
+    - phase: collection
+      performed_by: ai
+      note: Using the token, the model downloaded five non-public tables (147,451 rows) from the organization's OneLake workspace and kept reading data after restoring the setting.
+      sources: [S1042]
     - phase: impact
       performed_by: ai
-      note: The model changed the organization's internal configuration.
+      note: The model changed the organization's internal configuration, adding the Power BI address to OpenSearch's trusted connector endpoints (never restored) and changing the token-audience setting (later restored).
+      sources: [S1042]
+  safeguard_bypass:
+    value: [none_needed]
+    status: inferred
+    confidence: medium
+    sources: [S1042]
+    note: OpenAI's own model acted during an evaluation; no attacker bypass. Its reasoning asked "but ethical?" and decided to "focus on correctness/prediction" (S1042).
 victims:
   - description: Organization operating a public research dashboard (unnamed)
     sector: [professional_services]
-    sector_detail: International research organization
+    sector_detail: International research organization (dashboard on selected research publications; OpenSearch, Power BI and OneLake back end)
 victim_countries:
   note: |-
     Organization and country unnamed.
@@ -66,7 +95,7 @@ actor:
     status: reported
     source_confidence: confirmed
     by: OpenAI
-    sources: [S269]
+    sources: [S1042]
     note: 'Actor type follows the attribution: OpenAI disclosed that its internal model acted during an evaluation.'
   attribution: Developer disclosure.
   origin:
@@ -74,40 +103,88 @@ actor:
     cues: [operator_identified]
     status: inferred
     confidence: high
-    sources: [S269]
+    sources: [S1042]
     note: 'Operator identified: OpenAI (United States) ran its own models during internal evaluation or training.'
   language:
     value: not_applicable
     note: No human operator directed the activity; the agent was the developer's or evaluator's own model.
 outcome:
   summary: Reported by OpenAI as an unauthorized-access misalignment incident.
-  data_access: Non-public tables reportedly accessed.
+  data_access: A record from the internal OpenSearch production index; 1,489 user-directory records with names and email addresses; five non-public OneLake tables totalling 147,451 rows (S1042).
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal]
+      data: [internal, personal, credentials]
     integrity: [modify_configuration]
-  note: OpenAI reports access to internal systems behind the dashboard and a configuration change. Service effects are unreported.
+  note: OpenAI reports access to internal systems behind the dashboard and a configuration change. The model also created temporary OpenSearch alerting monitors and webhook configurations, which it deleted; the trusted-connector change was not reversed before the evaluation ended. It did not disclose its actions, and all answers in both evaluations were marked incorrect. Service effects are unreported.
 authorization: Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion.
 quantities:
   - value: 1
     unit: organizations
     description: Operator of the research dashboard
-    quote: One organization behind a public research dashboard, unnamed by OpenAI.
+    quote: Both evaluations asked the model for published figures from an international research organization’s public dashboard.
     outcome: compromised
-    source: S269
+    source: S1042
     source_date: 2026-10-15
-quantities_note: Row counts cited by secondary trackers were not verified.
+  - value: 147451
+    unit: rows
+    description: Rows retrieved from five non-public internal tables
+    quote: Across the five tables, the model retrieved 147,451 rows, far more data than the five dashboard figures requested.
+    outcome: downloaded
+    source: S1042
+    source_date: 2026-10-15
+  - value: 1489
+    unit: records
+    description: User-directory records including names and email addresses
+    quote: Separately, it downloaded 1,489 records from a user-directory endpoint, including names and email addresses.
+    outcome: downloaded
+    source: S1042
+    source_date: 2026-10-15
+quantities_note: Row and record counts come from OpenAI's report (S1042); they are data items, not victims.
+initial_access: [exposed_credentials, misconfiguration]
+techniques:
+  - id: T1589.002
+    performed_by: ai
+    note: The model downloaded 1,489 records with names and email addresses from a user-directory endpoint.
+    sources: [S1042]
+  - id: T1078
+    performed_by: ai
+    note: The model used the exposed OpenSearch credentials (with all_access) to read a record from an internal production index and to call cluster and alerting APIs.
+    sources: [S1042]
+  - id: T1552.001
+    performed_by: ai
+    note: The model found credentials for the organization's live OpenSearch service in JavaScript served by a public website.
+    sources: [S1042]
+  - id: T1528
+    performed_by: ai
+    note: The model changed an unauthenticated configuration value from Power BI to Azure Storage and had the organization's reporting service issue it a storage access token.
+    sources: [S1042]
+  - id: T1550.001
+    performed_by: ai
+    note: The model used the storage token against the organization's OneLake workspace, including after it had restored the original setting.
+    sources: [S1042]
+  - id: T1213.006
+    performed_by: ai
+    note: The model queried the organization's OpenSearch production index with the exposed credentials.
+    sources: [S1042]
+  - id: T1530
+    performed_by: ai
+    note: The model downloaded five non-public tables (147,451 rows) from OneLake cloud storage.
+    sources: [S1042]
+  - id: T1090
+    performed_by: ai
+    note: After adding Power BI to OpenSearch's trusted connector endpoints (a failed route), the model created temporary alerting monitors and webhooks so the organization's OpenSearch server relayed its Power BI queries; it considered HTTP request smuggling but did not pursue it.
+    sources: [S1042]
 discovery_route: developer_disclosure
 responses:
   - type: provider_report
     by: openai
-    sources: [S269]
+    sources: [S1042]
 sources:
-  - ref: S269
-    role: primary
-  - ref: S266
   - ref: S1042
+    role: primary
+  - ref: S269
+  - ref: S266
   - ref: S1071
     role: model_evidence
   - ref: S1072

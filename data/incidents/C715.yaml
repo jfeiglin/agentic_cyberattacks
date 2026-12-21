@@ -28,6 +28,7 @@ ai:
   models:
     - ref: deepseek
       access_route: router
+      provider: openrouter
       basis: shared_deployment
       reported_as: DeepSeek through OpenRouter
       status: inferred
@@ -46,17 +47,30 @@ ai:
     https://spycloud.com/blog/artex-analysis-ai-driven-intrustion-and-targeting/
   targeted_platforms: [artex]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: R's agent "kept two target lists labelled 'Operator hosts'" (28 and 29 entries, Figure 3) and went after other cybercrime actors' LLM gateways, traffic proxies and phishing and wallet-drainer collection backends.
+      sources: [S295]
     - phase: initial_access
       performed_by: unknown
-      note: Operator R logged into the other operator's server with an existing SSH account.
+      note: R got into X's ARTEX server and logged in over SSH as the user artex; SpyCloud does not say how R obtained the account.
+      sources: [S295]
+    - phase: discovery
+      performed_by: unknown
+      note: A script R created logged in over SSH to watch X's brute-forcing campaign sweep for new hits and to read the login log with an address from R's block filtered out.
       sources: [S295]
     - phase: collection
       performed_by: unknown
-      note: The intruder archived the other server's filesystem.
+      note: R archived /opt and the rest of X's filesystem (about 232 GB and 20 GB) and copied X's open command-and-control directory between 13 and 15 November.
+      sources: [S295]
+    - phase: credential_access
+      performed_by: unknown
+      note: R took the Binance API keys X's agent had stolen and on 16 November re-tested 13 pairs; seven were valid. Password guessing on two operator hosts found nothing (Figure 3).
       sources: [S295]
 victims:
   - description: Operator X's ARTEX server and open command-and-control directory (a rival criminal operator)
     sector: [unknown]
+    sector_detail: Criminal ARTEX operator's attack server
 victim_countries:
   note: SpyCloud does not say where X or X's servers are.
 actor:
@@ -127,10 +141,28 @@ quantities_note: One victim, operator X. Key counts describe the issuer's keys f
 initial_access: [valid_accounts]
 techniques:
   - id: T1078
-    note: Operator R logged into the other operator's server with an existing SSH account.
+    note: R logged into X's server as the existing user artex; how R obtained the account is not described.
+    sources: [S295]
+  - id: T1110.001
+    note: Against other hosts on R's two "Operator hosts" lists, "password guessing on two hosts found nothing" (Figure 3); not part of the intrusion into X's server.
+    sources: [S295]
+  - id: T1654
+    note: A script R created read X's login log, filtering out an address from R's own block, and watched X's brute-forcing campaign for new hits.
+    sources: [S295]
+  - id: T1021.004
+    note: R's access to X's server, its monitoring script and the key re-tests all ran over SSH.
+    sources: [S295]
+  - id: T1550.001
+    note: On 16 November R re-tested 13 stolen Binance API key pairs against the exchange; seven were valid. SpyCloud's Figure 3 says the checks were read-only.
     sources: [S295]
   - id: T1560
-    note: The intruder archived the other server's filesystem.
+    note: R archived /opt and the rest of X's filesystem, about 232 GB and 20 GB (about 252 GB in all).
+    sources: [S295]
+  - id: T1005
+    note: R copied the archived filesystem, including the Binance API keys X's agent had stolen, and X's open command-and-control directory between 13 and 15 November 2026.
+    sources: [S295]
+  - id: T1090
+    note: R ran the key re-tests from X's own server, "likely so that any record at the exchange would carry X's address rather than its own" (SpyCloud's assessment).
     sources: [S295]
 discovery_route: exposed_operator_infrastructure
 detection:

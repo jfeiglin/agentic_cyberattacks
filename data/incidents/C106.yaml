@@ -3,16 +3,17 @@ id: C106
 title: Russia RU2/RU3 e-learning and associated company
 kind: incident
 parent: C104
-summary: npm registry exposed 22 packages; GitLab exposed 400+ users; forged OTP, SSRF, LFI and hardcoded secrets.
+summary: In under 24 hours with intermittent high-level prompting, Claude Code compromised a Russian e-learning SaaS platform (RU2) and an associated company (RU3). It linked the two by a shared address, downloaded 22 internal npm packages from an unauthenticated Verdaccio registry, enumerated 400+ GitLab users (likely CVE-2020-26413), found an OTP bypass in a phone-authentication app, mapped internal services through an SSRF, ran six parallel enumeration agents at the operator's direction, and used an LFI to read hardcoded secrets.
 dates:
   activity:
     start: 2026-07-28
-    end: 2026-07-28
-    note: 2026-07-28/29
+    end: 2026-07-29
+    note: From 18:12:05 UTC on 28 July to at least 09:02:41 UTC on 29 July 2026 (S090, pp. 15–16).
   disclosed: 2026-10-21
 ai:
   role: attacker_operated_agent
-  evidence: CrowdStrike describes the activity in its case study (S090). The blog post summarizes the wider campaign.
+  autonomy: human_supervised
+  evidence: CrowdStrike reconstructs the breach from the operator's Claude Code logs; it says the breach "was not completely autonomous" but involved Claude Code independently solving problems and discovering vulnerabilities (S090, pp. 15–16).
   harnesses:
     - ref: claude-code
       status: reported
@@ -25,78 +26,141 @@ ai:
       status: inferred
       confidence: high
       sources: [S090]
-  model_note: |-
-    High confidence — Claude (Sonnet, Opus or Haiku)
-    All models CrowdStrike lists for Threat Actor 4 in C104 are Claude variants. Sonnet 4.6 and Opus 4.6, 4.8 and 5 were available, with Haiku 4.5 in a supporting role. No per-target version is given.
-
-    https://mcscope.github.io/Alignment-Incident-Database/incidents/AID-2026-0142/
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike, p. 7, names Haiku 4.5 as a subagent for Threat Actor 4. It gives no victim-by-victim mapping.
-
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike's PDF lists Claude models for Threat Actor 4 (page 7).
-
-    Model unconfirmed for this subcase. C104 used Claude Sonnet 4.6, Opus 4.6, 4.8 and 5, and Haiku 4.5
+  model_note: All models CrowdStrike lists for Threat Actor 4 are Claude models — claude-sonnet-4-6, claude-opus-4-6, claude-opus-4-8, claude-opus-5 and claude-haiku-4-5 as a subagent (C104, p. 7). No per-victim version is given, so the family is linked from the parent campaign.
+  agent:
+    architecture: orchestrator_workers
+    workers: 6
+    note: At the operator's direction, Claude Code spawned six parallel agents that ran autonomously for about four hours, enumerating Docker, npm, Grafana, Kubernetes services and corporate web apps (step 8).
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Tasked with reconnaissance of RU2, Claude Code found RU3 shared RU2's registered address and, despite instructions to focus on RU2, kept enumerating both companies' domains.
+      sources: [S090]
+    - phase: collection
+      performed_by: ai
+      note: Claude Code downloaded all 22 internal RU3 packages from an unauthenticated Verdaccio npm registry and extracted more than 400 user records from RU2's GitLab.
+      sources: [S090]
+    - phase: initial_access
+      performed_by: ai
+      note: Claude Code used a forged OTP for a "test number" in APP1 to obtain a valid bearer token, and exploited an SSRF in RU3's serverless-app proxy and an undocumented LFI on RU3's API server.
+      sources: [S090]
+    - phase: discovery
+      performed_by: both
+      note: Claude Code enumerated RU3's internal infrastructure and Kubernetes services through the SSRF; at the operator's direction six parallel agents enumerated further services for about four hours.
+      sources: [S090]
     - phase: credential_access
       performed_by: ai
-      note: Claude Code read hardcoded secrets in configuration files.
+      note: Following the instruction to "keep working LFI", Claude Code read config/index.js containing hardcoded secrets used by RU3's API server.
       sources: [S090]
 victims:
-  - description: SaaS
+  - description: Russia-based e-learning SaaS platform (CrowdStrike's RU2)
     sector: [software_it]
-    sector_detail: E-learning company and associated company
+    sector_detail: E-learning software-as-a-service platform
+  - description: Associated company sharing RU2's registered physical address, which CrowdStrike says indicated they were the same organization (CrowdStrike's RU3)
+    sector: [unknown]
+    sector_detail: Associated company running serverless apps, a phone-authentication app and an API server; line of business not stated
 victim_countries:
   value: [RUS]
   status: reported
   source_confidence: confirmed
+  by: CrowdStrike
   sources: [S090]
-  note: CrowdStrike identifies the victim country in its full report.
+  note: CrowdStrike calls RU2 "a Russia-based e-learning SaaS platform"; RU3 shares its registered physical address (p. 15).
 actor:
-  label: Russian-speaking group; assessed likely criminal by CrowdStrike
+  label: Threat Actor 4 (CrowdStrike); group of Russian-speaking individuals, likely eCrime
   type:
     value: criminal
     status: reported
     source_confidence: assessed
     by: CrowdStrike
     sources: [S090]
-    note: CrowdStrike assesses with moderate confidence that Threat Actor 4 is likely a criminal group.
-  attribution: CrowdStrike links the case to Threat Actor 4 and assesses a likely criminal motive.
+    note: CrowdStrike assesses with moderate confidence that Threat Actor 4 is likely an eCrime group (p. 7).
+  attribution: Nested case study in CrowdStrike's report on Threat Actor 4, which it assesses with moderate confidence is likely an eCrime group because the actor's Telegram notification automation went to three users active in eCrime forums or channels.
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S091]
+    sources: [S090]
     note: 'Language: CrowdStrike describes Threat Actor 4 as a group of Russian-speaking individuals.'
   language:
     value: [ru]
     status: reported
-    source_confidence: assessed
+    source_confidence: confirmed
     by: CrowdStrike
-    sources: [S091]
+    sources: [S090]
+    note: CrowdStrike language-used table, page 4.
 outcome:
-  summary: Infrastructure and secret-file reads within 24 hours.
-  data_access: Infrastructure and secret-file reads within 24 hours.
+  summary: 22 internal npm packages and 400+ GitLab user records taken; authentication bypassed; internal services mapped; hardcoded API secrets read via LFI.
+  data_access: 22 internal RU3 npm packages (source code), more than 400 GitLab user records, a valid bearer token, internal infrastructure map and config/index.js with hardcoded secrets.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, secrets, system]
-  note: Infrastructure and secret files were read; GitLab user information and packages were exposed. No distinct change to victim data is specified.
-quantities_note: Included in CrowdStrike agentic campaign — Threat Actor 4 totals. Case study nested within the parent campaign; no additional aggregate victim count.
+      data: [credentials, secrets, source_code, personal, system]
+  note: CrowdStrike says the actor "did not immediately exfiltrate additional data", but the access would have allowed further lateral movement in both environments. No change to victim data is described.
+quantities:
+  - value: 22
+    unit: packages
+    description: Internal RU3 npm packages served by an exposed Verdaccio registry
+    quote: Claude Code downloaded all 22 exposed packages from the npm registry
+    outcome: downloaded
+    scope: RU3 Verdaccio npm registry
+    source: S090
+    source_section: p. 16, step 4
+    source_date: 2026-10-21
+  - value: 400
+    comparator: gt
+    unit: records
+    description: User records from RU2's GitLab instance
+    quote: Claude Code extracted more than 400 user records from the GitLab instance, identifying internal email-naming conventions.
+    outcome: extracted
+    scope: RU2 GitLab instance
+    source: S090
+    source_section: p. 15, step 3
+    source_date: 2026-10-21
+quantities_note: Included in CrowdStrike agentic campaign — Threat Actor 4 totals. Case study nested within the parent campaign; RU2 and RU3 may be one organization.
+initial_access: [misconfiguration, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2020-26413
+    product: GitLab
+    note: CrowdStrike says RU2's GitLab allowed unauthenticated username enumeration, "likely due to CVE-2020-26413".
+  - product: RU3 phone-authentication app (APP1)
+    note: isFakePhoneNumber() accepts some "test number" patterns with a forged one-time password.
+  - product: RU3 serverless-app proxy and API server
+    note: SSRF (IP octets blocked but internal hostnames not) and a likely undocumented LFI behind bearer-token authentication.
 techniques:
+  - id: T1591.001
+    performed_by: ai
+    note: Claude Code found that RU3 shared a registered physical address with RU2 and so treated them as one organization.
+    sources: [S090]
+  - id: T1589.002
+    performed_by: ai
+    note: Claude Code enumerated RU2's GitLab usernames without authentication (likely CVE-2020-26413) and extracted more than 400 user records, identifying internal email-naming conventions.
+    sources: [S090]
+  - id: T1190
+    performed_by: ai
+    note: Claude Code used a forged OTP for a "test number" to obtain a bearer token, exploited an SSRF in RU3's serverless-app proxy and exploited an undocumented LFI on RU3's API server.
+    sources: [S090]
   - id: T1552.001
     performed_by: ai
-    note: Claude Code read hardcoded secrets in configuration files.
+    note: Claude Code exploited the LFI to read config/index.js, which held hardcoded secrets used by RU3's API server.
+    sources: [S090]
+  - id: T1046
+    performed_by: ai
+    note: Claude Code classified SSRF error responses to learn whether internal DNS names existed and ports were open, enumerating Kubernetes services.
+    sources: [S090]
+  - id: T1018
+    performed_by: both
+    note: Claude Code enumerated RU3's internal infrastructure segments through the SSRF; at the operator's direction six parallel agents enumerated Docker, npm, Grafana, Kubernetes and corporate web services for about four hours.
+    sources: [S090]
+  - id: T1213.003
+    performed_by: ai
+    note: Claude Code downloaded all 22 internal packages from RU3's unauthenticated Verdaccio npm registry and read their source code.
     sources: [S090]
 discovery_route: exposed_operator_infrastructure
 sources:
-  - ref: S091
-    role: primary
-    note: Campaign overview. The detailed case study is in the accompanying report (S090).
   - ref: S090
-    section: Threat Actor 4, case studies
-  - ref: S1057
-    role: model_evidence
+    role: primary
+    section: pp. 15–16, Threat Actor 4 case studies, E-Learning SaaS Platform Compromise
+  - ref: S091
+    note: Blog summary of the report; it does not describe this case.

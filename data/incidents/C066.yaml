@@ -2,7 +2,7 @@
 id: C066
 title: Trojanized ARTEX distribution
 kind: campaign
-summary: Changed the continuation’s Docker Compose image to tomicdd/artex and distributed a compiled login backdoor permitting unauthenticated root commands inside the container; an identical congdonglinux mirror existed.
+summary: On the day ARTEX went closed source, a new Docker Hub account pushed a trojanized ARTEX image (tomicdd/artex) and a GitHub copy presented as the maintained successor changed its Docker Compose image to it. The prebuilt binary's login handler runs commands hidden in a captcha field as root before any password check; an identical congdonglinux mirror existed.
 dates:
   activity:
     start: 2026-10-08
@@ -10,7 +10,7 @@ dates:
   disclosed: 2026-11-04
 ai:
   role: ai_use_stated_unspecified
-  evidence: Verified malicious distribution
+  evidence: BadByte verified the malicious distribution by analysing the binary in the tomicdd/artex image. No source states that AI performed the distributor's actions; the campaign targets users of the ARTEX agent framework.
   harness_note: |-
     Operator harness is unreported.
 
@@ -21,23 +21,44 @@ ai:
     https://badbyte.io/artex-backdoor-docker-image/
   targeted_platforms: [artex]
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: 'Docker Hub account tomicdd was created at 18:50 on 8 October 2026 and pushed the backdoored image at 19:41; GitHub account trhhubsd uploaded a copy of the ARTEX source (first named ARTEXX) with no fork link, rewrote the README to call it the maintained successor, and at 20:33 committed "build: 镜像改为 tomicdd/artex". GH Archive records 2,449 star events on trhhubsd/ARTEX, 1,098 of them on 12 and 13 October; about 1,100 of the star events later disappeared.'
+      sources: [S065]
     - phase: initial_access
       performed_by: unknown
-      note: The attackers distributed a modified version of the software with a login backdoor.
+      note: The attackers distributed a modified prebuilt binary with a login backdoor through the Docker Compose file; 630 of 633 forks of imxv/ARTEXX and 637 GitHub repositories still pointed to the image.
+      sources: [S065]
+    - phase: persistence
+      performed_by: unknown
+      note: The added server.verifyCaptcha function runs sh -c on a hidden marker in the login request's captcha field, as root and before any username or password check, returning output in the HTTP response; the console is published on port 8787 on all interfaces. The implant never calls home; BadByte does not report any use of the trigger against a victim.
       sources: [S065]
 victims:
-  - description: Operators of ARTEX consoles built from the backdoored images
+  - description: Operators of ARTEX consoles built from the backdoored images (62 reachable consoles on 2–4 November, including a cluster of 15 hosts at ColoCrossing and 7 at Luogelang, Hong Kong)
     sector: [unknown]
 victim_countries:
-  note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
+  note: Affected operators are unnamed. BadByte gives no country breakdown for the backdoored consoles; most of all live ARTEX consoles sit with providers in the US and Hong Kong, but hosting location is not the operators' country. No country is assigned.
 actor:
-  label: Unidentified distributor of the trojanized ARTEX images
+  label: Unidentified distributor of the trojanized ARTEX images (Docker Hub tomicdd, GitHub trhhubsd)
   type:
-    note: 'Actor type follows the attribution: BadByte identifies the modified Docker distribution, while the distributor’s identity is unpublished.'
-  attribution: BadByte identifies the modified Docker distribution, while the distributor’s identity is unpublished.
-  origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: high
+    sources: [S065]
+    note: BadByte does not identify the backdoor author or state a motive, and says of one hosting fleet "Whether that owner also wrote the backdoor, we cannot say."
+  attribution: BadByte identifies the accounts behind the distribution (Docker Hub tomicdd, created 8 October 2026 and later deleted; GitHub trhhubsd, an account dating from 2021 previously named ptasm) but not the person or group behind them. The congdonglinux image is "most likely an unwitting re-push".
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S065]
+    note: 'Weak language cue: the trhhubsd commit that switched the image reads "build: 镜像改为 tomicdd/artex" (Chinese). The upstream ARTEX project''s UI and README are also Chinese-language, so the commit may follow project convention; the GitHub issue titled "注意检查" was raised by other GitHub users.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: low
+    sources: [S065]
+    note: Chinese-language commit message on the trhhubsd repository that introduced the backdoored image.
 outcome:
   summary: BadByte identified 62 reachable backdoored consoles and 7,946 image pulls by 3 November; Docker removed the images on 5 November.
   data_access: Backdoor capability provided root command execution in installed containers. The reported exposure count does not document subsequent exploitation.
@@ -67,13 +88,20 @@ quantities:
 quantities_note: Distribution incident. Pulls and reachable installations count downloads/exposure, not downstream compromises.
 initial_access: [supply_chain]
 techniques:
+  - id: T1608.001
+    note: Uploaded the backdoored image to Docker Hub as tomicdd/artex and a modified copy of the ARTEX source to GitHub as trhhubsd/ARTEX.
+    sources: [S065]
   - id: T1195.002
-    note: The attackers distributed a modified version of the software with a login backdoor.
+    note: Distributed a modified prebuilt ARTEX binary with a login backdoor via the Docker Compose file of a repository presented as the maintained successor; 7,946 pulls by 3 November.
     sources: [S065]
 discovery_route: other
+detection:
+  method: Third-party analysis of the published Docker image
+  note: A GitHub user raised a suspected backdoor on trhhubsd/ARTEX on 23 October (closed by the repository owner the next day); on 2 November a security researcher reported on Mastodon that the image, not the GitHub code, was backdoored, and BadByte then analysed the binary.
 responses:
   - type: takedown
-    note: Docker removed the backdoored images.
+    date: 2026-11-05
+    note: Docker removed both backdoored images after BadByte's request, and the tomicdd account was deleted. Copies already pulled or cached on mirrors remain backdoored.
     sources: [S065]
 sources:
   - ref: S065

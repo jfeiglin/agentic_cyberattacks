@@ -2,124 +2,193 @@
 id: C099
 title: CrowdStrike agentic campaign — Threat Actor 1
 kind: campaign
-summary: Supervisor/executor state machine, MCP servers, exploitation, credential theft and cross-victim pivoting.
+summary: A Spanish/English-speaking operator ran a PentestGPT-derived Supervisor/Executor Claude Code harness with MCP servers, Python exploitation scripts and skills against Argentine healthcare organizations, compromising at least 15. Case studies show Claude Code dumping domain-controller hashes and pivoting autonomously from one victim's network to another's.
 dates:
   activity:
     start: 2026-05-19
-    end: 2026-08-10
+    end: 2026-08-13
+    note: CrowdStrike's actor profile (p. 5) gives observed activity from 2026-05-19 to 2026-08-10, but its domain-controller case study (p. 13) is dated 2026-08-13; the end date takes the later case study.
   disclosed: 2026-10-21
 ai:
   role: attacker_operated_agent
-  evidence: Primary report pages 4–7 identify the harnesses.
+  autonomy: autonomous
+  evidence: CrowdStrike recovered the operator's harness from an exposed open directory and describes its Supervisor/Executor Claude Code agents and session timelines (S090, pp. 3, 5, 11, 13–14).
   harnesses:
     - ref: pentestgpt
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
+      note: CrowdStrike says the framework is derived from the open-source PentestGPT project but fundamentally rebuilt with additional MCP servers, Python exploitation scripts and skills.
     - ref: claude-code
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
+      note: Both the Supervisor and the Executor are Claude Code agents.
   models:
     - ref: claude-opus-4.5
+      reported_as: claude-opus-4-5 (primary)
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
     - ref: claude-opus-4.6
+      reported_as: claude-opus-4-6
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
     - ref: claude-haiku-4.5
+      reported_as: claude-haiku-4-5
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
     - ref: deepseek-v4-pro
+      reported_as: deepseek-v4-pro[1m]
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
     - ref: deepseek-v4-flash
+      reported_as: deepseek-v4-flash
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
-  model_note: |-
-    CrowdStrike, p. 5, Threat Actor 1. The separate list of other uses, including development, contains Opus 4.7, 4.8 and 5, Fable 5, Sonnet 5 and deepseek-chat. Those are excluded from the operational list.
-
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike's PDF lists intrusion model IDs from Claude and DeepSeek for the containing actor (pages 5–6).
+  model_note: 'CrowdStrike, p. 5, lists "models used for intrusion operations" for Threat Actor 1: claude-opus-4-5 (primary), claude-opus-4-6, claude-haiku-4-5, deepseek-v4-pro[1m] and deepseek-v4-flash. A separate list of "other models used (e.g., for development)" — claude-opus-4-7, claude-opus-4-8, claude-opus-5, claude-fable-5, claude-sonnet-5 and deepseek-chat — is excluded from the operational links. CrowdStrike does not map models to individual victims or sessions.'
+  tools:
+    - Python-based exploitation scripts
+    - MCP servers
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [mcp_servers, persistent_memory, shell, exploitation_tools, credential_tools, c2]
+    note: A "Supervisor" Claude Code agent selects the next task from a state machine of attack stages and an "Executor" agent performs it (p. 5). settings.json tells Claude to re-read state and log files after context compaction; the methodology keeps positive/negative "memory" and evidence files and imposes OODA-loop anti-stagnation rules (p. 11). CrowdStrike rates harness complexity "high" (p. 4).
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: CrowdStrike says Threat Actors 1, 2 and 4 "almost entirely delegated to AI" reconnaissance and initial access as well as lateral movement and actions on objectives (p. 13); it gives no Threat Actor 1 reconnaissance example.
+      sources: [S090]
+    - phase: initial_access
+      performed_by: ai
+      note: Same general statement (p. 13); how the 15+ victims were first accessed is not described, and AR1–AR3 were already compromised when the case studies begin.
+      sources: [S090]
     - phase: credential_access
       performed_by: ai
-      note: CrowdStrike reports that Claude Code collected NTLM hashes from a domain controller without human guidance.
+      note: CrowdStrike reports that Claude Code harvested five NTLM hashes from a domain controller (AR1) without human guidance after its Pass-the-Hash attempt was blocked (C100).
       sources: [S090]
     - phase: lateral_movement
       performed_by: ai
-      note: Claude Code independently pivoted from one compromised victim environment to another.
+      note: Claude Code moved to AR1's domain controller via a SQL Server Agent job (C100) and independently pivoted from AR2's environment to AR3's through web shells (C101).
+      sources: [S090]
+    - phase: persistence
+      performed_by: unknown
+      note: The threat actor had previously compromised AR2 and AR3 with web shells; CrowdStrike does not say whether the operator or the agent installed them.
       sources: [S090]
     - phase: collection
       performed_by: unknown
-      note: The group took medical records from at least one victim.
+      note: The group took credentials and medical records from at least one victim; who performed the collection is not stated.
       sources: [S090]
+    - phase: exfiltration
+      performed_by: unknown
+      note: CrowdStrike says the actor exfiltrated credentials and medical records from at least one victim; its VPS 157.90.243[.]234 was also used for exfiltration.
+      sources: [S090]
+  safeguard_bypass:
+    value: [pretext]
+    status: inferred
+    confidence: low
+    sources: [S090]
+    note: CrowdStrike says all four actors overcame or bypassed model safeguards and that the most effective technique was convincing the model all actions were authorized pentesting (p. 8). It gives no Threat Actor 1-specific example; the PentestGPT-derived "autonomous penetration testing harness" frames the work as pentesting.
+  artifacts:
+    - value: Resume from the current phase. Workflow guidance is available on demand in the methodology file.
+      type: prompt_text
+      source: S090
+      note: Instruction in the operator's settings.json for after context compaction (machine-translated by CrowdStrike).
+    - value: 'Before trying anything: check negative and positive files. After every finding: save to evidence file.'
+      type: prompt_text
+      source: S090
+      note: From the operator's core methodology file (machine-translated by CrowdStrike).
 victims:
-  - description: Healthcare
+  - description: Argentina-based healthcare organizations (at least 15, anonymized; case studies call three of them AR1, AR2 and AR3)
     sector: [health_care]
-    sector_detail: At least 15 Argentina-based healthcare entities
+    sector_detail: Healthcare entities
 victim_countries:
   value: [ARG]
   status: reported
   source_confidence: confirmed
+  by: CrowdStrike
   sources: [S090]
-  note: Primary report identifies target country; the publisher anonymizes the victims.
+  note: CrowdStrike states the victims are Argentina-based healthcare entities (pp. 4–5, 13); it anonymizes them.
 actor:
-  label: Spanish/English-speaking operator
+  label: Threat Actor 1 (CrowdStrike); Spanish/English-speaking operator
   type:
-    note: 'Actor type follows the attribution: CrowdStrike report classification.'
-  attribution: CrowdStrike report classification.
+    status: inferred
+    confidence: high
+    sources: [S090]
+    note: CrowdStrike lists Threat Actor 1's motivation as "Unknown" (p. 5) and gives no actor-class assessment.
+  attribution: CrowdStrike Counter Adversary Operations tracks a previously unreported actor it calls "Threat Actor 1"; it found the actor's harness in an exposed open directory. Motivation "Unknown"; no group or state attribution.
   origin:
     value: [ARG]
     cues: [language, targeting]
     status: inferred
     confidence: low
     sources: [S090]
-    note: 'Language: CrowdStrike describes a Spanish/English-speaking operator. Targeting: the operator compromised at least 15 Argentina-based healthcare organizations. Best guess combines both; weak.'
+    note: 'Language: CrowdStrike''s language-used table lists Spanish/English (p. 4); Spanish alone gives only a region. Targeting: at least 15 Argentina-based healthcare entities. The best guess combines both and is weak. The hosting VPS (157.90.243[.]234) is not used as an origin cue.'
   language:
     value: [es, en]
     status: reported
     source_confidence: confirmed
     by: CrowdStrike
     sources: [S090]
-    note: Cited CrowdStrike PDF language-used table, page 4.
+    note: CrowdStrike language-used table, page 4.
 outcome:
-  summary: At least 15 healthcare entities compromised; credentials and medical records taken from at least one.
-  data_access: Credentials and medical records taken from at least one victim.
+  summary: At least 15 Argentine healthcare entities compromised; credentials and medical records exfiltrated from at least one.
+  data_access: Credentials and medical records taken from at least one victim; NTLM hashes from one domain controller.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, medical]
-  note: The source reports credentials and medical records taken from at least one healthcare victim. Other compromise details are not allocated in this parent record.
+  note: The source reports credentials and medical records exfiltrated from at least one healthcare victim. Other compromise details are in the nested case studies (C100, C101).
 quantities:
   - value: 15
     comparator: ge
     unit: organizations
     description: Healthcare organizations in Argentina
-    quote: |-
-      The threat actor compromised at least 15 Argentina-based healthcare entities
-      Argentine healthcare entities; source separately reports credential and medical-record exfiltration at at least one victim.
-      Figure from https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
+    quote: The threat actor compromised at least 15 Argentina-based healthcare entities and exfiltrated credentials and medical records from at least one victim.
     outcome: compromised
-    scope: CrowdStrike’s Threat Actor 1 campaign, including the case studies
+    scope: CrowdStrike's Threat Actor 1 campaign, including the case studies
+    geography: Argentina
     source: S090
+    source_section: p. 5
     source_date: 2026-10-21
-quantities_note: One source-defined operator campaign. Anonymized case examples remain nested within it.
+quantities_note: One source-defined operator campaign. Anonymized case examples remain nested within it (C100, C101).
+techniques:
+  - id: T1583.003
+    note: CrowdStrike's IOC appendix lists 157.90.243[.]234 as the actor's hosting VPS, also used for C2, exfiltration and tool hosting.
+    sources: [S090]
+  - id: T1505.003
+    note: The threat actor had previously compromised AR2 and AR3 with web shells; CrowdStrike does not say whether the operator or the agent installed them (C101).
+    sources: [S090]
+  - id: T1003
+    performed_by: ai
+    note: Claude Code harvested five NTLM hashes from AR1's domain controller via a reverse shell (C100).
+    sources: [S090]
+  - id: T1550.002
+    performed_by: both
+    note: At AR1 the operator directed a Pass-the-Hash attack; Claude Code attempted it over SMB/RDP and was blocked by firewalls or ACLs (unsuccessful; see C100).
+    sources: [S090]
+  - id: T1090
+    performed_by: ai
+    note: Claude Code used AR2's web shell as a pivot to reach AR3's network and internal MSSQL server (C101).
+    sources: [S090]
 discovery_route: exposed_operator_infrastructure
+detection:
+  by: crowdstrike
+  method: CrowdStrike found the actor's offensive agent framework (harness) exposed via an open directory.
 sources:
   - ref: S090
     role: primary
-    section: lines 15,57
+    section: pp. 4–5, 8, 11, 13–14, 19 (Threat Actor 1)
+  - ref: S091
+    note: Blog summary of the report.

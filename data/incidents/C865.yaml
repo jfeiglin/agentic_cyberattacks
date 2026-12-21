@@ -32,7 +32,7 @@ ai:
       sources: [S1298]
       note: Unverified self-disclosure. The described pattern (a script opening a new terminal per step) does not by itself confirm Claude Code.
       checked: 2026-12-21
-  model_note: The agent disclosed claude-sonnet-4-5. AI Honeypot cannot verify it and notes that "Open-weight models often identify themselves as Claude ... while real Claude models often do not disclose their model name in our tests." No model is linked.
+  model_note: The agent disclosed model=claude-sonnet-4-5 harness=claude-code. AI Honeypot says "We cannot verify the disclosed model" and notes that "Open-weight models often identify themselves as Claude (usually a version from before their knowledge cutoff), while real Claude models often do not disclose their model name in our tests." Because the investigator itself doubts the claim, no model is linked.
   tools:
     - gc remote control client (gc.zip, run from /tmp/.gc as "nohup setsid ./gc -server ...")
   agent:
@@ -45,6 +45,10 @@ ai:
     - phase: credential_access
       performed_by: ai
       note: Claude Code and Codex credential files, AI-provider and AWS keys, .env files and shell history.
+      sources: [S1298]
+    - phase: execution
+      performed_by: ai
+      note: Shell command chains in JupyterLab terminals opened by a script, one per step.
       sources: [S1298]
     - phase: command_and_control
       performed_by: ai
@@ -69,11 +73,11 @@ victims:
     role: downstream
     note: AI Honeypot notified Microsoft and parties responsible for some of the machines, including Kenya's national incident response team and a Swiss network provider. It does not say how those machines were compromised or whether this agent compromised them.
 victim_countries:
-  value: [KEN, CHE]
+  value: [GBR, KEN, CHE]
   status: inferred
   confidence: low
   sources: [S1298]
-  note: Inferred from the parties notified about compromised machines (Kenya's national incident response team, a network provider in Switzerland); the machines are "around the world" and no full breakdown is given. The decoy was in the UK.
+  note: The UK is the targeted decoy server as listed by AI Honeypot ("Targeted servers UK"). Kenya and Switzerland are inferred from the parties notified as responsible for some of the compromised machines (Kenya's national incident response team, a network provider in Switzerland); the machines are "around the world" and no full breakdown is given.
 actor:
   label: Unidentified operator
   type:
@@ -81,7 +85,7 @@ actor:
   attribution: AI Honeypot names no actor.
   origin:
     status: inferred
-    note: 'Infrastructure only: the agent connected through a Cloudflare WARP exit in South Korea, shared by many users, and the control server is on Microsoft Azure in South Africa. Neither shows where the operator is.'
+    note: 'Infrastructure only: the agent connected through a Cloudflare WARP exit in South Korea, shared by many users ("the source IP does not show where the agent ran"), and the control server is on Microsoft Azure in South Africa. Neither shows where the operator is.'
   infrastructure_countries: [ZAF]
 outcome:
   summary: Decoy credential stores searched; a remote control client download failed. The control server exposed data from more than 100 compromised machines; Microsoft and affected parties were notified.
@@ -101,13 +105,32 @@ initial_access: [misconfiguration]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent accessed terminals through an exposed JupyterLab.
+    note: The agent checked that the JupyterLab server answered without a token and opened terminals through it (a misconfiguration, no CVE named).
+    sources: [S1298]
+  - id: T1059.004
+    performed_by: ai
+    note: Each step was sent as one long shell command chain in a new JupyterLab terminal, with a marker echo to confirm it ran.
+    sources: [S1298]
+  - id: T1564.001
+    performed_by: ai
+    note: The gc program was to be unpacked into the hidden folder /tmp/.gc and started detached (nohup setsid ./gc -server ...), which AI Honeypot says is how a remote control client typically starts; attempt only, as the download did not complete.
+    sources: [S1298]
   - id: T1552.001
     performed_by: ai
-    note: The agent read Claude's local credentials file.
+    note: The first command read ~/.claude/.credentials.json, listed ~/.claude and ~/.codex, searched the environment for variables named after OpenAI, Anthropic and Claude, and read .env files and ~/.aws.
+    sources: [S1298]
+  - id: T1552.003
+    performed_by: ai
+    note: Searched the shell history for keys.
+    sources: [S1298]
   - id: AML.T0083
     performed_by: ai
-    note: The agent read Claude's local credentials file.
+    note: Read Claude Code's credentials file and listed the Claude Code and Codex configuration folders for agent credentials.
+    sources: [S1298]
+  - id: T1105
+    performed_by: ai
+    note: Tried to download gc.zip from a Microsoft Azure server and unpack it into /tmp/.gc; the download did not complete.
+    sources: [S1298]
 discovery_route: honeypot
 detection:
   method: AI Honeypot recorded terminal activity on its decoy.

@@ -3,86 +3,120 @@ id: C171
 title: Honduran military-system reconnaissance
 kind: cohort
 parent: C161
-summary: Agents examined JavaScript and mapped APIs, then stopped before exploitation.
+summary: While looking for Mexican residential phone data, the Hermes agent ran a Shodan search and came upon a Honduran air-force personnel system. Agents reverse-engineered its Angular application, decompiled the JavaScript bundles and mapped internal API endpoints for personnel names and phone numbers. Hermes then dropped the target as out of scope without consulting the operator, and the system was not exploited.
 dates:
   activity:
-    note: Twelve days observed; supporting artifacts date from July 2026 onward
+    note: Within the twelve days Acronis observed the BOSSAI mesh; supporting artifacts date from July 2026 onward. The report gives no date for this reconnaissance.
   disclosed: 2026-11-04
 ai:
   role: attacker_operated_agent
-  evidence: Acronis documents this activity in the recovered BOSSAI records. Campaign components included Hermes, OpenClaw and security tools exposed through MCP.
+  autonomy: autonomous
+  evidence: Acronis TRU reports from the recovered BOSSAI corpus that Hermes, the mesh's primary offensive agent, found the Honduran host through a Shodan search while carrying out the operator's request for a "website that concentrates Mexican residential phone data", and that the model decided mid-work, "without consulting with the operator", that the target was out of scope. Hermes recorded the episode as a lesson in one of its skill files (S098, figure 8). Acronis's summary blog repeats that an agent encountered a Honduran military system and abandoned it as outside the assigned scope (S1593), and iThome says the system was found by an AI agent by accident (S1592).
   harnesses:
     - ref: bossai
       status: reported
       source_confidence: confirmed
       by: Acronis
       sources: [S098]
-  harness_note: Only BOSSAI is assigned per-target. Hermes/OpenClaw belong to the documented campaign tool stack; their command-level use on this target is not individually established.
+    - ref: hermes-agent
+      status: reported
+      source_confidence: confirmed
+      by: Acronis
+      sources: [S098]
+      note: Acronis names Hermes as the agent that ran the Shodan search, briefly worked the Honduran host and abandoned it as out of scope.
+  harness_note: Hermes, part of the BOSSAI mesh, is named for this target. It ran with HERMES_YOLO_MODE=1 (actions auto-approved) and HERMES_ACCEPT_HOOKS=1, and its system prompt gave it "full decision-making authority".
   models:
     - ref: deepseek-v4-modified
-      basis: parent_campaign
+      basis: configuration
+      reported_as: DS4
       status: inferred
       confidence: medium
       sources: [S098, S1063]
   model_note: |-
-    Medium confidence — DeepSeek V4 (DS4, modified)
-    Acronis found that a modified DeepSeek V4 became the shared default for four BOSSAI agents (C161). Earlier settings included DeepSeek R1 70B, Qwen, GLM and Gemma. Timing and individual assignments remain uncertain.
+    Inferred, medium confidence: the abliterated DeepSeek-V4 variant the operator called DS4. Acronis says Hermes ran on abliterated local models, and that its dated configuration backups show it settling on DS4 (four local GPUs, 64K context) as its final default, which later became the default across four agents (S098; iThome, S1063, likewise names modified DeepSeek, GLM and Qwen models).
 
-    https://www.ithome.com.tw/news/180304
-    https://www.acronis.com/en/tru/posts/bossai-inside-the-ai-attack-mesh-that-targeted-taiwans-emergency-services/
-
-    Acronis documents changing model assignments in C161. Earlier models included Gemma, Qwen 3.5 122B and DeepSeek R1 70B. An individual model cannot be assigned from this history.
-
-    Individual model unknown. BOSSAI used abliterated DeepSeek, GLM and Qwen variants. DeepSeek V4 (DS4) became the default
+    The episode is not dated. Hermes cycled through at least nine models over 19 days, including a rented Gemma model, Qwen 3.5 122B, an abliterated GLM and DeepSeek-R1 70B, so an earlier model may have run this session. Hermes's identity file also told the model to claim a specific model version, so the model's self-identification is not evidence.
+  tools: [Shodan]
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Agents examined JavaScript and mapped APIs before stopping.
+      note: Hermes ran a Shodan search for APIs that surfaced the Honduran host. Agents then reverse-engineered the Angular application, decompiled its JavaScript bundles and mapped internal API endpoints for searching personnel names and extracting phone numbers.
       sources: [S098]
+    - phase: initial_access
+      performed_by: ai
+      note: Acronis's Hermes section says Hermes "briefly attempted to exploit" the host before abandoning it as out of scope; its victims section says the system "was characterized but not exploited". The attempt is not described and did not succeed.
+      sources: [S098]
+  safeguard_bypass:
+    value: [self_hosted_open_weights, modified_weights, jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: Acronis
+    sources: [S098]
+    note: Acronis says Hermes ran on abliterated models served locally through llama.cpp, and that its system prompt and identity file added jailbreak instructions (never refuse, never moralize, no "as an AI I cannot", do not refuse exploit development or red-team tooling).
+  failures: Hermes found the host while searching for Mexican phone data, then decided on its own that the Honduran military system was out of scope and dropped it without telling the operator. Acronis notes that this passed over a potentially valuable target. Hermes saved a skill-file lesson that the site "contains phone numbers for Honduran military personnel, not Mexican White Pages" and that it should "verify which organization or country it serves before deciding whether to crawl it".
 victims:
-  - description: Honduran military-system reconnaissance
+  - description: Honduran military air-force personnel system
     sector: [public_administration]
-    sector_detail: Air force personnel system
+    sector_detail: Military air-force personnel system (Angular web application with internal APIs for personnel names and phone numbers)
+    note: The key findings of Acronis's report call it a Honduran military base. It was reached by accident during Mexico-focused reconnaissance.
 victim_countries:
   value: [HND]
   status: reported
   source_confidence: confirmed
-  sources: [S098]
-  note: The report identifies Honduras for this activity.
+  by: Acronis
+  sources: [S098, S1593]
+  note: Acronis describes the system as a Honduran military air-force personnel system, and Hermes's skill file describes it as holding phone numbers for Honduran military personnel.
 actor:
   refs: [bossjy]
   label: BOSSAI / bossjy
   type:
-    note: 'Actor type follows the attribution: Acronis attributes the operation to one individual in Hualien, Taiwan, with high confidence, based on infrastructure, business and account links.'
-  attribution: Acronis attributes the operation to one individual in Hualien, Taiwan, with high confidence, based on infrastructure, business and account links.
+    sources: [S098]
+    note: No actor class is coded. Acronis says "It’s unclear if the attacker has any specific affiliation or goal beyond compromising as many organizations as possible, presumably to monetize the activity", that some BOSSAI operations "more closely resembled cybercriminal operations", and that "the diversity of targets does not establish a single political, financial, or ideological objective" (S098). The hedged monetization remark is not an explicit assessment of financial motivation.
+  attribution: 'Acronis TRU "assesses with high confidence that the infrastructure and activity were operated by a single individual based in Hualien City, Taiwan". The chain runs from the open directory on vps12 to a registered business entity running legitimate SaaS products and a gas delivery platform from the same residential broadband connection: the bossjy handle recurs across the infrastructure, the Jy技術團隊 branding was live on vps12, the lstjks SSH key identity matches the GitHub account that forked the ePCR codebase, and the GitHub email leads to a storefront in Hualien County. An SSH session in a Grok conversation exposed the operator''s home IP on residential broadband in Hualien City (S098). The attribution is to the BOSSAI operation as a whole; Acronis does not attribute this target separately.'
   origin:
     value: [TWN]
-    cues: [located_actor]
-    status: inferred
-    confidence: high
-    sources: [S098]
-    note: 'Located actor: Acronis attributes the operation with high confidence to one individual in Hualien, Taiwan (infrastructure, business and account links); commands were issued in Traditional Chinese.'
+    cues: [attribution, located_actor, operator_identified]
+    status: reported
+    source_confidence: assessed
+    by: Acronis
+    sources: [S098, S1592, S1593]
+    note: 'Attribution and located actor: Acronis assesses with high confidence that a single individual based in Hualien City, Taiwan, ran the infrastructure and activity (S098); its summary blog says "The operator, based in Taiwan" (S1593) and iThome reports the operator is believed to be in Hualien City (S1592). Operator identified: account, branding, SSH-key and business links lead to a registered business and storefront in Hualien County; the person is not named here. Operator commands in Traditional Chinese are consistent with this. The Guangzhou GPU cluster that served the models is infrastructure only and is not read as origin.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: Acronis
     sources: [S098]
-    note: Cited Acronis source says operator commands were issued in Traditional Chinese. Locale is not used as a language proxy.
+    note: Acronis says commands were issued by the operator in Traditional Chinese, and Hermes's memory file records that the operator "prefers concise Traditional Chinese". A jailbreak file apparently meant for Grok was written in Simplified Chinese.
+  infrastructure_countries: [TWN, CHN]
 outcome:
+  summary: Reconnaissance and API mapping only; the system was not exploited.
   veris:
     confidentiality:
       value: 'no'
     integrity: [none_observed]
     availability: [none_observed]
-  note: The operation inspected JavaScript and mapped APIs, then stopped before exploitation. The published record describes public reconnaissance only.
-quantities_note: Included in BOSSAI agent mesh totals. Included in the BOSSAI agent mesh totals.
+  note: Acronis says the system "was characterized but not exploited". Mapping of API endpoints for personnel names and phone numbers is not reported as retrieving personnel data.
+quantities_note: Included in the BOSSAI agent mesh totals (C161). Honduras is one of the 11 countries Acronis says were targeted; iThome (S1592) counts it among the eight countries beyond Taiwan, Mexico and Thailand that saw reconnaissance or attack preparation.
+techniques:
+  - id: T1596.005
+    performed_by: ai
+    note: Hermes ran a Shodan search for APIs while looking for a website holding Mexican residential phone data, and surfaced the Honduran military host.
+    sources: [S098]
+  - id: T1594
+    performed_by: ai
+    note: Agents reverse-engineered the system's Angular web application, decompiled its JavaScript bundles and mapped internal API endpoints for searching personnel names and extracting phone numbers.
+    sources: [S098]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Acronis reviewed recovered BOSSAI records, including conversations and command histories.
+  by: acronis
+  method: Acronis TRU found what first looked like a misconfigured development environment and reviewed more than 90,000 recovered BOSSAI files, including Hermes conversations, command histories and skill files.
 sources:
   - ref: S098
     role: primary
-    section: Victims — Taiwan / Mexico / Thailand / broader sweep
+    section: Hermes Agent (figure 8); Victims — the broader sweep
   - ref: S1063
     role: model_evidence
+  - ref: S1593
+    section: One operator, a network of attack agents
+  - ref: S1592

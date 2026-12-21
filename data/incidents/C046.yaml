@@ -11,25 +11,37 @@ dates:
   disclosed: 2026-10-31
 ai:
   role: attacker_operated_agent
-  evidence: Victim requests for artex-* probe files establish ARTEX use. Profero also describes the private Ultra suite, Hermes dashboard, prior CyberStrikeAI deployment and adjacent Cairn infrastructure; use of those adjacent components against these targets is unassigned.
+  evidence: Victim requests for artex-* probe files establish ARTEX use. Profero assesses the improvised SQL injection payloads as "an LLM agent improvising with a generic HTTP tool". Profero's later post on the same cluster (S1054) describes agent-driven traffic across several incidents, including a Hermes agent that strayed from its instructions and reached victim origins directly. Profero also describes the private Ultra suite, prior CyberStrikeAI deployment and adjacent Cairn infrastructure.
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
+      by: Profero
       sources: [S054]
+      note: The attacking host requested ARTEX probe files (artex-*) from the targets and serves the ARTEX console default port 8787. ARTEX's default user agents did not appear.
     - ref: private-ultra-agent-suite
       status: reported
       source_confidence: confirmed
-      sources: [S054]
+      by: Profero
+      sources: [S054, S1054]
+      note: An operator-built console behind HTTP Basic authentication realm "Ultra" wrapping a VulnHunter panel ("Ultra - VulnHunter"), a Hermes Agent dashboard and the "Ultra Reverse" reverse-engineering console. S054 saw only the exploitation stage against targets; S1054 places the suite's Hermes agent in the attack traffic.
+    - ref: hermes-agent
+      status: reported
+      source_confidence: confirmed
+      by: Profero
+      sources: [S054, S1054]
+      note: Added 21 Dec 2026. S054 found the Hermes Agent dashboard on the operator's domain host and saw no use against targets at that point; S1054, blending several incidents by the same cluster, says "the Hermes agent did not always follow its operator's instructions" and sometimes connected directly to victim origins, skipping the proxy pool, with unplanned cURL requests that exposed the operator's command console.
   harness_note: |-
-    Hermes/CyberStrikeAI/Cairn deployments mentioned in tool evidence are context, not confirmed tools used in these observed victim requests.
-    One confidence value covers several harness families; the evidence for each can differ.
+    CyberStrikeAI (on the domain host in August and September 2026) and the adjacent Cairn deployment ("Cairn CF Platform", same /24) are context, not confirmed tools used against these targets; Profero has no evidence Cairn was used against them.
+    The VulnHunter panel is "most likely" Clouditera's VulnHunter per Profero, build unconfirmed.
   models:
     - ref: glm
       basis: indirect_clue
+      reported_as: GLM (Zhipu)
       status: inferred
       confidence: low
-      sources: [S054, S1054]
+      sources: [S1054]
+      note: 'S1054: "The LLM backends are unconfirmed: GLM (Zhipu) is a candidate." S054 names no model for the Ultra cluster.'
   model_note: |-
     Low confidence — GLM
     Profero specifically names Zhipu GLM as a candidate for the Ultra cluster. The investigators could not verify the backend. The cluster-specific lead takes precedence over general ARTEX usage.
@@ -43,27 +55,44 @@ ai:
 
     Unknown. DashScope, DeepSeek and Kimi appear only as provider presets on a separate Cairn server
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Scanning preceded exploitation by days; reconnaissance was followed by a systematic pass at roughly 100 requests per second for about a day, sending every HTTP method to every discovered path, which Profero reads as agent behaviour.
+      sources: [S054, S1054]
     - phase: initial_access
+      performed_by: ai
+      note: The intrusions exploited SQL injection in web applications with stacked T-SQL statements in GET parameters and custom zz and nr path markers, plus systematic IDOR identifier swaps. Profero assesses the payloads as an LLM agent improvising with a generic HTTP tool. Changed from unknown to ai (21 Dec 2026) on that assessment.
+      sources: [S054, S1054]
+    - phase: defense_evasion
       performed_by: unknown
-      note: The intrusions exploited SQL injection in web applications.
-      sources: [S054]
+      note: The cluster labelled reconnaissance with user agents claiming authorized security research, used fake researcher identities and planted "harmless canary" files, which Profero assesses were written to mislead defenders' AI triage; extraction ran on unlabelled clients.
+      sources: [S1054]
+    - phase: exfiltration
+      performed_by: ai
+      note: Data was exfiltrated through the injection in base64 chunks of about 1,800 bytes; at one blended case roughly 3 GB left from about 90 tables over about 9 million requests before escalation about 26 hours in.
+      sources: [S054, S1054]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Attack traffic was rotated through 31 Thordata residential proxy exits across 16 ASNs in one session.
+      sources: [S054, S1054]
 victims:
   - description: Web applications; APIs; Mobile applications
     sector: [unknown]
+    sector_detail: Internet-facing web applications, APIs and mobile applications of multiple Profero customers; Profero has not identified a sector focus and treats the targeting as opportunistic
 victim_countries:
   note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
 actor:
   label: Ultra operator (Profero label); assessed Chinese-speaking
   type:
-    note: 'Actor type follows the attribution: Profero assessment based on console language, model-provider presets and Hong Kong hosting.'
-  attribution: Profero assessment based on console language, model-provider presets and Hong Kong hosting.
+    note: No actor type is assigned. Profero makes no criminal, state or motivation assessment; it found no link to the actor named in public ARTEX reporting and "cannot rule out a link". Corrected 21 Dec 2026 (the earlier note wrongly said the type followed the language attribution).
+  attribution: Profero "assesses that this is a Chinese-speaking operator iterating through AI attack frameworks" (CyberStrikeAI in August and September, the Ultra suite from October, ARTEX alongside, Cairn in the same range), on the basis of "the language of the consoles, the Chinese model providers in the Cairn presets and the Hong Kong hosting". It found no shared IPs, ASNs, certificates or providers with published ARTEX indicators.
   origin:
     value: [HKG]
-    cues: [located_actor, language]
+    cues: [located_actor, language, infrastructure]
     status: inferred
     confidence: low
-    sources: [S054]
-    note: 'Located actor: Profero describes an operator in Hong Kong. Language: Profero assesses a Chinese-speaking operator from console language and model-provider presets. Hong Kong hosting contributes to the location reading.'
+    sources: [S054, S1054]
+    note: 'Located actor: Profero opens with "An operator in Hong Kong" and later calls it "one Hong Kong operator" (S1054), but its own attribution note grounds that reading only in console language, Chinese provider presets and Hong Kong hosting, so the location rests largely on rented hosting. Language: Chinese console language (for example the title Ultra 逆向专版 and cf 作战平台) would map to China. Weak guess; HKG kept because the source itself places the operator there.'
   language:
     value: [zh]
     status: reported
@@ -71,6 +100,7 @@ actor:
     by: Profero
     sources: [S054]
     note: Profero’s source explicitly assesses Chinese-speaking from console language; host country alone is insufficient.
+  infrastructure_countries: [HKG]
 outcome:
   summary: Profero reports successful exploitation across multiple unnamed customers.
   data_access: Profero directly observed extraction through SQL injection at multiple customers.
@@ -96,11 +126,34 @@ quantities:
     source: S054
     source_section: Incident report and relevant case sections
     source_date: 2026-10-31
-quantities_note: Not established as one of the six operators in Profero's 4 Nov 2026 case-file collection (C098). That post says the operators other than TGSEC had not been publicly reported, while Profero had described Ultra in its 31 Oct 2026 post from an active engagement.
+quantities_note: Not established as one of the six operators in Profero's 4 Nov 2026 case-file collection (C098). That post says the operators other than TGSEC had not been publicly reported, while Profero had described Ultra in its 31 Oct 2026 post from an active engagement. Profero's 19 Nov 2026 post (S1054) calls itself the third post on this operator and says the second "covered how AI operators run their loop", but neither post states that the Ultra operator is one of the six; S1054's observations are blended across several incidents by the cluster, so its 3 GB / 90 tables / 9 million requests figures are not recorded as counts here.
 initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: Scanning preceded exploitation by days; the attacking host requested ARTEX probe files (artex-*) from targets, and the cluster swept every HTTP method against every discovered path at about 100 requests per second for about a day.
+    sources: [S054, S1054]
   - id: T1190
-    note: The intrusions exploited SQL injection in web applications.
+    performed_by: ai
+    note: SQL injection with stacked T-SQL statements in a GET parameter and custom zz/nr path markers matching no public tool, which Profero assesses as an LLM agent improvising with a generic HTTP tool; also systematic IDOR identifier tampering across every parameter that could return data (S1054). performed_by rests on Profero's assessment.
+    sources: [S054, S1054]
+  - id: AML.T0051.001
+    note: 'Profero assesses that the cluster planted text for defenders'' AI triage: user agents claiming authorized research on about one in three blocked requests but 0.1% of successful ones, fake researcher addresses, and "pentest canary ... harmless, remove on sight" files dropped on a host and in writable S3 buckets. The customer''s own AI-written incident report then classified the host as an authorized penetration test. Profero cannot prove the labels caused the 26-hour escalation delay.'
+    sources: [S1054]
+  - id: T1550.001
+    performed_by: ai
+    note: Cross-API token replay; a token minted on one API was tried on all the others.
+    sources: [S1054]
+  - id: T1213.006
+    performed_by: ai
+    note: Database contents were extracted through the injection; in one blended case roughly 3 GB left from about 90 tables over about 9 million requests.
+    sources: [S054, S1054]
+  - id: T1090.002
+    note: Attack traffic was rotated through 31 Thordata residential proxy exits across 16 ASNs in one session, drawn from a pool of about 273,000 hosts; the operator also runs a password-protected SOCKS5 relay on its own host.
+    sources: [S054, S1054]
+  - id: T1030
+    performed_by: ai
+    note: Exfiltration in base64 chunks of about 1,800 bytes in responses or error messages.
     sources: [S054]
 discovery_route: incident_response
 sources:

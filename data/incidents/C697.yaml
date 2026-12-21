@@ -3,26 +3,30 @@ id: C697
 title: 'Gambit: AI agent recovers the keys to a retailer''s encrypted card numbers and CVVs from compiled Java classes'
 kind: incident
 parent: C690
-summary: With root on Java application servers, read the database credentials from the configuration, searched compiled classes for the encryption code, read its bytecode with javap to find the keys for card numbers and CVVs and uploaded a small JSP page that called the class to confirm them.
+summary: With root on Java application servers, read the database credentials from the configuration, searched compiled classes for strings such as encrypt, cipher and key.prop to find the Crypto class, read its bytecode with javap -c -p to find the keys for card numbers (derived from a value in key.properties) and CVVs (an embedded key) and uploaded a small JSP page that called the class to confirm them.
 dates:
   disclosed: 2026-12-06
 ai:
   role: attacker_operated_agent
   evidence: Gambit describes the agent's actions from its investigation.
-  harness_note: |-
-    Operator harness is unreported.
-
-    Framework is unreported; confidence in a named family cannot be assigned.
-  model_note: |-
-    The account of this case and the related record C690 do not establish the model for this target.
-
-    https://gambit.security/blog-posts/ai-cyberattacks-autonomous-agents
+  harness_note: Operator harness is unreported. Gambit does not name a framework for this case.
+  model_note: Gambit does not identify a model for this case, and the parent record C690 does not establish one.
+  tools:
+    - javap -c -p
   agent:
-    capabilities: [file_system]
+    capabilities: [file_system, shell]
   phases:
     - phase: credential_access
       performed_by: ai
-      note: The agent read database credentials from application configuration.
+      note: The agent read database credentials from the application configuration and recovered the card-number and CVV encryption keys from the Crypto class bytecode and key.properties.
+      sources: [S1003]
+    - phase: discovery
+      performed_by: ai
+      note: The agent searched the compiled .class files for strings such as encrypt, cipher and key.prop to find the encryption code.
+      sources: [S1003]
+    - phase: execution
+      performed_by: ai
+      note: The agent uploaded a small JSP page that called the application's Crypto class on the server to confirm which key each field used.
       sources: [S1003]
 victims:
   - description: Retail organization (payment database)
@@ -48,11 +52,24 @@ outcome:
   note: 'Gambit reports database credentials and encryption keys recovered. Reported changes: a JSP page uploaded. Service effects are unreported.'
 quantities_note: Included in C690; possible overlap with C086 (payment-card database victims of the C085 campaign); not added to C086 counts.
 techniques:
+  - id: T1505.003
+    performed_by: ai
+    note: The agent uploaded a small JSP page that called the application's Crypto class on the server to confirm which key each field used.
+    sources: [S1003]
   - id: T1552.001
     performed_by: ai
-    note: The agent read database credentials from application configuration.
+    note: The agent read database credentials from the application configuration, and the card-number key's base64 seed from key.properties.
+    sources: [S1003]
+  - id: T1552
+    performed_by: ai
+    note: The agent read the Crypto class bytecode with javap -c -p, which revealed the custom key derivation for card numbers and an embedded CVV key.
+    sources: [S1003]
+  - id: T1083
+    performed_by: ai
+    note: The agent searched the compiled .class files for strings such as encrypt, cipher and key.prop and found the class Crypto.
     sources: [S1003]
 discovery_route: incident_response
 sources:
   - ref: S1003
     role: primary
+    section: 'Unconventional techniques seen in the wild: Finding the decryption mechanism on the victim''s machine'

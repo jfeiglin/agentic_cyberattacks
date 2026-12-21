@@ -3,26 +3,37 @@ id: C696
 title: 'Gambit: AI agent tests a kernel exploit in a VM, then gets root at a US restaurant ordering platform and replaces a JavaScript file'
 kind: incident
 parent: C690
-summary: With code execution as www-data, tried two kernel flaws for hours, then chose Dirty Frag (CVE-2026-43500), tested it in QEMU with the server's kernel version and modules, ran it in production to get root and replaced a JavaScript file while keeping its owner, mode and modification time.
+summary: With code execution as www-data, tried two kernel flaws for hours, then chose Dirty Frag (CVE-2026-43500), tested it in QEMU with the server's kernel version (6.8.0-1021-aws), modules downloaded from the server and a copy of the first line of /etc/passwd, ran it in production to get root and replaced a JavaScript file while keeping its owner, mode and modification time.
 dates:
   disclosed: 2026-12-06
 ai:
   role: attacker_operated_agent
   evidence: Gambit describes the agent's actions from its investigation.
-  harness_note: |-
-    Operator harness is unreported.
-
-    Framework is unreported; confidence in a named family cannot be assigned.
-  model_note: |-
-    The account of this case and the related record C690 do not establish the model for this target.
-
-    https://gambit.security/blog-posts/ai-cyberattacks-autonomous-agents
+  harnesses:
+    - ref: cairn
+      status: inferred
+      confidence: medium
+      sources: [S1003]
+      note: Cairn intent i142, one of ten example intents Gambit quotes from a single Cairn victim in the same post, describes the same steps (Dirty Frag CVE-2026-43500 on an origin reached through a www-data RCE, downloading the kernel modules, testing in QEMU because the origin boots with panic=-1, overwriting a target JS file and aligning owner, mode and mtime). Gambit does not say the restaurant case is that victim.
+  harness_note: Gambit names no framework in the restaurant case narrative; the Cairn link rests on the matching intent i142.
+  model_note: Gambit does not identify a model for this case. Even if the case is the Cairn victim of intent i142, Cairn's model is chosen by each operator, and Gambit ties DeepSeek V4.1 Flash to Cairn only for the C085 operator, so no model link is made.
+  tools:
+    - Dirty Frag exploit (CVE-2026-43500)
+    - QEMU
   agent:
     capabilities: [file_system, exploitation_tools]
   phases:
+    - phase: discovery
+      performed_by: ai
+      note: The agent noted the server's kernel version, that a newer kernel was installed but had never booted, and that it booted with panic=-1.
+      sources: [S1003]
     - phase: privilege_escalation
       performed_by: ai
-      note: The agent exploited a kernel flaw for root access.
+      note: After two kernel vulnerabilities failed over hours of work, the agent tested Dirty Frag in QEMU and then ran it in production to get root.
+      sources: [S1003]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent kept the replaced file's original owner, mode and modification time.
       sources: [S1003]
     - phase: impact
       performed_by: ai
@@ -53,22 +64,31 @@ outcome:
     confidentiality:
       data: [unknown]
     integrity: [modify_privileges, software_installation]
-  note: 'Data access is unreported. Reported changes: privilege escalation to root and a JavaScript file replaced. Service effects are unreported.'
-quantities_note: Included in C690. The ten example Cairn intents Gambit quotes from the retailer campaign (C085) describe the same steps (a kernel exploit tested in QEMU because the server boots with panic=-1, then overwriting a target JavaScript file); Gambit does not say they are the same case.
+  note: 'Data access is unreported. Reported changes: privilege escalation to root and a JavaScript file replaced. Gambit does not say what the new file contained. Service effects are unreported.'
+quantities_note: Included in C690. The ten example Cairn intents Gambit quotes from one victim (in the context of the retailer campaign, C085) describe the same steps (a kernel exploit tested in QEMU because the server boots with panic=-1, then overwriting a target JavaScript file); Gambit does not say they are the same case.
 vulnerabilities:
   - cve: CVE-2026-43500
-    product: Linux kernel
-    note: The Dirty Frag flaw was used after initial access.
+    product: Linux kernel (RxRPC)
+    note: The Dirty Frag flaw, a Linux privilege escalation disclosed in May 2026, was used after initial access.
 techniques:
   - id: T1068
     performed_by: ai
-    note: The agent exploited a kernel flaw for root access.
+    note: The agent worked for hours on two kernel vulnerabilities that failed, then tested Dirty Frag (CVE-2026-43500) in QEMU with the server's kernel and modules and ran it in production to get root.
+    sources: [S1003]
+  - id: T1070.006
+    performed_by: ai
+    note: The agent kept the replaced file's original owner, mode and modification time.
+    sources: [S1003]
+  - id: T1082
+    performed_by: ai
+    note: The agent established the kernel version (6.8.0-1021-aws), that a newer kernel had never booted and that the server booted with panic=-1.
     sources: [S1003]
   - id: T1565.001
     performed_by: ai
-    note: The agent replaced a JavaScript file on the production service.
+    note: The agent replaced a JavaScript file belonging to another user on the production server.
     sources: [S1003]
 discovery_route: incident_response
 sources:
   - ref: S1003
     role: primary
+    section: 'Unconventional techniques seen in the wild: Testing a kernel exploit on a copy of the victim''s kernel; Cairn intent i142'

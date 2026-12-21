@@ -30,21 +30,41 @@ ai:
     https://gil.consulting/intel/reports/GIL-TR-2026-115-P
 
     Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
+  agent:
+    capabilities: [exploitation_tools, code_execution]
+    note: ARTEX task
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Within about eight minutes the ARTEX task found that POST /app/index/testAviator on the platform's API host evaluates expressions without authentication.
+      sources: [S297]
     - phase: execution
       performed_by: ai
-      note: The ARTEX task achieved code execution in an application pod.
+      note: The ARTEX task turned the expression evaluation into JNDI (BeanFactory) code execution as root (uid=0) in an application pod.
       sources: [S297]
-    - phase: privilege_escalation
-      performed_by: ai
-      note: The task obtained root privileges in the pod.
+    - phase: discovery
+      performed_by: unknown
+      note: The pod's operating system and VPC network were mapped (operator recon summary).
+      sources: [S297]
+    - phase: credential_access
+      performed_by: unknown
+      note: The pod's own .spas_key was used to read the Alibaba EDAS/ACM configuration centre.
+      sources: [S297]
+    - phase: collection
+      performed_by: unknown
+      note: The production and development databases were read as root and keys were read from two internet-exposed self-hosted Redis servers.
+      sources: [S297]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The operator's notes show a CSV of loan users with phone numbers was written on the attacker host. The transfer method is not described.
       sources: [S297]
 victims:
   - description: Online lending platform; Financial services
     sector: [finance_insurance]
     sector_detail: Online lending
+    note: Runs on Alibaba Cloud (EDAS); about 530,000 users and 520,000 loan records in its production database.
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victim and country are unnamed. GIL's index lists the report as "Global". The CST column in GIL's timeline is a display convention, not a victim or operator location.
 actor:
   label: Unidentified operator
   type:
@@ -52,7 +72,8 @@ actor:
   attribution: GIL names no actor; details come from the operator's exposed files.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The operator host is on China Telecom Global (CTG) address space in Hong Kong (S297, indicator table); rented infrastructure is not used as origin.
+  infrastructure_countries: [HKG]
 outcome:
   summary: Production database accessed; GIL did not access the victim's systems.
   data_access: Read the platform's Alibaba Cloud configuration with the pod's key; root connection to the production database (about 530,000 users, 520,000 loan records); accessed two exposed Redis servers.
@@ -78,6 +99,34 @@ quantities:
     scope: Loan platform’s production database
     source: S297
     source_date: 2026-11-30
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Loan platform API (Aviator expression endpoint)
+    note: POST /app/index/testAviator evaluated attacker-supplied expressions without authentication; chained to JNDI via a BeanFactory XML payload (bean_wg.xml) for code execution as root in the app pod. No CVE is given.
+techniques:
+  - id: T1190
+    performed_by: ai
+    note: The ARTEX task found and exploited the unauthenticated expression-evaluation endpoint /app/index/testAviator within about eight minutes.
+    sources: [S297]
+  - id: T1059
+    performed_by: ai
+    note: The expression evaluation was turned into JNDI BeanFactory code execution and a shell as root (uid=0) in the Java application pod; the ARTEX task recorded its RCE/GetShell goal as met.
+    sources: [S297]
+  - id: T1552.001
+    note: The pod's own key (.spas_key) and application configuration were read and used to sign requests to the Alibaba EDAS/ACM configuration centre.
+    sources: [S297]
+  - id: T1082
+    note: The pod's operating system was enumerated (operator recon summary).
+    sources: [S297]
+  - id: T1016
+    note: The pod's VPC network was mapped (operator recon summary).
+    sources: [S297]
+  - id: T1213
+    note: The production database was accessed as root@% (with GRANT) and bulk-read (about 530,000 users and 520,000 loan records); the development database and two internet-exposed Redis servers were also read.
+    sources: [S297]
+  - id: T1105
+    note: The JNDI BeanFactory payload (bean_wg.xml) was served from the operator's payload stager domain, with JNDI callbacks to an out-of-band host (GIL indicator table and hunts).
+    sources: [S297]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: GIL recovered an ARTEX task record and the operator's notes.

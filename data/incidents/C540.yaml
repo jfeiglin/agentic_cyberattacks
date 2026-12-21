@@ -35,13 +35,36 @@ ai:
     The case reporting identifies Cairn as a tool or framework but ties no model to the reported activity.
   agent:
     capabilities: [shell, file_system]
+    note: Cairn coordinates multiple AI agents toward a goal given in plain language; here the agents "planned, executed, and adjusted their approach as they learned, without the operator choosing each next step". The Redis operation ran continuously for about 16 hours (S707).
   phases:
+    - phase: resource_development
+      performed_by: human
+      note: The operator ran a Cairn instance on a server that was left publicly accessible without authentication, and supplied it with target IP lists and variations of the goal "obtain shell access" in Simplified Chinese prompts (S707).
+      sources: [S707]
+    - phase: reconnaissance
+      performed_by: ai
+      note: Against the medical imaging AI server the agents identified the application's framework and mapped its API endpoints. For the GPU server they built a list of about 80 real usernames from the university's public presence (faculty directories, lab websites, archived web pages and academic papers) (S707, S708).
+      sources: [S707, S708]
     - phase: initial_access
       performed_by: ai
-      note: Cairn agents exploited a previously unknown flaw in a university's MONAI Label service.
+      note: The agents found an upload endpoint with a filename parameter, tested it for path traversal and, in about 11 minutes from mapping the API, were writing arbitrary files on the server (a MONAI Label zero-day). Against an unauthenticated Redis instance they spent about 16 hours and 148 actions on known takeover techniques and also tried Log4Shell against another service on the same system; none succeeded (S707).
+      sources: [S707]
     - phase: execution
       performed_by: ai
-      note: The agents launched a shell with root access.
+      note: In a later session the agents used the path traversal to write a Python reverse shell payload to sitecustomize.py, then triggered a training API endpoint so that a new Python process imported it, giving a reverse shell running as root (S707, S708).
+      sources: [S707, S708]
+    - phase: discovery
+      performed_by: ai
+      note: After the Redis attempts failed, the agents mapped the internal Docker network topology through an SSRF vulnerability in a co-located Qdrant instance (S707).
+      sources: [S707]
+    - phase: credential_access
+      performed_by: ai
+      note: The agents launched credential sprays against PostgreSQL, SSH and other services on the Redis host, and tested more than 30,000 credential combinations against the GPU server's SSH and, elsewhere on the university network, an admin dashboard, a network storage device, a VPN server and the campus portal. No working login was found (S707).
+      sources: [S707]
+    - phase: command_and_control
+      performed_by: both
+      note: In another session the actor stepped in and gave the agents a proxy that tunnelled into a second university network through a server running the same vulnerable software, then directed the agents to target other machines in that network. No result is reported (S707).
+      sources: [S707]
   failures: Amazon reports that the agents’ extended attempts against a Redis instance and a GPU server failed.
 victims:
   - description: A server running an open-source medical imaging AI application (MONAI Label), among the targeted university IP addresses
@@ -55,7 +78,7 @@ victims:
   - description: University systems attacked without success (an open Redis instance; a GPU server and other systems hit with credential attacks)
     sector: [education]
     sector_detail: University
-    note: Over about 16 hours and 148 actions against the Redis instance, and more than 6 hours of credential attacks against the GPU server and other systems, nothing succeeded (S707).
+    note: Over about 16 hours and 148 actions against the Redis instance (with Log4Shell, a Qdrant SSRF and credential sprays on the same host), and more than 6 hours of credential attacks against the GPU server, an admin dashboard, a network storage device, a VPN server and the campus portal, nothing succeeded (S707).
 victim_countries:
   status: reported
   source_confidence: confirmed
@@ -98,13 +121,54 @@ vulnerabilities:
   - product: MONAI Label (datastore upload endpoints, versions 0.8.5 and earlier)
     zero_day: true
     note: Path traversal allowing arbitrary file write, GHSA-qc22-rmgc-vg94, no CVE; fixed in 0.8.6. Amazon assesses with high confidence that it was a zero-day (S707, S709).
+  - cve: CVE-2021-44228
+    product: Apache Log4j (Log4Shell)
+    note: Attempted only. The agents tried Log4Shell injection against another service on the system hosting the open Redis instance; it did not succeed (S707).
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: The agents fingerprinted the medical imaging application's framework, mapped its API endpoints and tested the upload endpoint's filename parameter for path traversal (S707, S708).
+    sources: [S707, S708]
+  - id: T1589.003
+    performed_by: ai
+    note: Before attacking the GPU server the agents built a list of about 80 real usernames by researching the university's public presence (S707).
+    sources: [S707]
+  - id: T1594
+    performed_by: ai
+    note: The username research drew on faculty directories and lab websites; archived web pages and academic papers were also used (S707).
+    sources: [S707]
+  - id: T1588.007
+    performed_by: human
+    note: The operator used Cairn, an open-source autonomous AI penetration-testing framework, giving it target IP lists and the goal "obtain shell access" (S707).
+    sources: [S707]
   - id: T1190
     performed_by: ai
-    note: Cairn agents exploited a previously unknown flaw in a university's MONAI Label service.
-  - id: T1059
+    note: 'Succeeded against MONAI Label: path traversal in an upload endpoint''s filename parameter allowed arbitrary file writes (zero-day). Failed attempts: about 148 actions over roughly 16 hours against an unauthenticated Redis instance (replication abuse to load code, scripting sandbox escape, configuration file writes, memory corruption) and Log4Shell injection against another service on the same system (S707).'
+    sources: [S707]
+  - id: T1059.006
     performed_by: ai
-    note: The agents launched a shell with root access.
+    note: The agents triggered a training API endpoint to spawn a new Python process, which imported the payload and opened a reverse shell running as root (S707, S708).
+    sources: [S707, S708]
+  - id: T1546.018
+    performed_by: ai
+    note: The agents used the path traversal to write a Python reverse shell payload to sitecustomize.py, which Python imports automatically at interpreter startup (S707).
+    sources: [S707]
+  - id: T1110.003
+    performed_by: ai
+    note: Failed. After the Redis attempts, the agents launched credential sprays against PostgreSQL, SSH and several other services (S707).
+    sources: [S707]
+  - id: T1110
+    performed_by: ai
+    note: Failed. Over more than 6 hours the agents tested more than 30,000 credential combinations against the GPU server's SSH and against an admin dashboard, a network storage device, a VPN server and the campus portal elsewhere on the university network (S707).
+    sources: [S707]
+  - id: T1046
+    performed_by: ai
+    note: The agents mapped the internal Docker network topology on the Redis host through an SSRF vulnerability in a co-located Qdrant instance (S707).
+    sources: [S707]
+  - id: T1090
+    performed_by: human
+    note: The actor gave the agents a proxy that tunnelled into a second university network through a server running the same vulnerable software; Amazon infers the actor had compromised that server with the zero-day. The agents were then directed at other machines in that network, with no reported result (S707).
+    sources: [S707]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Amazon Threat Intelligence found task configurations, prompts and agent output on an exposed Cairn instance.

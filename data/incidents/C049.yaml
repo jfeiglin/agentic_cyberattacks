@@ -2,7 +2,7 @@
 id: C049
 title: Additional enterprise intrusions
 kind: aggregate
-summary: Compromised identity, cloud, source repositories, databases, CCTV and building-control systems. S-RM describes broad compromise within 24 hours and web-to-central-management movement within four hours.
+summary: S-RM's October 2026 Artex cases began with web-server exploitation and spread by credential reuse. In one case the agents compromised identity infrastructure, cloud systems, source code and perimeter firewalls within 24 hours; in another they moved from a web server to central management platforms within four hours. In several cases they also tried to reach CCTV, databases, code repositories and building-control systems before containment.
 dates:
   activity:
     start: 2026-10
@@ -33,31 +33,77 @@ ai:
 
     https://www.s-rminform.com/latest-thinking/artex-in-the-wild-lessons-from-responding-to-agentic-ai-attacks
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: In each S-RM case the earliest identifiable activity was probing of internet-facing infrastructure.
+      sources: [S055]
+    - phase: initial_access
+      performed_by: unknown
+      note: In each case the intruders then exploited a vulnerability in a web server, either a vulnerable plugin or a misconfigured upload function. In one case the Artex agents regained access to the environment on three separate occasions, finding a new route in after each round of containment.
+      sources: [S055]
+    - phase: credential_access
+      performed_by: ai
+      note: From the web-server foothold the Artex agents extracted credentials for the systems hosting the web server, then repeatedly identified exposed credentials and tested them on all relevant systems, building up compromised identities across systems.
+      sources: [S055]
     - phase: lateral_movement
       performed_by: ai
-      note: S-RM reports that agents moved from a web server to central management platforms in four hours in one case.
+      note: S-RM reports that agents moved from a web server to central management platforms in four hours in one case, and in another went from initial access to compromising all identity infrastructure, cloud systems, source code and perimeter firewalls in 24 hours. Agents ran two or three attack chains at once. In several cases they were detected while still moving laterally, having tried to get into every possible system, including identity, cloud, CCTV, code repositories, databases and physical building-control systems; S-RM does not say those attempts succeeded.
       sources: [S055]
+    - phase: command_and_control
+      performed_by: ai
+      note: In one intrusion, after an IP address was blocked, Artex pivoted within 10 minutes to Tor exit nodes and other VPS infrastructure across more than 50 IP addresses. The agents also sent local commands to remote shells on compromised hosts.
+      sources: [S055]
+  artifacts:
+    - value: i<number>
+      type: session_name
+      source: S055
+      note: Scripts, VMs, keys, accounts and other tools were tagged with an incrementing i<number> counter matching Artex's tasks/<taskID>/i<intentID>/ working folders.
+    - value: /opt/artex/data/task/<task number>/i4028/i4028.asp
+      type: file_name
+      source: S055
+      note: Task folder created on a compromised host when the agents sent local commands to their remote shells.
+    - value: norma/0.4
+      type: user_agent
+      source: S055
+      note: Described in Artex's repository as the tool's web-fetch SDK user agent; seen alongside generic curl and python user agents. The default artex-enrich/1.0 user agent was not seen.
+    - value: ARTEX – Autonomous pentest console
+      type: other
+      source: S055
+      note: Title of a Next.js application served from a threat-actor IP address in one incident; self-signed TLS certificate with subject and issuer C=CN, O=ARTEX.
+    - value: ARTEX' UNION SELECT 1—
+      type: other
+      source: S055
+      note: Marker string in SQL queries during SQL intrusions; also "ARTEX'/**/AND/**/2>1—".
+    - value: artex-wtest-<number>
+      type: other
+      source: S055
+      note: Disposable GitHub branch names, with readme files containing "probe".
+    - value: <taskID>@example.invalid
+      type: other
+      source: S055
+      note: Placeholder email pattern used repeatedly by the agents; also <taskname>artex<intentID>@example.com.
 victims:
-  - description: Enterprise organizations
+  - description: Organizations hit by severe network intrusions in S-RM's October 2026 Artex caseload (unnamed)
     sector: [unknown]
+    note: S-RM describes systems reached (web servers, identity, cloud, source code, perimeter firewalls, databases, CCTV, building control) but not the victims' sectors.
 victim_countries:
-  note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
+  note: Affected organizations are unnamed; S-RM gives no countries. No target country assigned from nationality, publisher location, hosting or regional context.
 actor:
-  label: Unidentified
+  label: Unidentified Artex operators (several cases)
   type:
-    note: 'Actor type follows the attribution: S-RM names no actor.'
-  attribution: S-RM names no actor.
+    note: 'Unattributed: S-RM names no actor. Its cases have different motives (a supply-chain attempt, card skimming, and cases with unconfirmed intent), so the aggregate mixes actor classes.'
+  attribution: S-RM names no actor. It says Artex "is seemingly being adopted and used by threat actors with varied motives and profiles – cyber extortionists, card skimming groups, espionage groups and some with less clear motives", without assigning these to its own cases beyond the card-skimming case.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The self-signed ARTEX console certificate reading C=CN, O=ARTEX is not an origin cue, and Tor exit nodes and VPS addresses are rented infrastructure; neither is used for origin.
 outcome:
   summary: Multiple enterprise intrusions in responder reporting; individual technique examples are not mapped to distinct victims.
-  data_access: Source repositories, databases and control systems accessed in anonymous case descriptions; per-case extraction quantities unpublished.
+  data_access: Identity infrastructure, cloud systems, source code and perimeter firewalls compromised in one case; credential theft in several. Access attempts against CCTV, code repositories, databases and building-control systems are described without confirmed success. Per-case extraction quantities unpublished.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, copyrighted, internal, system]
-  note: Responder descriptions include access to identity systems, source repositories, databases and control systems. The aggregate does not map particular modifications or service disruption to individual cases.
+  note: Responder descriptions include compromise of identity systems, cloud and source code, and attempts on databases and control systems. S-RM says all its cases were contained before the agents completed their intended impact. The aggregate does not map particular modifications or service disruption to individual cases.
 quantities:
   - value: 3
     comparator: ge
@@ -70,6 +116,26 @@ quantities:
     source_section: What was the motive? Items1–2
     source_date: 2026-11-04
 quantities_note: The responder’s aggregate includes the MSP-pivot and payment-card-skimming cases.
+initial_access: [exploited_vulnerability, misconfiguration]
+techniques:
+  - id: T1595
+    note: Probing of internet-facing infrastructure was the earliest identifiable activity in each case.
+    sources: [S055]
+  - id: T1190
+    note: In each case a web-server vulnerability was exploited, either a vulnerable plugin or a misconfigured upload function. Artex-tagged SQL injection strings ("ARTEX' UNION SELECT 1—") were seen during SQL intrusions.
+    sources: [S055]
+  - id: T1078
+    performed_by: ai
+    note: Each exposed credential was tested on all relevant systems and used to move to the new system, building up compromised identities across systems.
+    sources: [S055]
+  - id: T1552
+    performed_by: ai
+    note: The Artex agents extracted credentials for the systems hosting the web server and repeatedly identified exposed credentials. Where the credentials were stored is not described.
+    sources: [S055]
+  - id: T1090.003
+    performed_by: ai
+    note: In one intrusion, within 10 minutes of an IP block Artex began using Tor exit nodes and other VPS infrastructure across more than 50 IP addresses.
+    sources: [S055]
 discovery_route: incident_response
 sources:
   - ref: S055
@@ -78,3 +144,4 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+notes: Summary and data-access wording corrected on 21 Dec 2026. S-RM says the agents tried to get into CCTV, databases and building-control systems; it does not report that they were compromised (S055).

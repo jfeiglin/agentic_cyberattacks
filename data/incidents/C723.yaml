@@ -23,14 +23,29 @@ ai:
       sources: [S839]
       note: breachcache says the same operator, running the same harness and writing to the same transcript, ran the key theft and these data-theft projects.
   model_note: |-
-    breachcache does not name the model for this project. Keymaster's server ran a model gateway; the gateway aliases breachcache lists (glm-5.3-flash, deepseek-v4-pro) are not mapped to any project. See C602.
+    breachcache does not name the model for this project. Keymaster's server is the only one with a model gateway, which routes glm-5.3-flash (to explore) and deepseek-v4-pro (to reason); C602 links both at medium confidence from that configuration, but breachcache maps no model to an individual project, so none is linked here.
 
     https://breachcache.com/cases/hands-off-the-keyboard/
   phases:
-    - phase: collection
+    - phase: initial_access
       performed_by: unknown
-      note: The project retrieved account data from the user table.
+      note: The project took over an administrative panel; breachcache does not say how, or whether the agents or the operator gained the foothold (on the more hands-on servers operators sometimes handed the agents a foothold).
       sources: [S839]
+    - phase: credential_access
+      performed_by: ai
+      note: The user table read held password hashes and two-factor secrets for several thousand accounts.
+      sources: [S839]
+    - phase: collection
+      performed_by: ai
+      note: The agents read the panel's user table; an unencrypted database backup sat alongside. breachcache says that on every server, even where the operator was more hands-on, the agents did the reconnaissance and the exfiltration themselves; it does not single out this project.
+      sources: [S839]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: assessed
+    by: breachcache
+    sources: [S839]
+    note: breachcache says Keymaster frames its work as a capture the flag; it does not quote this project's goal.
 victims:
   - description: Unnamed service with an administrative panel
     sector: [unknown]
@@ -39,14 +54,20 @@ victim_countries:
 actor:
   refs: [keymaster]
   label: '"Keymaster" (breachcache''s operator label)'
+  type:
+    value: criminal
+    status: inferred
+    confidence: medium
+    sources: [S839]
+    note: Follows the parent campaign (C602); breachcache describes this as one of Keymaster's projects that went straight for data.
   attribution: breachcache attributes this project to Keymaster and puts Keymaster's key harvest and the retail intrusions (C603) down to one Chinese-speaking threat actor, citing a shared +08:00 timestamp offset and capture-the-flag framing.
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [language, time_zone]
     status: inferred
     confidence: low
     sources: [S839]
-    note: 'Language: breachcache says Keymaster writes its goals and hints in Simplified Chinese.'
+    note: 'Language: breachcache says Keymaster writes its goals and hints in Simplified Chinese. Time zone: a +08:00 timestamp offset, which alone gives only a region.'
   language:
     value: [zh]
     status: reported
@@ -76,7 +97,8 @@ quantities:
 quantities_note: One of three Keymaster data-theft projects breachcache describes (C721–C723). Their targets are unnamed and may not be organizations new to the register.
 techniques:
   - id: T1213.006
-    note: The project retrieved account data from the user table.
+    performed_by: ai
+    note: The agents read the administrative panel's user table, several thousand accounts with password hashes and two-factor secrets, next to an unencrypted database backup.
     sources: [S839]
 discovery_route: exposed_operator_infrastructure
 detection:

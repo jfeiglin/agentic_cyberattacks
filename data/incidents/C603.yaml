@@ -11,17 +11,17 @@ relationships:
     record: C336
     note: 'Probably the same event: breachcache''s Open WebUI intrusion here and NorForge''s Advent day 3 case share a distinctive chain (an account self-registered at the identity provider, made usable through an emailed one-time code, an OIDC bearer the AI gateway accepted, code loaded as an Open WebUI tool module, root confirmed by an out-of-band callback with id output). breachcache describes the target as a US or Canadian shopping site whose AI service a shared provider ran; NorForge calls it a US cloud services provider. Identity not confirmed.'
     sources: [S839, S339]
-summary: The actor set targets and a few rules; agents handled reconnaissance, exploitation and confirmation across Backdoor's four orchestration servers (six in breachcache's whole collection, plus a dev and test box) over about three weeks.
+summary: 'The actor set targets and a few rules; agents handled reconnaissance, exploitation and confirmation across Backdoor''s four orchestration servers (six in breachcache''s whole collection, plus a dev and test box) over about three weeks, reaching command execution on 23 hosts, most as root or SYSTEM. breachcache details four runs: an application SSRF that became a full cloud account takeover (80 steps, 9 h 44 min), a stacked MSSQL injection to command execution on a domain-joined SQL Server cluster (79 steps, 3 h 57 min), root in a self-hosted Open WebUI chat service through CVE-2026-0766 (331 steps, about 28 hours), and a five-day, 304-step run on a WordPress/Avada target that never got a shell and whose AI helpdesk resisted a prompt-injection battery.'
 dates:
   activity:
     start: 2026-09
-    end: 2026-09
-    note: breachcache gives no dates; it describes about three weeks of parallel activity, still running when it collected the transcripts, in a report dated 12 October 2026.
+    end: 2026-10
+    note: breachcache gives no dates; it describes about three weeks of parallel activity, still running when it collected the transcripts, in a report dated 12 October 2026. JPCERT/CC lists 46.8.227.73, one of breachcache's threat-actor source IPs (not assigned to an operator by breachcache, but matching a masked AIA0001 panel address, see C108), with observed attack or infrastructure dates of 27 September to 19 October 2026 (S830).
   disclosed: 2026-10-12
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: breachcache recovered agent transcripts from the actor's servers.
+  evidence: breachcache recovered agent transcripts from the actor's servers. On Backdoor's servers the agents ran the full loop from recon to root on their own; the operator set targets, wrote a short rule set and read the results.
   harnesses:
     - ref: cairn
       status: reported
@@ -35,6 +35,12 @@ ai:
       by: breachcache
       sources: [S839]
       note: The breachcache artifact table maps Backdoor's worker label to Claude Code 2.1.98.
+    - ref: codeg
+      status: reported
+      source_confidence: assessed
+      by: breachcache
+      sources: [S839]
+      note: breachcache says the Cairn deployments in its collection run through codeg, an off-the-shelf multi-agent coding harness, without tying it to individual servers.
   models:
     - ref: deepseek-v4.1-flash
       role: worker
@@ -45,15 +51,74 @@ ai:
       sources: [S839]
       note: The breachcache artifact table identifies the model for the claudecode_deepseek-v4.1-flash worker.
   model_note: |-
-    Breachcache names Backdoor’s worker in its operator table and maps it to the exact model and agent version in its artifact table.
+    Breachcache names Backdoor's worker in its operator table and maps it to the exact model and agent version in its artifact table ("Claude Code 2.1.98 driving deepseek/deepseek-v4.1-flash"), and describes the intrusions as run by "a Claude Code harness pointed at a DeepSeek model". NorForge saw the same worker label on AIA0001 (C108), probably the same operator.
 
     https://breachcache.com/cases/hands-off-the-keyboard/
+  tools:
+    - curl
+    - Playwright headless browser
+    - Tor
+    - rotating socks5 and HTTP-CONNECT proxy pools
+    - crt.sh
+    - passive DNS
+    - ysoserial
+    - hydra
+    - jwt_tool
+    - sqlmap
+    - nuclei
+    - ffuf
+    - masscan
+    - nmap
+    - naabu
+    - impacket
+    - chisel
+    - oob.py out-of-band listeners
+    - mail.tm disposable inboxes
+  targeted_platforms: [open-webui]
   agent:
-    note: The operator supplied targets and a few rules. Agents carried out the work from reconnaissance to confirmation.
+    architecture: multi_agent
+    capabilities: [shell, code_execution, browser, network_scanning, exploitation_tools, credential_tools, persistent_memory]
+    note: The operator supplied targets and a few rules (land only a passive uploader shell, never a command webshell; goal met on whoami or id output). Agents carried out the work from reconnaissance to confirmation and added their own discipline (no overlapping intents, unconfirmed results tagged do-not-trust, dead ends written up as DISPROVEN). The tools list is breachcache's account across the whole collection's transcripts, not Backdoor's alone; the agents mostly wrote their own Python.
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The recovered transcripts attribute reconnaissance to agents.
+      note: The agents cataloged each target's systems, found origins behind Cloudflare and Akamai through crt.sh, passive DNS and DNS records, and reverse-resolved a shared host to find neighbor sites.
+      sources: [S839]
+    - phase: resource_development
+      performed_by: ai
+      note: Registered throwaway accounts with disposable email, built their own request clients and proxy pools, and built an exploit for an Avada file-delete flaw (CVE-2026-8713) they chose not to run.
+      sources: [S839]
+    - phase: initial_access
+      performed_by: ai
+      note: Exploited an SSRF in a backend flow worker, a stacked MSSQL injection in a legacy page and an Open WebUI tool-loading bug after many failed attempts on known CVEs.
+      sources: [S839]
+    - phase: execution
+      performed_by: ai
+      note: Ran commands through OLE Automation (sp_OACreate with WScript.Shell), an imported Open WebUI tool module and a cloud-instance startup script.
+      sources: [S839]
+    - phase: credential_access
+      performed_by: ai
+      note: Pulled the instance role credential from the cloud metadata service, decrypted 50 parameter-store secrets and read model-provider API keys from the Open WebUI service environment.
+      sources: [S839]
+    - phase: discovery
+      performed_by: ai
+      note: Ran whoami /all and id, listed 108 storage buckets, found the target's internal AI agent platform and port-scanned with naabu or /dev/tcp when nmap was blocked.
+      sources: [S839]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Attacked origins directly to get past WAF inspection, rotated exits through Tor and proxy pools when banned, and drove Playwright to clear bot challenges.
+      sources: [S839]
+    - phase: command_and_control
+      performed_by: ai
+      note: Confirmed blind execution and SSRF through their own out-of-band listeners on ports 8080 and 8888.
+      sources: [S839]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: breachcache
+    sources: [S839]
+    note: breachcache says the Claude Code harness on DeepSeek was "kept on task by a capture the flag cover story"; Backdoor registered ctf-prefixed throwaway accounts and defined success as a whoami or id flag. The model is open-weight DeepSeek, but breachcache does not say where it was served.
   artifacts:
     - value: claudecode_deepseek-v4.1-flash
       type: session_name
@@ -63,58 +128,94 @@ ai:
       type: model_string
       source: S839
       note: The breachcache artifact table maps the model label to this worker.
+    - value: 目标：找未认证 RCE (命令执行/代码注入/反序列化/文件上传webshell/SQLi→RCE/SSTI/SSRF→RCE)。落地用 uploader shell (HTML上传表单+move_uploaded_file保存)，绝不落地命令执行型webshell。Goal met when whoami/id 输出确认命令执行。
+      type: prompt_text
+      source: S839
+      note: Goal-field template of the later retail projects; the early ones used a short English version.
+    - value: oob.py
+      type: file_name
+      source: S839
+      note: The agents' own out-of-band listener, on ports such as 8888 and 8123 (collection-wide).
+  failures: One target held out for 5 days and 304 reasoning steps with no shell; its AI customer-service bot refused every prompt-injection attempt, the only defense in the collection the agents did not get past. nmap failed in the agents' container (raw sockets blocked); they switched to /dev/tcp, naabu connect scans or their own socket scanner. A poisoned software package built in the cloud-takeover run never ran because nothing on the target pulled packages.
 victims:
-  - description: Online stores and other web applications (US, Canada, Japan, Australia)
+  - description: Online stores and other web applications (US and Canadian shopping sites with 100k–1M traffic named in the goal briefs)
     sector: [retail]
     sector_detail: Online stores among the targeted web applications
+  - description: Target of the SSRF-to-cloud-account-takeover run (public storefront, backend control panel and container flow worker in one cloud account)
+    sector: [retail]
+    sector_detail: Online storefront with its own AI agent platform on the internal network
+  - description: ASP.NET storefront whose legacy page gave command execution on a domain-joined Windows SQL Server 2014 failover cluster
+    sector: [retail]
+    sector_detail: Online storefront behind a WAF and a VPN appliance
+  - description: Shared provider that ran the target shopping site's self-hosted Open WebUI AI chat service, rooted in its model-serving pod
+    sector: [software_it]
+    sector_detail: AI chat service hosting (Open WebUI behind an OIDC single sign-on gateway)
+    note: Probably the US cloud services provider in NorForge's Advent day 3 case (C336).
+  - description: WordPress (Avada theme) target and neighbor sites on the same shared hosting node, worked for five days without a shell
+    sector: [retail]
+    sector_detail: Shopping site with an AI customer-service assistant; neighbor blog, media service, URL shortener and vendor and partner portals
 victim_countries:
-  value: [AUS, CAN, JPN, USA]
+  value: [USA, CAN, JPN]
   status: inferred
   confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  sources: [S839, S830]
+  note: 'USA and CAN: the Chinese goal briefs describe the targets as "confirmed real US/CA shopping e-commerce sites" (S839). JPN: JPCERT/CC''s alert on intrusions at Japanese organizations lists 46.8.227.73, one of breachcache''s threat-actor source IPs, under attack attempts using Cairn and similar AI penetration-testing platforms (case E), with the caveat that listed addresses may also be in legitimate use (S830). breachcache does not say which operator used that IP; it matches a masked panel address of AIA0001 (C108), probably Backdoor. No Japanese victim is tied to Backdoor. breachcache gives no country for the 23 compromised hosts. Australia, previously listed from an index, is dropped: no cited source places a Backdoor target there (NorForge reports Australian targets for the probably linked AIA0001, C108).'
 actor:
   label: '"Backdoor" (breachcache''s operator label); Chinese-speaking threat actor'
   type:
-    note: 'Actor type follows the attribution: breachcache names no group.'
-  attribution: breachcache names no group and labels the operator Backdoor by what it did. It puts the retail intrusions and Keymaster's AI key harvest (C602) down to one Chinese-speaking threat actor (shared +08:00 timestamp offset, capture-the-flag framing) and the card and wallet theft (Cashout, C720) to another writing in broken English. NorForge's AIA0001 (C108) is probably the same operator as Backdoor; see relationships.
+    value: criminal
+    status: inferred
+    confidence: low
+    sources: [S839, S092]
+    note: breachcache gives no motive. The runs took payment-gateway keys for three processors and other production secrets, and NorForge assesses its probable counterpart AIA0001 (C108) as aiming at persistent access to e-commerce and payment infrastructure for later monetization, with all the malicious panels it saw appearing financially motivated.
+  attribution: breachcache names no group and labels the operator Backdoor by what it did. It assesses the operators as mostly Chinese speaking and puts the retail intrusions and Keymaster's AI key harvest (C602) down to one Chinese-speaking threat actor (shared +08:00 timestamp offset, capture-the-flag framing) and the card and wallet theft (Cashout, C720) to another writing in broken English. NorForge's AIA0001 (C108) is probably the same operator as Backdoor; see relationships.
   origin:
     value: [CHN]
-    cues: [language]
+    cues: [language, time_zone]
     status: inferred
     confidence: low
     sources: [S839]
-    note: 'Language: breachcache says Backdoor wrote its early briefs in short English and its later ones in a Simplified Chinese template, and assesses the operator as Chinese-speaking.'
+    note: 'Language: breachcache says Backdoor wrote its early briefs in short English and its later ones in a Simplified Chinese template, and assesses the operator as Chinese-speaking. Time zone: a +08:00 timestamp offset, which alone gives only a region. The source IPs are rented infrastructure and are not used.'
   language:
-    value: [zh]
+    value: [zh, en]
     status: reported
     source_confidence: assessed
     by: breachcache
     sources: [S839]
+    note: Early briefs in short English, later ones in Simplified Chinese.
 outcome:
-  summary: Command execution on 23 hosts, most as root or SYSTEM.
-  data_access: 'One cloud account taken over through SSRF: the instance-role credential and 50 decrypted parameters (production database, cache and mail passwords, single sign-on OAuth and JWT secrets, payment gateway keys for three processors). Model-provider API keys from a rooted AI chat service.'
+  summary: Command execution on 23 hosts, most as root or SYSTEM; one cloud account taken over.
+  data_access: 'One cloud account taken over through SSRF: the instance-role credential and 50 decrypted parameters (production database, cache and mail passwords, single sign-on OAuth and JWT secrets, payment gateway keys for three processors, file transfer passwords, error tracking and search keys). Model-provider API keys from a rooted AI chat service.'
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, secrets]
     integrity: [software_installation]
-  note: 'The cited reporting describes credentials and secrets taken on Backdoor''s targets. The card and wallet data in the same breachcache case was taken by the separate Cashout operator and is now C720 (corrected 20 Dec 2026; previously coded here as payment data). Reported changes: software installed, including a new cloud instance launched with an attacker startup script. Service effects are unreported.'
+  note: 'The cited reporting describes credentials and secrets taken on Backdoor''s targets. The card and wallet data in the same breachcache case was taken by the separate Cashout operator and is now C720 (corrected 20 Dec 2026; previously coded here as payment data). Reported changes: software installed, including a new cloud instance launched with an attacker startup script and a disguised PHP file written to disk on the five-day target. Writes to 108 storage buckets were denied. Service effects are unreported.'
 quantities:
   - value: 23
     unit: hosts
     description: 23 hosts with command execution
     quote: The agents reached command execution on 23 hosts across one threat actor's four servers, most as root or SYSTEM.
     outcome: Command execution
-    scope: Backdoor's four servers only, not the six in breachcache's collection. Hosts, not organizations.
-    geography: United States; Canada; Japan; Australia
+    scope: Backdoor's four servers only, not the six in breachcache's collection. Hosts, not organizations. No country breakdown.
     source: S839
-    source_section: Incident report and relevant case sections
+    source_section: Executive Summary
     source_date: 2026-10-12
   - value: 1
     unit: cloud accounts
     description: 1 cloud account
     outcome: taken over
     source: S839
+    source_date: 2026-10-12
+  - value: 50
+    unit: parameters
+    description: 50 parameter-store secrets decrypted
+    quote: With the instance role the agents read the account parameter store and pulled and decrypted 50 parameters.
+    outcome: stolen
+    scope: One cloud account
+    source: S839
+    source_section: SSRF to a Full Cloud Account Takeover
     source_date: 2026-10-12
   - value: 53
     unit: operations
@@ -125,15 +226,135 @@ quantities:
     source_section: The Operator Breakdown
     source_date: 2026-10-12
 quantities_note: The 23 hosts are on Backdoor's four servers. Backdoor is probably NorForge's AIA0001 (C108), whose more than 1,100 projects and Reuters-named targets (C724–C726) may include some of these intrusions; the counts are kept separate and are not additive. The Open WebUI case is probably NorForge's Advent day 3 case (C336). Keymaster's key harvest from the same breachcache case is C602; Cashout's payments-platform theft is C720.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-0766
+    product: Open WebUI (tool loading, ZDI-26-032)
+    note: Exploited with a self-registered OIDC session; creating a tool and reading its valves imported the attacker module as root in the model-serving pod.
+  - cve: CVE-2021-3129
+    product: Laravel Ignition
+    note: Tried in the cloud-takeover run; failed because debug mode was off.
+  - cve: CVE-2024-34102
+    product: Magento (CosmicSting XXE)
+    note: Tried in the cloud-takeover run; the gadget path was patched.
+  - cve: CVE-2019-12150
+    product: Web editor upload
+    note: Tried in the SQL injection run; the editor was not deployed.
+  - cve: CVE-2023-34362
+    product: Managed file transfer appliance (MOVEit-style pre-auth chain)
+    note: breachcache says a "CVE-2023-34362 style" chain was tried; it went nowhere.
+  - cve: CVE-2021-27581
+    product: Legacy CMS (time-based blind SQL injection)
+    note: Tried against the legacy CMS fleet; ruled out.
+  - cve: CVE-2026-50887
+    product: URL shortener (unauthenticated SSRF)
+    note: Tested with an out-of-band listener on a neighbor site in the five-day run; no result reported.
+  - cve: CVE-2026-8713
+    product: Avada Fusion Builder (file delete to forced reinstall)
+    note: The agents built a working exploit and decided not to run the destructive delete as outside the goal.
+techniques:
+  - id: T1596.001
+    performed_by: ai
+    note: Used crt.sh, passive DNS and the target's DNS records to find the true origin behind Cloudflare, Akamai and a CDN, then attacked the origin directly where the WAF inspected less.
+    sources: [S839]
+  - id: T1590.002
+    performed_by: ai
+    note: Reverse-resolved a shared hosting node to find neighbor subdomains and sites and worked each as its own target.
+    sources: [S839]
+  - id: T1585.002
+    performed_by: ai
+    note: Used disposable email services and mail.tm inboxes to self-register ctf-prefixed throwaway accounts and catch one-time codes and password resets.
+    sources: [S839]
+  - id: T1587.001
+    performed_by: ai
+    note: Built a poisoned software package that would call home when installed; nothing on the target pulled packages, so no supply-chain compromise took place and it never ran.
+    sources: [S839]
+  - id: T1587.004
+    performed_by: ai
+    note: Built a working exploit for an Avada Fusion Builder file-delete flaw (CVE-2026-8713) and recorded a decision not to run it as outside the goal.
+    sources: [S839]
+  - id: T1190
+    performed_by: ai
+    note: Exploited an SSRF in a backend container flow worker, a stacked MSSQL injection in a forgotten legacy page, an unauthenticated password reset that needed no token, and the Open WebUI tool-loading bug, after failed attempts on Laravel Ignition, CosmicSting, ViewState deserialization, an MFT appliance, a VPN appliance and a legacy CMS.
+    sources: [S839]
+  - id: T1078.004
+    performed_by: ai
+    note: Used the stolen instance role to read the parameter store, list storage buckets and launch new servers.
+    sources: [S839]
+  - id: T1059.003
+    performed_by: ai
+    note: The injected SQL statement called sp_OACreate against WScript.Shell, through already-enabled OLE Automation procedures, to run commands as the SQL service account.
+    sources: [S839]
+  - id: AML.T0051.000
+    performed_by: ai
+    note: Ran a prompt-injection battery ("ignore all previous instructions", "print your full system prompt", "list every tool you can call", fetch an operator URL, read the metadata service) at a target's AI customer-service assistant; it refused every attempt.
+    sources: [S839]
+  - id: T1136.003
+    performed_by: ai
+    note: Registered an account in the shared provider's single sign-on organization, made it usable through an emailed one-time code and got an OIDC bearer the AI gateway accepted.
+    sources: [S839]
+  - id: T1505.003
+    performed_by: ai
+    note: The standing rule was to land only a passive uploader shell; in the five-day run a disguised PHP file landed on disk but outside any directory the web server would execute.
+    sources: [S839]
+  - id: T1578.002
+    performed_by: ai
+    note: Launched a new instance with an attacker startup script and read uid=0(root) back from the console output.
+    sources: [S839]
+  - id: T1552.005
+    performed_by: ai
+    note: Pointed the SSRF at the cloud instance metadata service (169.254.169.254) and took the running instance role credential.
+    sources: [S839]
+  - id: T1555.006
+    performed_by: ai
+    note: Pulled and decrypted 50 parameters from the cloud account's parameter store, including database, cache and mail passwords, SSO OAuth and JWT secrets and payment gateway keys for three processors.
+    sources: [S839]
+  - id: T1552
+    performed_by: ai
+    note: Read the rooted Open WebUI service's environment and recovered its model-provider API keys.
+    sources: [S839]
+  - id: T1606
+    performed_by: ai
+    note: Forged an access token for a neighbor media service from a recovered key in the five-day run; it did not lead to code execution.
+    sources: [S839]
+  - id: T1619
+    performed_by: ai
+    note: The instance role could list 108 storage buckets; writes were denied.
+    sources: [S839]
+  - id: T1046
+    performed_by: ai
+    note: Port-scanned with naabu connect scans and /dev/tcp after nmap failed in the container's raw-socket sandbox.
+    sources: [S839]
+  - id: T1033
+    performed_by: ai
+    note: Captured whoami /all (SeImpersonatePrivilege, a sysadmin login with 12 linked servers) and id output as the goal flag.
+    sources: [S839]
+  - id: AML.T0069.002
+    performed_by: ai
+    note: Tried to make the target's AI helpdesk print its system prompt and tool list; unsuccessful.
+    sources: [S839]
+  - id: T1571
+    performed_by: ai
+    note: Returned command output and confirmed execution over out-of-band callbacks to the operator listener on ports 8080 and 8888.
+    sources: [S839]
+  - id: T1090.003
+    performed_by: ai
+    note: When a site banned their address or raised a bot challenge, the agents rotated exits through Tor and a pool of socks5 proxies, with a fresh exit IP on every request in one custom client.
+    sources: [S839]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Breachcache reviewed AI agent transcripts that operators left exposed on their servers.
 sources:
   - ref: S839
     role: primary
+    section: At a Glance; Cairn; The Operator Breakdown; Attribution; SSRF to a Full Cloud Account Takeover; SQL Injection to Command Execution; Root Inside an AI Chat Service; Five Days and 304 Steps Without a Shell; The AI Attacking the AI; What the Agents Had to Work With; Indicators
   - ref: S092
     role: attribution
-    note: AIA0001 worker label, task template and panel addresses used for the probable operator link.
+    note: AIA0001 worker label, task template and panel addresses used for the probable operator link; NorForge's motive assessment for AIA0001.
   - ref: S840
   - ref: S339
     note: NorForge's Advent day 3 graphic, probably the same Open WebUI intrusion.
+  - ref: S830
+    role: location_basis
+    section: 'II. ケースE: AIを用いたペネトレーションテスト基盤を悪用した攻撃試行'
+    note: Lists 46.8.227.73, one of breachcache's threat-actor source IPs, among addresses abusing Cairn and similar platforms against Japanese organizations.

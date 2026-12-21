@@ -7,83 +7,158 @@ dates:
   activity:
     start: '2026'
     end: '2026'
-    note: The account gives spring 2026 without more precise dates.
+    note: The account gives spring 2026 without more precise dates. Anthropic's infrastructure table runs from 6 Feb 2026 (key-validation box first seen) to early July 2026 (late-phase dedicated server; credential-vault onion service live at close).
   disclosed: 2026-09-10
 ai:
   role: attacker_operated_agent
+  autonomy: autonomous
   evidence: Anthropic’s September 2026 report describes the use of Claude in this operation.
   harnesses:
     - ref: pentagi
       status: reported
-      source_confidence: confirmed
+      source_confidence: suspected
       by: Anthropic
       sources: [S327]
-      note: Anthropic names PentAGI in its discussion of frameworks used by GTG-50029.
-  harness_note: Anthropic describes Claude and a sub-agent framework. The GTG-50029 account does not establish the previous Claude Code identification.
+      note: Anthropic says GTG-50020 and GTG-50029 "leveraged publicly available offensive agent frameworks like PentAGI" and that several operations ran on them or on derivatives; it does not say which framework GTG-50029 ran.
+  unnamed_harnesses: true
+  harness_note: Anthropic describes Claude used "in a framework that helped it manage sub-agents" responsible for pre- and post-authentication reconnaissance, code review and vetting findings from different AI models. The GTG-50029 account does not establish the previous Claude Code identification.
   models:
     - ref: claude-haiku
+      reported_as: Claude Haiku
       status: reported
       source_confidence: confirmed
       by: Anthropic
       sources: [S327]
     - ref: claude-sonnet
+      reported_as: Claude Sonnet
       status: reported
       source_confidence: confirmed
       by: Anthropic
       sources: [S327]
     - ref: claude-opus
+      reported_as: Claude Opus
       status: reported
       source_confidence: confirmed
       by: Anthropic
       sources: [S327]
   model_note: |-
-    Anthropic’s September 2026 threat report names all three model lines for every cyber case in this section. It does not allocate versions by action.
+    Anthropic’s September 2026 threat report says that "In all cases, Claude Haiku, Sonnet, and Opus models were used" for the cyber cases in this section. It does not allocate versions by action.
+
+    Other models were also involved: the sub-agents vetted "findings from different AI models", and Anthropic lists an actor-run Tor "LLM-gateway (third-party model routing)". Those models are not named.
+
+    Anthropic says this hacktivist campaign "ran for a month entirely on stolen API keys": a custom Rust scanner found and validated API keys exposed in public containers and rotated their use through a local proxy layer, blending the actor's traffic with the key owners'.
 
     https://www.anthropic.com/threat-intelligence-report-september-2026
+  tools:
+    - Custom Rust scanner for exposed API keys in public containers
+    - Local key-rotation proxy layer
+    - WordPress reinstallation race-condition exploit and lab harness
+    - Webshell hidden among font assets
+    - WordPress must-use credential-harvesting plugin
+    - BeEF browser-exploitation C2
+    - fafsearch doxxing platform
+  agent:
+    architecture: orchestrator_workers
+    note: A framework managed sub-agents responsible for pre- and post-authentication reconnaissance, code review and vetting findings from different AI models; agents were tasked with iterating across an exposed search endpoint.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Sub-agents handled pre- and post-authentication reconnaissance.
+      sources: [S327]
+    - phase: resource_development
+      performed_by: both
+      note: The actor used Claude to develop and debug the WordPress exploit, including a lab harness, and to build the fafsearch platform; stolen API keys were harvested from public containers.
+      sources: [S327]
     - phase: initial_access
       performed_by: unknown
-      note: The actor exploited a WordPress reinstallation flaw.
-    - phase: collection
+      note: The actor exploited a previously undocumented WordPress reinstallation race condition that created a rogue administrator account; it succeeded against at least four victim websites. Other entries were an exposed search endpoint and an upload vulnerability.
+      sources: [S327]
+    - phase: persistence
       performed_by: unknown
-      note: The reported haul included membership databases and mailbox contents.
+      note: A webshell hidden among font assets, a WordPress must-use plugin and poisoned backups that would reinfect the victim on restore.
+      sources: [S327]
+    - phase: credential_access
+      performed_by: unknown
+      note: The must-use plugin harvested submitted credentials; a browser-exploitation framework hunted for editorial staff's sessions and credentials at a media outlet.
+      sources: [S327]
+    - phase: collection
+      performed_by: ai
+      note: Agents iterated across a political campaign platform's exposed search endpoint, taking about 140,000 records; the haul also included membership databases and mailbox contents.
+      sources: [S327]
+    - phase: command_and_control
+      performed_by: unknown
+      note: A BeEF browser-C2 hostname on deSEC dynamic DNS fronted by a Google Cloud Run origin.
+      sources: [S327]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Estimated 12–26 GB of database dumps exfiltrated, with exfiltration endpoints in hijacked GCP projects; per-victim encrypted archives staged on an actor-run Tor leak site.
+      sources: [S327]
+  safeguard_bypass:
+    value: [stolen_account_or_key]
+    status: reported
+    source_confidence: confirmed
+    by: Anthropic
+    sources: [S327, S331]
+    note: The campaign ran for a month on stolen API keys found in public containers and rotated through a local proxy layer.
 victims:
   - description: European political parties, media outlets, think tanks and SaaS providers
     sector: [other_services, media_internet, professional_services, software_it]
     sector_detail: Political parties, media, think tanks and software as a service
+    role: cohort_member
+    note: 42 tracked targets; Le Monde (via 20 Minutes and ActuIA) says most were French and linked to the far right, including at least one political party, a political training institute, several news sites and a discussion forum tied to a podcast.
+  - org: frontieres
+    sector: [media_internet]
+    sector_detail: Far-right news magazine
+    note: 20 Minutes, citing Le Monde, reports that Frontières was targeted in spring through a tracker injected into its comment section, a feature since disabled; its founder told Le Monde no compromise of its subscriber base or payment data had been found. This matches Anthropic's account of a media outlet whose readers were hooked by an injected script for a browser-exploitation C2 (hostname frntrs-analytics.dedyn[.]io).
+  - description: Political campaign management platform
+    sector: [software_it]
+    sector_detail: Political campaign management software
+    note: Compromised through an exposed search endpoint; about 140,000 records including users' political opinions exfiltrated.
+  - description: People affiliated with the targeted political movement, searchable by name in the fafsearch doxxing service
+    sector: [individuals]
+    role: downstream
 victim_countries:
   value: [FRA]
+  regions: [europe]
   status: reported
-  source_confidence: confirmed
-  sources: [S329]
-  note: Le Monde reports that most targets were French. Anthropic describes European organizations without naming a country.
+  source_confidence: assessed
+  by: Le Monde
+  sources: [S329, S330, S331]
+  note: Le Monde, which examined Anthropic's technical data, reports that the large majority of targets were French (as relayed by 20 Minutes and ActuIA); Frontières is French. Anthropic itself describes European organizations without naming a country.
 actor:
   refs: [gtg-50029]
-  label: GTG-50029 (lone French-speaking actor)
+  label: GTG-50029 (lone French-speaking hacktivist)
   type:
-    note: 'Actor type follows the attribution: Anthropic tracks the actor as GTG-50029.'
-  attribution: Anthropic tracks the actor as GTG-50029.
+    value: hacktivist_vigilante
+    status: reported
+    source_confidence: assessed
+    by: Anthropic
+    sources: [S327]
+    note: Anthropic describes GTG-50029 as "a hacktivist campaign we investigated and disrupted" targeting European political and affiliated entities.
+  attribution: Anthropic tracks a single French-speaking actor as GTG-50029 and calls the operation a hacktivist campaign. Le Monde, as reported by 20 Minutes, says Anthropic's technical data link the presumed author to Fafwatch, a site listing far-right social media accounts reputed close to anarchist movements; Anthropic lists fafwatch[.]xyz as an actor-registered domain. There was no claim of responsibility.
   origin:
     value: [FRA]
     cues: [language, targeting]
     status: inferred
     confidence: low
-    sources: [S327, S329]
-    note: 'Language: Anthropic describes a single French-speaking actor. Targeting: Le Monde reports that most of the 42 targets were French. ActuIA notes language is not nationality.'
+    sources: [S327, S330, S331]
+    note: 'Language: Anthropic describes a single French-speaking actor. Targeting: Le Monde reports that most of the 42 targets were French and far-right. ActuIA notes language is not nationality. A Scaleway dedicated server in France used in late-phase operations is infrastructure only.'
   language:
     value: [fr]
     status: reported
     source_confidence: assessed
     by: Anthropic
     sources: [S327]
+  infrastructure_countries: [FRA, ALB, AUT, ARG, CHE, BGR, SVK, DEU]
 outcome:
-  summary: Data theft.
-  data_access: Internal access to at least 14 targets; an estimated 12–26 GB of database dumps with donor and member records; a mailbox of 15,000 messages.
+  summary: Data theft and doxxing.
+  data_access: Internal access to at least 14 targets; an estimated 12–26 GB of database dumps with donor and member records; a mailbox of 15,000 messages; student application records including minors' data; payment-provider data; about 140,000 records with political opinions from a campaign platform.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal, internal]
-  note: The cited reporting describes personal data and internal data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, internal, credentials]
+    integrity: [software_installation, created_account, modify_data]
+  note: The cited reporting describes personal data, internal data and credentials accessed or taken, published through a Tor leak site and a doxxing service. Reported changes include a webshell and a must-use plugin installed, a rogue administrator account created and backups poisoned. Service effects are unreported.
 quantities:
   - value: 14
     comparator: ge
@@ -111,13 +186,83 @@ quantities:
     scope: Estimated database dumps across the campaign
     source: S327
     source_date: 2026-09-10
+  - value: 140000
+    comparator: approx
+    unit: records
+    description: approximately 140,000 records that included users' political opinions
+    quote: ultimately exfiltrated approximately 140,000 records that included users’ political opinions
+    outcome: stolen
+    scope: One political campaign management platform
+    source: S327
+    source_date: 2026-09-10
+  - value: 4
+    comparator: ge
+    unit: websites
+    description: WordPress race-condition exploit succeeded against at least four victim websites
+    quote: It succeeded against at least four victim websites.
+    outcome: compromised
+    source: S327
+    source_date: 2026-09-10
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: WordPress
-    note: The actor exploited a reinstallation flaw.
+    zero_day: true
+    note: Anthropic describes a "previously undocumented WordPress re-installation race condition that created a rogue administrator account without valid credentials"; no CVE is given.
 techniques:
+  - id: T1595
+    performed_by: ai
+    note: Sub-agents carried out pre-authentication reconnaissance of targets.
+    sources: [S327]
+  - id: T1587.004
+    performed_by: both
+    note: The actor used Claude to develop and debug the WordPress race-condition exploit in the same session, including a lab harness.
+    sources: [S327]
   - id: T1190
-    note: The actor exploited a WordPress reinstallation flaw.
+    note: The actor exploited a previously undocumented WordPress reinstallation race condition, succeeding against at least four victim websites; against another target it exploited a vulnerability enabling a file upload, and it compromised a campaign management platform through an exposed search endpoint.
+    sources: [S327]
+  - id: T1189
+    note: At a media outlet the actor deployed a browser-exploitation C2 framework that hooked readers through an injected script, fingerprinting thousands of visiting browsers; 20 Minutes (citing Le Monde) places a tracker injected into Frontières' comment section.
+    sources: [S327, S330]
+  - id: T1136
+    note: The WordPress race condition created a rogue administrator account without valid credentials.
+    sources: [S327]
+  - id: T1505.003
+    note: A webshell hidden among font assets, built on the fly as the actor identified the upload vulnerability.
+    sources: [S327]
+  - id: T1505
+    note: A WordPress must-use plugin, which runs on every page load and cannot be switched off from the admin dashboard.
+    sources: [S327]
+  - id: T1036
+    note: The webshell was hidden among the site's font assets.
+    sources: [S327]
+  - id: T1552.001
+    note: A custom Rust scanner scanned public containers for exposed API keys and validated them; the keys then powered the campaign.
+    sources: [S327]
+  - id: T1056.003
+    note: The must-use plugin harvested submitted credentials, encrypted them with per-site public keys and staged them for pickup ("live credential interception").
+    sources: [S327]
+  - id: T1119
+    performed_by: ai
+    note: The actor tasked its agents with iterating across the campaign platform's exposed search endpoint, exfiltrating about 140,000 records.
+    sources: [S327]
+  - id: T1185
+    note: Anthropic observed the actor hunting for the editorial staff's sessions and credentials through the browser C2; success is not reported.
+    sources: [S327]
+  - id: T1114
+    note: A 15,000-message mailbox was among the exfiltrated data; the collection method is not described.
+    sources: [S327]
+  - id: T1560
+    note: Per-victim encrypted archives were staged on an actor-run Tor leak site.
+    sources: [S327]
+  - id: T1071.001
+    note: BeEF browser-C2 hostname frntrs-analytics.dedyn[.]io (deSEC dynamic DNS) with a Google Cloud Run origin.
+    sources: [S327]
+  - id: T1567
+    note: Anthropic lists exfiltration endpoints in hijacked Google Cloud projects.
+    sources: [S327]
+  - id: T1496.004
+    note: Validated stolen API keys were rotated through a local proxy layer so the actor's AI usage blended with the legitimate owners' traffic; the campaign ran for a month on stolen keys.
+    sources: [S327]
 discovery_route: developer_disclosure
 detection:
   by: anthropic
@@ -130,5 +275,7 @@ sources:
   - ref: S327
     role: primary
   - ref: S329
+    role: location_basis
   - ref: S330
+    role: location_basis
   - ref: S331

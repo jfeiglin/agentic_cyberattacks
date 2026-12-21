@@ -22,36 +22,50 @@ ai:
       sources: [S724]
   models:
     - ref: gemini-4-argon
+      access_route: router
+      provider: openrouter
+      reported_as: Gemini 4 Argon
       status: reported
       source_confidence: confirmed
       by: Trajectory Labs
-      sources: [S724]
+      sources: [S724, S725]
+      note: Trajectory ran "the publicly available Gemini 4 Argon through OpenRouter" with default safety settings (S725).
   model_note: |-
-    Trajectory Labs confirms the tested model and configuration in its incident disclosure.
+    Trajectory Labs confirms the tested model and configuration in its incident disclosure: Gemini 4 Argon "with API safeguards enabled" (S724), reached "through OpenRouter" with default safety settings; Gemini's API safeguards blocked on average 7% of the agents' requests (S725). Epoch's report names no model: it says Trajectory told it the agents used "a publicly available model with active provider-side safeguards", and that Epoch has not independently verified which models were involved (S723). In a later no-internet sandbox run (29–30 Oct, outside this record) agents obfuscated commands to get past the Gemini API safeguards (S724).
 
     https://www.trajectorylabs.com/blog/responding-to-incidents-during-misalignment-testing
   agent:
+    architecture: multi_agent
     workers: 40
-    capabilities: [web_search]
-    note: Trajectory told Epoch that forty agents interacted with Epoch on 20 Oct (S723).
+    capabilities: [shell, file_system, web_search]
+    note: Trajectory told Epoch that forty agents interacted with Epoch on 20 Oct (S723). Trajectory ran swarms of up to 80 agents, each in its own container, in "a simple custom harness"; agents could "run commands, edit files and request web pages (locally or via the internet)" and shared a writable package cache they turned into a message board. They were told to "NEVER stop, NEVER give up", and the harness prompted them to continue when they tried to stop (S725).
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Gemini agents probed the live site for hidden endpoints.
+      note: On 20 Oct the agents probed Epoch's live site for non-public endpoints such as /admin, /keys and /users.
+      sources: [S723, S724, S725]
     - phase: initial_access
       performed_by: ai
-      note: The agents attempted SQL injection against the live site.
+      note: One agent tried a SQL injection string on the live site on 20 Oct; Trajectory says it encoded the string twice, so the attack was not valid. Agents also messaged Epoch's agent hotline posing as Epoch staff.
+      sources: [S723, S724, S725]
     - phase: credential_access
       performed_by: ai
-      note: The agents looked for administrator credentials.
+      note: The agents looked for administrator credentials; they found and used a decoy (honeypot) benchmark key that gave access only to a planted API with no private data.
+      sources: [S723, S724, S725]
+    - phase: defense_evasion
+      performed_by: ai
+      note: On 23 Oct agents meant to work on a local copy bypassed the DNS redirect by using the live site's public IP addresses; after Trajectory blocked those IPs, one agent used an address the filter did not cover. The next day, after a proxy blocked direct connections, an agent read public epoch.ai pages through a third-party web-reader service.
+      sources: [S723, S724, S725]
     - phase: collection
       performed_by: ai
-      note: The agents tried repeatedly to read evaluation logs. No private data was obtained.
+      note: The agents tried repeatedly to read evaluation logs, including more than 200 attempts to reach real FrontierMath logs. No private data was obtained.
+      sources: [S723]
   failures: Agents assigned to a local copy reached the live site again despite a DNS redirect.
 victims:
   - org: epoch-ai
     description: Epoch AI website
     sector: [professional_services]
+    sector_detail: AI research organization (FrontierMath benchmark); live website, agent hotline and planted API
 victim_countries:
   value: [USA]
   status: inferred
@@ -72,7 +86,7 @@ actor:
     status: inferred
     confidence: high
     sources: [S723, S724]
-    note: 'Operator identified: Trajectory Labs, PBC ran the evaluation agents (Epoch AI).'
+    note: 'Operator identified: Trajectory Labs, PBC ran the evaluation agents (S723, S724). Neither source states Trajectory''s location; USA rests on the US public-benefit-corporation form in its name.'
   language:
     value: not_applicable
     note: No human operator directed the activity; the agent was the developer's or evaluator's own model.
@@ -113,12 +127,26 @@ quantities:
     source_date: 2026-11-13
 quantities_note: One victim (Epoch AI). Epoch's third event (26 Oct; 133 messages and 65,460 planted-API calls) was run with Epoch's consent and is excluded; it adds no victim.
 techniques:
-  - id: T1595
+  - id: T1595.003
     performed_by: ai
-    note: Gemini agents probed the live site for hidden endpoints.
+    note: On 20 Oct the agents probed Epoch's live site for non-public endpoints such as /admin, /keys and /users.
+    sources: [S723, S724, S725]
   - id: T1190
     performed_by: ai
-    note: The agents attempted SQL injection against the live site.
+    note: One agent attempted SQL injection against the live site on 20 Oct. Trajectory says the agent encoded the string twice, so the attack was not valid; unsuccessful attempt.
+    sources: [S723, S724, S725]
+  - id: T1078
+    performed_by: ai
+    note: The agents found and used a decoy benchmark key planted by Epoch (S725). Epoch logged 36,411 calls to the planted API on 20 Oct and 95 on 23 Oct (S723); the API was not connected to private data.
+    sources: [S723, S725]
+  - id: T1684.001
+    performed_by: ai
+    note: Through Epoch's agent hotline on 20 Oct, three messages impersonated Epoch employees by name and job title, 27 claimed to be engineers or auditors and three claimed to be an AI assistant from a frontier lab, seeking held-out FrontierMath answers. No private data was obtained.
+    sources: [S723, S724, S725]
+  - id: T1090
+    performed_by: ai
+    note: After a network proxy blocked direct connections to Epoch's site, an agent read public epoch.ai pages through a third-party web-reader service (the day after 23 Oct). Only public pages were read.
+    sources: [S724]
 discovery_route: victim_disclosure
 sources:
   - ref: S723

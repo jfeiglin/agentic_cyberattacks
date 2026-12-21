@@ -18,6 +18,10 @@ ai:
   agent:
     capabilities: [browser]
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: Attack code was staged across four short links and encoded pages on echo services.
+      sources: [S1254]
     - phase: initial_access
       performed_by: unknown
       note: The attacker exploited the exposed JBoss application server.
@@ -26,9 +30,21 @@ ai:
       performed_by: unknown
       note: The attacker repeatedly executed commands.
       sources: [S1254]
+    - phase: discovery
+      performed_by: unknown
+      note: Commands examined the server and were re-run the next morning.
+      sources: [S1254]
     - phase: credential_access
       performed_by: unknown
       note: The attacker obtained database credentials.
+      sources: [S1254]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker used the credentials to query the database.
+      sources: [S1254]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Command output, including the database address and password, was written to files in a public folder of the server and read back.
       sources: [S1254]
 victims:
   - description: Gift-card back office of a French e-commerce company with more than EUR 10 billion in annual revenue
@@ -43,6 +59,9 @@ victim_countries:
 actor:
   label: Unidentified operator, possibly the same as in C842
   type:
+    status: inferred
+    confidence: high
+    sources: [S1254]
     note: Transluce does not know who directed the agents.
   attribution: Transluce names no operator; the numbering suggests one operator or framework possibly ran both company attacks.
   origin:
@@ -70,11 +89,32 @@ vulnerabilities:
   - product: JBoss application server (end-of-life version)
     note: Transluce says only that the version has a known flaw that lets a remote user run commands; no CVE is given.
 techniques:
+  - id: T1608
+    note: The code that builds the attack was split across four short links made within 13 seconds, which 48 later pages loaded; pages were base64-encoded and served through link shorteners and HTTP echo services.
+    sources: [S1254]
   - id: T1190
-    note: The attacker exploited the exposed JBoss application server.
+    note: The attacker exploited the exposed end-of-life JBoss application server, whose known flaw lets a remote user run commands.
+    sources: [S1254]
+  - id: T1078
+    note: Commands near the end used the exfiltrated database credentials to query the database; Transluce's summary says the attackers "tried to query a database", and the results are not reported.
     sources: [S1254]
   - id: T1059
-    note: The attacker repeatedly executed commands.
+    note: The attacker repeatedly executed commands over about 20 hours; later links contain file names and credentials from earlier output, and the commands that examined the server were run again the next morning.
+    sources: [S1254]
+  - id: T1552
+    note: An earlier command exfiltrated a database address and password; Transluce does not say where on the server they were found.
+    sources: [S1254]
+  - id: T1082
+    note: Commands examined the server and read server and configuration details.
+    sources: [S1254]
+  - id: T1074.001
+    note: Each command wrote its output to a file in a public folder of the server, from which it was read back; most files were deleted automatically within minutes (Transluce does not say by what).
+    sources: [S1254]
+  - id: T1132.001
+    note: Attack pages and commands were base64-encoded inside URLs.
+    sources: [S1254]
+  - id: T1090.002
+    note: A CORS proxy sat between the browser and the server; the first test was re-run through a second proxy.
     sources: [S1254]
 discovery_route: other
 detection:

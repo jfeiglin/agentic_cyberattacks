@@ -5,12 +5,13 @@ kind: incident
 summary: On 17 Nov 2026 an ARTEX-marked agent attacked production for nine hours with about 55 SSRF attempts; on 19 Nov an agent used a partner IdP's open self-registration to create seven accounts and sign in with two.
 dates:
   activity:
-    start: 2026-11
-    end: 2026-11
+    start: 2026-11-17
+    end: 2026-11-19
+    note: First attack 17 Nov 2026, 03:38 to 12:40 UTC (S697). The second, about six-hour probe was "yesterday" in a post dated 20 Nov 2026 (S698), so about 19 Nov.
   disclosed: 2026-11-17
 ai:
   role: attacker_operated_agent
-  evidence: Ferentin identified ARTEX markers.
+  evidence: 'Ferentin identified ARTEX markers in the first attack: an OAuth client named artex-probe, incrementing markers in client names (probe103836, r104897, t104901, i112959), webhook.site receivers, curl, python-requests and "probe" user agents, and numbered addresses at disposable email domains. About 10,376 requests came from one address in bursts of up to 323 a minute, and the agent slowed to just under the rate limit after 429 responses.'
   harnesses:
     - ref: artex
       status: reported
@@ -29,17 +30,31 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://www.ferentin.com/blog/artex-agentic-pentest-defense-in-depth/
 
-    Ferentin discusses DeepSeek as an example cost estimate and cites the FBI’s aggregate findings. Neither identifies a backend for the two incidents.
+    Ferentin's blog (S697) relays the FBI's aggregate finding that Chinese models were most prevalent on attacker-controlled ARTEX instances, with DeepSeek Flash dominating, and lists the FBI's indicator of outbound calls to api.deepseek.com, open.bigmodel.cn and api.x.ai; it does not report seeing such calls in its own attack. The CEO's post (S698) mentions DeepSeek models only in a general point about how cheaply such attacks run. Neither identifies a backend for the two incidents.
 
     ARTEX. Underlying model unverified
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The first agent read the public website and sign-up page, downloaded all 1,854 admin-console JavaScript files and other bundles, requested /.env, /.git/config and backup.sql, probed the API, authorization server, SCIM, MCP gateway, agent-to-agent gateway and other endpoints, and guessed tenant names.
+      sources: [S697]
     - phase: initial_access
       performed_by: ai
-      note: The first agent attempted server-side request forgery against the production service.
+      note: The first agent attempted server-side request forgery against the production service with about 55 client metadata URLs, tried redirect-URI substitution and client-authentication variations, and made 298 failed sign-in and token attempts. On about 19 Nov an agent got into a partner tenant through the partner IdP's open self-registration link.
+      sources: [S697, S698]
+    - phase: persistence
+      performed_by: ai
+      note: The first agent created 21 OAuth clients across four tenants by dynamic client registration (none used) and made about 90 sign-up calls (no tenant created); the second created seven accounts on the partner IdP and signed in with two.
+      sources: [S697, S698]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: After its IPs and Tor exit access were blocked, the second agent reconfigured and came back through residential proxies in Europe.
+      sources: [S698]
 victims:
   - org: ferentin
     description: Ferentin (AI gateway vendor) and a partner tenant
     sector: [software_it]
+    sector_detail: AI and MCP gateway vendor; a partner's tenant was reached in the second probe
 victim_countries:
   value: [USA]
   status: inferred
@@ -51,20 +66,48 @@ actor:
     note: 'Actor type follows the attribution: Ferentin names no actor.'
   attribution: Ferentin names no actor.
   origin:
-    status: inferred
-    note: 'Infrastructure only: Ferentin''s CEO says the agent moved to residential proxies out of Europe after Tor exits were blocked; proxies are not used.'
+    sources: [S697, S698]
+    note: 'Infrastructure only, which is not an origin cue: the first attack came from 191.124.248[.]106 in a Hong Kong hosting range (S697); in the second, Ferentin''s CEO says the agent moved to residential proxies in Europe after its IPs and Tor exits were blocked (S698).'
+  infrastructure_countries: [HKG]
 outcome:
   summary: Agent switched to residential proxies when blocked.
-  data_access: Nothing usable in the first attack; SSO access to a partner tenant in the second.
+  data_access: No tokens issued and no tenants created in the first attack, and the only responses were public documents any client can read; SSO access to a partner tenant in the second.
   veris:
     integrity: [created_account]
-  note: 'Data access is unreported. Reported changes: accounts created. Service effects are unreported.'
+  note: 'Data access in the partner tenant is unreported. Reported changes: 21 OAuth clients created and deactivated (first attack), seven partner-IdP accounts created (second). Service effects are unreported.'
 authorization: Owner reports unauthorized access.
+initial_access: [misconfiguration]
 techniques:
+  - id: T1595.003
+    performed_by: ai
+    note: The first agent requested /.env, /.git/config and backup.sql and probed many API, SCIM, MCP and gateway endpoints; the file requests returned the console home page.
+    sources: [S697]
+  - id: T1594
+    performed_by: ai
+    note: The first agent read the public website and sign-up page and downloaded all 1,854 JavaScript files of the admin console plus other console and documentation bundles.
+    sources: [S697]
   - id: T1190
     performed_by: ai
-    note: The first agent attempted server-side request forgery against the production service.
+    note: The first agent attempted server-side request forgery from 07:19 to 07:34 UTC, offering about 55 URLs as OAuth client IDs (the metadata endpoint 169.254.169.254, loopback, nip.io names resolving to private addresses, URL shorteners, an httpbin redirect chain and webhook receivers). All were refused; none was accepted.
+    sources: [S697]
+  - id: T1078
+    note: In the second probe the agent single-signed-on to the partner tenant with two of the self-registered accounts.
+    sources: [S698]
+  - id: T1136
+    performed_by: ai
+    note: The first agent made about 90 sign-up calls with numbered disposable addresses (no tenant created) and 126 dynamic client registration attempts, creating 21 OAuth clients across four tenants that were never used. In the second probe an agent created seven accounts through the partner IdP's open self-registration link.
+    sources: [S697, S698]
+  - id: T1110
+    performed_by: ai
+    note: 298 sign-in and token attempts, including redirect-URI substitution and client-authentication variations, all failed; no token was issued.
+    sources: [S697]
+  - id: T1090.003
+    note: After its IPs and Tor exit access were blocked, the agent reconfigured and returned through residential proxies in Europe.
+    sources: [S698]
 discovery_route: victim_disclosure
+detection:
+  by: ferentin
+  note: At 07:29 UTC on 17 Nov a cloud threat detection service raised a high-severity finding when the authorization server looked up a nip.io name pointing to the metadata address; the alert was not read until a log sweep later that day (S697).
 sources:
   - ref: S697
     role: primary

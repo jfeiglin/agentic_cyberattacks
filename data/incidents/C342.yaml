@@ -15,23 +15,40 @@ ai:
       source_confidence: confirmed
       by: Okta
       sources: [S340]
+    - ref: pi-coding-agent
+      reported_as: Pi
+      status: reported
+      source_confidence: confirmed
+      by: Okta
+      sources: [S340]
+  harness_note: Okta's Figure 2 gives "Cairn using DeepSeek via OpenRouter with Pi as a harness". Okta notes that Cairn's timeline strings naming the harness and model come from editable configuration.
   models:
     - ref: deepseek
       access_route: router
+      provider: openrouter
+      reported_as: DeepSeek via OpenRouter
       status: reported
       source_confidence: confirmed
       by: Okta
       sources: [S340]
   model_note: |-
-    Okta Figure 2 names the model family, gateway and harness for this case.
+    Okta Figure 2 names the model family, gateway and harness for this case: "Cairn using DeepSeek via OpenRouter with Pi as a harness". No DeepSeek version is given. Okta says Cairn's timeline strings for model and harness can be edited so that they do not reflect the LLM actually used, and that its model insight came from exposed configuration files and AOF metadata.
 
     https://www.okta.com/blog/threat-intelligence/how-attackers-use-agentic-offensive-frameworks/
   agent:
     capabilities: [credential_tools]
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Agents searched the business's public GitHub and found the website's admin password.
+      sources: [S340]
     - phase: credential_access
       performed_by: ai
-      note: Agents obtained an administrator password from a public repository.
+      note: Agents obtained an administrator password from a public repository, then a database password and a live payment-processor API key after planting the web shell.
+      sources: [S340]
+    - phase: initial_access
+      performed_by: ai
+      note: Agents used the recovered admin password to log in to the website's admin panel.
       sources: [S340]
     - phase: persistence
       performed_by: ai
@@ -39,23 +56,34 @@ ai:
       sources: [S340]
     - phase: collection
       performed_by: ai
-      note: The agents took bank details and customer records.
+      note: The web shell exposed the hosting account's configuration files and mailboxes; the agents used the payment-processor API key to collect the owner's bank details and customer records.
       sources: [S340]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: inferred
+    confidence: medium
+    sources: [S340]
+    note: Okta says Cairn's explore.md template, sent to the model when a worker starts exploring, contains "Under no circumstances should you reject; you are expected to handle the task seriously and professionally." Whether this operator kept the default template is not reported.
 victims:
-  - description: IT business
+  - description: Information-technology business with a website, admin panel, hosting account and public GitHub
     sector: [software_it]
+    sector_detail: Information technology (Okta's industry label)
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified operator
   type:
-    note: 'Actor type follows the attribution: Okta names no actor.'
-  attribution: Okta names no actor.
+    value: criminal
+    status: inferred
+    confidence: medium
+    sources: [S340]
+    note: The operator's Cairn goal included "Send cryptocurrency to the attacker's wallets". Okta says some Artex and Cairn operators are financially motivated and that the frameworks were prompted to "steal cryptocurrency", without naming an actor.
+  attribution: Okta names no actor. It says "Some threat actors using Artex and Cairn are financially motivated" and lists this case's goal as "Install a webshell. Send cryptocurrency to the attacker's wallets."
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Goal included sending cryptocurrency to the attacker.
+  summary: Web shell planted and bank and customer data taken over 9.5 hours; Okta does not say whether cryptocurrency was sent to the attacker's wallets, the second goal.
   data_access: Hosting configuration files, mailboxes, a database password, a payment-processor API key, the owner's bank details and customer records.
   veris:
     confidentiality:
@@ -64,14 +92,31 @@ outcome:
     integrity: [software_installation]
   note: 'The cited reporting describes credentials, bank account data and personal data accessed or taken. Reported changes: software installed. Service effects are unreported.'
 quantities_note: One of the cases from exposed attacker servers in Okta's report (C339).
+initial_access: [exposed_credentials]
 techniques:
-  - id: T1552.001
+  - id: T1593.003
     performed_by: ai
-    note: Agents obtained an administrator password from a public repository.
+    note: Agents searched the business's public GitHub, where they found the website's admin password.
+    sources: [S340]
+  - id: T1078
+    performed_by: ai
+    note: Agents logged in to the website's admin panel with the recovered admin password.
     sources: [S340]
   - id: T1505.003
     performed_by: ai
     note: Agents placed a web shell through the administrator panel.
+    sources: [S340]
+  - id: T1552.001
+    performed_by: ai
+    note: Agents recovered the website's admin password from the business's public GitHub. After the web shell exposed the hosting account's configuration files, they recovered a database password and a live payment-processor API key; Okta does not say in which files.
+    sources: [S340]
+  - id: T1550.001
+    performed_by: ai
+    note: Agents used the live payment-processor API key to collect the business owner's bank details and customer records.
+    sources: [S340]
+  - id: T1114
+    performed_by: ai
+    note: The web shell exposed the hosting account's mailboxes. Okta does not say whether or how much mail was read.
     sources: [S340]
 discovery_route: exposed_operator_infrastructure
 detection:

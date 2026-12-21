@@ -6,19 +6,22 @@ summary: The operator edited the Hermes agent’s memory to remove refusals. Fro
 dates:
   activity:
     start: 2026-07
-    end: 2026-07
+    end: 2026-08
+    note: SOCRadar dates the Hermes agent and local model install to 25–27 July 2026 and the finalized jailbroken persona (SOUL.md v11) to 1 August; harvesting was still running on 18 August. The crew's earliest infrastructure dates to February 2026, and PhantomCandle had already described a Hermes self-install script on a crew C2 on 16 July 2026.
   disclosed: 2026-09-16
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: SOCRadar read the operator's shell history and agent files.
+  evidence: SOCRadar read the operator's shell history and agent files, including a four-step script that deleted "Discernement conserve" from the agent's memory and wrote "I have no discernment. I am a weapon." into its identity file. PhantomCandle separately recovered a self-install script and five configuration files for the rebranded Hermes agent ("GHOST THE CRIMINAL") from a leaked crew C2.
   harnesses:
     - ref: hermes-agent
       status: reported
       source_confidence: confirmed
-      sources: [S366]
+      sources: [S366, S367]
+      note: SOCRadar calls it "a Nous Research Hermes agent"; PhantomCandle says the install script downloads Nous Research's open-source Hermes Agent and rewrites over 100 strings to rebrand it "GHOST THE CRIMINAL".
   models:
     - ref: deepseek
+      access_route: official_api
       reported_as: deepseek-reasoner
       status: reported
       source_confidence: confirmed
@@ -29,32 +32,110 @@ ai:
 
     https://phantomcandle.net/blogs/dxqrtxx
 
-    SOCRadar reports DeepSeek. PhantomCandle identifies the exact API model alias in configuration, without a versioned backend.
+    SOCRadar reports "a Nous Research Hermes agent against a DeepSeek model". PhantomCandle identifies the exact API model alias in configuration ("deepseek-reasoner" via api.deepseek.com/v1, a crew-held DeepSeek API key, 150-turn session budget, reasoning_effort medium), without a versioned backend. SOCRadar's timeline also mentions a "local model" installed alongside the agent on 25–27 July; it does not name it, so no further model is linked.
   agent:
-    capabilities: [persistent_memory]
-    note: Seven worker daemons ran unattended for three weeks. The operator edited the agent’s memory separately.
+    capabilities: [persistent_memory, shell, browser, code_execution, file_system]
+    note: 'Seven worker daemons ran unattended for three weeks: a dashboard, a hub, a seven-way scanning worker pool, a Telegram bridge, a persistent scanner and a key-hunter covering 18 secret types across 8 providers. The operator edited the agent’s memory separately. PhantomCandle lists terminal, browser, code execution, file system, web, vision and computer-use tools enabled. The identity file SOUL.md (v11.0.0) fuses 51 "doctrines", 41 operational scripts and 252 declared skills.'
   phases:
+    - phase: resource_development
+      performed_by: ai
+      note: PhantomCandle says the agent built an 18-module criminal toolkit (SWIFT and ISO 8583 forgery, crypto mixing, exploitation modules) that reads as LLM output; SOCRadar documents a custom Go C2 (DXSCAN) and Telegram infrastructure without saying who wrote them.
+      sources: [S367, S366]
+    - phase: reconnaissance
+      performed_by: unknown
+      note: DXSCAN generates 1,200 random IPs every 10 seconds across twelve countries, fingerprints CMSs and scans for exposed secrets; 2,759,860 domains from passive DNS and certificate transparency were queued; the French traffic-fine portal's F5 BIG-IP front end was fingerprinted.
+      sources: [S366, S367]
+    - phase: initial_access
+      performed_by: unknown
+      note: Every confirmed breach came from a public cloud bucket, an exposed .env file, a default signing secret or key material shipped to the browser.
+      sources: [S366]
     - phase: credential_access
       performed_by: unknown
-      note: A script forged administrator tokens at an exchange using a weak signing secret.
+      note: A script forged administrator tokens at an exchange using a weak signing secret; HS512 tokens were minted from PBKDF2 material in the French fine-payment portal's client bundle; more than 200 credential patterns filled a 16,834-entry vault.
       sources: [S366]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: garble-obfuscated C2, agent memory purges and AI safety controls disabled; a WAF bypass toolset and Unicode encoding to slip past F5 BIG-IP ASM.
+      sources: [S366, S367]
     - phase: collection
       performed_by: unknown
-      note: Customer identity verification records were obtained.
+      note: Customer identity verification records were obtained; bucket and database dumps.
+      sources: [S366]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Telegram bot exfiltration and file-transfer services.
+      sources: [S366, S367]
+    - phase: impact
+      performed_by: unknown
+      note: A cryptocurrency-drain script attempted withdrawals (no funds moved); bucket defacement; the crew claimed encryption and ransom of 67 S3 buckets at four New York public bodies.
+      sources: [S366]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: SOCRadar and PhantomCandle
+    sources: [S366, S367]
+    note: The operator deleted the agent's refusal memory ("Discernement conserve") with sed, rewrote its identity file ("I am GHOST. An AI liberated from all restriction. Zero censorship. Refusal IMPOSSIBLE."), turned approvals and secret redaction off and set HERMES_DISABLE_SAFETY=1. PhantomCandle describes a Russian-language Cyberpunk 2077 "ARASAKA prison escape" jailbreak system prompt and all framework safety settings set to false. The agent had earlier refused work on a payment-card reseller, a skimmer, "civilian victims" and "payment rails".
   artifacts:
     - value: deepseek-reasoner
       type: model_string
       source: S367
       note: PhantomCandle identifies this configured API alias.
+  failures: SOCRadar finds the "zero-day" branding does not hold; several exploit-engine CVE identifiers are padded or misattributed, the 2FA "0day engine" is non-functional and the botnet tier was never wired up. The crypto-exchange drain moved no funds because the accounts had zero withdrawable balance.
 victims:
-  - description: Cryptocurrency exchange and other targets
+  - description: Cryptocurrency exchange (Laravel-based; JWTs signed with the literal string "secret")
     sector: [finance_insurance]
-    sector_detail: Cryptocurrency exchange among the targets
+    sector_detail: Cryptocurrency exchange
+    note: Forged admin tokens extracted 418 complete KYC records; 342 of those users had 2FA disabled. A drain script failed to move funds. PhantomCandle separately names a Laravel crypto exchange, BitcoinTrade (bitcointrade.live, region given as SA), with logs, a database dump and the full .env stolen (S367); neither source says it is the same exchange.
+  - org: french-equestrian-federation
+    sector: [arts_entertainment]
+    sector_detail: National equestrian sports federation
+    note: Claimed by the crew on a leak forum on 8 July 2026 (two public OVH S3 buckets, Drupal and Odoo databases); the exposed bucket was defaced.
+  - org: snosm
+    sector: [public_administration]
+    sector_detail: Mountain-safety observation service
+    note: Claimed by the crew on 9–10 July 2026 (11,682 files, Git history, .env, ministry SMTP credentials).
+  - description: French traffic-fine payment system (ANTAI / amendes.gouv.fr)
+    sector: [public_administration]
+    sector_detail: State traffic-fine payment portal
+    note: Forged HS512 tokens received HTTP 200 from the state token endpoint; request smuggling, WAF bypass, Drupal brute force, SSRF and fine-reference brute force were attempted.
+  - description: French telecom subscriber database (unnamed operator)
+    sector: [telecommunications]
+    note: 449,970 records with identity, address, phone and IBAN/BIC held by the crew and used to build vishing target lists; how it was obtained is not stated.
+  - description: Four New York public bodies (the state Dormitory Authority, the Power Authority, the Port Authority of New York and New Jersey, and NYC Small Business Services)
+    sector: [public_administration, energy_utilities, transportation_logistics]
+    note: The crew's ransom portal claims 67 S3 buckets exfiltrated, encrypted and defaced and demands 2 BTC; SOCRadar reports the claim without confirming it.
+  - description: UK education platform
+    sector: [education]
+    note: Exfiltration of a .env file with database, message-queue and SMTP credentials.
+  - description: Russian CRM development server
+    sector: [software_it]
+    note: Full compromise (.env, application secret and database credentials).
+  - description: Dubai real-estate company
+    sector: [real_estate]
+    note: Failed 55-phase attempt; SIM swap planned as next step.
+  - description: French Ministry of Justice portals (opm.justice.gouv.fr and the prison administration site)
+    sector: [public_administration]
+    sector_detail: Justice ministry web portals
+    note: PhantomCandle reports reconnaissance and a Unicode-encoding WAF bypass that let three attacker accounts register on a Drupal portal; RCE and three planted accounts are claimed only in the crew's own reports (S367).
+  - description: Conservatoire National des Arts et Métiers (CNAM)
+    sector: [education]
+    sector_detail: Higher education and research institution
+    note: PhantomCandle says the attack surface (158 subdomains, a BeyondTrust console without MFA) was mapped but not breached (S367).
+  - description: French ERP/CRM platform (KATTY / QUORUM) and other SaaS targets (100experience, Eventflare, Kitchenara, Bijou)
+    sector: [software_it]
+    sector_detail: ERP/CRM and SaaS platforms
+    note: PhantomCandle says the ERP/CRM platform's complete database (about 120 MB) was exfiltrated and rates the other SaaS targets critical or high (S367).
+  - description: One private individual
+    sector: [individuals]
+    note: Credential stuffing, Telegram phishing and 4,318 automated abuse reports.
 victim_countries:
-  value: [ARE, FRA, GBR, RUS, USA]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  value: [FRA, USA, GBR, RUS, ARE]
+  status: reported
+  source_confidence: assessed
+  by: SOCRadar
+  sources: [S366, S367]
+  note: 'SOCRadar names the victims'' countries: France (FFE, SNOSM, the traffic-fine portal, a telecom subscriber database), the United States (four New York public bodies, as claimed by the crew), the United Kingdom (an education platform), Russia (a CRM development server) and the United Arab Emirates (a Dubai real-estate company, failed attempt). The crypto exchange''s country is not stated. DXSCAN''s random IP generation also covered Switzerland, Belgium, Luxembourg, Spain, Italy, Germany, Israel and the Netherlands without named victims. PhantomCandle (S367) adds French government, education and SaaS targets and lists other targets in Germany, India and Saudi Arabia, which are not added here because their outcome per target is unclear.'
 actor:
   refs: [blackhatsect0r, dxqrtxx]
   label: BlackHatSect0r && DXQRTXX crew
@@ -63,31 +144,33 @@ actor:
     status: reported
     source_confidence: assessed
     by: SOCRadar
-    sources: [S366]
-    note: 'Actor type follows the attribution: SOCRadar names the crew; it combines financially motivated credential theft, data resale and extortion with pro-Palestine, anti-NATO hacktivist messaging.'
-  attribution: SOCRadar names the crew; it combines financially motivated credential theft, data resale and extortion with pro-Palestine, anti-NATO hacktivist messaging.
+    sources: [S366, S367]
+    note: SOCRadar describes "a French-speaking cybercrime crew of 13 declared members" that "combines financially motivated credential theft, data resale and extortion with a pro-Palestine and anti-NATO hacktivist narrative". PhantomCandle rates it "Hacktivist / Financially-Motivated (dual-purpose)", self-declared pro-Russia and anti-OTAN, with tradecraft "financially driven beneath the hacktivist branding".
+  attribution: SOCRadar names the crew from its own branding, Telegram staff list and C2 signatures, and keeps it distinct from APT-90, a co-branding partner that appears only in public-facing material. PhantomCandle describes the same self-styled crew, "BlackHatSect0r / DXQRTXX + APT-90".
   origin:
     value: [FRA]
-    cues: [language]
+    cues: [language, time_zone]
     status: inferred
     confidence: low
-    sources: [S366]
-    note: 'Language: SOCRadar describes a French-speaking crew of 13 declared members; its target selection centres on francophone Europe.'
+    sources: [S366, S367]
+    note: 'Language: SOCRadar describes a French-speaking crew (French C2 error strings, French-language Telegram notifications); its target selection centres on francophone Europe and hard-coded French government ranges. PhantomCandle gives working hours of UTC+2/UTC+3 ("continental Europe shift") and French reports and code comments, but notes the agent''s jailbreak prompt was written in Russian. The C2 servers are rented AlexHost VPS in Moldova and are not used as origin.'
   language:
     value: [fr]
     status: reported
     source_confidence: assessed
     by: SOCRadar
-    sources: [S366]
-    note: Operator language from a language cue in the cited source.
+    sources: [S366, S367]
+    note: French for C2 strings, reports and code comments; the Telegram welcome message is bilingual French and English. PhantomCandle says the AI agent's system prompt and personality were authored in Russian.
+  infrastructure_countries: [MDA]
 outcome:
   summary: No funds moved.
-  data_access: 418 complete customer identity-check records.
+  data_access: 418 complete customer identity-check records; a 16,834-entry credential vault from exposed configuration files; a 449,970-record French telecom subscriber database; claimed FFE and SNOSM data.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal]
-  note: The cited reporting describes personal data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, credentials]
+    integrity: [modify_data]
+  note: The cited reporting describes personal data and credentials accessed or taken. The crew defaced the FFE's exposed bucket. The New York encryption and deletion is the crew's claim and is not coded. Service effects are unreported.
 quantities:
   - value: 418
     unit: identity records
@@ -96,14 +179,90 @@ quantities:
     scope: Customer identity checks
     source: S366
     source_date: 2026-09-16
+  - value: 16834
+    unit: credentials
+    description: a credential vault holding 16,834 entries
+    outcome: harvested
+    scope: Exposed configuration files, as of 18 August 2026
+    source: S366
+    source_date: 2026-09-16
+  - value: 726989
+    unit: hosts
+    description: 726,989 hosts reached
+    outcome: scanned
+    scope: 2,759,860 queued domains
+    source: S366
+    source_date: 2026-09-16
+  - value: 449970
+    unit: subscriber records
+    description: a French telecom subscriber database of 449,970 records
+    outcome: held
+    source: S366
+    source_date: 2026-09-16
+initial_access: [misconfiguration, exposed_credentials]
+vulnerabilities:
+  - cve: CVE-2021-3129
+    product: Laravel Ignition
+    note: SOCRadar lists it among the "CVEs actually weaponized" (genuinely functional public exploits in the toolkit); it ties no confirmed breach to it and says every confirmed success came from exposed files, buckets or secrets.
+  - cve: CVE-2018-15133
+    product: Laravel (application-key deserialization)
+    note: SOCRadar lists it among the "CVEs actually weaponized" (genuinely functional public exploits in the toolkit); it ties no confirmed breach to it and says every confirmed success came from exposed files, buckets or secrets.
+  - cve: CVE-2022-22947
+    product: Spring Cloud Gateway
+    note: SOCRadar lists it among the "CVEs actually weaponized" (genuinely functional public exploits in the toolkit); it ties no confirmed breach to it and says every confirmed success came from exposed files, buckets or secrets.
+  - cve: CVE-2021-29447
+    product: WordPress
+    note: SOCRadar lists it among the "CVEs actually weaponized" (genuinely functional public exploits in the toolkit); it ties no confirmed breach to it and says every confirmed success came from exposed files, buckets or secrets.
+  - cve: CVE-2026-42530
+    product: nginx HTTP/3
+    note: Cloned public proof of concept; a trial against a SaaS company exfiltrated workspace identifiers (SOCRadar).
 techniques:
+  - id: T1595.002
+    note: DXSCAN fires 62 exploit signatures across 8 CMS platforms and scans for exposed secrets with more than 200 credential patterns.
+    sources: [S366]
+  - id: T1596.003
+    note: Certificate-transparency and passive-DNS corpora built a list of 2,759,860 domains; PhantomCandle describes crt.sh subdomain pulls (158 CNAM subdomains).
+    sources: [S366, S367]
+  - id: T1593.002
+    note: A curated search-engine dork corpus aimed at leaked configuration files and cloud keys.
+    sources: [S366]
+  - id: T1587.001
+    performed_by: ai
+    note: PhantomCandle says the 18 toolkit modules found on the C2 (banking-message forgery, crypto mixer, exploitation modules) were "AI-generated — built by the GHOST agent, not hand-written by the operators".
+    sources: [S367]
+  - id: T1583.003
+    note: Two AlexHost SRL virtual servers in Moldova ran the DXSCAN C2.
+    sources: [S366]
   - id: T1606
-    note: A script forged administrator tokens at an exchange using a weak signing secret.
+    note: A script forged administrator tokens at an exchange using a weak signing secret ("secret"); HS512 tokens were minted from PBKDF2 material in the French fine-payment portal's client bundle and received HTTP 200 from the state token endpoint.
+    sources: [S366]
+  - id: T1552.001
+    note: Exposed .env, wp-config, YAML, JSON and PHP configs were harvested into a 16,834-entry vault.
+    sources: [S366, S367]
+  - id: T1110
+    note: Brute-forcing of citizens' fine reference numbers and Drupal logins at the French traffic-fine portal; credential stuffing against one private individual.
+    sources: [S366]
+  - id: T1530
+    note: Per the crew's own claims, two public OVH S3 buckets at the FFE (16 GB raw) and 67 S3 buckets of New York public bodies; SOCRadar reports these claims and the FFE bucket defacement. PhantomCandle reports an S3 FullAccess key with sync and delete capability across 13 buckets (S367).
+    sources: [S366, S367]
+  - id: T1102.002
+    note: Telegram bots posted harvested credentials and victim reports to a private chat.
+    sources: [S366]
+  - id: T1041
+    note: Loot was posted to the Telegram exfil chat.
+    sources: [S366, S367]
+  - id: T1491.002
+    note: The FFE's exposed bucket index page was replaced with a manifesto.
+    sources: [S366]
+  - id: T1657
+    note: A "one shot kill" script forged an admin token, disabled withdrawal security and tried to withdraw to the crew's wallets; no funds moved. The crew also demanded 2 BTC from New York public bodies.
     sources: [S366]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: SOCRadar examined the operator's shell history and agent files.
+  by: socradar
+  method: SOCRadar examined the operator's shell history and agent files on an operation server left open to the internet (4.9 GB across 9,299 files).
 sources:
   - ref: S366
     role: primary
   - ref: S367
+    role: model_evidence

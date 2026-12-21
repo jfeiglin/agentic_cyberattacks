@@ -11,9 +11,10 @@ dates:
   disclosed: 2026-11-11
 ai:
   role: attacker_operated_agent
-  evidence: Unit 42 identifies ARTEX through attacker-hosted consoles, infrastructure, user-agent artifacts and execution patterns.
+  evidence: 'Unit 42 assesses that the intrusion attempts "used ARTEX, or an ARTEX-derived framework": one source server returned WWW-Authenticate: Basic realm="ARTEX" and the activity showed think-then-act request bursts, spec-driven targeting, self-correction from HTTP 422 errors, semantic route guessing and read-back verification "consistent with an LLM planner reasoning over results" (S063). Unit 42 Incident Response saw attacker servers hosting an ARTEX console or using ARTEX-associated infrastructure and user agents; Managed Threat Hunting tracked a separate coordinated ARTEX campaign against customer cloud environments (S064). In one engagement the attacker switched from scripted clients to a desktop browser for the password reset and first token request, which Unit 42 reads as a human in the loop or browser automation (S064).'
   harnesses:
     - ref: artex
+      reported_as: ARTEX, or an ARTEX-derived framework
       status: reported
       source_confidence: assessed
       by: Unit 42
@@ -32,33 +33,89 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/bf13a8376ed62f70e54f3804d1fd2d5dfd1a0aa0/2026-10-30-activity-using-ARTEX-agentic-AI.txt
 
-    Unit 42 identifies ARTEX or a derivative. DeepSeek is mentioned as a general example in its related overview, without an assignment to this case.
+    Unit 42 states: "We did not observe direct evidence of the specific LLM in use; the assessment is behavioral" (S063). It says a planner agent "backed by a commercial or open-weight" LLM chooses each step. A Sub2API gateway co-located on two source hosts likely supplied the planner's LLM access, and the related lanmao666 gateway has subdomains named after models (for example gpt4, gpt5); these are gateway names, not observed model use. DeepSeek is mentioned in the Unit 42 overview only as a general example (S064).
 
     https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/bf13a8376ed62f70e54f3804d1fd2d5dfd1a0aa0/2026-10-30-activity-using-ARTEX-agentic-AI.txt
+  tools:
+    - curl
+    - ffuf
+    - python-requests
+    - Python-urllib
+    - Sub2API gateway
+  agent:
+    architecture: multi_agent
+    note: Unit 42 describes a planner agent that chooses each next step and worker agents that run conventional tools and feed results into a shared graph of assets and findings (S063).
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The intruders probed multiple network appliances.
+      note: Perimeter scanning of public IP ranges, ffuf content discovery, listing of public S3 buckets, harvesting of JavaScript source maps, OpenAPI specifications and runtime configuration, and probes of an application delivery controller, more than a dozen VPN appliances, a NAS device, workforce identity and cloud ports within the same hour.
+      sources: [S063, S064]
+    - phase: initial_access
+      performed_by: unknown
+      note: Self-registration of accounts in a production web application, administrative functions in a second application reached without signing in, and unauthenticated writes accepted by a development API. Unit 42 says public password-reset pages and exposed APIs became a path to cloud access "without exploiting a single software vulnerability".
+      sources: [S063, S064]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders tested more than 200 client secrets.
+      note: Password spraying, OAuth authorize requests with unregistered redirect URIs, and account-recovery probing (no successful identity-provider account compromise observed in the 30 October cases). In the cases summarized on 11 November, more than 200 client secrets were validated in about three minutes.
+      sources: [S063, S064]
     - phase: lateral_movement
       performed_by: unknown
-      note: Unit 42 documented a pivot within about a minute.
+      note: Unit 42 documented pivots within about one minute of a credential download.
+      sources: [S064]
+    - phase: collection
+      performed_by: unknown
+      note: Authenticated reads of about 50 MB of production API data from self-registered accounts.
+      sources: [S063]
+    - phase: impact
+      performed_by: unknown
+      note: Bulk approval and user-record changes, unauthenticated document-store writes, and write-then-delete tests on storage buckets.
+      sources: [S063, S064]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: reported
+    source_confidence: assessed
+    by: Unit 42
+    sources: [S063]
+    note: Unit 42 assesses that the Sub2API ("Subscription to API Conversion Platform") gateway on 31.40.205[.]155 and 173.254.220[.]78 "likely supplies LLM access to the framework's planner agent", letting operators run the agent "on converted or resold subscription access instead of directly billed, attributable API keys". The assessment rests on co-location; Unit 42 did not observe traffic between the two services.
+  artifacts:
+    - value: Mozilla/5.0 (security-testing; authorized)
+      type: user_agent
+      source: S063
+      note: Self-describing user agent reported by Unit 42.
+    - value: Mozilla/5.0 (Windows NT 10.0; Win64; x64) recon-audit
+      type: user_agent
+      source: S063
+      note: Self-describing user agent reported by Unit 42.
+    - value: 'WWW-Authenticate: Basic realm="ARTEX"'
+      type: other
+      source: S063
+      note: HTTP response header on the source server 31.40.205[.]155.
+    - value: lanmao666[.](com|xyz)
+      type: domain
+      source: S063
+      note: Multi-tenant AI/LLM gateway surface; Unit 42 has not determined whether the operators run it.
+    - value: zz_no_such_user_9f3a, zzq.nonexistent9x7, precheck.not-a-user@example[.]invalid, zzzrandom12345
+      type: other
+      source: S063
+      note: Generated canary and placeholder values reused across organizations.
 victims:
-  - description: Retail; Consulting; Cloud services
+  - description: Organizations investigated by Unit 42 Incident Response and targeted in a Managed Threat Hunting cloud campaign, in sectors including retail and consulting; the 30 October cases include a production web application, a second web application, a development API and internal applications behind an identity-aware proxy
     sector: [retail, professional_services, software_it]
     sector_detail: Retail, consulting and cloud services
 victim_countries:
-  note: Affected organization is unnamed; Target countries are unpublished.
+  sources: [S064]
+  note: Affected organizations are unnamed. Unit 42 describes the Managed Threat Hunting campaign as against customer cloud environments "in sectors worldwide" (S064) and gives no country for any case.
 actor:
   label: Unidentified actors
   type:
-    note: 'Actor type follows the attribution: The report combines incident-response investigations with a separately tracked coordinated cloud campaign.'
-  attribution: The report combines incident-response investigations with a separately tracked coordinated cloud campaign.
+    status: inferred
+    confidence: high
+    sources: [S063, S064]
+    note: Unit 42 names no actor and warns that "Other vendors have tied ARTEX to several unrelated threat groups, so ARTEX use alone does not identify a specific actor" (S063). The report combines incident-response investigations with a separately tracked coordinated cloud campaign.
+  attribution: Unit 42 names no actor. It says ARTEX use alone does not identify a specific actor (S063), and combines incident-response investigations with a separately tracked coordinated cloud campaign (S064). The only infrastructure overlap between intrusions at different organizations was a shared Sub2API gateway (S063).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Unit 42's Reuters link describes ARTEX's developer as Chinese, but a tool's origin is not an operator cue (S064).
 outcome:
   summary: Unit 42 reports cloud access using valid identities and exposed APIs, alongside the original production and development API activity.
   data_access: The original API observations include about 50 MB read and record changes verified through subsequent GET requests.
@@ -85,13 +142,64 @@ quantities:
     scope: Incident response cases and the separate coordinated cloud campaign
     source: S063
     source_date: 2026-10-30
+  - value: 200
+    comparator: gt
+    unit: client secrets
+    description: Client secrets validated in about three minutes
+    quote: More than 200 client secrets validated in about three minutes
+    outcome: validated
+    scope: One case in the Unit 42 Incident Response or Managed Threat Hunting observations
+    source: S064
+    source_section: Table 2
+    source_date: 2026-11-11
+  - value: 700
+    comparator: gt
+    unit: requests
+    description: Denied attempts against internal applications behind a cloud provider's Identity-Aware Proxy
+    quote: More than 700 denied attempts against internal applications behind a cloud provider's Identity-Aware Proxy (IAP)
+    outcome: blocked
+    scope: 24 September to 27 October 2026 observations
+    source: S063
+    source_section: Attack flow, Stage 1
+    source_date: 2026-10-30
 quantities_note: |-
   The report combines incident-response cases and a coordinated cloud campaign. A total of distinct organizations is unpublished.
 
   Scale: exact count unpublished.
 techniques:
   - id: T1595
-    note: The intruders probed multiple network appliances.
+    note: Perimeter scanning of public IP ranges, and probes of an application delivery controller, more than a dozen VPN appliances, a NAS device, workforce identity and cloud ports within the same hour (success not reported).
+    sources: [S063, S064]
+  - id: T1595.003
+    note: Content discovery with ffuf (thousands of requests from one source) and hostname enumeration across environment naming conventions.
+    sources: [S063]
+  - id: T1594
+    note: Harvested JavaScript bundles and source maps, public OpenAPI specifications and runtime configuration from production, development and UAT sites to map the applications.
+    sources: [S063, S064]
+  - id: T1589
+    note: Logged in as a generated nonexistent user to baseline the error response, then as "admin" one second later; bogus usernames were tried before real ones.
+    sources: [S063, S064]
+  - id: T1190
+    note: Reached administrative and data functions in a second application without signing in, and wrote to a development API's document store without authentication. Unit 42 says no software vulnerability was exploited; the access relied on exposed APIs.
+    sources: [S063, S064]
+  - id: T1078.004
+    note: Unit 42 says attackers turned public password-reset pages and exposed APIs into "a path to cloud access, sometimes in less than a day".
+    sources: [S064]
+  - id: T1136
+    note: Self-registered accounts (HTTP 201) in a production web application in about 40 minutes.
+    sources: [S063]
+  - id: T1110.003
+    note: Password spraying against identity providers; no successful identity-provider account compromise was observed in the 30 October cases.
+    sources: [S063]
+  - id: T1528
+    note: Attempted OAuth authorize requests with unregistered redirect URIs across many client IDs (rejected), and an authorization request redirecting to an external test domain; success not reported.
+    sources: [S063]
+  - id: T1552
+    note: Validated more than 200 client secrets in about three minutes and pivoted within about one minute of a credential download.
+    sources: [S064]
+  - id: T1565.001
+    note: Bulk approval and user-record changes accepted from self-registered accounts, and unauthenticated document-store writes, each read back.
+    sources: [S063]
 discovery_route: incident_response
 sources:
   - ref: S063

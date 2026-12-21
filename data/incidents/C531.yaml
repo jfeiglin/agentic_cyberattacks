@@ -10,13 +10,14 @@ dates:
   disclosed: 2026-11-18
 ai:
   role: attacker_operated_agent
-  evidence: Darktrace links the source address to ARTEX via open-source scan data.
+  evidence: Darktrace links the source address 43.98.196[.]73 (Alibaba Cloud) to ARTEX via open-source scan data; it notes in general that an ARTEX link is one input to attribution, not proof. Darktrace saw no C2 traffic in this case.
   harnesses:
     - ref: artex
       status: reported
       source_confidence: suspected
       sources: [S691]
   model_note: Darktrace describes activity consistent with ARTEX in Case 3. It does not identify a model.
+  tools: [Mimikatz, Impacket]
   phases:
     - phase: initial_access
       performed_by: unknown
@@ -26,21 +27,30 @@ ai:
       performed_by: unknown
       note: The intruder listed application and storage keys and secrets.
       sources: [S691]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The intruder used the harvested credentials to compromise several application identities and acted through them.
+      sources: [S691]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The intruder changed firewall and security rules.
+      sources: [S691]
     - phase: execution
       performed_by: unknown
-      note: Scripts ran on virtual machines.
+      note: Scripts ran on virtual machines; Microsoft Defender alerts showed attempted execution of Mimikatz- and Impacket-related scripts.
       sources: [S691]
 victims:
   - description: Darktrace customer (Azure environment)
     sector: [unknown]
 victim_countries:
-  note: Victim and country are unnamed.
+  sources: [S691]
+  note: Darktrace names neither the customer, its sector nor its country.
 actor:
   label: Unidentified attacker
   attribution: Darktrace names no actor for this case.
   origin:
     sources: [S691]
-    note: Darktrace gives no origin for the Azure credential collection in Case 3.
+    note: Darktrace gives no origin for the Azure credential collection in Case 3. The source address 43.98.196[.]73 is on Alibaba Cloud; Darktrace gives no country for it, and rented cloud hosting is not an origin cue. Darktrace's moderate-confidence China-nexus assessment applies only to its Case 1 and says ARTEX is "more useful as context for an investigation than as an attribution shortcut."
 outcome:
   summary: Security rules changed.
   data_access: Keys, secrets and further credentials.
@@ -53,10 +63,19 @@ outcome:
 initial_access: [valid_accounts]
 techniques:
   - id: T1078.004
-    note: A compromised identity gave access to the cloud environment.
+    note: A compromised user identity called the Azure Resource Manager API, with connections into the virtual network from 43.98.196[.]73 (Alibaba Cloud). Darktrace says how the identity was compromised is unknown. The attacker then compromised several application identities with harvested credentials and used them to retrieve more credentials.
     sources: [S691]
-  - id: T1059
-    note: Scripts ran on virtual machines.
+  - id: T1651
+    note: Scripts ran on virtual machines through the compromised identities (management-plane script execution).
+    sources: [S691]
+  - id: T1686.001
+    note: Using the application and user identities, the attacker changed firewall and security rules.
+    sources: [S691]
+  - id: T1552
+    note: Azure Resource Manager requests listed keys and secrets across API Management, web and function apps, Cognitive Services, Event Hubs, storage accounts and a managed Kubernetes cluster.
+    sources: [S691]
+  - id: T1003
+    note: Microsoft Defender alerts showed attempted execution of Mimikatz-related scripts; Darktrace does not say whether credential dumping succeeded.
     sources: [S691]
 discovery_route: incident_response
 sources:

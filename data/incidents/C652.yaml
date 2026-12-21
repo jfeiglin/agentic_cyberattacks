@@ -2,21 +2,30 @@
 id: C652
 title: 'The DFIR Report: Bissa Scanner operator runs mass exploitation with Claude Code and OpenClaw'
 kind: campaign
-summary: The Bissa scanner checked millions of targets for React2Shell. The operator used Claude Code and OpenClaw to develop and refine the collection pipeline. A Telegram bot was linked to the OpenClaw control surface.
+summary: The DFIR Report found an exposed server running the Bissa scanner, a modular pipeline that pulled target feeds, scanned millions of internet-facing hosts for React2Shell (CVE-2025-55182) and logged more than 900 confirmed exploits. Its payload harvested .env files, cloud metadata, Kubernetes and local credentials and wallet material, which were batched to a Filebase S3 bucket (over 30,000 distinct .env files, 10-21 April 2026). The operator used Claude Code and OpenClaw to develop, troubleshoot and refine the pipeline, alerted hits to Telegram and concentrated deeper collection on financial, cryptocurrency and retail victims.
 dates:
+  activity:
+    start: 2025-09
+    end: 2026-04-21
+    note: The Filebase bucket history begins with a "bissa" bucket in September 2025 (bissa2 in November 2025, bissapromax from December 2025); iTnews says the server was active since at least September 2025. The recovered .env archives span 10-21 April 2026.
   disclosed: 2026-04-22
 ai:
   role: attacker_operated_agent
-  evidence: An open server exposed the operation's logs.
+  autonomy: human_directed
+  evidence: An exposed operator server held Claude project transcripts under /bissascanner/, chain-of-thought outputs of Claude planning scanner improvements, claude_env_fix.sh, local AI relay databases and OpenClaw logs with a websocket gateway, browser control, the model setting pool/claude-sonnet-4-6 and a Telegram-linked handle (The DFIR Report). A DFIR Report team member told iTnews that "Claude was part of the operator-side engineering harness" and "not the component that directly delivered the exploit traffic"; "the actual scanning/exploitation was done by the Bissa tooling".
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
-      sources: [S944]
+      by: The DFIR Report
+      sources: [S944, S945]
+      note: Used to read the scanner codebase, understand lease and acknowledgement flow, troubleshoot misses, review benchmark output and document the project; also to troubleshoot an AI relay/proxy layer.
     - ref: openclaw
       status: reported
       source_confidence: confirmed
+      by: The DFIR Report
       sources: [S944]
+      note: Local AI-control surface on the same server with a websocket gateway, browser control and the Telegram-linked provider handle @bissa_scan_bot.
   models:
     - ref: claude-sonnet-4.6
       basis: configuration
@@ -26,52 +35,99 @@ ai:
       sources: [S944, S1099]
   model_note: |-
     High confidence — Claude Sonnet 4.6 (OpenClaw)
-    The DFIR Report found pool/claude-sonnet-4-6 in OpenClaw records. The model used by the separate Claude Code client remains unknown.
+    The DFIR Report found pool/claude-sonnet-4-6 in OpenClaw records. The model used by the separate Claude Code client remains unknown. The "pool/" prefix and local AI relay databases suggest a relay or pool in front of the model; the provider is not identified.
 
     https://thedfirreport.com/2026/04/22/bissa-scanner-exposed-ai-assisted-mass-exploitation-and-credential-harvesting/
     https://florianbrand.com/posts/open-model-safety
 
-    The DFIR Report identifies the OpenClaw model setting from logs. It does not separately identify the Claude Code backend.
+    The DFIR Report identifies the OpenClaw model setting from logs. It does not separately identify the Claude Code backend. iTnews reports that the researchers did not have the prompts given to Claude, so whether the operator tried to get round its safeguards is unknown.
+  tools:
+    - Bissa scanner
+    - Telegram bots @bissapwned_bot and @bissa_scan_bot
+    - Filebase S3
   phases:
     - phase: resource_development
       performed_by: both
-      note: The operator used Claude Code and OpenClaw to build, troubleshoot and refine the scanning pipeline.
-      sources: [S944]
+      note: The operator used Claude Code and OpenClaw to build, troubleshoot and refine the scanning pipeline; Claude chain-of-thought outputs show it evaluating and planning scanner improvements.
+      sources: [S944, S945]
     - phase: reconnaissance
+      performed_by: human
+      note: 'The Bissa scanner, fed with target lists from cs2.ip.thc.org archives, checked millions of targets for React2Shell. Corrected 21 Dec 2026: performer was unknown; The DFIR Report says the scanning was done by the Bissa tooling, not Claude.'
+      sources: [S944, S945]
+    - phase: initial_access
+      performed_by: human
+      note: The scanner's cve_2025_55182 module exploited React2Shell; a "confirmed hits" file lists more than 900 companies. Non-AI tooling run by the operator.
+      sources: [S944, S945]
+    - phase: credential_access
+      performed_by: human
+      note: The payload enumerated .env files, cloud metadata, Kubernetes service-account context, local credential stores, database and Redis access and cryptocurrency wallet material.
+      sources: [S944]
+    - phase: exfiltration
+      performed_by: human
+      note: The scanner batched harvested .env files into ZIPs and uploaded them to a Filebase S3 bucket.
+      sources: [S944]
+    - phase: collection
       performed_by: unknown
-      note: The Bissa scanner checked millions of targets for React2Shell.
+      note: Victim-specific clusters held financial, payroll, HR, CRM and communications records, including an authenticated Oracle Fusion REST export; access paths for two of three highlighted victims are unknown.
       sources: [S944]
   artifacts:
     - value: pool/claude-sonnet-4-6
       type: model_string
       source: S944
       note: OpenClaw model setting in the recovered logs.
+    - value: claude_env_fix.sh
+      type: file_name
+      source: S944
+      note: Script on the operator server alongside Claude and OpenClaw artifacts.
+    - value: '@bissa_scan_bot'
+      type: other
+      source: S944
+      note: Telegram-linked provider handle in the OpenClaw logs.
+    - value: /bissascanner/
+      type: session_name
+      source: S944
+      note: Claude Code project directory holding the operator's transcripts.
 victims:
-  - description: 900+ companies (financial, crypto and retail prioritized)
-    sector: [finance_insurance, retail]
+  - description: 900+ companies exploited through the React2Shell workflow
+    sector: [unknown]
+    note: The DFIR Report says follow-on collection concentrated on financial, cryptocurrency and retail organizations; the sectors of the 900+ are not broken down.
+  - description: Victim A, a mid-sized tax resolution and financial advisory firm
+    sector: [finance_insurance, professional_services]
+    sector_detail: Tax resolution and financial advisory
+    note: Direct exploit evidence; staged data included Plaid tokens, linked bank-account data, IRS transcripts, ACH records, Twilio calls, Salesforce contacts and case data with SSN and DOB fields.
+  - description: Victim B, a large digital-asset, payments and enterprise finance company
+    sector: [finance_insurance]
+    sector_detail: Digital assets, payments and enterprise finance
+    note: Authenticated Oracle Fusion REST exports of supplier, invoice, purchase-order, payment and bank-account data; initial access path unknown.
+  - description: Victim C, a mid-sized payroll, HR and stablecoin payments platform
+    sector: [finance_insurance, business_support]
+    sector_detail: Payroll, HR and stablecoin payments
+    note: Payroll, settlement, Fireblocks integration and HRIS material; initial access path unknown.
 victim_countries:
   note: Victims span multiple countries; the source gives no country breakdown.
 actor:
-  label: Bissa Scanner operator
+  refs: [bonjovigoeshard]
+  label: Bissa scanner operator (@BonJoviGoesHard, "Dr. Tube")
   type:
-    note: 'Actor type follows the attribution: The DFIR Report names no actor.'
-  attribution: The DFIR Report names no actor.
+    note: The DFIR Report ties the operation to a single operator identified only by a Telegram handle and assesses no motive or actor class. The payload sought payment, banking and cryptocurrency wallet secrets and the operator prioritized high-value financial victims; law enforcement was engaged.
+  attribution: The DFIR Report names no group. Telegram alerting hardcoded in the Bissa scanner runner scripts ties the operation to "a single operator, publicly identifiable by the Telegram username @BonJoviGoesHard and display name “Dr. Tube”", who runs at least two bots (@bissapwned_bot and @bissa_scan_bot).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The target acquirer was hosted at a .com.tr domain and an older one at wiprz[.]com; the source does not read either as the operator's location.
 outcome:
-  summary: More than 900 companies compromised.
-  data_access: More than 30,000 distinct .env files.
+  summary: More than 900 confirmed exploits; tens of thousands of .env files and credentials harvested, with deeper collection from selected financial victims. The DFIR Report notified victims and engaged law enforcement.
+  data_access: More than 30,000 distinct .env files with credentials for AI providers, cloud, payments, messaging, databases and banking; at selected victims, financial, payroll, HR, CRM, tax and bank-account records including SSNs.
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets, credentials]
-  note: The cited reporting describes secrets and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [secrets, credentials, personal, bank, internal]
+  note: The cited reporting describes secrets, credentials and, at selected victims, personal, bank and internal business records taken. System changes are unreported. Service effects are unreported.
 quantities:
   - value: 900
     comparator: gt
     unit: organizations
     description: more than 900 companies
+    quote: A file titled “confirmed hits” indicates that more than 900 companies were exploited through this workflow.
     outcome: Compromised
     geography: Multiple countries
     source: S944
@@ -82,16 +138,76 @@ quantities:
     unit: .env files
     description: 30000 .env files
     outcome: collected
-    scope: Distinct files
+    scope: Distinct files, 10-21 April 2026
     source: S944
     source_date: 2026-04-22
+  - value: 13000
+    comparator: gt
+    unit: files
+    description: files across 150+ directories on the exposed server
+    outcome: Recovered by The DFIR Report
+    source: S944
+    source_section: Summary
+    source_date: 2026-04-22
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2025-55182
+    product: React Server Components / Next.js (React2Shell)
+    note: Central exploit of the Bissa scanner workflow; more than 900 confirmed hits.
+  - cve: CVE-2025-9501
+    product: W3 Total Cache WordPress plugin
+    note: A scanner module held only version-check logic; The DFIR Report found no evidence of successful exploitation.
 techniques:
+  - id: T1596
+    performed_by: human
+    note: The scanner's acquirer drew target feeds from ZIP archives hosted on cs2.ip.thc.org.
+    sources: [S944]
   - id: T1595.002
-    note: The Bissa scanner checked millions of targets for React2Shell.
+    performed_by: human
+    note: 'The Bissa scanner checked millions of targets for React2Shell (CVE-2025-55182); a W3 Total Cache module only checked versions. Corrected 21 Dec 2026: performer set to human; the scanning was done by the Bissa tooling, not Claude (DFIR Report via iTnews).'
+    sources: [S944, S945]
+  - id: T1588.007
+    performed_by: human
+    note: The operator embedded Claude Code and OpenClaw (model setting pool/claude-sonnet-4-6) in the working environment used to operate and extend the collection workflow.
+    sources: [S944]
+  - id: T1587.004
+    performed_by: both
+    note: The operator used Claude Code to read the scanner codebase, troubleshoot misses, review benchmarks and plan improvements to the exploitation and acquisition layer.
+    sources: [S944, S945]
+  - id: T1583.006
+    performed_by: human
+    note: The operator used Filebase S3 buckets (bissa, bissa2, bissapromax) for harvested data and Telegram bots (@bissapwned_bot, @bissa_scan_bot) for alerting and AI control.
+    sources: [S944]
+  - id: T1190
+    performed_by: human
+    note: The scanner's cve_2025_55182 module exploited React2Shell on Next.js targets; a "confirmed hits" file lists more than 900 companies.
+    sources: [S944, S945]
+  - id: T1552.001
+    performed_by: human
+    note: The payload enumerated .env files and local credential stores; over 30,000 distinct .env files were archived.
+    sources: [S944]
+  - id: T1552.005
+    performed_by: human
+    note: The payload enumerated cloud metadata.
+    sources: [S944]
+  - id: T1552.007
+    performed_by: human
+    note: The payload enumerated Kubernetes service-account context.
+    sources: [S944]
+  - id: T1119
+    performed_by: human
+    note: The scanner watched its results directory and batched harvested .env files into ZIPs automatically; files were re-batched and re-uploaded over time (65,000+ archive entries).
+    sources: [S944]
+  - id: T1213
+    note: Victim B's cluster reflects authenticated Oracle Fusion REST exports of supplier, invoice, purchase-order, payment and bank-account data; the access path is unknown.
+    sources: [S944]
+  - id: T1567.002
+    performed_by: human
+    note: ZIPped .env batches were uploaded to the Filebase S3 bucket bissapromax under archives/.
     sources: [S944]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: An open server exposed the operation's logs.
+  method: The DFIR Report found an exposed server holding the operation's files and logs.
 sources:
   - ref: S944
     role: primary

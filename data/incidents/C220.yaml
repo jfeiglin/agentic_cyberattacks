@@ -17,6 +17,7 @@ ai:
   harness_note: 'Also named: Cursor; Telegram; Go credential scanner.'
   models:
     - ref: deepseek-v4
+      reported_as: DeepSeek V4
       status: reported
       source_confidence: confirmed
       by: Unit 42
@@ -26,30 +27,69 @@ ai:
 
     DeepSeek V4 was the operational model; Claude Opus 4.8, GPT-5.5 and Composer 2.5 were configured and GLM 5.2 was tested. Configured or tested models are not proof that each executed a particular intrusion action.
 
+    Unit 42 says the actor experimented with GLM 5.2 by Zhipu AI "and other models accessed through OpenRouter" before choosing DeepSeek V4 "as the backend for operations"; the Cursor models (Claude Opus 4.8, GPT-5.5, Composer 2.5, "others") were configured for AI-assisted code generation. Unit 42 does not say whether DeepSeek V4 was reached through DeepSeek's API, OpenRouter or self-hosting, and the Flash/Pro variant is not given.
+
     https://unit42.paloaltonetworks.com/ai-assisted-cybercrime-analysis/
+  tools:
+    - Go-based credential-scanning toolkit
+    - Python C2 listener (Windows reverse shells)
+    - Base64-encoded PowerShell reverse shell delivered via VBScript
+    - Kali Linux capture device ("Pi") for PMKID/EAPOL handshakes
+    - Vast.ai cloud GPU cracking
+    - Discord webhooks
+    - DeBank API
+    - OpenRouter
+  agent:
+    capabilities: [persistent_memory]
+    note: Three Telegram-controlled Hermes profiles (make-good, alice, pandarouter) ran as separate bot gateways; four more (dev, check, vuln, deploy) were configured in a shared Telegram group without observed chat artifacts. The alice and pandarouter bots kept stored memory about the actor (S131).
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The campaign included e-commerce and cryptocurrency-holder reconnaissance.
+      note: The campaign included subdomain and WordPress user enumeration at one university, e-commerce enumeration and cryptocurrency-holder reconnaissance (top 500 ETH holders via the DeBank API; 45 "whales" profiled). Unit 42 calls the enumeration reports consistent with AI-generated output.
+      sources: [S131]
+    - phase: resource_development
+      performed_by: unknown
+      note: A generator script produced the brute-force tool; the actor's server hosted a C2 listener, reverse-shell payloads and a Go credential-scanning toolkit. Unit 42 says the actor relied on AI-generated scripts.
+      sources: [S131]
+    - phase: initial_access
+      performed_by: unknown
+      note: An administrator account with a weak password gave access to the second university's MongoDB database.
       sources: [S131]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders targeted university credentials.
+      note: The intruders targeted university credentials (brute force flagged one candidate WordPress login) and captured Wi-Fi WPA handshakes or PMKIDs for cracking on cloud GPUs.
       sources: [S131]
     - phase: collection
       performed_by: unknown
       note: Unit 42 reported university database theft.
       sources: [S131]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The actor exfiltrated MongoDB collections with more than 5,200 records from the second university.
+      sources: [S131]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: Unit 42
+    sources: [S131]
+    note: Unit 42 says Hermes and Cursor ran "with safety controls disabled". Hermes used DeepSeek V4 with a system-prompt override; the actor's test scripts (e.g. test_batch1.py) repeatedly sent the override to models, including a dedicated script that sent it to GLM 5.2 and flagged refusals. In Cursor, agent mode was forced and permission checks, the sandbox and MCP approval were bypassed through a proxy script (cipher-proxy.sh); that bypasses the IDE's controls rather than model safeguards.
 victims:
-  - description: Higher education; E-commerce
-    sector: [education, retail]
-    sector_detail: Higher education and e-commerce
+  - description: Indian university online education platform (first university)
+    sector: [education]
+    sector_detail: Higher education (WordPress site, LMS, student portal)
+  - description: Second Indian public university
+    sector: [education]
+    sector_detail: Public university
+  - description: Indian site on a popular e-commerce platform
+    sector: [retail]
+    sector_detail: E-commerce store
 victim_countries:
   value: [IND]
   status: reported
   source_confidence: confirmed
   sources: [S131]
-  note: Unit42 explicitly locates the two universities and e-commerce site in India.
+  note: Unit42 explicitly locates the two universities and e-commerce site in India and says the activity targeted networks "primarily in India". The locations of the Wi-Fi networks and of the 45 profiled cryptocurrency holders are not given.
 actor:
   refs: [bugster]
   label: BUGSTER
@@ -60,16 +100,21 @@ actor:
     by: Unit 42
     sources: [S131]
     note: 'Actor type follows the attribution: Unit42 calls BUGSTER an English-speaking, financially motivated multi-domain criminal operator with no prior reporting. Published identifiers include display name, email, Telegram and Cursor IDs; US-hosted server does not establish operator location.'
-  attribution: Unit42 calls BUGSTER an English-speaking, financially motivated multi-domain criminal operator with no prior reporting. Published identifiers include display name, email, Telegram and Cursor IDs; US-hosted server does not establish operator location.
+  attribution: 'Unit 42: "We assess the actor is a financially motivated, multi-domain criminal operator with no prior reporting. The actor is English-speaking with informal, frequently broken grammar." The actor operated under the handle BUGSTER; Unit 42 publishes the display name, email, Telegram user ID and Cursor IDE user ID as attribution indicators. The alice bot''s stored memory describes the actor as a "gamer, OSINT, VoIP entrepreneur" claiming to hold a US LLC and EIN.'
   origin:
+    value: [IND]
+    cues: [targeting]
     status: inferred
-    note: 'Language only: Unit 42 calls BUGSTER English-speaking; the US-hosted server does not establish location.'
+    confidence: low
+    sources: [S131]
+    note: 'Weak guess. Targeting: the attacks were "primarily in India" (two Indian universities, an Indian e-commerce site). Unit 42 also says the Wi-Fi cracking needed physical proximity, "indicating the actor had local access to the targeted locations", but it does not say where those Wi-Fi networks were, so this is not used as a location cue. English language gives no guess; the US-hosted server does not establish location, and the VoIP knowledge base covers forming a US LLC "as a non-US resident".'
   language:
     value: [en]
     status: reported
     source_confidence: assessed
     by: Unit 42
     sources: [S131]
+  infrastructure_countries: [USA]
 outcome:
   summary: At least three distinct target sites described; one university has a confirmed intrusion and >5,200-record exfiltration. First university yielded a candidate login; e-commerce yielded identifiers/token. Wi-Fi cracking success and VoIP fraud execution are not established.
   data_access: See three child operations; parent repeats their evidence only.
@@ -104,6 +149,44 @@ quantities_note: |-
   Do not sum parent with children. Three targets described does not mean three confirmed breaches.
 
   Scale: repeated in child.
+techniques:
+  - id: T1590
+    note: Subdomain enumeration identified 12 subdomains of the first university (WordPress site, LMS, student portal, admin dashboard). The method is not described.
+    sources: [S131]
+  - id: T1594
+    note: WordPress REST API post-author fields and author sitemaps on the first university's site yielded 13 user IDs, bypassing the Cloudflare WAF block on the users endpoint; the e-commerce site was also enumerated.
+    sources: [S131]
+  - id: T1589
+    note: Real names and user IDs (first university) and three admin email addresses and two phone numbers (e-commerce site) were collected during enumeration.
+    sources: [S131]
+  - id: T1593
+    note: The actor scraped the top 500 ETH holders and major token holders through the DeBank API, profiling 45 cryptocurrency "whales"; Unit 42 found no follow-on activity.
+    sources: [S131]
+  - id: T1587.001
+    note: The actor's server held a Python C2 listener for Windows reverse shells, a base64-encoded PowerShell reverse shell delivered via VBScript and other shell variants. Unit 42 does not report their use against a victim.
+    sources: [S131]
+  - id: T1078
+    note: An administrator account with a weak password gave access to the second university's MongoDB database. How the password was obtained is not described.
+    sources: [S131]
+  - id: AML.T0054
+    performed_by: human
+    note: The actor's test scripts repeatedly sent a prompt-level system override to defeat model safety controls (including a dedicated script for GLM 5.2 that flagged refusals); the Hermes deployment ran DeepSeek V4 with this override.
+    sources: [S131]
+  - id: T1110.003
+    note: A generated brute-force tool tried 28 common passwords across 117 usernames against the first university's WordPress login and flagged one login as valid; success is not independently established.
+    sources: [S131]
+  - id: T1552
+    note: A storefront API token was extracted from the e-commerce site, and a Go-based toolkit scrapes webpages for exposed .env values, S3 signed URLs, Google Cloud service-account keys, CDN API keys and private keys in logs. Targets of the toolkit are not given.
+    sources: [S131]
+  - id: T1040
+    note: A Kali Linux device ("Pi") within range of target Wi-Fi networks captured WPA authentication material (PMKID or EAPOL handshakes).
+    sources: [S131]
+  - id: T1110.002
+    note: Captured Wi-Fi hashes were sent over an SSH tunnel to Vast.ai cloud GPU instances for cracking, with results reported back through Discord webhooks. Cracking success is not established.
+    sources: [S131]
+  - id: T1213.006
+    note: Exfiltration tooling dumped MongoDB collections with more than 5,200 student and faculty records and wrote a manifest alongside them.
+    sources: [S131]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Unit 42 examined the operator's environment and logs.

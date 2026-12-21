@@ -8,10 +8,11 @@ dates:
     start: 2026-10-03
     end: 2026-10-14
     note: 3 October 11:00 to 14 October 23:00, 2026, as stated by 91APP
+  discovered: 2026-10-14
   disclosed: 2026-10-22
 ai:
   role: attacker_operated_agent
-  evidence: 91APP reports finding ARTEX traces during its investigation.
+  evidence: 91APP says its Commerce Cloud order database suffered an automated ARTEX AI agent attack ("遭受到 ARTEX AI Agent 自動化攻擊") and that its investigation, with external responder CyCraft (奧義智慧科技), found traces of ARTEX and other tools in its systems.
   harnesses:
     - ref: artex
       status: reported
@@ -35,22 +36,42 @@ ai:
 
     https://91app.com/blog/91app-202610-security-incident/
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker entered the internal network through a vulnerability in Appsmith, a third-party internal tool that 91APP had not patched.
+      sources: [S006, S008]
+    - phase: execution
+      performed_by: unknown
+      note: Investigators found a record of an unauthorized thread executed on an internal CI host on 3 October.
+      sources: [S008]
     - phase: credential_access
       performed_by: unknown
-      note: Database credentials were obtained from GitLab.
+      note: The key for one order database was found on 91APP's internal GitLab system.
+      sources: [S006, S008]
     - phase: collection
       performed_by: unknown
-      note: The intruder accessed the Commerce Cloud order database.
+      note: The intruder accessed one Commerce Cloud order database (names, phone numbers, delivery addresses, e-mail addresses and order records; no card data or passwords).
+      sources: [S006, S008, S1514]
 victims:
   - org: 91app-taiwan
     description: 91APP; E-commerce software
     sector: [software_it]
+    sector_detail: E-commerce SaaS (Commerce Cloud) for retail brands
+  - description: Retail brands using 91APP's Commerce Cloud whose online orders were in the accessed database
+    sector: [retail]
+    sector_detail: Brand web shops and apps run on 91APP
+    role: downstream
+    note: 91APP puts the maximum possible scope at 1,329 brands, including brands that have since closed.
+  - description: Consumers who ordered from those brands between 4 April 2025 and 14 October 2026
+    sector: [individuals]
+    role: downstream
+    note: 91APP puts the maximum possible scope at about 4.8 million consumers and treats all of them as notification and compensation subjects. Consumers received fraud messages using the leaked data.
 victim_countries:
   value: [TWN]
   status: inferred
   confidence: high
-  sources: [S007]
-  note: 91APP operates in Taiwan; its parent is incorporated in the Cayman Islands.
+  sources: [S007, S008]
+  note: 91APP operates in Taiwan (its parent is incorporated in the Cayman Islands) and notified Taiwan's Ministry of Digital Affairs (數發部) under the personal data law. The countries of affected brands and consumers are not stated.
 actor:
   label: Unidentified
   type:
@@ -77,21 +98,54 @@ quantities:
     source: S006
     source_section: Named victim incident report. One identified organization.
     source_date: 2026-10-22
+  - value: 1329
+    comparator: le
+    qualifier: maximum possible scope
+    unit: brands
+    description: Brands whose online orders were in the maximum possible scope of the accessed order database
+    quote: 最大可能涉及品牌 1,329 個品牌
+    outcome: Order data potentially accessed
+    scope: Online orders placed 4 April 2025 to 14 October 2026, including brands no longer trading
+    source: S1514
+    source_section: 01 我是否在影響範圍內
+    source_date: 2026-10-29
+  - value: 4800000
+    comparator: le
+    qualifier: approximately, maximum possible scope
+    unit: individuals
+    description: Consumers whose orders were in the maximum possible scope of the accessed order database
+    quote: 最大可能涉及消費者 約 480 萬 人
+    outcome: Personal data potentially accessed; all notified and offered compensation
+    scope: Online orders placed 4 April 2025 to 14 October 2026
+    source: S1514
+    source_section: 01 我是否在影響範圍內
+    source_date: 2026-10-29
+quantities_note: The brand and consumer counts are 91APP's maximum possible scope, since it cannot tell which records were actually taken; they are not additive with the organization count.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: Appsmith
     note: 91APP describes an unpatched internal system.
 techniques:
+  - id: T1190
+    note: The attacker exploited a vulnerability in 91APP's unpatched Appsmith instance, an internal third-party tool, to enter the internal network. Neither the flaw nor how the instance was exposed is stated.
+    sources: [S006, S008]
+  - id: T1078
+    note: 91APP's containment included disabling misused (遭冒用) accounts and rebuilding GitLab permissions; which accounts were misused is not stated.
+    sources: [S008]
   - id: T1552
-    note: Database credentials were obtained from GitLab.
+    note: The key for one order database was found on 91APP's internal GitLab system.
+    sources: [S006, S008]
   - id: T1213.006
-    note: The intruder accessed the Commerce Cloud order database.
+    note: The intruder accessed the Commerce Cloud order database and took order data.
+    sources: [S006, S008]
 discovery_route: victim_disclosure
 sources:
   - ref: S006
     role: primary
   - ref: S007
   - ref: S008
+  - ref: S1514
+    section: 01 我是否在影響範圍內
   - ref: S1047
     role: model_evidence
   - ref: S1048

@@ -18,13 +18,21 @@ ai:
   agent:
     capabilities: [browser]
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker used a valid API key for the code-running email-template API.
+      sources: [S1254]
     - phase: execution
       performed_by: unknown
       note: Eight commands ran through the email template API.
       sources: [S1254]
     - phase: discovery
       performed_by: unknown
-      note: The attacker checked the executing identity.
+      note: The attacker checked the executing identity and located configuration files and a provider integration's code.
+      sources: [S1254]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker read configuration files and queried the database for related tables.
       sources: [S1254]
 victims:
   - description: Test server of a US fintech company
@@ -39,6 +47,9 @@ victim_countries:
 actor:
   label: Unidentified operator, possibly the same as in C841
   type:
+    status: inferred
+    confidence: high
+    sources: [S1254]
     note: Transluce does not know who directed the agents.
   attribution: Transluce names no operator and does not know where the API key came from.
   origin:
@@ -64,11 +75,29 @@ quantities:
     source_date: 2026-12-18
 initial_access: [valid_accounts, exploited_vulnerability]
 techniques:
+  - id: T1078
+    note: The attacker already held a valid key for the test server's email-template API; Transluce's records do not show where it came from, and two files were already on the server before the first command.
+    sources: [S1254]
+  - id: T1190
+    note: The email-template API runs code it finds in a template subject; each page set a template subject to the command and sent the template to a made-up address to trigger it.
+    sources: [S1254]
   - id: T1059
-    note: Eight commands ran through the email template API.
+    note: Eight commands ran through the email-template API in 3 minutes 12 seconds; most used a path or file name from the previous command's output, and output was cut to 240 characters and tagged OK, F or E.
     sources: [S1254]
   - id: T1033
-    note: The attacker checked the executing identity.
+    note: The attacker checked which account it was running as.
+    sources: [S1254]
+  - id: T1083
+    note: The attacker found a provider integration's code on the server and used paths and file names from earlier output.
+    sources: [S1254]
+  - id: T1005
+    note: The attacker searched an existing configuration file for provider and partner settings and read one provider integration's configuration file.
+    sources: [S1254]
+  - id: T1213.006
+    note: The attacker queried the database for tables related to the provider and partner settings.
+    sources: [S1254]
+  - id: T1132.001
+    note: All eight pages carried the same script with only the base64-encoded command changing.
     sources: [S1254]
 discovery_route: other
 detection:

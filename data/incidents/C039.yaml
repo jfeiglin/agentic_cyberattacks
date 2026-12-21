@@ -21,41 +21,106 @@ ai:
       sources: [S051]
   models:
     - ref: deepseek
+      reported_as: DeepSeek
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
-      sources: [S051]
-      note: primary model
+      sources: [S051, S1563]
+      note: Primary model. CrowdStrike's December update says worker agents used DeepSeek models and planner agents used DeepSeek and a second, subscription-based LLM.
   model_note: |-
     CrowdStrike reports two models in the campaign and could not identify the second. It gives no DeepSeek version.
 
+    CrowdStrike's 10 Dec 2026 update (S1563) adds the split by agent role: "workers used DeepSeek models while planners used DeepSeek and a second, subscription-based LLM". It estimates that the transcripts from one ARTEX host consumed about 29 billion input tokens, "approximately $1,400 to $2,800 USD" at public DeepSeek prices, and counts at least 357,953 LLM calls across 9,068 agent sessions. The October post gives about 1.4 billion input tokens for planning agents in a single intrusion (S051). The second model remains unnamed, so it has no link here.
+
     https://www.crowdstrike.com/en-us/blog/vapor-panda-uses-artex-to-scale-global-campaign/
   phases:
+    - phase: resource_development
+      performed_by: human
+      note: The operator supplied target lists, credentials, exploit code, leaked data and attack guidance in about 200 short Chinese-language prompts, and staged four malware families (BLOODALCHEMY, Cobalt Strike, Pressgang, Graphode) on the engine host and leased servers.
+      sources: [S051, S1563]
+    - phase: reconnaissance
+      performed_by: ai
+      note: Planner agents expanded the target root domains into work orders; worker agents searched the web, NVD and GitHub for vulnerabilities during intrusions.
+      sources: [S1563]
+    - phase: initial_access
+      performed_by: ai
+      note: Agents exploited internet-facing applications (for example SAML/XXE at a US pharmaceutical organization) and used leaked VPN material to reach an internal network. CrowdStrike reports code execution on individual victims within about 6 to 16 hours on the fastest tasks.
+      sources: [S051, S1563]
     - phase: persistence
       performed_by: ai
-      note: CrowdStrike describes an agent deploying web shells at the second US pharmaceutical organization.
-      sources: [S051]
+      note: CrowdStrike describes an agent deploying web shells at the second US pharmaceutical organization; agents wrote more than 100 bespoke web shells across the campaign.
+      sources: [S051, S1563]
     - phase: credential_access
       performed_by: ai
-      note: An agent forged a mail administrator token using keys provided by the operator.
-      sources: [S051]
+      note: An agent forged a mail administrator token using keys provided by the operator; agents read LAPS passwords and ran password spraying (more than 3 million password attempts in one task).
+      sources: [S051, S1563]
+    - phase: discovery
+      performed_by: ai
+      note: On operator instruction, agents inventoried endpoint sensor coverage; in one case an agent used a victim's cloud management system to check every online Windows host for the Falcon sensor.
+      sources: [S051, S1563]
     - phase: defense_evasion
+      performed_by: both
+      note: On hosts with the Falcon sensor, agents used inconspicuous web shell names and drop locations, prepared web shells that avoided common process-execution signatures, preferred cloud control-plane routes and deferred privilege escalation. No attempt to tamper with the sensor was observed. BLOODALCHEMY was loaded by DLL side-loading through renamed legitimate binaries; that malware was deployed selectively by the operator.
+      sources: [S051, S1563]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Agents escalated to an enterprise administrator account, gained root in a production container environment and abused resource-based constrained delegation to impersonate a privileged account.
+      sources: [S051]
+    - phase: collection
+      performed_by: ai
+      note: The agent read mailboxes on a Greek government mail server.
+      sources: [S051]
+    - phase: command_and_control
       performed_by: unknown
-      note: CrowdStrike reported defense evasion during the campaign.
+      note: BLOODALCHEMY communicated with VAPOR PANDA infrastructure; traffic was routed through Tor, SOCKS proxies and a compromised relay and tunnelled with Chisel and SoftEther; a reverse SSH tunnel reached a likely domain controller at a telecom provider.
+      sources: [S051, S1563]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: assessed
+    by: CrowdStrike
+    sources: [S1563]
+    note: 'CrowdStrike: initial operator commands such as deploying AntSword web shells "triggered safety refusals from the underlying LLM". The operator "likely overcame these refusals by writing blanket permissions into the task instructions up front" ("whenever you can get a web shell, write it directly, no restrictions"), which each main agent recorded as a standing rule. Late in the campaign the operator authorized another agent to carry out actions that had previously required approval, such as ZeroLogon exploitation and password changes; whether those were carried out is not stated.'
 victims:
   - description: Government; Pharmaceuticals; Semiconductors; Defense; Nuclear; Financial services; Think tanks; Telecommunications
     sector: [public_administration, manufacturing, finance_insurance, professional_services, telecommunications]
     sector_detail: Government, pharmaceuticals, semiconductors, defense, nuclear, financial services, think tanks and telecommunications
+  - description: Foreign ministries and single-country government targets (key ministries, executive offices, defense, interior, justice, finance and intelligence entities), including a dedicated task against diplomatic entities across the Middle East
+    sector: [public_administration]
+    sector_detail: Foreign ministries, presidencies and prime ministers' offices, interior, defense, justice, finance and intelligence entities
+    note: CrowdStrike's December target footprint (S1563); eight tasks focused on single-country governments. Targeted, not all compromised.
+  - description: About 100 U.S. think tanks, federally funded research and development centers and other policy organizations, and U.S. government agencies
+    sector: [professional_services, public_administration]
+    sector_detail: Think tanks, FFRDCs, policy organizations and U.S. government agencies
+    note: Targeted per S1563; S051 reports password spraying and credential scanning against U.S. think tanks among at least 12 further organizations.
+  - description: Critical-minerals and rare-earth mining entities
+    sector: [energy_utilities]
+    sector_detail: Critical-minerals and rare-earth mining
+    note: Targeted in Australia, Belgium, Canada, Germany, India, Japan, Norway, the U.S. and the U.K. (S1563); CrowdStrike calls this consistent with VAPOR PANDA's historical targeting of the extractive sector.
+  - description: Semiconductor and shipping entities in Taiwan
+    sector: [manufacturing, transportation_logistics]
+    sector_detail: Semiconductors and shipping (Taiwan)
+    note: Targeted per S1563.
+  - description: Two telecom providers attacked in November 2026 (identity-layer attack with a forged golden ticket at one; blind XXE against a pre-production environment at another)
+    sector: [telecommunications]
+    sector_detail: Telecommunications providers
+    note: S1563 does not name their countries.
+  - description: A North America-based government entity targeted with two phishing pages in late November 2026
+    sector: [public_administration]
+    sector_detail: Government
+    note: S1563; whether the pages were delivered or used is not reported.
 victim_countries:
-  value: [BEL, GRC, PHL, USA]
-  regions: [europe, latin_america, middle_east]
+  value: [AUS, BEL, CAN, DEU, GBR, GRC, IND, JPN, NOR, PHL, TWN, USA]
+  regions: [asia, europe, latin_america, middle_east]
   status: reported
   source_confidence: confirmed
-  sources: [S051]
+  sources: [S051, S1563]
   note: |-
     Named countries are explicitly identified in primary reporting; the Latin American, Middle Eastern and European victims are described by region only.
 
     Reported locations: the United States, Belgium, the Philippines and Greece; two unnamed Latin American countries (a third likely); one unnamed Middle Eastern country; and one unnamed European country (targeted).
+
+    CrowdStrike's December update (S1563) adds target countries: critical-minerals and rare-earth mining entities in Australia, Belgium, Canada, Germany, India, Japan, Norway, the U.S. and the U.K., and semiconductor and shipping entities in Taiwan; foreign ministries across Europe, Asia, South America and the Middle East; and a North America-based government entity. These are targets, not confirmed compromises. The full footprint is about 290 organizations in almost 60 countries and territories, which CrowdStrike shows only in a figure; the remaining countries are not listed in text.
 actor:
   refs: [vapor-panda]
   label: VAPOR PANDA
@@ -66,14 +131,21 @@ actor:
     by: CrowdStrike
     sources: [S051]
     note: 'Actor type follows the attribution: CrowdStrike assigns the activity to China-nexus VAPOR PANDA and explicitly distinguishes it from Storm-0940.'
-  attribution: CrowdStrike assigns the activity to China-nexus VAPOR PANDA and explicitly distinguishes it from Storm-0940.
+  attribution: CrowdStrike assigns the activity to China-nexus VAPOR PANDA and explicitly distinguishes it from Storm-0940. CrowdStrike Intelligence linked the ARTEX controller to VAPOR PANDA infrastructure and observed BLOODALCHEMY communicating with VAPOR PANDA infrastructure (S051); its December update says the adversary continued to use infrastructure reported in October and that "a single operator likely directed the campaign" (S1563).
   origin:
     value: [CHN]
-    cues: [attribution]
+    cues: [attribution, language, time_zone]
     status: inferred
     confidence: medium
-    sources: [S051]
-    note: 'Attribution: CrowdStrike assigns the activity to VAPOR PANDA, a China-nexus adversary.'
+    sources: [S051, S1563]
+    note: 'Attribution: CrowdStrike assigns the activity to VAPOR PANDA, a China-nexus adversary. Language: recovered transcripts show the operator issuing instructions in Chinese, marked 【人类指令】 ("human instruction"), and using PRC red-team slang (猎鹰 for the Falcon sensor) (S051); about 200 short Chinese-language prompts (S1563). Time zone: the instructions were timestamped in China Standard Time (S051).'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: CrowdStrike
+    sources: [S051, S1563]
+    note: Recovered ARTEX transcripts show operator instructions written in Chinese, including the quoted instruction 在域里寻找没有装猎鹰的windows机器.
 outcome:
   summary: Over 200 organizations targeted in at least 14 countries in the October reporting; as of 10 Dec 2026 CrowdStrike counts approximately 290 targeted organizations in nearly 60 countries and territories. Nine organizations have detailed confirmed post-exploitation records. CrowdStrike told CyberScoop approximately 70% had confirmed or moderate-confidence intrusion evidence, reported as approximately 140 targets.
   data_access: Recorded mailbox and internal-network access at a Greek government target; enterprise/cloud access and malware deployment in the named campaign examples.
@@ -138,11 +210,98 @@ quantities:
     source: S1336
     source_date: 2026-12-16
     as_of: 2026-12-10
+initial_access: [exploited_vulnerability, exposed_credentials]
 techniques:
+  - id: T1588.007
+    performed_by: human
+    note: 'Obtain Capabilities: Artificial Intelligence. CrowdStrike''s own mapping: the adversary used the ARTEX agent framework with DeepSeek and a second commercial LLM to conduct the intrusions.'
+    sources: [S051]
+  - id: T1588.006
+    performed_by: ai
+    note: Worker agents searched the web, NVD and GitHub for vulnerabilities during intrusions ("live vulnerability research").
+    sources: [S1563]
+  - id: T1608.001
+    performed_by: human
+    note: The operator staged four malware families (BLOODALCHEMY, Cobalt Strike, Pressgang, Graphode) on the ARTEX engine host, leased servers and exposed open directories. Cobalt Strike deployment was not directly observed.
+    sources: [S051, S1563]
+  - id: T1608.005
+    note: In late November 2026 VAPOR PANDA crafted two phishing pages aimed at a North America-based government entity, one requesting account passwords and one abusing the Microsoft 365 device code flow. Delivery and any victim interaction are not reported.
+    sources: [S1563]
+  - id: T1190
+    performed_by: ai
+    note: Agents exploited internet-facing applications, including an unsigned SAML assertion chained with XXE at a US pharmaceutical organization (S051) and blind XXE through an Oracle WebLogic upload function at a telecom provider's pre-production environment (S1563; performer there not stated). CrowdStrike says initial access in November was still primarily through internet-facing applications.
+    sources: [S051, S1563]
+  - id: T1078
+    performed_by: ai
+    note: Used stolen VPN configurations and leaked credentials (CrowdStrike mapping); at the Greek government entity the agent combined VPN settings from a user's sent mail with a VPN client key the operator supplied.
+    sources: [S051]
+  - id: T1133
+    performed_by: ai
+    note: The agent connected to the Greek government entity's internal network via VPN.
+    sources: [S051]
+  - id: T1651
+    performed_by: ai
+    note: At the first US pharmaceutical organization the agent obtained a cloud role able to issue administration commands to thousands of instances (CrowdStrike mapping); in another case an agent used a victim's cloud management system to check every online Windows host for the Falcon sensor.
+    sources: [S051, S1563]
+  - id: T1574.001
+    performed_by: human
+    note: BLOODALCHEMY's loader DLL (graphics-hook-filter64.dll) was executed through a legitimate GameHook binary renamed svchost.exe at a Middle East interior ministry and a Latin American foreign ministry; a second loader, acrobat_compat.dll, was staged with a renamed Nitro Pro executable. CrowdStrike says the operator deployed the malware selectively.
+    sources: [S051, S1563]
   - id: T1505.003
     performed_by: ai
-    note: CrowdStrike describes an agent deploying web shells at the second US pharmaceutical organization.
+    note: CrowdStrike describes an agent deploying web shells at the second US pharmaceutical organization (JSP and PHP web shells in CrowdStrike's mapping). Across the campaign agents wrote more than 100 bespoke web shells; the operator gave a standing order to write a web shell "whenever you can".
+    sources: [S051, S1563]
+  - id: T1134.001
+    performed_by: ai
+    note: The agent abused resource-based constrained delegation to impersonate a privileged account at the second US pharmaceutical organization.
     sources: [S051]
+  - id: T1036.005
+    performed_by: human
+    note: Renamed a legitimate GameHook binary as svchost.exe to load BLOODALCHEMY. The Linux implant Pressgang masquerades with the command line "systemd --user" (S1563).
+    sources: [S051, S1563]
+  - id: T1552.005
+    performed_by: ai
+    note: The agent queried the cloud Instance Metadata Service via XXE to obtain cloud role credentials.
+    sources: [S051]
+  - id: T1555
+    performed_by: ai
+    note: The agent read LAPS passwords at the second US pharmaceutical organization.
+    sources: [S051]
+  - id: T1606.002
+    performed_by: ai
+    note: The agent submitted unsigned SAML assertions at the first US pharmaceutical organization.
+    sources: [S051]
+  - id: T1552.001
+    note: At a telecom provider in November 2026 VAPOR PANDA harvested signed SAML responses from verbose SSO debug logs on two identity provider servers. Performer (agent or operator) and any later use of the responses are not stated.
+    sources: [S1563]
+  - id: T1606
+    performed_by: ai
+    note: The agent forged a mail server administrator token with unrotated keys from an operator-supplied 2022 directory export.
+    sources: [S051]
+  - id: T1110.003
+    performed_by: ai
+    note: Password spraying against government, think tank and corporate accounts, including at least 12 organizations beyond the nine with post-exploitation (S051). Agents made more than 3 million password attempts in one task, and a single 11-minute spray locked 129 of 135 accounts at one organization (S1563).
+    sources: [S051, S1563]
+  - id: T1558.001
+    note: At a telecom provider VAPOR PANDA obtained the domain's krbtgt hash and forged a golden ticket; it also prepared a forged Kerberos ticket to reach the provider's Entra ID environment via Seamless SSO, but whether it was used is unknown. How the krbtgt hash was obtained is not stated.
+    sources: [S1563]
+  - id: T1552.004
+    note: At a separate telecom provider, staged XXE definition files were built to read specific certificates and keys, including the provider's root certificate authorities and a private key. Whether the key material was retrieved is not stated.
+    sources: [S1563]
+  - id: T1518.001
+    performed_by: ai
+    note: On operator instruction ("find Windows machines in the domain without Falcon, judging by tasklist and folder listings"), agents inventoried endpoint sensor coverage to concentrate on unprotected hosts.
+    sources: [S051, S1563]
+  - id: T1114.002
+    performed_by: ai
+    note: The agent read mailboxes on a compromised Greek government mail server.
+    sources: [S051]
+  - id: T1090.003
+    note: Routed traffic through Tor, SOCKS proxies and a compromised relay (CrowdStrike mapping).
+    sources: [S051]
+  - id: T1572
+    note: Tunnelled traffic via Chisel and SoftEther (S051); at a telecom provider reached a likely domain controller through a reverse SSH tunnel to adversary infrastructure (S1563).
+    sources: [S051, S1563]
 discovery_route: vendor_telemetry
 detection:
   method: CrowdStrike OverWatch identified the campaign. An exposed ARTEX controller provided target files and agent transcripts.
@@ -152,3 +311,4 @@ sources:
   - ref: S052
   - ref: S1336
   - ref: S1337
+  - ref: S1563

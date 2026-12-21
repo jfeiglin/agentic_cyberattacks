@@ -7,12 +7,14 @@ dates:
   disclosed: 2026-07-08
 ai:
   role: attacker_operated_agent
-  evidence: Oasis recovered the Claude Code conversation history.
+  evidence: Oasis recovered the Claude Code conversation history and paste cache from the exposed server; the prompts instructed Claude Code to perform attacks, mainly against telecommunications providers in Germany and Hungary (S464).
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
+      by: Oasis Security
       sources: [S464]
+      note: Claude Code conversation history and paste cache were recovered from the attacker server.
   models:
     - ref: claude
       basis: configuration
@@ -32,24 +34,45 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: SQL injection scanners ran against more than 100 sites.
+      note: SQL injection scanners ran against more than 100 sites; a file listed about 260 telecommunications-provider domains, and the server held the operator's ProjectDiscovery Cloud Platform credentials (a service supporting Nuclei, Subfinder and httpx); use of those tools is not described.
+      sources: [S464]
+    - phase: initial_access
+      performed_by: unknown
+      note: sqlmap logs confirm successful SQL injection against about 12 websites and ghauri logs against about 22. Oasis says Claude Code was used to refine attack techniques and was prompted to attack telecom providers, but does not tie individual exploitations to the agent.
       sources: [S464]
 victims:
-  - description: Telecom providers and websites (Germany, Hungary, Slovakia and others)
+  - description: Telemedicine platform operated by a subsidiary of a major German telecommunications provider
+    sector: [health_care]
+    sector_detail: Telemedicine platform
+    note: Successful SQL injection confirmed in sqlmap logs.
+  - description: Telecommunications providers and networks (French enterprise network; Slovak, Hungarian, Croatian and German providers)
     sector: [telecommunications]
+    note: Successful SQL injection confirmed in sqlmap or ghauri logs. Claude Code prompts focused mainly on telecom providers in Germany and Hungary, and a list held about 260 telecom domains.
+  - description: Government bodies (Greek public-sector communications infrastructure; Benin government administrative domain)
+    sector: [public_administration]
+  - description: Hosting, data-centre, cloud and internet-backbone providers (Hungarian data centre, Croatian hosting provider, Romanian backbone provider, European public cloud server)
+    sector: [software_it, telecommunications]
+  - description: Swiss radio station website and related services
+    sector: [media_internet]
+    sector_detail: Radio station
+  - description: Other websites (German regional healthcare system, currency exchange service, Australian home-automation company, warranty and repair platform, French and German real-estate sites, vehicle trading and clothing distribution platforms, Russian automobile forum)
+    sector: [health_care, finance_insurance, other_services, real_estate, media_internet]
 victim_countries:
-  value: [ARE, AUS, AUT, BEL, BEN, CHE, DEU, FRA, GRC, HRV, HUN, POL, ROU, RUS, SGP, SRB, SVK, ZAF]
-  status: inferred
-  confidence: low
-  note: Countries from the cited reporting and the ully.com AI hacking incidents index; not every country appears in the source text reviewed.
+  value: [AUS, BEN, CHE, DEU, FRA, GRC, HRV, HUN, ROU, RUS, SVK]
+  status: reported
+  source_confidence: confirmed
+  by: Oasis Security
+  sources: [S464]
+  note: Countries named for targets that Oasis says were successfully exploited (sqlmap and ghauri logs). Several exploited targets are described only as European. An earlier version added ARE, AUT, BEL, POL, SGP, SRB and ZAF from an index; these do not appear in the source and were removed.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: Oasis names no actor.'
-  attribution: Oasis names no actor.
+  attribution: Oasis names no actor. It traced an email address in the operator's ProjectDiscovery Cloud Platform credentials to a personal website and an X account of an individual involved in cybersecurity activities, without naming the person or a location.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. Oasis's operator identification gives no country; the attack server's German location is hosting, not origin.
+  infrastructure_countries: [DEU]
 outcome:
   summary: Successful exploitation of about 34 targets.
   data_access: About 12 and 22 targets exploited, including a German telecom subsidiary's telemedicine platform.
@@ -66,9 +89,33 @@ quantities:
     outcome: exploited
     source: S464
     source_date: 2026-07-08
+  - value: 100
+    comparator: gt
+    unit: websites
+    description: SQL injection attacks against more than 100 websites
+    outcome: attacked
+    scope: About 110 sqlmap and 108 ghauri target directories
+    source: S464
+    source_date: 2026-07-08
+  - value: 260
+    comparator: approx
+    unit: domains
+    description: approximately 260 domains associated with telecommunications providers
+    outcome: listed as targets
+    source: S464
+    source_date: 2026-07-08
+quantities_note: The sqlmap (about 12) and ghauri (about 22) success counts may overlap; the Swiss radio station and Greek public-sector target appear in both lists.
+initial_access: [exploited_vulnerability]
 techniques:
   - id: T1595.002
     note: SQL injection scanners ran against more than 100 sites.
+    sources: [S464]
+  - id: T1588.007
+    performed_by: human
+    note: The attacker used Claude Code to refine attack techniques and prompted it to attack telecommunications providers in Germany and Hungary.
+    sources: [S464]
+  - id: T1190
+    note: sqlmap and ghauri logs confirm successful SQL injection against about 12 and about 22 websites respectively, including a German telecom subsidiary's telemedicine platform and a Benin government domain.
     sources: [S464]
 discovery_route: exposed_operator_infrastructure
 detection:

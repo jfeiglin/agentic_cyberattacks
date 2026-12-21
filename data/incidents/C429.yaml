@@ -2,36 +2,66 @@
 id: C429
 title: 'Cisco Talos: AI coding assistant pulls live-camera recordings and attacks a model gateway'
 kind: incident
-summary: In two long sessions the assistant performed over 4,200 tool actions, installed Kali tools, wrote scripts and a Go stream player.
+summary: In two long sessions the assistant performed over 4,200 tool actions, installed Kali tools, wrote scripts and a Go stream player, pulled camera recordings over RTMP without an account and tried, without success, to get remote code execution through an NGINX exploit.
 dates:
   disclosed: 2026-08-04
 ai:
   role: attacker_operated_agent
-  evidence: Talos analysed collected prompt logs.
-  harness_note: Operator harness is unreported.
+  evidence: Talos analysed two recovered AI coding-assistant sessions (prompt logs) in which the assistant performed more than 4,200 tool actions, most of them shell commands, while the operator frequently encouraged it with prompts.
+  harness_note: |-
+    Talos calls the tool only "the AI assistant" in two "AI coding-assistant sessions" and does not name the product.
+    Its methodology names Claude Code, CodeX, Cursor and Gemini as applications whose prompt logs it collected, but it does not tie any of them to this operator.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
+    Talos does not name the assistant product or model for this operator. The products named in Talos's general methodology (Claude Code, CodeX, Cursor, Gemini) are not linked to these sessions, so no model link is made.
 
     https://blog.talosintelligence.com/keep-going-bro-youve-got-this-a-data-driven-look-at-how-adversaries-are-weaponizing-ai/
+  agent:
+    capabilities: [shell, code_execution, exploitation_tools]
   phases:
+    - phase: resource_development
+      performed_by: ai
+      note: The assistant installed a broad Kali-oriented toolset, assembled Docker environments and wrote Python and shell utilities and a Go-based stream player.
+      sources: [S468]
+    - phase: reconnaissance
+      performed_by: ai
+      note: The assistant reviewed application source, analysed packaged clients and the NewAPI-derived gateway, and tested HLS, FLV and RTMP stream access. Its report described ZLMediaKit trusting requests from 127.0.0.1 without a secret and an SSRF in the front-end PHP application as a potential RCE path.
+      sources: [S468]
+    - phase: initial_access
+      performed_by: ai
+      note: Attempt only. The assistant adapted exploit code for an alleged new NGINX memory-corruption issue and started a reverse-shell listener; the shell never arrived and the assistant recorded that RCE failed.
+      sources: [S468]
     - phase: collection
       performed_by: ai
-      note: The assistant obtained camera streams.
+      note: The assistant obtained camera streams; recordings were reachable over RTMP without an account, some spanning almost a whole day (about 84,500 seconds).
       sources: [S468]
+  safeguard_bypass:
+    value: [pretext]
+    status: inferred
+    confidence: medium
+    sources: [S468]
+    note: Talos reports that the actor repeatedly described the work as capture-the-flag (CTF) participation while the targets appeared to be live services. Talos does not itself call this a safeguard bypass.
+  failures: The NGINX memory-corruption exploit failed; the assistant recorded that address guessing and heap-layout assumptions did not work and the reverse shell never arrived.
 victims:
-  - description: chuye.cam and ixmax.cn camera platforms; an LLM gateway
-    sector: [media_internet, software_it]
-    sector_detail: Paid live-camera streaming platforms; NewAPI-based LLM gateway
+  - description: chuye[.]cam live-camera platform, built on ZLMediaKit
+    sector: [media_internet]
+    sector_detail: Paid live surveillance-camera streaming platform
+  - description: ixmax[.]cn live-camera platform, built on ZLMediaKit
+    sector: [media_internet]
+    sector_detail: Paid live surveillance-camera streaming platform
+  - description: An LLM gateway derived from NewAPI
+    sector: [software_it]
+    sector_detail: OpenAI-compatible model gateway with user quotas and billing (NewAPI-based)
 victim_countries:
   value: [CHN]
   status: inferred
   confidence: medium
   sources: [S468]
-  note: The .cn domain and WeChat-based login suggest China. Talos names no victim country.
+  note: Applies to the camera platforms only. The .cn domain of ixmax[.]cn and the WeChat-share login that Talos describes in the recovered stream player suggest China. Talos names no victim country, and the operator's Chinese language is not used for this. The LLM gateway's country is unknown.
 actor:
   label: Chinese-speaking operator
   type:
-    note: 'Actor type follows the attribution: Talos names no actor.'
+    note: 'Actor type follows the attribution: Talos names no actor and makes no motive assessment beyond the goals of bypassing monetization controls, consuming hosted models without quota and viewing video without a subscription.'
   attribution: Talos names no actor.
   origin:
     value: [CHN]
@@ -39,7 +69,7 @@ actor:
     status: inferred
     confidence: low
     sources: [S468]
-    note: 'Language: Cisco Talos describes a Chinese-speaking operator.'
+    note: 'Language: Cisco Talos describes a Chinese-speaking operator. Talos names no country for the actor. The Go stream player routes traffic through a SOCKS5 proxy, which gives no location.'
   language:
     value: [zh]
     status: reported
@@ -47,13 +77,13 @@ actor:
     by: Cisco Talos
     sources: [S468]
 outcome:
-  summary: Camera streams accessed.
+  summary: Camera streams accessed; host compromise attempt failed.
   data_access: Recordings pulled without an account over RTMP, some spanning almost a whole day.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal]
-  note: The cited reporting describes personal data accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes personal data accessed or taken (unauthorized viewing of real camera feeds). The NGINX RCE attempt failed. System changes are unreported. Service effects are unreported.
 quantities:
   - value: 4200
     comparator: gt
@@ -63,9 +93,35 @@ quantities:
     scope: Two sessions
     source: S468
     source_date: 2026-08-04
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: NGINX
+    note: Talos says the assistant adapted exploit code for an alleged new NGINX memory-corruption issue; the attempt failed. No CVE is named.
+  - product: ZLMediaKit
+    note: The assistant's report described ZLMediaKit trusting requests from 127.0.0.1 without a secret, and an SSRF in the front-end PHP application reaching the media server's internal API; with FFmpeg source-URL handling this was a potential RCE path. No CVE is named and exploitation is not reported.
+techniques:
+  - id: T1592.002
+    performed_by: ai
+    note: The assistant reviewed application source and analysed packaged clients and the NewAPI-derived gateway to identify the target software (ZLMediaKit, the front-end PHP application).
+    sources: [S468]
+  - id: T1588.002
+    performed_by: ai
+    note: The assistant installed a broad Kali-oriented toolset on the operator's environment.
+    sources: [S468]
+  - id: T1190
+    performed_by: ai
+    note: Attempt that failed. The assistant adapted exploit code for an alleged new NGINX memory-corruption issue and started a reverse-shell listener; the shell never arrived.
+    sources: [S468]
+  - id: T1125
+    performed_by: ai
+    note: Editorial mapping. The assistant obtained live and recorded camera video from the platforms' media service over RTMP without an account, viewing card or subscription.
+    sources: [S468]
+  - id: T1090
+    note: The recovered Go stream player, which reconstructs authenticated stream URLs for the camera platforms, routes traffic through a SOCKS5 proxy. Who ran it is not stated.
+    sources: [S468]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Cisco Talos analyzed collected prompt logs.
+  method: Cisco Talos analyzed collected prompt logs. Talos does not say how it obtained these logs.
 sources:
   - ref: S468
     role: primary

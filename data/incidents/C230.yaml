@@ -9,7 +9,7 @@ dates:
   disclosed: 2026-11-10
 ai:
   role: attacker_operated_agent
-  evidence: Arctic Wolf links IIS and AWS activity to Alibaba Cloud hosts serving AntiFox. The project README describes AntiFox as derived from ARTEX 0.1.1.
+  evidence: Arctic Wolf links IIS and AWS activity to Alibaba Cloud hosts serving AntiFox interfaces ("AntiFox — 自主渗透测试控制台", TCP/8787) (S135). Its 2 Dec 2026 blog calls this "an intrusion associated with AntiFox, an ARTEX fork" (S1345). The project README describes AntiFox as developed from ARTEX v0.1.1 (S136).
   harnesses:
     - ref: antifox
       status: reported
@@ -33,32 +33,51 @@ ai:
     Arctic Wolf links the incident to AntiFox infrastructure. The project’s supported model choices do not establish the active configuration.
 
     https://github.com/rtkwlf/wolf-tools/tree/main/pack_alerts/202611-antifox-alibaba-hosted-platforms-facilitate-web-cloud-intrusions
+
+    The AntiFox README (S136) says exploration requires configuring an LLM through an Anthropic or OpenAI API key or the UI's LLM settings page; this shows supported providers, not the model this operator configured (register re-read 21 Dec 2026).
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Arctic Wolf says the web-shell creation by w3wp.exe followed by command execution "suggests compromise through the affected web application"; the exact vulnerability was not identified.
+      sources: [S135]
+    - phase: execution
+      performed_by: unknown
+      note: Commands ran through the IIS worker process w3wp.exe, which spawned cmd.exe and PowerShell; PowerShell used .NET configuration classes to parse web.config.
+      sources: [S135, S1345]
     - phase: persistence
       performed_by: unknown
       note: The IIS process created an ASPX web shell.
+      sources: [S135]
+    - phase: discovery
+      performed_by: unknown
+      note: whoami identified the execution context; the application directory, debug and error-log directories were enumerated and icacls checked permissions; write access to the web root was tested.
+      sources: [S135, S1345]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders retrieved database credentials from application configuration.
+      note: The intruders read web.config connection strings and application settings and harvested credentials from configuration files, backups and error logs; recovered AWS access keys were later used against the AWS environment (see C231). Arctic Wolf does not say in which file the AWS keys were found.
+      sources: [S135, S1345]
     - phase: lateral_movement
       performed_by: unknown
-      note: The intruders attempted an internal database connection.
+      note: The intruders attempted to connect to an internal production database with a credential extracted from the application configuration; success is not reported.
+      sources: [S135, S1345]
     - phase: collection
       performed_by: unknown
-      note: The intruders staged configuration files and logs in a local directory.
+      note: Configuration and log files were copied into a web-accessible upload directory (file patterns cfg*.txt, wc*.txt, el*.txt).
+      sources: [S135]
 victims:
-  - description: Web applications; Cloud infrastructure
+  - description: An unnamed organization running an internet-facing IIS web application hosted in Amazon EC2
     sector: [unknown]
+    sector_detail: Operator of an internet-facing IIS web application (line of business unpublished)
 victim_countries:
-  note: Affected organization is unnamed; Victim countries are unpublished.
+  note: The affected organization is unnamed and its country is unpublished in S135 and S1345.
 actor:
   label: Unidentified threat actors
   type:
     note: 'Actor type follows the attribution: Arctic Wolf links malicious source infrastructure to AntiFox consoles.'
-  attribution: Arctic Wolf links malicious source infrastructure to AntiFox consoles.
+  attribution: Arctic Wolf links malicious source infrastructure to AntiFox consoles hosted on Alibaba Cloud; it names no actor (S135, S1345).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No usable origin cue. Arctic Wolf describes AntiFox as a Chinese-language platform and the source infrastructure as Alibaba Cloud hosts (S135); under the methodology a tool's interface language and rented servers are not used as origin cues on their own.
 outcome:
   summary: Webshell creation, command execution and staging were observed. The initial exploit and database-connection outcome are unpublished.
   data_access: Application settings, database credentials, configuration files, backups and logs.
@@ -84,18 +103,41 @@ quantities:
     source_date: 2026-12-02
     as_of: 2026-12-02
 quantities_note: Activity path within a shared response cohort. The three paths may involve overlapping victims.
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    note: Arctic Wolf infers compromise through the affected internet-facing IIS web application; the exact vulnerability was not identified.
+    sources: [S135]
+  - id: T1078
+    note: Attempted connection to an internal production SQL database with a credential extracted from the application configuration; success is not reported.
+    sources: [S135, S1345]
+  - id: T1059.003
+    note: w3wp.exe spawned cmd.exe to run commands such as whoami and icacls.
+    sources: [S135]
+  - id: T1059.001
+    note: PowerShell used .NET configuration classes (System.Web.Configuration.WebConfigurationManager) to parse web.config connection strings and application settings.
+    sources: [S135]
   - id: T1505.003
-    note: The IIS process created an ASPX web shell.
+    note: The IIS worker process w3wp.exe created an ASPX web shell in a web-accessible upload directory and then ran operating-system commands.
+    sources: [S135]
   - id: T1552.001
-    note: The intruders retrieved database credentials from application configuration.
+    note: Database connection strings and application settings were read from web.config, and credentials were harvested from configuration files, backups and error logs; AWS access keys recovered from the compromised application were later used in AWS (S1345).
+    sources: [S135, S1345]
+  - id: T1033
+    note: whoami identified the execution context of the IIS application.
+    sources: [S135]
+  - id: T1083
+    note: The application directory, configuration backups and debug and error-log directories were enumerated, and icacls checked permissions.
+    sources: [S135]
   - id: T1074.001
-    note: The intruders staged configuration files and logs in a local directory.
+    note: Configuration and log files were copied into a web-accessible upload directory, under .txt or other alternate extensions.
+    sources: [S135]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S135
     role: primary
   - ref: S136
+    note: AntiFox README; describes AntiFox as developed from ARTEX v0.1.1 and configured with an Anthropic or OpenAI API key.
   - ref: S1345
     section: Pivoting From Compromised Applications to AWS Access
     note: Arctic Wolf Labs blog of 2 Dec 2026 describing an AntiFox-associated IIS-to-AWS intrusion (register sweep, 21 Dec 2026).

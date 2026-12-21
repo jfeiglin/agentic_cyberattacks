@@ -16,29 +16,67 @@ ai:
   models:
     - ref: deepseek
       basis: configuration
+      alternative: true
+      reported_as: DeepSeek
       status: inferred
       confidence: low
-      sources: [S080, S1047, S1048]
+      sources: [S080]
+    - ref: glm
+      basis: configuration
+      alternative: true
+      reported_as: GLM
+      status: inferred
+      confidence: low
+      sources: [S080]
+    - ref: kimi
+      basis: configuration
+      alternative: true
+      reported_as: Kimi
+      status: inferred
+      confidence: low
+      sources: [S080]
+    - ref: claude
+      basis: configuration
+      alternative: true
+      reported_as: Claude
+      status: inferred
+      confidence: low
+      sources: [S080]
   model_note: |-
-    Low confidence — DeepSeek
-    REAPER profiles include DeepSeek, GLM, Kimi and Claude. DeepSeek leads the small Check Point ARTEX sample, making it a weak first choice among configured profiles. No call was verified.
+    AhnLab found "LLM profiles based on DeepSeek, GLM, Kimi, and Claude" and a "bobresearch" agent profile on the REAPER system. It does not say which model was used in operation, and gives no model versions or endpoints, so all four families are linked as alternatives at family level. No call was verified.
 
+    DeepSeek V4.1 Flash variants led Check Point's small ARTEX sample (5 of 17 model entries), which would make DeepSeek a weak first choice among the configured profiles; that sample covers other deployments and is comparison only.
+
+    https://asec.ahnlab.com/en/95875/
     https://www.sentinelone.com/blog/artex-unmasked-the-rise-of-ai-powered-artex-in-cybercrime-espionage/
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
-    https://asec.ahnlab.com/en/95875/
-
-    AhnLab identifies profiles on the REAPER system. The profiles alone do not show which models were invoked.
-
-    DeepSeek, GLM, Kimi and Claude profiles. Actual model use unconfirmed
+  tools:
+    - StyleSmuggler public proof of concept (CVE-2026-75650)
+    - irc.php IRC-based C2 implant
+    - cache.php payload and test_new_bot.php
+    - Agent Skills collections (skills-en-keep, skills-backup)
+  agent:
+    architecture: multi_agent
+    workers: 3
+    note: REAPER keeps ARTEX's design of a Planner and up to three Workers, with task state restored from PostgreSQL. Workers is the configured maximum.
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: AhnLab recovered traces of checkout exploitation. Data extraction is unconfirmed.
+      note: AhnLab found signs that the public StyleSmuggler PoC steps had been run against a Magento / Adobe Commerce checkout (guest cart, billing manipulation, vulnerable checkout flow, report identifier). The target and data extraction are unconfirmed.
+      sources: [S080]
+    - phase: persistence
+      performed_by: unknown
+      note: An "IRC BOT DEPLOYED" message and the irc.php implant, with cron-based reboot persistence, were recovered. Victim-side placement is unconfirmed.
+      sources: [S080]
+    - phase: command_and_control
+      performed_by: unknown
+      note: irc.php is a persistent IRC-based C2 implant tied to a password-protected channel.
       sources: [S080]
 victims:
   - description: Magento / Adobe Commerce storefront
     sector: [retail]
     sector_detail: Online store (Magento / Adobe Commerce)
+    note: AhnLab names no store and does not say whether the exploited checkout was a live store or a test system.
 victim_countries:
   note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
 actor:
@@ -48,7 +86,7 @@ actor:
   attribution: Bob Research Labs is an environment label in the recovered workspace; individual identity unpublished.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue usable under the methodology. In its general observations on ARTEX redistributions (not tied to the Bob Research Labs environment), AhnLab found Korean strings in Go code, an "artex-ko" directory, many Korean localization artifacts and a translate_go.py script mapping Korean and Chinese strings to English, but draws no conclusion about the operator; these are tool localization, not operator statements. AhnLab lists five indicator IPs without saying which environment they belong to or where they are hosted.
 outcome:
   summary: Operational artifact case with modified ARTEX binary paths, task restoration and Planner/Worker orchestration.
   data_access: Exploitation and follow-up artifacts retained; victim-side data extraction unconfirmed in this source.
@@ -58,10 +96,20 @@ outcome:
   note: Local exploitation traces, a deployment message and PHP files are retained, but victim-side placement, data access and service impact lack confirmation.
 vulnerabilities:
   - cve: CVE-2026-75650
-    note: StyleSmuggler appears in recovered checkout exploitation artifacts. Victim-side effects are unconfirmed.
+    product: Adobe Commerce and Magento Open Source 2.4.4–2.4.9 and older ("StyleSmuggler")
+    note: StyleSmuggler appears in recovered checkout exploitation artifacts. Victim-side effects are unconfirmed. Sansec describes it as an unauthenticated remote code execution flaw in Magento's template system, exploited as a zero-day from 4 Sep 2026 and patched by Adobe on 7 Sep (APSB26-146) (S1573).
 techniques:
   - id: T1190
-    note: AhnLab recovered traces of checkout exploitation. Data extraction is unconfirmed.
+    note: AhnLab found signs that the public StyleSmuggler (CVE-2026-75650) PoC steps had been run against a Magento / Adobe Commerce checkout. The target and data extraction are unconfirmed.
+    sources: [S080]
+  - id: T1053.003
+    note: The irc.php implant includes cron-based reboot persistence. Use on a victim is unconfirmed.
+    sources: [S080]
+  - id: T1505.003
+    note: PHP payloads (cache.php, irc.php) and an "IRC BOT DEPLOYED" message were recovered. Placement on a victim server is unconfirmed.
+    sources: [S080]
+  - id: T1071
+    note: irc.php connects to a password-protected IRC channel for command and control.
     sources: [S080]
 discovery_route: exposed_operator_infrastructure
 detection:
@@ -73,3 +121,4 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+  - ref: S1573

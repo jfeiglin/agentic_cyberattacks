@@ -2,47 +2,74 @@
 id: C651
 title: 'Strix: hacking agent pulls US service members'' data from defense startup Schemata'
 kind: incident
-summary: Using an ordinary test account's session, the agent mapped the API and replayed requests to receive data across all tenants.
+summary: Using an ordinary low-privilege test account's session, the Strix agent watched browser traffic, mapped Schemata's reachable API and replayed collection endpoints, finding no organization scoping or tenant isolation. It retrieved user records with names, emails, enrollment data and the bases of US service members, and listings linking to hundreds of confidential training manuals in S3. Strix first contacted Schemata on 2 December 2025 and published on 3 May 2026 after the fix.
 dates:
+  activity:
+    end: 2025-12-02
+    note: The testing preceded Strix's first contact with Schemata on 2 Dec 2025; Strix re-verified that the flaw was live on 27 Jan 2026.
   disclosed: 2026-05-03
 ai:
   role: unsanctioned_agent
-  evidence: Strix's blog post.
+  autonomy: autonomous
+  evidence: Strix's blog post describes its "open-source autonomous AI hacking agent" finding and exploiting the flaw.
   harnesses:
     - ref: strix
       status: reported
       source_confidence: confirmed
+      by: Strix
       sources: [S943]
   models:
     - ref: gpt-5
-      basis: configuration
+      basis: indirect_clue
+      alternative: true
+      reported_as: openai/gpt-5
       status: inferred
       confidence: low
-      sources: [S943, S1096]
-      note: possibly GPT-5.4
+      sources: [S1712]
+      note: Strix's README example configuration at the time of the test (1 Dec 2025).
+    - ref: claude-sonnet-4.5
+      basis: indirect_clue
+      alternative: true
+      reported_as: anthropic/claude-sonnet-4-5
+      status: inferred
+      confidence: low
+      sources: [S1712]
+      note: Second recommended model in Strix's README at the time of the test.
   model_note: |-
-    Strix’s own model examples and test defaults changed from GPT-5 to GPT-5.4 on March 22, 2026. This vendor-reported test could have used that default. No run log identifies the selection.
+    The Strix post names no model. In Strix's README as of 1 Dec 2025, when the test had been run, the example configuration is openai/gpt-5 and the recommended models are GPT-5 and Claude Sonnet 4.5; both are linked as low-confidence alternatives. Strix's examples changed to GPT-5.4 only on 22 Mar 2026, after the test and its 27 Jan 2026 re-verification. No run log identifies the selection.
 
-    https://git.scriptoriumai.io/scriptoriumadmin/strix/blame/commit/c514f712f48cf928176c6d982b3a017e97147f04/README.md
+    https://github.com/usestrix/strix/blob/62f804b8b5db3bb3b392102f0135689e5d1c3680/README.md
     https://www.strix.ai/blog/how-strix-found-zero-auth-vulnerability-dod-backed-startup
 
-    The case reporting identifies Strix as a tool or framework but ties no model to the reported activity.
+    Corrected 21 Dec 2026: the earlier note suggested GPT-5.4, whose README default postdates the test.
   phases:
     - phase: discovery
       performed_by: ai
-      note: The agent mapped the API from a test account.
+      note: From a low-privilege baseline the agent watched browser traffic and mapped the reachable API surface.
+      sources: [S943]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent replayed the highest-value collection endpoints with the ordinary session and found no permission check scoping records to the user's organization.
+      sources: [S943]
     - phase: collection
       performed_by: ai
-      note: The agent retrieved data across tenants.
+      note: The agent retrieved user records and course and organization listings across all tenants.
+      sources: [S943]
 victims:
   - org: schemata
     description: Schemata (virtual military training platform)
     sector: [software_it]
+    sector_detail: AI-powered virtual training platform for military and defense customers, with Department of Defense contracts
+  - description: US service members and other platform users whose names, emails, enrollment data and bases were exposed
+    sector: [individuals]
+    role: downstream
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: Strix
+  sources: [S943]
+  note: Strix says the exposed records include the bases where US service members are stationed and that Schemata holds Department of Defense contracts. Schemata's own location is not stated in the post.
 actor:
   label: Strix (vendor) agent
   type:
@@ -61,20 +88,38 @@ actor:
     sources: [S943, S1040]
     note: 'Operator identified: Strix ran its own agent; Strix''s terms name OmniSecure, Inc., a Delaware corporation, with California law and San Francisco courts.'
 outcome:
-  summary: Flaw acknowledged 1 May 2026 and fixed.
-  data_access: Names, emails and bases of US service members; links to hundreds of confidential manuals.
+  summary: Flaw acknowledged 1 May 2026 and fixed, 150-152 days after first contact.
+  data_access: Names, emails, enrollment data and bases of US service members in hundreds of user records; listings with metadata and direct S3 links to hundreds of confidential training manuals, including Army field manuals on explosive ordnance.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, internal]
     integrity: [none_observed]
     availability: [none_observed]
-  note: The cited reporting describes personal data and internal data accessed or taken. The reporting describes no system changes. The reporting describes no service effects.
+  note: The cited reporting describes personal data and internal data accessed or taken. Strix says a malicious actor could potentially modify or delete courses but does not say it tested this; it stopped testing on finding the issue.
 authorization: Vendor tested the platform without documented authorization and reported the flaw.
+initial_access: [valid_accounts, misconfiguration]
+techniques:
+  - id: T1078
+    performed_by: ai
+    note: The agent worked from an ordinary unprivileged test account's session.
+    sources: [S943]
+  - id: T1190
+    performed_by: ai
+    note: The agent replayed API collection endpoints with the low-privilege session; missing organization scoping and tenant isolation returned other organizations' records (broken access control).
+    sources: [S943]
+  - id: T1213
+    performed_by: ai
+    note: The agent retrieved user listings and course and organization listings across tenants, including direct S3 links to hundreds of confidential training manuals.
+    sources: [S943]
 discovery_route: developer_disclosure
 sources:
   - ref: S943
     role: primary
   - ref: S1040
+    role: location_basis
   - ref: S1096
+    role: model_evidence
+    note: README revision of 22 Mar 2026 (sign-in page when checked); it postdates the test.
+  - ref: S1712
     role: model_evidence

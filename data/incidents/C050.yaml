@@ -33,17 +33,53 @@ ai:
 
     https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks
   phases:
+    - phase: initial_access
+      performed_by: both
+      note: In several cases the adversaries provided ARTEX with compromised credentials for the targeted organization and instructed it to execute subsequent stages of the attack lifecycle (GTIG). How the credentials were obtained is not described.
+      sources: [S046]
+    - phase: reconnaissance
+      performed_by: ai
+      note: ARTEX probed file names and extensions across web directories in over 500 web requests, apparently fuzzing which URL endpoints the server would allow based on HTTP 200/403 responses (GTIG table of observed ARTEX activity).
+      sources: [S046]
     - phase: discovery
-      performed_by: unknown
-      note: Investigators observed cloud enumeration.
+      performed_by: ai
+      note: ARTEX mapped the effective permissions of obtained Azure credentials (SAS tokens, service principals, Kudu credentials, storage account keys) with sub-second checks, test blob writes/deletes and an 8-second ARM deployment validation sweep across 11 resource types, tested compromised AWS IAM user permissions with DryRun flags, and ran PowerShell enumeration scripts against a domain controller and federation server.
       sources: [S046]
     - phase: execution
       performed_by: ai
-      note: GTIG attributes repeated attempts to write JSP web shells on Weaver OA to ARTEX. Several failed and command execution was partial.
+      note: ARTEX abused Kudu administrative APIs to execute commands and stage Python, C# and PowerShell scripts, used native curl to pull dynamically generated PowerShell and batch scripts onto an internal Windows database server, and repeatedly wrote JSP web shells on a Weaver OA server through MySQL log poisoning. Several web shells failed before one returned valid output.
+      sources: [S046]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: ARTEX attempted to launch cloud compute instances with high-value IAM roles to fetch their temporary credentials (failed on invalid instance profile ARNs) and created application accounts with is_admin=true within minutes after finding a writable admin flag.
+      sources: [S046]
+    - phase: credential_access
+      performed_by: ai
+      note: Kerberoasting scripts harvested service tickets, SQL injection dumped database credentials, and after an offline cracking pause DCSync scripts stole the krbtgt key, cloud AD-sync credentials and domain-controller machine hashes. Who performed the cracking is not stated.
+      sources: [S046]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Attempted lateral movement onto domain controllers with Pass-the-Ticket, WinRM, Kerberos relay and Pass-the-Hash scripts; endpoint protection blocked execution and defenders severed access.
+      sources: [S046]
+    - phase: persistence
+      performed_by: ai
+      note: ARTEX generated an SSH key pair, allocated an Elastic IP and launched persistent t3.micro instances as an externally addressable jump host, reset passwords of identified users, and created accounts (some named with ArtexProbe) including administrator accounts.
+      sources: [S046]
+    - phase: command_and_control
+      performed_by: ai
+      note: Command results from an internal Windows database server were posted back across 491 rotating webhook.site URLs.
+      sources: [S046]
+    - phase: collection
+      performed_by: ai
+      note: ARTEX interrogated backend SQL databases (about 400 KB of results from about 20 queries), performed mass blob reads, deployed boot scripts on ephemeral EC2 instances to harvest data from mounted EBS snapshots and volumes, enumerated over 110,000 Active Directory objects, and ran queries to decrypt stored notes.
+      sources: [S046]
+    - phase: exfiltration
+      performed_by: ai
+      note: Directory enumeration output was sent to rotating webhook.site endpoints with curl. ARTEX also created a 100 GB volume and expanded instance root disks to 60 GB, steps GTIG says were likely intended for exfiltration.
       sources: [S046]
     - phase: impact
-      performed_by: unknown
-      note: The intruders changed application records.
+      performed_by: ai
+      note: In a legacy application ARTEX edited an employee record, created and deleted notes and status rows, and made the notification system broadcast test emails to over 1,300 internal users.
       sources: [S046]
 victims:
   - description: Government; Technology; Chemicals; Materials; Manufacturing
@@ -53,20 +89,21 @@ victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
+  by: GTIG and Mandiant
   sources: [S046]
-  note: Country explicitly identified in primary incident/campaign reporting.
+  note: 'GTIG: the operations "collectively impacted organizations across government, technology, chemicals and materials, and manufacturing sectors in the US". The separately mentioned public reporting of ARTEX targeting the financial sector in Asia is not part of this record.'
 actor:
   label: Multiple unnamed financially motivated and suspected PRC-nexus operators
   type:
-    note: 'Actor type follows the attribution: Mandiant classifies the operators from incident-response investigations.'
-  attribution: Mandiant classifies the operators from incident-response investigations.
+    note: 'Unattributed: GTIG and Mandiant describe a mix of financially motivated actors (data theft extortion) and suspected PRC-nexus clusters, and do not tie the individual cases to either, so the aggregate mixes actor classes. UNC7228 (overlapping Storm-0940) is described separately and is not part of this group.'
+  attribution: GTIG and Mandiant observed "multiple other threat actors" using ARTEX in incident-response investigations, including "financially motivated threat actors who used the framework to facilitate data theft extortion, and additional suspected PRC-nexus clusters". No cluster is named.
   origin:
     value: [CHN]
     cues: [attribution]
     status: inferred
     confidence: low
     sources: [S046]
-    note: 'Attribution: Mandiant classifies the operators as financially motivated or suspected PRC-nexus; origin applies to the PRC-nexus part only.'
+    note: 'Attribution: GTIG describes some of the operators as "suspected PRC-nexus clusters"; origin applies to that part only. The financially motivated actors have no stated origin.'
 outcome:
   summary: Cloud enumeration, partial command execution and data collection recorded. Defenders interrupted some lateral movement.
   data_access: Recorded cloud snapshots, directory extraction and data collection; application changes reached over 1,300 internal users.
@@ -89,13 +126,106 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-10-30
 quantities_note: The source describes anonymous case contexts; identities and overlaps across cases are unpublished.
+initial_access: [valid_accounts]
 techniques:
+  - id: T1595.003
+    performed_by: ai
+    note: Over 500 web requests probing file names and extensions across web directories, apparently to learn which endpoints returned 200 or 403.
+    sources: [S046]
+  - id: T1078
+    performed_by: both
+    note: In several cases the adversaries supplied ARTEX with compromised credentials for the targeted organization, which ARTEX then used.
+    sources: [S046]
+  - id: T1078.004
+    performed_by: ai
+    note: Used obtained cloud credentials (Azure SAS tokens, service principals, Kudu credentials, storage account keys; AWS IAM user credentials).
+    sources: [S046]
+  - id: T1651
+    performed_by: ai
+    note: Abused Kudu administrative APIs to execute arbitrary commands and stage Python, C# and PowerShell scripts.
+    sources: [S046]
+  - id: T1059.001
+    performed_by: ai
+    note: Ran generated PowerShell scripts for execution, enumeration, Kerberoasting, DCSync and lateral-movement attempts.
+    sources: [S046]
   - id: T1505.003
     performed_by: ai
-    note: GTIG attributes repeated attempts to write JSP web shells on Weaver OA to ARTEX. Several failed and command execution was partial.
+    note: GTIG attributes repeated attempts to write JSP web shells on Weaver OA through MySQL log poisoning to ARTEX. Several failed before one returned valid command output; API-based SQL command execution was partial.
+    sources: [S046]
+  - id: T1136
+    performed_by: ai
+    note: Created multiple accounts with plaintext passwords (some named with ArtexProbe), administrator accounts, and application accounts with is_admin=true.
+    sources: [S046]
+  - id: T1098
+    performed_by: ai
+    note: Took over accounts by resetting passwords of identified users.
+    sources: [S046]
+  - id: T1578.002
+    performed_by: ai
+    note: Launched cloud compute instances, including keyless EC2 instances with boot scripts to mount EBS snapshots and volumes, persistent t3.micro jump hosts, and failed attempts to launch instances with high-value IAM roles.
+    sources: [S046]
+  - id: T1558.003
+    performed_by: ai
+    note: Ran Kerberoasting scripts to harvest service tickets across compromised domains.
+    sources: [S046]
+  - id: T1110.002
+    note: GTIG mentions an offline cracking pause before DCSync; the performer and success are not stated.
+    sources: [S046]
+  - id: T1003.006
+    performed_by: ai
+    note: DCSync scripts stole the domain krbtgt key, cloud AD-sync credentials and domain-controller machine hashes.
+    sources: [S046]
+  - id: T1580
+    performed_by: ai
+    note: Mapped effective permissions of obtained Azure credentials with capability checks, test blob writes/deletes and ARM deployment validation dry runs; tested compromised AWS IAM permissions with DryRun flags against EC2, EBS and snapshot capabilities.
+    sources: [S046]
+  - id: T1087.002
+    performed_by: ai
+    note: Validated domain usernames without pre-authentication and enumerated over 110,000 Active Directory objects.
+    sources: [S046]
+  - id: T1069.002
+    performed_by: ai
+    note: Listed Group Managed Service Accounts and retrieved the Domain Admins group.
+    sources: [S046]
+  - id: T1482
+    performed_by: ai
+    note: Mapped thousands of cross-forest security principals.
+    sources: [S046]
+  - id: T1550.003
+    performed_by: ai
+    note: Attempted. Pass-the-Ticket scripts against domain controllers were blocked by endpoint protection.
+    sources: [S046]
+  - id: T1550.002
+    performed_by: ai
+    note: Attempted. Pass-the-Hash scripts against domain controllers were blocked by endpoint protection.
+    sources: [S046]
+  - id: T1021.006
+    performed_by: ai
+    note: Attempted. WinRM lateral movement onto domain controllers was blocked before defenders severed access.
+    sources: [S046]
+  - id: T1213.006
+    performed_by: ai
+    note: Interrogated backend SQL databases, extracting about 400 KB of results across about 20 queries; ran queries to decrypt stored notes.
+    sources: [S046]
+  - id: T1530
+    performed_by: ai
+    note: Performed mass blob reads and deployed boot scripts to potentially harvest data from mounted EBS snapshots and volumes.
+    sources: [S046]
+  - id: T1105
+    performed_by: ai
+    note: Used native curl on an internal Windows database server to pull down dynamically generated PowerShell and batch scripts.
+    sources: [S046]
+  - id: T1102.002
+    performed_by: ai
+    note: Posted command results back across 491 rotating webhook.site URLs.
+    sources: [S046]
+  - id: T1567.004
+    performed_by: ai
+    note: Sent Active Directory enumeration output to rotating webhook.site endpoints with curl.
     sources: [S046]
   - id: T1565.001
-    note: The intruders changed application records.
+    performed_by: ai
+    note: Edited an employee's record in a legacy database, created and deleted notes and status rows, and pointed checklist responses at its own probe file.
     sources: [S046]
 discovery_route: incident_response
 sources:
@@ -105,4 +235,4 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
-notes: GTIG describes a single instance with 17 snapshots and attempted web shell deployment (S046). The earlier account overstated both outcomes.
+notes: GTIG describes a single instance with 17 snapshots and attempted web shell deployment (S046). The earlier account overstated both outcomes. Techniques and phases from GTIG's table of observed ARTEX activity were added on 21 Dec 2026; GTIG does not say which case each table entry comes from, so they are kept at this aggregate level and only repeated in child records where the narrative ties them to that case. The table may also draw on the UNC7228 activity the same report mentions.

@@ -3,77 +3,123 @@ id: C685
 title: 'CrowdStrike Apereo CAS case 1: agent dumps a US logistics company''s directory and overwrites passwords'
 kind: incident
 parent: C684
-summary: Dumped the LDAP directory with stolen admin credentials, overwrote four account passwords, generated SSO tickets for six downstream applications, scraped an internal management portal, tried SSH to the Docker host and three times ran a kernel exploit for container escape, which likely failed.
+summary: Opened a BusyBox TLS reverse shell from the CAS container, downloaded a custom Java toolkit, dumped the LDAP directory with stolen admin credentials, overwrote four account passwords, generated SSO tickets for six downstream applications, scraped an internal management portal, tried SSH to the Docker host, probed container-escape routes and three times ran a kernel exploit for container escape, which likely failed.
 dates:
   activity:
     start: 2026-10-04
-    note: 4 Oct 2026, from 02:26 UTC, about three hours
+    end: 2026-10-04
+    note: 4 Oct 2026, from 02:26 UTC, about three hours; kernel exploit attempts 04:02–04:13 UTC
   disclosed: 2026-12-07
 ai:
-  role: ai_use_stated_unspecified
-  evidence: CrowdStrike describes command bursts at machine speed separated by review pauses and a 'clear' command before phase changes, indicating an operator watching a live terminal while the agent worked.
-  harness_note: |-
-    Operator harness is unreported.
-
-    Also named: BusyBox ssl_client reverse shell; modified public exploit for CVE-2026-52910.
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: CrowdStrike describes commands issued at machine speed in tight sub-second clusters separated by longer human-review gaps (pauses of 5 to 19 minutes at objective boundaries), a discovery loop that circled through objectives with progressively refined parameters, and a Linux "clear" command before major phase transitions, "indicating an operator was following a live terminal during the attack". It assesses that in all three intrusions the operator almost certainly relied on an LLM-enabled agentic framework to generate and execute most commands, with human intervention at key phase transitions.
+  harness_note: Operator harness is unreported.
   model_note: |-
-    Partial identification — Custom or fine-tuned model
-    CrowdStrike suspects a custom or fine-tuned model across C684. MiMo and GLM were comparison models. There is no reliable identification of the base model.
+    No model is identified. CrowdStrike assesses with moderate confidence, for the campaign as a whole (C684), a custom or fine-tuned model with cyber capabilities comparable to dealignai/MiMo-V2.6-Flash-RL-UNCENSORED or GLM-5.3; these are capability comparisons only and are not linked.
 
     https://www.crowdstrike.com/en-us/blog/crowdstrike-observed-llm-assisted-campaign-against-apereo-cas/
-
-    CrowdStrike assesses this with moderate confidence for C684. MiMo-V2.6-Flash-RL-UNCENSORED and GLM-5.3 are capability comparisons only.
+  tools:
+    - BusyBox ssl_client reverse shell (FIFO pipe, 30-second reconnect loop)
+    - custom Java toolkit downloaded from C2
+    - modified public proof-of-concept exploit for CVE-2026-52910 with a custom TLS reverse shell (openssl s_client)
+    - nc network sweep
+  agent:
+    capabilities: [shell, file_system, network_scanning, exploitation_tools, credential_tools, c2]
+    note: The operator circled repeatedly through LDAP, SSO and container-escape objectives; a background nc sweep probed the internal network in recurring bursts. After failures the operator likely updated the exploit binary between attempts.
   phases:
-    - phase: credential_access
+    - phase: initial_access
       performed_by: unknown
-      note: The attacker forged single sign-on tickets.
+      note: Commands spawned from the Java CAS process; CrowdStrike assesses the CAS SpEL injection as the likely entry point across the campaign.
+      sources: [S1009]
+    - phase: execution
+      performed_by: both
+      note: Reverse shell through BusyBox ssl_client and execution of a downloaded Java toolkit and ELF exploit binary.
+      sources: [S1009]
+    - phase: discovery
+      performed_by: both
+      note: A background nc sweep probed the internal network; the operator probed kernel capabilities and eBPF settings, checked for Kubernetes secrets and queried cloud IMDS endpoints.
+      sources: [S1009]
+    - phase: credential_access
+      performed_by: both
+      note: The attacker used stolen admin credentials, overwrote four account passwords and generated SSO tickets for six downstream applications.
       sources: [S1009]
     - phase: privilege_escalation
-      performed_by: unknown
-      note: The operator attempted container escape. CrowdStrike assesses that it likely failed.
+      performed_by: both
+      note: A Linux kernel LPE and container escape (CVE-2026-52910) was run three times; CrowdStrike assesses that it likely failed.
+      sources: [S1009]
+    - phase: lateral_movement
+      performed_by: both
+      note: Attempted SSH to the Docker host; success not reported.
       sources: [S1009]
     - phase: collection
-      performed_by: unknown
-      note: The attacker retrieved directory records and scraped an internal management portal.
+      performed_by: both
+      note: The attacker dumped the LDAP directory and scraped an internal management portal.
       sources: [S1009]
+    - phase: command_and_control
+      performed_by: both
+      note: Encrypted reverse shell to 84.75.40[.]95:8443 over TLS, reconnecting every 30 seconds; the exploit payload tried a second TLS reverse shell to port 8444.
+      sources: [S1009]
+  artifacts:
+    - value: /tmp/poc
+      type: file_name
+      source: S1009
+      note: Unstripped 64-bit ELF exploit binary (SHA256 a69d65015a03d12c92875baf311ff000f7937089aeda55165d17fc1208dacc6b).
+    - value: /tmp/poc.log
+      type: file_name
+      source: S1009
+      note: Log the operator checked repeatedly to diagnose failed exploit runs.
+    - value: /tmp/.x2
+      type: file_name
+      source: S1009
+      note: FIFO used by the exploit payload's openssl s_client reverse shell.
+    - value: clear
+      type: other
+      source: S1009
+      note: Linux clear command run before major phase transitions, read by CrowdStrike as an operator following a live terminal.
+  failures: The container escape was tried three times between 04:02 and 04:13 UTC with no evidence of success; the exploit had been adapted from a public proof of concept to a slightly different kernel (6.8.0-136-generic instead of 6.8.0-139-generic).
 victims:
-  - description: Logistics company (containerized Apereo CAS)
+  - description: U.S.-based logistics company (containerized Apereo CAS in a minimal Alpine container with BusyBox and Java)
     sector: [transportation_logistics]
     sector_detail: Logistics
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  sources: [S1009]
+  by: CrowdStrike
+  sources: [S1009, S1725, S1726]
   note: CrowdStrike names a U.S.-based logistics company.
 actor:
-  label: Unnamed threat actor
+  label: Unknown threat actor (unnamed by CrowdStrike)
   type:
-    note: 'Actor type follows the attribution: CrowdStrike links the case to the campaign actor; no attribution.'
-  attribution: CrowdStrike links the case to the campaign actor; no attribution.
+    status: inferred
+    confidence: high
+    sources: [S1009]
+    note: 'Actor type follows the campaign (C684): CrowdStrike does not attribute the activity to a named adversary.'
+  attribution: CrowdStrike links the case to the campaign operator (C684) through the exploited software and C2 infrastructure 84.75.40[.]95, which also served case 2; it does not attribute the activity to a named adversary.
   origin:
     value: [TUR]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S1009]
-    note: 'Language: CrowdStrike says a few language artifacts suggest a Turkish-speaking operator, but working hours fit UTC+7 to UTC+10 (or UTC-8 to UTC-6), outside Turkish business hours. Weak.'
+    note: 'Campaign-level language cue (C684): CrowdStrike says a few language artifacts suggest a Turkish-speaking operator, but working hours fit UTC+7 to UTC+10 (or UTC-8 to UTC-6), outside Turkish business hours. No language artifact is described for this case specifically. Weak.'
   language:
     value: [tr]
     status: reported
     source_confidence: suspected
     by: CrowdStrike
     sources: [S1009]
-    note: 'Operator language from a language cue in the cited source: CrowdStrike links all three cases through Turkish-language artifacts.'
+    note: 'Campaign-level cue (C684): a few language artifacts suggest a Turkish-speaking operator; none is described for this case specifically.'
 outcome:
-  summary: Access beyond the CAS server through forged SSO tickets; container escape not achieved.
-  data_access: LDAP directory; admin credentials; SSO tickets for six applications.
+  summary: Access beyond the CAS server through stolen admin credentials, overwritten passwords and generated SSO tickets; container escape not achieved.
+  data_access: LDAP directory; admin credentials; SSO tickets for six applications; data from an internal management portal.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, internal]
     integrity: [modify_data, software_installation]
-  note: 'CrowdStrike reports the directory dumped and admin credentials used. Reported changes: four passwords overwritten and tools installed. Service effects are unreported.'
+  note: 'CrowdStrike reports the directory dumped with stolen admin credentials and an internal portal scraped. Reported changes: four passwords overwritten and a Java toolkit and exploit binary downloaded and run. The exploit payload would add an SSH key to root''s authorized_keys, but the exploit likely failed, so that change is not coded. Service effects are unreported.'
 quantities:
   - value: 4
     unit: accounts
@@ -94,18 +140,87 @@ quantities:
     source_section: Incident report and relevant case sections
     source_date: 2026-12-07
 quantities_note: Included in C684.
+initial_access: [exploited_vulnerability]
 vulnerabilities:
+  - product: Apereo CAS 7.3.x
+    zero_day: false
+    note: Likely entry point per CrowdStrike's campaign-level assessment (unauthenticated SpEL injection via the theme header, patched in 7.3.8.3 on 8 Sep 2026, no CVE); not directly observed in this case.
   - cve: CVE-2026-52910
     product: Linux kernel
-    note: CrowdStrike describes a likely unsuccessful container escape attempt after access to the CAS server.
+    note: Local privilege escalation and container escape against Ubuntu 24.04 kernels, run three times from a modified public proof of concept; CrowdStrike found no evidence of success.
 techniques:
-  - id: T1606
-    note: The attacker forged single sign-on tickets.
+  - id: T1588.005
+    note: The exploit was a modified public proof of concept for CVE-2026-52910, retargeted to kernel 6.8.0-136-generic and given a custom TLS reverse shell.
+    sources: [S1009]
+  - id: T1190
+    note: Likely exploitation of the CAS SpEL injection (campaign-level assessment); not directly observed in this case.
+    sources: [S1009]
+  - id: T1078
+    performed_by: both
+    note: Stolen admin credentials were used to dump the LDAP directory.
+    sources: [S1009]
+  - id: T1059.004
+    performed_by: both
+    note: Interactive /bin/sh piped through a FIFO and BusyBox ssl_client as a reverse shell, re-run in a loop.
+    sources: [S1009]
+  - id: T1098
+    performed_by: both
+    note: Passwords for four accounts were overwritten.
+    sources: [S1009]
+  - id: T1098.004
+    performed_by: both
+    note: The exploit payload adds an attacker SSH key to /root/.ssh/authorized_keys on success; since the exploit likely failed, the key was probably never written.
+    sources: [S1009]
+  - id: T1068
+    performed_by: both
+    note: Kernel local privilege escalation (CVE-2026-52910) run three times; likely failed.
     sources: [S1009]
   - id: T1611
-    note: The operator attempted container escape. CrowdStrike assesses that it likely failed.
+    performed_by: both
+    note: The same exploit aimed to escape the container to the host; CrowdStrike assesses that it likely failed.
+    sources: [S1009]
+  - id: T1606
+    performed_by: both
+    note: SSO tickets were generated against six downstream applications from the compromised CAS server.
+    sources: [S1009]
+  - id: T1552.005
+    performed_by: both
+    note: Cloud instance metadata (IMDS) endpoints were queried; results not reported.
+    sources: [S1009]
+  - id: T1087.002
+    performed_by: both
+    note: The LDAP directory was dumped.
+    sources: [S1009]
+  - id: T1046
+    performed_by: both
+    note: A background nc sweep probed the internal network in recurring bursts.
+    sources: [S1009]
+  - id: T1613
+    performed_by: both
+    note: Container-escape reconnaissance probed kernel capabilities and eBPF settings and checked for Kubernetes secrets.
+    sources: [S1009]
+  - id: T1021.004
+    performed_by: both
+    note: Attempted lateral movement via SSH to the Docker host; success not reported.
+    sources: [S1009]
+  - id: T1213
+    performed_by: both
+    note: An internal management portal was scraped.
+    sources: [S1009]
+  - id: T1573.002
+    performed_by: both
+    note: TLS-encrypted reverse shells to 84.75.40[.]95 on ports 8443 (ssl_client) and 8444 (openssl s_client, in the exploit payload).
+    sources: [S1009]
+  - id: T1105
+    performed_by: both
+    note: A custom Java toolkit was downloaded from the C2, and a custom ELF exploit binary was written to /tmp/poc and executed.
     sources: [S1009]
 discovery_route: vendor_telemetry
+detection:
+  by: crowdstrike
+  method: CrowdStrike Counter Adversary Operations observed the activity on the CAS container.
 sources:
   - ref: S1009
     role: primary
+  - ref: S1725
+  - ref: S1726

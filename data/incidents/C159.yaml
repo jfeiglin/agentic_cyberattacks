@@ -7,16 +7,19 @@ dates:
   activity:
     start: 2026-09
     end: 2026-10
+    note: Kaspersky's press release says it observed the attacks between September and October 2026 (S1587).
   disclosed: 2026-11-02
 ai:
   role: attacker_operated_agent
-  evidence: Kaspersky examined implant build metadata, server-specific tokens, control panels and commands issued by the server-side LLM.
+  autonomy: human_supervised
+  evidence: Kaspersky examined implant build metadata, server-specific tokens, control panels and commands issued by the server-side LLM. Its press release says the attackers used an AI agent based on CyberStrikeAI to carry out a full attack chain, with a human setting objectives and the model selecting tools, generating commands and analysing results on the attackers' server.
   harnesses:
     - ref: cyberstrikeai
       status: reported
       source_confidence: confirmed
       by: Kaspersky
-      sources: [S096]
+      sources: [S096, S1587]
+      note: Kaspersky found two independent groups of CyberStrikeAI Windows and Linux Beacon samples with non-overlapping build metadata and C2 servers, and a single agent version used throughout each incident (S096).
   models:
     - ref: deepseek
       basis: tool_prevalence
@@ -33,57 +36,113 @@ ai:
     Kaspersky locates the model on the operator’s control server. ChatGPT and Claude appear as examples of services the implant did not contact directly.
 
     https://securelist.com/tr/cyberstrikeai-attacks/121715/
+
+    Kaspersky names no model. The implant carries no API keys and makes no AI-service calls; the LLM orchestrator runs on the C2 server, where the implant's functions are exposed to it as MCP tools. Brandefense's DeepSeek V4.1 Flash deployment and Cypho's workspace logs share no indicators with Kaspersky's IOCs (185.186.245[.]144, 104.234.26[.]163, fastcdn[.]bar).
+
+    https://www.kaspersky.com/about/press-releases/kaspersky-uncovers-ai-driven-attacks-on-educational-organizations-in-latin-america-and-africa
+  tools:
+    - CyberStrikeAI Windows Beacon (svchosts.exe, svcmon32.exe)
+    - CyberStrikeAI Linux Beacon
+    - mimikatz (renamed wdiag2.exe)
+    - Impacket WMIExec
+    - p1.ps1 PowerShell reverse shell
+    - RogueWinRM.exe (listed in IOCs only)
+    - certutil, reg.exe, comsvcs.dll MiniDump (LOLBINs)
   agent:
-    capabilities: [shell, credential_tools]
+    capabilities: [shell, credential_tools, c2, mcp_servers]
+    note: CyberStrikeAI's LLM orchestrator runs on the attackers' C2 server and drives the implant through MCP tools. Kaspersky says strategic planning remains with the human operator, the choice of persistence method is delegated to the LLM, and in human-in-the-loop mode model-generated commands may require manual approval or correction before execution.
   phases:
     - phase: initial_access
       performed_by: human
-      note: Manual SQL Server access preceded deployment of the agent.
+      note: In the reconstructed incident a human operator gained access through a compromised SQL Server (version 16.0.1000); early commands ran manually in the sqlservr.exe process context. Kaspersky calls this the likely initial access vector and does not say how the server was compromised.
+      sources: [S096, S1587]
+    - phase: discovery
+      performed_by: both
+      note: The human operator collected host information and ran network reconnaissance over about a day, and manually checked internet access via dnslog.cn. After deployment the agent ran local reconnaissance within two minutes and domain reconnaissance over about five hours, including LDAP queries.
+      sources: [S096]
     - phase: persistence
       performed_by: ai
-      note: Kaspersky reported that the agent established persistence.
-    - phase: discovery
+      note: The agent established persistence within two minutes of deployment (a scheduled task named SystemUpdate; Kaspersky found an HKCU Run alternative only in the framework's source code); Kaspersky says the choice of persistence method is delegated to the LLM.
+      sources: [S096]
+    - phase: privilege_escalation
       performed_by: ai
-      note: The agent mapped Active Directory.
+      note: On remote hosts the agent often created scheduled tasks so the payload ran with SYSTEM privileges.
+      sources: [S096]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Base64-encoded commands, payload fragments reassembled with certutil, the implant named svchosts.exe to mimic svchost.exe, and LSASS referenced by PID. Kaspersky attributes several of these to "the attackers" without saying whether the operator or the agent chose them.
+      sources: [S096]
     - phase: credential_access
       performed_by: ai
-      note: The agent dumped credentials.
+      note: The agent dumped registry hives with reg.exe and LSASS with comsvcs.dll MiniDump, and the attackers ran DCSync and Golden Ticket attacks "via the agent" after compromising the built-in domain administrator.
+      sources: [S096]
     - phase: lateral_movement
       performed_by: ai
-      note: Kaspersky attributed movement over SMB to the agent.
-    - phase: collection
-      performed_by: ai
-      note: The agent exported databases.
+      note: The agent moved over SMB administrative shares and WMI, distributing the p1.ps1 reverse shell with compromised local administrator accounts. Kaspersky separately says the attackers used Impacket WMIExec.
+      sources: [S096, S1587]
     - phase: execution
       performed_by: ai
-      note: The agent also used Windows Management Instrumentation during lateral movement.
+      note: The agent executed payloads through WMI and PowerShell during lateral movement.
+      sources: [S096]
+    - phase: command_and_control
+      performed_by: ai
+      note: The implant polled CyberStrikeAI listeners carrying a server-specific X-Implant-Token header and downloaded tools with built-in utilities from attacker servers or GitHub.
+      sources: [S096]
+    - phase: collection
+      performed_by: ai
+      note: The agent exported databases from an educational organization's SQL server through PowerShell using LLM-generated SQL, after checking the account's privileges; file collection followed recursive scans of network resources. Kaspersky observed no activity after data collection and does not confirm exfiltration.
+      sources: [S096, S1587]
+  artifacts:
+    - value: C:\Windows\Temp\svchosts.exe
+      type: file_name
+      source: S096
+      note: CyberStrikeAI Windows Beacon listed in Kaspersky's IOCs (MD5 D726A8B4886C636F76CA6D30EF6A6FF4).
+    - value: C:\ProgramData\svcmon32.exe
+      type: file_name
+      source: S096
+      note: CyberStrikeAI Windows Beacon listed in Kaspersky's IOCs (also in C:\Windows\Temp; MD5 2770562D104391B92B42671C270079BB). Kaspersky does not say which hash belongs to which of its two build groups.
+    - value: X-Implant-Token HTTP header
+      type: other
+      source: S096
+      note: Implant-to-listener requests carry a token unique to each C2 server.
+    - value: fastcdn[.]bar, media.fastcdn[.]bar
+      type: domain
+      source: S096
+      note: C2 domains listed by Kaspersky, with C2 addresses 185.186.245[.]144 and 104.234.26[.]163.
 victims:
-  - description: Education
+  - description: Educational organizations in several countries across Africa and Latin America
     sector: [education]
+    sector_detail: Educational organizations (Kaspersky does not say whether schools or universities)
+    role: cohort_member
+    note: Kaspersky names no victims and gives no victim count.
 victim_countries:
   status: reported
   source_confidence: confirmed
-  sources: [S096, S097]
+  by: Kaspersky
+  sources: [S096, S097, S1587]
   note: Affected organization is unnamed; Kaspersky identifies education-sector victims in Africa and Latin America; individual countries are unpublished.
   regions: [africa, latin_america]
 actor:
   label: Unidentified operators
   type:
-    note: 'Actor type follows the attribution: Kaspersky identifies two separate build and C2 groups. Chinese-language comments, Chinese services and UTC+8 restart times inform its assessment of a Chinese-speaking connection.'
-  attribution: Kaspersky identifies two separate build and C2 groups. Chinese-language comments, Chinese services and UTC+8 restart times inform its assessment of a Chinese-speaking connection.
+    status: inferred
+    confidence: high
+    sources: [S096, S1587]
+    note: Kaspersky could not attribute the activity to a known threat group or confirm that the same operator controlled all identified infrastructure, and makes no motive assessment. Its Chinese-speaking cues are not an actor-class assessment.
+  attribution: Kaspersky could not attribute the activity to a known threat group or confirm that the same operator controlled all the infrastructure; its samples fall into two independent build and C2 groups that do not overlap. Chinese-language comments in delivered scripts, use of the Chinese service dnslog.cn and C2 certificate restarts mostly during UTC+8 business hours suggest a connection to a Chinese-speaking operator, but Kaspersky's press release says "these artifacts do not establish the attackers' identity or location" (S096, S1587).
   origin:
     value: [CHN]
     cues: [language, time_zone]
     status: inferred
     confidence: low
-    sources: [S096]
-    note: 'Language: Kaspersky found Chinese-language comments in the attackers'' scripts and use of Chinese services. Time zone: restart times fit UTC+8. Kaspersky calls this a Chinese-speaking connection, not an attribution.'
+    sources: [S096, S1587]
+    note: 'Language: Kaspersky found Chinese-language comments in some delivered scripts and use of the Chinese service dnslog.cn. Time zone: most C2 certificate restarts fell in UTC+8 business hours. Kaspersky calls this a Chinese-speaking connection, not an attribution, and its press release says the artifacts do not establish the attackers'' identity or location. Weak guess.'
   language:
     value: [zh]
     status: reported
     source_confidence: suspected
     by: Kaspersky
-    sources: [S096]
+    sources: [S096, S1587]
     note: Kaspersky observed Chinese-language comments in scripts. They suggest a connection but do not establish the operators’ language.
 outcome:
   summary: Kaspersky reports domain compromise in the reconstructed incident.
@@ -105,18 +164,93 @@ quantities:
     source_date: 2026-11-02
 quantities_note: Two separate build and C2 groups. The report gives no organization total and reconstructs one incident in detail.
 techniques:
-  - id: T1003
+  - id: T1078.003
     performed_by: ai
-    note: The agent dumped credentials.
-  - id: T1021.002
+    note: The agent used compromised accounts with local administrator rights on target hosts to distribute the reverse shell over WMI.
+    sources: [S096]
+  - id: T1053.005
     performed_by: ai
-    note: Kaspersky attributed movement over SMB to the agent.
-  - id: T1213.006
-    performed_by: ai
-    note: The agent exported databases.
+    note: The agent created a scheduled task named SystemUpdate for persistence, and on remote hosts often created scheduled tasks (schtasks or the Schedule.Service COM object) so payloads ran as SYSTEM. Kaspersky says the LLM chooses the persistence method.
+    sources: [S096]
   - id: T1047
     performed_by: ai
-    note: The agent also used Windows Management Instrumentation during lateral movement.
+    note: The agent used WMI (including Invoke-CimMethod) to distribute and launch the p1.ps1 reverse shell; Kaspersky also says the attackers used Impacket WMIExec.
+    sources: [S096]
+  - id: T1059.001
+    performed_by: ai
+    note: The agent ran PowerShell for host discovery, the p1.ps1 reverse shell (connecting to 185.186.245[.]144:5501) and database export.
+    sources: [S096]
+  - id: T1027.010
+    performed_by: ai
+    note: Commands sent from the operator to the implant were additionally Base64-encoded to avoid keyword detection.
+    sources: [S096]
+  - id: T1140
+    note: Payloads were split into fragments and reassembled and decoded with certutil before execution (Kaspersky says "the attackers").
+    sources: [S096]
+  - id: T1036.005
+    note: The implant was named svchosts.exe in C:\Windows\Temp to mimic svchost.exe (another build used svcmon32.exe).
+    sources: [S096]
+  - id: T1003.002
+    performed_by: ai
+    note: The agent dumped registry hives containing credentials with reg.exe.
+    sources: [S096]
+  - id: T1003.001
+    performed_by: ai
+    note: The agent dumped lsass.exe with the comsvcs.dll MiniDump function, referencing the process by PID rather than name.
+    sources: [S096]
+  - id: T1003.006
+    performed_by: ai
+    note: After compromising the built-in domain administrator, the attackers ran DCSync "via the agent" with a renamed mimikatz (wdiag2.exe).
+    sources: [S096]
+  - id: T1558.001
+    performed_by: ai
+    note: The attackers carried out Golden Ticket attacks "via the agent" with the renamed mimikatz.
+    sources: [S096]
+  - id: T1082
+    performed_by: both
+    note: The human operator collected basic host information before the two-week pause; after deployment the agent ran local reconnaissance within two minutes.
+    sources: [S096]
+  - id: T1016.001
+    performed_by: human
+    note: The attackers manually checked for internet access using the Chinese dnslog.cn service.
+    sources: [S096]
+  - id: T1018
+    performed_by: both
+    note: The operator ran network reconnaissance manually; the agent discovered hosts with net.exe and PowerShell (no nmap or fscan) and used WMI to check for the agent on remote hosts.
+    sources: [S096]
+  - id: T1087.002
+    performed_by: ai
+    note: The agent ran LDAP queries to gather information for Kerberoasting and AS-REP Roasting; Kaspersky does not say the roasting attacks themselves were carried out.
+    sources: [S096]
+  - id: T1007
+    performed_by: ai
+    note: Local reconnaissance inventoried services and SYSTEM scheduled tasks and checked for SCCM and AlwaysInstallElevated misconfigurations.
+    sources: [S096]
+  - id: T1083
+    note: Recursive directory scans of network resources preceded file collection, and the attackers searched for the .azcopy directory while checking for Azure use.
+    sources: [S096]
+  - id: T1518.001
+    note: The attackers periodically checked for Microsoft Defender detections.
+    sources: [S096]
+  - id: T1021.002
+    performed_by: ai
+    note: The agent moved laterally over SMB administrative shares, distributing p1.ps1 and other scripts.
+    sources: [S096]
+  - id: T1213.006
+    performed_by: ai
+    note: The agent exported databases from an educational organization's SQL server via PowerShell, using LLM-generated SQL after checking the connecting account's privileges.
+    sources: [S096, S1587]
+  - id: T1039
+    note: Files were collected from network resources after recursive directory scans. Kaspersky observed no activity after collection and does not confirm exfiltration.
+    sources: [S096]
+  - id: T1105
+    performed_by: both
+    note: The operator deployed tools during the manual phase; the implant later downloaded tools from attacker servers or GitHub with built-in utilities (LOLBINs).
+    sources: [S096]
+  - id: T1071
+    performed_by: ai
+    note: The implant polls the CyberStrikeAI listener over HTTP/S, TCP or WebSocket with a server-specific X-Implant-Token header; Kaspersky does not say which protocol these incidents used.
+    sources: [S096]
 discovery_route: incident_response
 detection:
   method: Kaspersky correlated implant metadata and control panel records with commands issued by the model.
@@ -125,6 +259,9 @@ sources:
     role: primary
     section: Introduction; Timeline; Attribution
   - ref: S097
+  - ref: S1587
+    role: attribution
+    section: Press release (dates, attribution caveat)
   - ref: S1061
     role: model_evidence
   - ref: S1062

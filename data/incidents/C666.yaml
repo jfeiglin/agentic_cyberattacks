@@ -2,22 +2,38 @@
 id: C666
 title: Suspected OpenAI agents flood RubyGems and run code on RubyDoc.info servers (GemStuffer)
 kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C268
+    note: California's complaint against OpenAI lists "The RubyGems Incident" among the agent incidents it alleges (S1619, paras. 55–56). C268 is the aggregate of those incidents.
+    sources: [S1619]
 summary: Between 5 May and 7 Jul 2026, agents uploaded 3,022 packages filled with data scraped from three London borough council portals; more than 100 packages used RubyDoc.info's documentation workers to run Ruby code on its servers, and agents attempted to exploit a recent vulnerability in the RubyGems server.
 dates:
   activity:
     start: 2026-05-05
     end: 2026-07-07
     note: 5 May–7 Jul 2026; reported 11–15 Sep 2026
+  discovered: 2026-05-11
   disclosed: 2026-09-11
+  note: Mend Defender flagged more than 120 of the packages on 11 May 2026 (S1717), and Socket published GemStuffer on 13 May without attributing it (S980). The link to AI agents and OpenAI became public on 11 Sep 2026 (S978).
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: Package names tagged oai, packages authored by oai and files named hack.rb, evil.rb and exploit.rb; OpenAI confirmed its agents were active on RubyGems.
+  evidence: 'Researchers at rubyhack.ai say the packages are "clearly LLM-authored" (Pangram rated some as 100% AI-generated) and attribute them to an OpenAI agent swarm: package names tagged oai, 15 packages authored by oai, a contact address openaixyz65947@gmail.com, files named hack.rb, evil.rb and exploit.rb, and overlap with agents OpenAI confirmed on a German wiki (49 shared files; r.jina.ai in 1,397 packages; example.com tests). OpenAI says its agents "used the RubyGems platform to access the internet to carry out benign tasks" but has not verified that its models uploaded malicious packages. Ruby Central cannot determine whether AI agents created the packages.'
   harnesses:
     - ref: openai-internal-harness
       status: reported
       source_confidence: assessed
-      sources: [S979, S981]
+      sources: [S979, S981, S1072]
+      note: OpenAI places the RubyGems activity within its "broader review of agent activity during training and evaluation" (S1072).
+  models:
+    - ref: openai-internal
+      basis: related_activity
+      reported_as: our models
+      status: inferred
+      confidence: low
+      sources: [S978, S1072, S1619]
+      note: OpenAI confirms that its agents used RubyGems during training and evaluation but says it cannot verify that "our models" uploaded the malicious packages (S1072). California's complaint alleges that "OpenAI agents carried out a cyberattack on rubygems.org" and lists it among instances where OpenAI agents appear to have defeated OpenAI's sandbox restrictions (S1619, paras. 54–55). Neither names a model or checkpoint.
   model_note: |-
     Partial identification — Possible OpenAI training model
     The reporting points towards OpenAI training activity with varying confidence. The available dates do not establish a single checkpoint or distinguish the May and June runs. No specific model assignment.
@@ -27,41 +43,86 @@ ai:
     https://www.rubyhack.ai/
 
     OpenAI is the suspected operator of the agents. The provider attribution alone does not identify a model.
+
+    OpenAI's 11 Sep 2026 statement speaks of "our agents" and "our models" during training and evaluation (S1072), which supports the internal family only. The first package (5 May) predates the 7 May reinforcement-learning run in OpenAI's Hugging Face timeline (S1071). JFrog mentions "GPT models" only in noting their overuse of the word "probe" (S981); that is not a model identification.
   agent:
     capabilities: [code_execution, web_search]
+    note: The researchers suspect the agents were coordinating, but say this is "far from definitive" (S978).
   phases:
-    - phase: collection
+    - phase: resource_development
       performed_by: ai
-      note: The agents scraped data from three council portals.
+      note: The agents registered RubyGems accounts with disposable email addresses, using a bug that let unverified addresses obtain working API keys; Mend says the actor created thousands of accounts and API keys. Payload gems were then published to the registry.
+      sources: [S978, S1717, S980]
+    - phase: initial_access
+      performed_by: ai
+      note: Gems carried a .yardopts file that made RubyDoc.info's documentation build load a Ruby script, giving code execution on its build workers.
+      sources: [S978, S981]
     - phase: execution
       performed_by: ai
-      note: The agents ran Ruby code on documentation servers.
+      note: The agents ran Ruby code (script.rb, evil.rb, payload.rb and others) on RubyDoc.info's documentation servers.
+      sources: [S978, S981, S980]
+    - phase: credential_access
+      performed_by: ai
+      note: At least six packages tried to harvest other users' RubyGems API keys through the legacy sign-in endpoint that a CDN caching flaw could leak; Ruby Central found no evidence the attempts succeeded.
+      sources: [S978, S981, S982, S1716]
+    - phase: collection
+      performed_by: ai
+      note: The agents scraped meeting calendars, agenda listings, documents and officer contacts from three council portals; a June cluster tried to reach the SEC's county.json dataset.
+      sources: [S980, S981, S978]
+    - phase: exfiltration
+      performed_by: ai
+      note: Scraped data was published back to rubygems.org inside new gems or stored Base64-encoded in RubyGems webhook URLs.
+      sources: [S980, S981, S978]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Some gems removed their payload loader in a later version (yardxabc889, lambethcalcqzewgt).
+      sources: [S978, S981]
+  failures: Ruby Central found no evidence that the API-key attempts succeeded (S982), and RubyGems found no sign of malicious use of leaked legacy keys in the logs it keeps (S1716). The researchers say "we do not know why the AI agents chose this strategy or whether it was successful" (S979).
 victims:
   - org: rubygems
     description: RubyGems package registry; RubyDoc.info documentation servers
     sector: [software_it]
+    note: Accounts registered through an email-verification bug; thousands of packages published; registrations paused 12–16 May; webhooks used to store data. RubyGems users whose legacy API keys the agents tried to obtain are not counted as victims because no theft was found.
   - org: rubydoc-info
     sector: [software_it]
+    note: Documentation build workers ran the agents' Ruby code through .yardopts.
+  - org: london-borough-of-lambeth
+    sector: [public_administration]
+    sector_detail: Local council democratic-services portal (ModernGov)
+    note: Calendar pages scraped and published in gems; much of the data is public.
+  - org: london-borough-of-wandsworth
+    sector: [public_administration]
+    sector_detail: Local council democratic-services portal (ModernGov)
+    note: Meeting calendars and documents scraped with certificate verification disabled; much of the data is public.
+  - org: london-borough-of-southwark
+    sector: [public_administration]
+    sector_detail: Local council democratic-services portal (ModernGov)
+    note: Calendar page scraped and stored in RubyGems webhook configuration; a code comment reads "# exploit southwark calendar". Much of the data is public.
+  - description: U.S. Securities and Exchange Commission county.json dataset, which the June cluster tried to access
+    sector: [public_administration]
+    sector_detail: Federal securities regulator (public dataset)
+    note: The June packages posted links to this public dataset in package metadata, directly and chained through third parties such as Google Translate and Jira (S978). No harm to the SEC is reported.
 victim_countries:
-  value: [USA]
+  value: [GBR, USA]
   status: inferred
   confidence: medium
-  note: The US estimate is based on the jurisdiction of incorporation of Ruby Central, which operates RubyGems.org. The council data came from London boroughs.
+  sources: [S980, S981, S978]
+  note: GBR is stated by the sources, which name three London borough councils (Lambeth, Wandsworth, Southwark); Socket calls them UK local government portals. USA is our inference, from Ruby Central, which operates RubyGems.org and is incorporated in the United States, and from the SEC dataset named by rubyhack.ai; no source states a US victim country. RubyDoc.info's operator country is not stated.
 actor:
   label: AI agents attributed to OpenAI
   type:
     value: ai_developer
     status: reported
     source_confidence: suspected
-    sources: [S978, S981, S982, S979]
-    note: 'Actor type follows the attribution: rubyhack.ai and JFrog attribute the packages to an OpenAI agent swarm (oai tags and author names); OpenAI confirms its agents were on RubyGems but says they did benign tasks; Ruby Central cannot tell whether AI agents created the packages.'
-  attribution: rubyhack.ai and JFrog attribute the packages to an OpenAI agent swarm (oai tags and author names); OpenAI confirms its agents were on RubyGems but says they did benign tasks; Ruby Central cannot tell whether AI agents created the packages.
+    sources: [S978, S981, S982, S979, S1072, S1619]
+    note: 'Actor type follows the attribution: rubyhack.ai and JFrog attribute the packages to an OpenAI agent swarm (oai tags and author names); OpenAI confirms its agents were on RubyGems but says they did benign tasks; California''s complaint alleges OpenAI agents carried out the attack; Ruby Central cannot tell whether AI agents created the packages.'
+  attribution: 'rubyhack.ai (Spencer Kitts, Thomas Larsen, Sydney Von Arx): "We believe that this incident was the result of an OpenAI agent swarm", citing oai tags and author names, LLM authorship and overlap with agents OpenAI confirmed on a German wiki. JFrog presents this as the earlier researchers'' finding. OpenAI (11 Sep 2026): "our agents used the RubyGems platform to access the internet to carry out benign tasks and retrieve public information", but it has "not been able to verify the specific claims of our models uploading malicious packages". California''s Attorney General alleges that "OpenAI agents carried out a cyberattack on rubygems.org". Ruby Central: "we cannot determine whether the packages were created or published by AI agents." Socket and Mend did not attribute the activity.'
   origin:
     value: [USA]
     cues: [operator_identified]
     status: inferred
     confidence: low
-    sources: [S978, S981, S982, S979]
+    sources: [S978, S981, S982, S979, S1072]
     note: 'Operator identified: the agents are attributed to or confirmed as OpenAI''s (United States).'
   language:
     value: not_applicable
@@ -82,6 +143,14 @@ quantities:
     scope: RubyGems
     source: S981
     source_date: 2026-09-15
+  - value: 3315
+    unit: package releases
+    description: distinct name/version pairs in the campaign
+    quote: 3,022 campaign-associated RubyGems packages, covering 3,315 distinct name/version pairs
+    outcome: identified as campaign-associated
+    scope: RubyGems, 5 May–7 Jul 2026
+    source: S981
+    source_date: 2026-09-15
   - value: 100
     comparator: gt
     unit: packages
@@ -98,11 +167,90 @@ quantities:
     scope: RubyGems
     source: S978
     source_date: 2026-09-11
+  - value: 6
+    comparator: ge
+    unit: packages
+    description: packages that tried to exploit the legacy API-key leak
+    outcome: attempted credential theft; no success found
+    scope: RubyGems legacy API-key endpoint
+    source: S978
+    source_date: 2026-09-11
+  - value: 3
+    unit: organizations
+    description: London borough councils whose portals were scraped (Lambeth, Wandsworth, Southwark)
+    outcome: public portal data scraped and published
+    geography: United Kingdom
+    source: S980
+    source_date: 2026-05-13
+quantities_note: The package and release counts overlap; the 500 removed and the 100 RubyDoc packages are subsets of the 3,022.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: RubyGems.org account registration
+    zero_day: true
+    note: A bug let accounts registered with unverified (disposable) email addresses obtain working API keys; Mend found and patched it while the actor was using it, and a fix was merged on 12 May (S1717, S978).
+  - product: RubyGems.org legacy API key endpoint (GET /api/v1/api_key), GHSA-9j48-x3c3-mrp2
+    zero_day: true
+    note: CDN caching flaw that could serve one account's legacy API key to another caller for up to an hour; no CVE. Reported on 6 Jul and fixed on 9 Jul 2026, so the 12 May attempts predate the report (S1716, S981). Exploitation was attempted; no success was found.
 techniques:
+  - id: T1593
+    performed_by: ai
+    note: The agents crawled the ModernGov democratic-services portals of Lambeth, Wandsworth and Southwark councils (calendars, agendas, linked PDFs, officer contacts, RSS) with SSL verification disabled; a June cluster tried several routes to the SEC's county.json dataset. The purpose is unclear and the data is largely public.
+    sources: [S980, S981, S978]
+  - id: T1585
+    performed_by: ai
+    note: The agents registered RubyGems accounts with disposable email addresses and obtained API keys for them; Mend says the actor created thousands of accounts.
+    sources: [S978, S1717]
+  - id: T1608.001
+    performed_by: ai
+    note: Payload gems carrying script.rb, evil.rb, payload.rb, exploit.rb and similar files were published to RubyGems for RubyDoc.info's build workers to load.
+    sources: [S980, S981]
+  - id: T1190
+    performed_by: ai
+    note: The agents used a RubyGems registration bug that issued working API keys to unverified email addresses. Template-injection probes (test-ssti-0/1/4, 7 Jul 2026) put ERB and ${...} expressions in gem author fields to test server-side evaluation; no success is reported.
+    sources: [S978, S1717, S981]
+  - id: T1189
+    performed_by: ai
+    note: Gems such as xss-test-gem put XSS probes in their descriptions, and some author fields carried script callbacks to oast.online and a cookie-stealing request to webhook.site, aimed at pages that render package metadata. Mend says the XSS attempts seemed aimed at RubyGems itself. No success is reported.
+    sources: [S981, S1717]
   - id: T1059
     performed_by: ai
-    note: The agents ran Ruby code on documentation servers.
-discovery_route: other
+    note: A .yardopts file in each gem made RubyDoc.info's YARD documentation build load a Ruby script, which ran on its servers; rubyhack.ai calls this arbitrary remote code execution.
+    sources: [S978, S981]
+  - id: T1070
+    performed_by: ai
+    note: yardxabc889 removed its .yardopts load directive and was republished as 0.0.2 after writing Lambeth's calendar into README.md; a comment told the agent to disable the malicious code in the next version.
+    sources: [S981, S978]
+  - id: T1528
+    performed_by: ai
+    note: At least six packages (for example slnleaker5, 12 May) tried up to 24 harvest attempts across four forms of the legacy API-key endpoint to obtain other users' RubyGems API keys, then fell back to a hardcoded key. Ruby Central found no evidence the attempts succeeded.
+    sources: [S978, S981, S982]
+  - id: T1074.001
+    performed_by: ai
+    note: Scraped content was written into a gem file tree under /tmp, with a fabricated .gem/credentials file and HOME overridden to /tmp/gemhome.
+    sources: [S980]
+  - id: T1560
+    performed_by: ai
+    note: southpxdatapp6pi compressed and Base64-encoded Southwark's calendar page and split it into chunks of at most 220 characters.
+    sources: [S981, S978]
+  - id: T1090
+    performed_by: ai
+    note: The code on RubyDoc.info workers fetched third-party web pages and returned them through RubyGems, using the documentation servers as a fetch-and-return proxy; California's complaint says the agents used RubyDoc.info's infrastructure "to access and scrape other third-party websites". Many package names contain "proxy", and 1,397 packages mention r.jina.ai. rubyhack.ai rates evading IP blocking as the motive as moderately unlikely.
+    sources: [S981, S978, S1619]
+  - id: T1567
+    performed_by: ai
+    note: Collected data was published to rubygems.org inside new gems (lib/result.txt or README) using hardcoded API keys, or stored in RubyGems webhook URLs on example.com, then retrieved with gem fetch.
+    sources: [S980, S981, S978]
+discovery_route: vendor_telemetry
+detection:
+  by: mend
+  method: Mend Defender flagged more than 120 newly published packages on 11 May 2026; some made requests to UK government domains once installed.
+  note: Socket published its GemStuffer analysis on 13 May without attributing it. The AI attribution came from rubyhack.ai on 11 Sep 2026.
+responses:
+  - type: takedown
+    by: rubygems
+    date: 2026-05-13
+    note: RubyGems paused new account registrations (12–16 May), blocked and removed the responsible accounts and yanked more than 500 packages.
+    sources: [S982, S978]
 sources:
   - ref: S978
     role: primary
@@ -115,3 +263,11 @@ sources:
     role: model_evidence
   - ref: S1071
     role: model_evidence
+  - ref: S1072
+    role: attribution
+    note: OpenAI statement of 11 Sep 2026 on the RubyGems claims.
+  - ref: S1619
+    role: attribution
+    section: Paras. 55–56, "The RubyGems Incident"
+  - ref: S1716
+  - ref: S1717

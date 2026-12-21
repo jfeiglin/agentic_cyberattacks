@@ -7,48 +7,92 @@ dates:
   disclosed: 2026-12-01
 ai:
   role: ai_use_stated_unspecified
-  evidence: Deutsche Telekom's T Security SOC cites commands repeating exactly ten times and other signals; it notes a skilled team could fit too.
+  evidence: 'Telekom Security''s SOC (posting as Technical Security Insights | T Security) sees possible AI involvement in the execution: several distinct commands ran exactly ten times, as if resent until the expected output arrived; later commands used newly discovered data within a minute (server names from an SPN query were resolved by DNS); basic PowerShell syntax tests between LDAP queries reappeared in the full script shortly after; and directory and network discovery ran as parallel streams, each adapting to its own results. The SOC says each signal also fits a skilled human team with good tooling and that endpoint data cannot distinguish an autonomous agent from a human using AI.'
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
     https://www.linkedin.com/posts/technical-security-insights-t-security_cybersecurity-threatintelligence-threathunting-activity-7533447543272374273-wi0c
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The intruder gained command execution on a SQL Server through SQL injection.
+      sources: [S394]
     - phase: execution
       performed_by: unknown
-      note: The intruder executed commands through SQL Server.
+      note: The intruder executed commands through SQL Server's xp_cmdshell, producing a sqlservr.exe to cmd.exe to PowerShell chain, and tested PowerShell snippets before using them in a full script.
       sources: [S394]
     - phase: discovery
       performed_by: unknown
-      note: The intruder examined the host, network and directory.
+      note: The intruder examined the host, network and directory, running LDAP queries for privileged groups, admin and SPN accounts alongside DNS lookups, port scans and HTTP(S) requests to discovered hosts.
       sources: [S394]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder tried credentials against a domain controller.
+      note: The intruder tried credentials against a domain controller over WMI and searched SYSVOL for stored credentials.
       sources: [S394]
+  failures: The SOC reads several distinct commands each run exactly ten times as retries until the expected output arrived; the attacker remained active until the host was isolated.
 victims:
   - description: Unnamed organization (SQL Server)
     sector: [unknown]
+    sector_detail: Organization running a Microsoft SQL Server-backed application, monitored by Telekom Security's SOC
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified attacker
   type:
+    status: inferred
+    confidence: high
+    sources: [S394]
     note: 'Actor type follows the attribution: The SOC names no actor.'
-  attribution: The SOC names no actor.
+  attribution: The SOC names no actor. It compares the pattern with Google GTIG/Mandiant and Microsoft reporting on agentic offensive frameworks, without linking this case to any actor (S394).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Contained by isolation.
-  data_access: Credentials tried; exploration only.
+  summary: Contained when the host was isolated.
+  data_access: Command execution on the SQL Server host and directory enumeration; credentials were tested against a domain controller. No data theft is reported.
   note: Data access is unreported. System changes are unreported. Service effects are unreported.
 initial_access: [exploited_vulnerability]
 techniques:
-  - id: T1059
-    note: The intruder executed commands through SQL Server.
+  - id: T1190
+    note: SQL injection against an application backed by SQL Server gave the intruder command execution.
+    sources: [S394]
+  - id: T1078.002
+    note: Attempted use of different domain credential sets against the domain controller (credential testing). Success is not reported.
+    sources: [S394]
+  - id: T1059.003
+    note: Commands ran through xp_cmdshell, with sqlservr.exe spawning cmd.exe; the intruder first tested the command channel with output markers and long single-character strings.
+    sources: [S394]
+  - id: T1059.001
+    note: cmd.exe launched PowerShell; basic PowerShell syntax tests appeared between LDAP queries and a tested component reappeared in the full script shortly after.
+    sources: [S394]
+  - id: T1047
+    note: WMI logon attempts against a domain controller using different credential sets.
+    sources: [S394]
+  - id: T1552.006
+    note: The intruder searched SYSVOL for stored credentials; the result is not reported.
+    sources: [S394]
+  - id: T1082
+    note: Host discovery after the command channel was tested.
+    sources: [S394]
+  - id: T1016
+    note: Network discovery from the database server.
+    sources: [S394]
+  - id: T1087.002
+    note: PowerShell LDAP queries for admin accounts and accounts with service principal names.
+    sources: [S394]
+  - id: T1069.002
+    note: LDAP lookups of privileged domain groups.
+    sources: [S394]
+  - id: T1018
+    note: Server names returned by the SPN query were resolved through DNS within a minute, and HTTP(S) requests were sent to discovered hosts.
+    sources: [S394]
+  - id: T1046
+    note: Port scans ran in parallel with directory discovery.
     sources: [S394]
 discovery_route: incident_response
+detection:
+  method: The SOC's core signal was sqlservr.exe starting cmd.exe or powershell.exe; it also flags PowerShell LDAP queries from a database server.
 sources:
   - ref: S394
     role: primary

@@ -5,14 +5,16 @@ kind: campaign
 summary: Worker agents used SQL injection to reach command execution on an internal database server in Paraguay, stole application code in Brazil, ran a web shell in Argentina and logged into a GitLab instance.
 dates:
   disclosed: 2026-12-05
+  note: Atos gives no intrusion dates. It captured the ARTEX console on the shared operation host in mid-November 2026, after which it became unavailable (S525).
 ai:
   role: attacker_operated_agent
-  evidence: Atos reconstructed the attacks from working directories on three servers.
+  evidence: Atos reconstructed the attacks from working directories on three servers. The exposed directories held ARTEX task files and worker agent-state records (intents, facts, findings and goals), worker step-by-step output files and heartbeats, and operator inputs such as initial instructions and credential lists; Atos says the activities were carried out by ARTEX worker agents, each operation broken into tasks with plain-language goals such as "find a foothold into the internal network, get a shell or webshell", which the agent marked as met (S525).
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
-      sources: [S524]
+      by: Atos
+      sources: [S524, S525]
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -26,50 +28,218 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://www.atos.ai/en/news-insights/blog/TRC-artex-operational-exposure-multi-target-campaign-across-latin-america
 
-    Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
+    Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity. Atos says ARTEX supports multiple LLM providers and relies on API credentials, which it gives as the reason the operator hunted for AWS credentials with Amazon Bedrock inference permissions; none were found.
+  tools:
+    - GodPotato
+    - PrintSpoofer
+    - EfsPotato
+    - RunAsAdmin
+    - Inveigh
+    - xp_cmdshell
+    - PostgreSQL dblink
   agent:
-    capabilities: [shell]
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, exploitation_tools, credential_tools]
+    note: Each operation is a numbered task under /root/artex/data/tasks/ with one or more worker agents (i**** directories) writing step-by-step output and heartbeats. At least three tasks (4, 5 and 14) ran concurrently on one host, and that host exposed at least ten endpoints for separate operations (S525).
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Entry varied by target - unauthenticated SQL injection, a SOAP arbitrary file write, path traversal, a GitLab login with a stolen LDAP service-account password, exposed authentication back ends and probed JSP upload bypasses.
+      sources: [S525]
     - phase: execution
       performed_by: ai
-      note: Agents obtained command execution on a database server in Paraguay.
-    - phase: collection
-      performed_by: ai
-      note: Agents stole application code in Brazil.
+      note: Agents obtained command execution on a database server in Paraguay through PostgreSQL dblink and COPY ... TO PROGRAM, and through an ASPX web shell and xp_cmdshell on the Argentine telephony platform.
+      sources: [S525]
     - phase: persistence
       performed_by: ai
-      note: Agents operated a web shell in Argentina.
+      note: Agents operated a web shell in Argentina; persistence was also attempted in Paraguay.
+      sources: [S525]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: GodPotato, PrintSpoofer and EfsPotato were staged and run against SeImpersonatePrivilege, but execution results show processes still running as NETWORK SERVICE; SYSTEM was not reached.
+      sources: [S525]
+    - phase: credential_access
+      performed_by: ai
+      note: Agents generated large volumes of SQL queries searching for credentials, tokens, connection strings and cloud and AI provider keys, decrypted a SQL Server password from configuration files and recovered a Firebase service-account key and an MFA signing secret.
+      sources: [S525]
+    - phase: discovery
+      performed_by: ai
+      note: A GitLab webhook SSRF was used to reach and identify internal hosts.
+      sources: [S525]
+    - phase: collection
+      performed_by: ai
+      note: Agents stole application code in Brazil and collected repositories, configuration files, connection strings and database records into ARTEX working directories.
+      sources: [S525]
+    - phase: exfiltration
+      performed_by: ai
+      note: A DNS-based exfiltration channel designed to resemble legitimate DNS traffic was developed and tested in Paraguay; collected files were staged in task working directories served with Python http.server.
+      sources: [S525]
+  artifacts:
+    - value: /root/artex/data/tasks/<task#>/<i****>/cmd-output/output-<epoch>-<id>.txt
+      type: file_name
+      source: S525
+      note: Worker step-by-step output files; workers also write ping.txt heartbeats containing strings such as OK-<epoch> or hello-from-ws-<epoch>.
+    - value: ARTEX — 自主渗透测试控制台 (console title on port 8787)
+      type: other
+      source: S525
+      note: Default ARTEX console with a Chinese-language title and Next.js assets; a tool interface language, not an operator cue.
 victims:
-  - description: National oversight body (Paraguay); real-estate data provider and federal training institution (Brazil); call-center platform (Argentina)
-    sector: [public_administration, real_estate, education, business_support]
-    sector_detail: Legislature/oversight body (Paraguay); real-estate data platform and federal government training institution (Brazil); call-center and telephony platform (Argentina)
+  - description: National oversight body (Paraguay)
+    sector: [public_administration]
+    sector_detail: National oversight body
+    note: Confirmed compromise through SQL injection with command execution on an internal database host (S525).
+  - description: National legislature (Paraguay)
+    sector: [public_administration]
+    sector_detail: National legislature
+    note: A parallel operation against the legislature was largely unsuccessful (S525).
+  - description: Real-estate data platform (Brazil)
+    sector: [real_estate]
+    sector_detail: Real-estate data platform
+    note: Confirmed theft of the deployed Java web application; recovered logs held Microsoft OAuth tokens, and a separate file listed 104 corporate email addresses (S525).
+  - description: Funeral service platform (Brazil)
+    sector: [other_services]
+    sector_detail: Funeral services platform
+    note: Internal files, server logs, shell history and a production tenant configuration with payment-integration secrets were retrieved through path traversal; login, account changes and web-shell execution are not confirmed (S525).
+  - description: Call-center and telephony platform (Argentina)
+    sector: [business_support]
+    sector_detail: Cloud-hosted call-center and telephony platform (.NET on IIS, local SQL Server; Asterisk, Dialogflow voice bot, bulk SMS)
+    note: Confirmed compromise through an ASPX web shell and sysadmin access to the local SQL Server (S525).
+  - description: Federal government training institution (Brazil)
+    sector: [education, public_administration]
+    sector_detail: Federal government training institution (self-hosted GitLab)
+    note: Confirmed intrusion limited to account access, internal reconnaissance and repository collection (S525).
+  - description: Privacy and data-subject-request (LGPD) management SaaS (Brazil)
+    sector: [software_it]
+    sector_detail: Multi-tenant LGPD compliance SaaS
+    note: Breached through web access-control flaws and an internet-facing PostgreSQL database with weak superuser credentials; Atos says compromising it exposes all of its client organisations (S525).
+  - description: Consumer-goods company's IT helpdesk
+    sector: [manufacturing]
+    sector_detail: Consumer goods (Java helpdesk application)
+    note: A full toolkit was staged, but the capture holds no command output; Atos calls it a prepared attack rather than a demonstrated breach. No country is given (S525).
 victim_countries:
   value: [ARG, BRA, PRY]
   status: reported
   source_confidence: confirmed
-  note: Countries named in the cited reporting.
+  by: Atos
+  sources: [S524, S525]
+  note: Atos places the oversight body and legislature in Paraguay, the real-estate platform, funeral service, federal training institution and LGPD SaaS in Brazil, and the telephony platform in Argentina. The consumer-goods helpdesk has no stated country.
 actor:
   label: Unidentified operator
   type:
-    note: 'Actor type follows the attribution: Atos names no actor.'
-  attribution: Atos names no actor.
+    status: inferred
+    confidence: high
+    sources: [S524, S525]
+    note: 'Actor type follows the attribution: Atos names no actor and gives no motive assessment.'
+  attribution: Atos confirmed ARTEX use and shared infrastructure (AS154177, LIGHT NODE LIMITED) across the operation nodes but "could not establish whether they were controlled by the same individual or group", and assesses the activity "as a single campaign without attributing it to a specific operator" (S525).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The Chinese console title is ARTEX's default interface language and is not used as an origin cue.
 outcome:
   summary: Goal of Bedrock-enabled AWS credentials not achieved.
-  data_access: Application code; dozens of repositories including two database backups with personal data.
+  data_access: Application code (2,147 classes extracted from one Java web archive); dozens of repositories including two database backups with personal data; configuration files, connection strings, third-party integration credentials, payment-integration secrets, a Firebase service-account key and an AWS key pair from a production configuration; Microsoft OAuth tokens in recovered logs.
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal, personal]
+      data: [internal, personal, source_code, credentials, secrets]
     integrity: [software_installation]
-  note: 'The cited reporting describes internal data and personal data accessed or taken. Reported changes: software installed. Service effects are unreported.'
-initial_access: [exploited_vulnerability]
+  note: 'The cited reporting describes internal data, personal data, source code, credentials and secrets accessed or taken. Reported changes: web shells installed. Service effects are unreported. Privilege escalation, the MFA bypass and IMDS credential theft were attempted without confirmed success.'
+quantities:
+  - value: 3
+    unit: operation hosts
+    description: ARTEX operation nodes analysed
+    outcome: analysed
+    scope: AS154177 cluster
+    source: S525
+  - value: 2147
+    unit: files
+    description: compiled classes extracted from the real-estate platform's web-application archive
+    quote: done ok 2147 fail 0
+    outcome: stolen
+    scope: Real-estate data platform (Brazil)
+    source: S525
+initial_access: [exploited_vulnerability, valid_accounts]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: 'Public-facing flaws used for entry: an unauthenticated blind SQL injection escalated through PostgreSQL dblink and COPY ... TO PROGRAM (Paraguay); a SOAP method (ConvertBase64ToFile) allowing arbitrary file writes (Argentina); path traversal with HTTP Range requests (Brazilian real-estate and funeral platforms); unauthenticated legacy endpoints exposing password hashes (LGPD SaaS).'
+    sources: [S525]
+  - id: T1078.002
+    note: A stolen password for an LDAP service account without MFA gave access to the federal training institution's GitLab through the standard login flow. Atos says operator inputs included credential lists to test.
+    sources: [S525]
+  - id: T1059.004
+    performed_by: ai
+    note: COPY ... TO PROGRAM ran bash commands on the Paraguayan database host.
+    sources: [S525]
+  - id: T1059.003
+    performed_by: ai
+    note: With the decrypted SQL Server sysadmin password, agents ran commands through xp_cmdshell; about 30 xp*.py scripts tried alternative execution methods.
+    sources: [S525]
+  - id: T1059.001
+    performed_by: ai
+    note: PowerShell downloaders and stagers pulled SQL batches through the web shell; sql_imp.ps1 connected as sa and invoked xp_cmdshell.
+    sources: [S525]
   - id: T1505.003
     performed_by: ai
-    note: Agents operated a web shell in Argentina.
+    note: Agents operated a web shell in Argentina, deployed as an ASPX handler through the SOAP file write. JSP web-shell uploads via client-side extension bypass were probed but not confirmed elsewhere.
+    sources: [S525]
+  - id: T1134.001
+    performed_by: ai
+    note: GodPotato, PrintSpoofer and EfsPotato were staged and run against SeImpersonatePrivilege, and sql_imp.ps1 used EXECUTE AS LOGIN to impersonate SYSTEM and the machine administrator; execution results show no SYSTEM-level access.
+    sources: [S525]
+  - id: T1070.004
+    performed_by: ai
+    note: scanfile.py deleted the staged SQL files from the victim after use.
+    sources: [S525]
+  - id: T1110.004
+    performed_by: ai
+    note: Credential stuffing and username enumeration against the funeral platform's login endpoint; successful login is not confirmed.
+    sources: [S525]
+  - id: T1552.001
+    performed_by: ai
+    note: Configuration files read through an arbitrary file-read flaw yielded an encrypted SQL Server password that was decrypted; production configuration and shared-secret files were sought, including through file:// references in a PDF-report renderer.
+    sources: [S525]
+  - id: T1552.005
+    performed_by: ai
+    note: SSRF requests to 169.254.169.254 and metadata.google.internal sought instance credentials; all attempts failed.
+    sources: [S525]
+  - id: T1606
+    performed_by: ai
+    note: mint.py combined a stolen Firebase service-account key and the application's HMAC-SHA384 MFA signing secret to mint identity tokens and forge MFA tickets for the real-estate platform; Atos says the tooling confirms the capability, not a successful account takeover.
+    sources: [S525]
+  - id: T1110.002
+    note: Unsalted password hashes from the LGPD SaaS were cracked offline and used to take over live accounts.
+    sources: [S525]
+  - id: T1557.001
+    performed_by: ai
+    note: Inveigh was configured to capture authentication material through LLMNR, NBNS, mDNS and SMB poisoning in the helpdesk operation; Atos found no results, so the capture is a prepared step.
+    sources: [S525]
+  - id: T1018
+    performed_by: ai
+    note: A GitLab webhook SSRF was used to reach internal hosts and identify them.
+    sources: [S525]
+  - id: T1213.006
+    performed_by: ai
+    note: Agents generated large volumes of SQL queries over databases, schemas, tables and columns, searching for names containing CRED, TOKEN, AWS and LLM; on the telephony platform this covered Asterisk, Dialogflow, bulk-SMS and chat-channel databases.
+    sources: [S525]
+  - id: T1213.003
+    note: Dozens of GitLab repositories, including two database backups with personal data, were accessed at the federal training institution.
+    sources: [S525]
+  - id: T1005
+    performed_by: ai
+    note: bulk.py used path traversal and HTTP Range requests to pull the deployed Java web-application archive and extract its classes (log - done ok 2147 fail 0).
+    sources: [S525]
+  - id: T1105
+    performed_by: ai
+    note: SQL batches and tools were staged on HTTP listeners on the operator's node and pulled by the victim through the web shell with PowerShell or curl.
+    sources: [S525]
+  - id: T1572
+    performed_by: ai
+    note: A TCP-over-HTTP tunnel from a web-shell foothold was set up to route traffic into the helpdesk's internal network; Atos found no command output from it.
+    sources: [S525]
+  - id: T1048
+    performed_by: ai
+    note: A DNS-based exfiltration channel designed to resemble legitimate DNS traffic was developed and tested in Paraguay; its use for data theft is not stated.
+    sources: [S525]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Atos reconstructed the activity from working directories on three servers.

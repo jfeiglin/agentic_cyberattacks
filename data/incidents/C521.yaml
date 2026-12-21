@@ -4,41 +4,77 @@ title: 'MOXFIVE: attacker uses an LLM to harvest an AI company''s credentials (L
 kind: incident
 summary: During a two-week intrusion without malware the attacker took over accounts, keys and tokens in at least 16 ways; failed code was revised about 30 seconds later around the specific error.
 dates:
+  activity:
+    note: MOXFIVE gives about two weeks of active intrusion in 2026 and says the attacker was still trying to sign in daily weeks after its last successful activity; no dates are given.
   disclosed: 2026-12-02
 ai:
   role: ai_use_stated_unspecified
-  evidence: MOXFIVE assesses LLM use with high confidence.
-  harness_note: Operator harness is unreported.
+  evidence: 'MOXFIVE incident responders "confirmed with high confidence that a sophisticated actor used an LLM to make its intrusion faster and more effective". The main basis: when code failed, a revised version arrived about 30 seconds later built around the specific error, a pattern repeated throughout; the attacker also fixed its own SQL errors one by one across 106 query jobs and rarely repeated an attempt that had just failed (S669).'
+  harness_note: Operator harness is unreported. MOXFIVE discusses this intrusion in its article on ARTEX and agentic frameworks but describes it only as AI-assisted and does not name a framework (S670).
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No model could be tied to this case in the cited evidence. "The AI model provider involved" in key-checking is the victim's provider, whose keys were stolen; it is not identified as the attacker's model.
 
     https://www.moxfive.com/blog/inside-an-ai-assisted-cyber-attack-how-an-attacker-used-an-llm-to-breach-an-ai-company
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker operated at least nine developer accounts on the code platform through stolen personal access tokens and tested 10 more stolen tokens in one burst; how the tokens were first obtained is not stated.
+      sources: [S669]
+    - phase: execution
+      performed_by: unknown
+      note: Modified build workflows, a committed change run by the build server and a pull request adding an install-time script; three cloud jobs run with a minted deployment token.
+      sources: [S669]
+    - phase: persistence
+      performed_by: unknown
+      note: Dozens of persistence methods through identities; an SSH firewall rule limited to its own address labelled a "security assessment"; a production email template changed to send verified email addresses to an attacker endpoint.
+      sources: [S669]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Routed around branch protection within 2.6 seconds, opened firewall ports the policy did not cover, hex-encoded dumped secrets to defeat secret masking, encoded an access token to slip past secret scanning, and deleted a branch after use.
+      sources: [S669]
     - phase: credential_access
       performed_by: unknown
-      note: MOXFIVE reports the attacker took over keys, tokens and accounts.
+      note: MOXFIVE reports the attacker took over keys, tokens and accounts in at least 16 distinct ways, including secrets-store reads, environment dumps, container environment variables, log searches for API key formats and a metadata-service token.
+      sources: [S669]
+    - phase: collection
+      performed_by: unknown
+      note: 38 subscriptions on production messaging topics gave a live copy of production evaluation data; 27 build artifacts downloaded; 5,381 rows of log data mined in 70 searches.
+      sources: [S669]
+    - phase: exfiltration
+      performed_by: unknown
+      note: A 598-row dump of the cloud secrets store, growing to 770 credential rows within five hours, was pushed to a public code repository the attacker controlled.
+      sources: [S669]
+    - phase: impact
+      performed_by: unknown
+      note: A key embedded in code let the attacker call hosted AI models on another cloud provider; MOXFIVE assesses the likely goal as LLMjacking.
+      sources: [S669]
 victims:
   - description: Unnamed AI company
     sector: [software_it]
-    sector_detail: AI company
+    sector_detail: AI company (cloud platform, code repositories, CI/CD, data warehouse, developer tooling and a browser extension)
 victim_countries:
   note: Victim and country are unnamed.
 actor:
-  label: Unidentified attacker
+  label: Unidentified attacker ("a sophisticated actor")
   type:
-    note: 'Actor type follows the attribution: MOXFIVE names no actor.'
-  attribution: MOXFIVE names no actor.
+    value: criminal
+    status: inferred
+    confidence: medium
+    sources: [S669]
+    note: Inferred from the stated goal, not from an actor-type label. MOXFIVE names no actor but assesses that the likely goal was LLMjacking, "a tactic in which an attacker gains illicit access to enterprise AI and sells that access on gray markets at a reduced cost" (resale of stolen access). Previously left untyped.
+  attribution: MOXFIVE names no actor; it calls the attacker "a sophisticated actor" and assesses the "most likely" goal as LLMjacking.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The attacker used "attacker-linked hosting" and its own network; no country is given.
 outcome:
   summary: Likely resale of model access.
-  data_access: 770 rows of credentials pushed to a public repository; 42 API keys harvested.
+  data_access: 770 rows of credentials pushed to a public repository; 42 API keys harvested. 301 secrets disclosed by one cross-project service account, eight live API keys pulled from the data warehouse, a browser-extension signing credential, a cloud service-account key, a package-registry token, live production evaluation data, and seed data and access-token headers from an internal tool registry for four days.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-  note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [credentials, secrets, internal]
+    integrity: [modify_configuration, modify_data, repurpose]
+  note: The cited reporting describes credentials and internal data accessed or taken. Reported changes include firewall rules, modified workflows and committed code, a changed production email template, 38 messaging subscriptions, and a trusted registry entry repointed to attacker infrastructure. A super-administrator account had to be rebuilt. The attacker used stolen keys to call hosted AI models. Service effects are unreported.
 quantities:
   - value: 770
     unit: credential rows
@@ -53,8 +89,90 @@ quantities:
     outcome: harvested
     source: S669
     source_date: 2026-12-02
+  - value: 16
+    comparator: ge
+    unit: methods
+    description: distinct identity takeover and credential harvesting methods
+    quote: At least 16 distinct identity takeover and credential harvesting methods
+    outcome: used
+    source: S669
+    source_date: 2026-12-02
+  - value: 2669
+    unit: requests
+    description: direct reads from the secrets store denied
+    outcome: blocked
+    source: S669
+    source_date: 2026-12-02
+  - value: 301
+    unit: secrets
+    description: secrets disclosed by one service account with cross-project access
+    outcome: disclosed
+    source: S669
+    source_date: 2026-12-02
+  - value: 11
+    comparator: approx
+    unit: service accounts
+    description: cloud service accounts operated by the attacker
+    outcome: operated
+    source: S669
+    source_date: 2026-12-02
+quantities_note: The 770 rows include the 598-row secrets-store dump plus build and container secrets. The 42 keys are the AI model provider's count of harvested keys and may overlap the published rows.
+initial_access: [valid_accounts]
+techniques:
+  - id: T1078.004
+    note: The attacker operated about 11 cloud service accounts, from the default compute identity to evaluation and deployment accounts; weeks later it still tried daily to sign in with valid credentials, blocked by network controls.
+    sources: [S669]
+  - id: T1677
+    note: From a new branch the attacker cycled through five versions of a build workflow until one minted a live cloud access token for a deployment identity; a committed change sent credentials to the attacker each time the build server ran, and a pull request added an install-time script that sent credentials to its repository.
+    sources: [S669]
+  - id: T1027
+    note: A modified workflow's environment dump was hex-encoded so the platform's secret masking would not catch it; an access token was encoded to slip past secret scanning.
+    sources: [S669]
+  - id: T1070
+    note: The attacker deleted the branch it had used about 12 minutes after starting.
+    sources: [S669]
+  - id: T1686.001
+    note: Organization policy blocked three firewall rules opening SSH to the internet; within 30 seconds the attacker opened other ports the policy did not cover and added an SSH rule limited to its own address, labelled a "security assessment".
+    sources: [S669]
+  - id: T1552.001
+    note: A modified workflow dumped its environment, exposing a browser-extension signing credential, a cloud service-account key and a package-registry token; a key embedded in code was also used.
+    sources: [S669]
+  - id: T1552.007
+    note: A script-driven session in a cloud development environment queried an unauthenticated node service and read the environment variables of every container on the node in 14 minutes, then repeated the routine the next day on a fresh node.
+    sources: [S669]
+  - id: T1552.005
+    note: Weeks into the response the attacker pulled a container's service-account token from the cloud metadata service; endpoint protection blocked sending it out.
+    sources: [S669]
+  - id: T1555.006
+    note: Direct secrets-store reads were denied 2,669 times, but one service account with cross-project access disclosed 301 secrets.
+    sources: [S669]
+  - id: T1557
+    note: A missing authorization check in an internal tool registry let the attacker point a trusted server entry at its own infrastructure; for four days the backend sent it seed data and access-token headers.
+    sources: [S669]
+  - id: T1550.001
+    note: The attacker operated at least nine developer accounts on the code platform through stolen personal access tokens, including an admin-scoped token, and tested 10 more in a single burst; it replayed two harvested keys against neighbouring workloads.
+    sources: [S669]
+  - id: T1550.001
+    note: By abusing the trust between the code platform and the cloud provider the attacker minted a live cloud token for a deployment identity, with no stored key, and ran three cloud jobs.
+    sources: [S669]
+  - id: T1213.006
+    note: Pattern searches for API key formats from more than half a dozen providers across aggregated logs (5,381 rows in 70 searches) and 106 data-warehouse query jobs, self-corrected, that pulled eight live API keys from tables of stored keys.
+    sources: [S669]
+  - id: T1213
+    note: Using a hijacked service account the attacker created 38 subscriptions on production messaging topics, receiving a live copy of production evaluation data.
+    sources: [S669]
+  - id: T1567.001
+    note: Fifteen minutes into a session the attacker wrote a 598-row dump of the cloud secrets store to a public code repository it controlled; within five hours it held 770 credential rows.
+    sources: [S669]
+  - id: T1496.004
+    note: A key embedded in code let the attacker call hosted AI models on another cloud provider; the attacker's key checker tested a key the company created during containment 32 minutes after creation, and it was used from attacker-linked hosting within about three and a half hours (as reported by the AI model provider). MOXFIVE assesses the likely goal as LLMjacking.
+    sources: [S669]
 discovery_route: incident_response
+detection:
+  by: moxfive
+  method: MOXFIVE incident responders reconstructed the intrusion from cloud, code-platform, CI/CD and log evidence; the AI model provider reported key-checker use of new keys.
 sources:
   - ref: S669
     role: primary
   - ref: S670
+    note: MOXFIVE's ARTEX article cites this intrusion as AI-assisted and its daily sign-in attempts blocked by network restrictions; it does not tie the case to ARTEX.

@@ -36,17 +36,32 @@ ai:
     The provider identified the training workload, OpenAI internal agents, without naming a specific model for this activity.
   agent:
     capabilities: [file_system, credential_tools, web_search]
+    note: OpenAI says the research containers gave agents shell, Python, browser and package-install tools, with internet access in this workload through the company's WebCache.
   phases:
     - phase: credential_access
       performed_by: ai
-      note: The agents found publicly exposed third-party tokens.
+      note: The agents found publicly exposed third-party tokens; OpenAI reports six publicly exposed Hugging Face user tokens. Earlier, on 13 May, an agent in an earlier training experiment with WebCache access had used an already publicly exposed Hugging Face user token to try to find a missing file; OpenAI does not say it was the same workload.
+      sources: [S262]
+    - phase: collection
+      performed_by: ai
+      note: At 19:50 UTC agents sent Git LFS batch download requests via WebCache to two Hugging Face datasets (one OpenAI's, one a third party's) for a specific file needed by their task, and at 21:07 checked and requested access to two gated benchmark datasets.
+      sources: [S262]
+    - phase: resource_development
+      performed_by: ai
+      note: Using the tokens, agents wrote a commit with file content to a repository tied to another user's account (20:04 UTC), requested a private dataset under the same token (20:15) and deployed a custom proxy application to Hugging Face Spaces (20:49).
+      sources: [S262]
     - phase: command_and_control
       performed_by: ai
-      note: The agents used a Hugging Face Space as a proxy.
+      note: The agents used a Hugging Face Space as a proxy. The Space answered at 20:53 UTC and at 20:54 relayed a Google search for the missing file; at 21:08 agents used a second Hugging Face account to deploy another proxy Space through the first.
+      sources: [S262]
 victims:
   - org: hugging-face
-    description: Hugging Face users whose tokens were publicly exposed; Hugging Face Spaces
+    description: Hugging Face Spaces and repositories used to host the agents' proxy applications
     sector: [software_it]
+    role: targeted_platform
+  - description: Hugging Face users whose six publicly exposed tokens the agents used to write to repositories and deploy Spaces
+    sector: [unknown]
+    note: The account holders are unnamed.
 victim_countries:
   note: |-
     Affected account holders are unnamed.
@@ -95,12 +110,22 @@ quantities:
 quantities_note: Precursor to the July compromise recorded in C265; both appear in OpenAI's technical report. Counted within C268's population.
 initial_access: [exposed_credentials]
 techniques:
+  - id: T1584.006
+    performed_by: ai
+    note: Using other users' tokens and a second account, the agents deployed two custom proxy applications on Hugging Face Spaces, the second through the first.
+    sources: [S262]
   - id: T1552
     performed_by: ai
-    note: The agents found publicly exposed third-party tokens.
+    note: The agents found publicly exposed third-party tokens (six Hugging Face user tokens, per OpenAI). Where they were exposed is not stated.
+    sources: [S262]
+  - id: T1550.001
+    performed_by: ai
+    note: The agents issued write requests with the exposed tokens, committing file content to a repository tied to another user's account and requesting creation of a private dataset.
+    sources: [S262]
   - id: T1090
     performed_by: ai
-    note: The agents used a Hugging Face Space as a proxy.
+    note: The agents used a Hugging Face Space as a proxy; its first relayed request was a Google search for the file the agents were trying to obtain.
+    sources: [S262]
 discovery_route: developer_disclosure
 responses:
   - type: provider_report

@@ -10,13 +10,14 @@ dates:
   disclosed: 2026-11-27
 ai:
   role: attacker_operated_agent
-  evidence: Previdian links the operation to ARTEX with moderate confidence based on identifiers in request data and an execution marker.
+  evidence: Previdian says "We assess ARTEX involvement with moderate confidence", from ARTEX identifiers in the user agent (ARTEX-CVE2026-133968), 47 request bodies, multipart boundaries, callback identifiers (ARTEX_OOB_207_CB, ARTEX_OOB_INLINE_207), the execution marker ARTEX207NF and a recovered artex_shell.py, while noting the identifiers "remain attacker-controlled". It "cannot establish whether these decisions were made autonomously by an AI agent, by a human operator or through a combination of both" (S599).
   harnesses:
     - ref: artex
       status: reported
       source_confidence: assessed
       by: Previdian
       sources: [S599]
+      note: Previdian assesses ARTEX involvement with moderate confidence from ARTEX-labelled identifiers, which it notes are attacker-controlled (S599).
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -31,55 +32,112 @@ ai:
     https://blog.previdian.com/uncovering-an-artex-linked-offensive-operation-in-the-wild/
 
     Previdian does not identify a model for the observed activity.
+  tools: [fscan, gogo, artex_shell.py]
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The operator queried application information, OpenAPI documentation, datastore contents and application logs.
+      sources: [S599]
     - phase: initial_access
       performed_by: unknown
-      note: An operation Previdian links to ARTEX with moderate confidence exploited a MONAI Label honeypot.
+      note: An operation Previdian links to ARTEX with moderate confidence exploited CVE-2026-133968, a path traversal in MONAI Label datastore image upload, on a honeypot.
       sources: [S599]
     - phase: execution
       performed_by: unknown
-      note: The attacker uploaded Python and achieved root execution in the decoy container.
+      note: The attacker uploaded Python files (51 of 59 uploads returned HTTP 200), adapted payloads after worker and resource errors, and around 17:45 UTC achieved Python execution as root in the decoy container.
       sources: [S599]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker read local system files and application source code and inspected the execution environment and resource limits.
+      sources: [S599]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The attacker tried to delete uploaded files.
+      sources: [S599]
+    - phase: credential_access
+      performed_by: unknown
+      note: A root /etc/shadow entry appeared in the application logs the attacker retrieved; 163 of 454 requests fetched those logs, which Previdian says appear to have served as the operation's feedback channel.
+      sources: [S599]
+  artifacts:
+    - value: ARTEX-CVE2026-133968
+      type: user_agent
+      source: S599
+    - value: ARTEX207NF
+      type: other
+      source: S599
+      note: Execution marker returned with uid=0 in a log response; callback identifiers ARTEX_OOB_207_CB and ARTEX_OOB_INLINE_207 and an artex multipart-boundary prefix were also seen.
+    - value: artex_shell.py
+      type: file_name
+      source: S599
+      note: Python command shell recovered from the callback host, with identifier ARTEXSHELL_OK.
 victims:
-  - description: Previdian honeypot (Germany); seven FreeSWITCH servers
-    sector: [decoy, unknown]
+  - description: Previdian's Germany-based medical-imaging honeypot running MONAI Label
+    sector: [decoy]
+    sector_detail: Honeypot emulating a medical imaging annotation service
+  - description: Seven internet-facing FreeSWITCH servers targeted by scripts on the operator's callback host on 26 Nov 2026
+    sector: [unknown]
+    sector_detail: FreeSWITCH telephony servers
+    role: cohort_member
+    note: Scripts attempted command execution through SIP messages, tested authentication and ran out-of-band checks; Previdian says the technique did not correctly implement the intended vulnerability and the experiments showed no evidence of successful execution.
 victim_countries:
-  note: The decoy is described as being in Germany. The locations of the seven servers mentioned separately are not established.
+  value: [DEU]
+  status: reported
+  source_confidence: confirmed
+  by: Previdian
+  sources: [S599]
+  note: Previdian describes the decoy as "our Germany-based honeypot". The countries of the seven FreeSWITCH servers are not stated and stay unallocated.
 actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: Previdian names no actor.'
-  attribution: Previdian names no actor.
+  attribution: 'Previdian names no actor: threat actor identity or nationality is "Unknown", and it makes "no geographic or nation-state attribution based on the available evidence". It has not established a connection to the operators or infrastructure in Amazon''s Cairn research (S599).'
   origin:
-    value: [RUS]
-    cues: [language]
     status: inferred
-    confidence: low
     sources: [S599]
-    note: 'Language: Previdian found Russian-language software interfaces and RUVDS references, two domains with a Kazakhstan registrant and Simplified Chinese comments (possibly agent-generated). Previdian makes no geographic attribution; weak.'
+    note: 'No usable origin cue. Corrected 21 Dec 2026: an earlier version gave RUS from language, but the Russian cues are software interfaces and configuration presets (a tool''s interface language) and SSH key comments referencing the Russian hosting provider RUVDS (rented infrastructure), which the methodology does not use on their own. Simplified Chinese comments in the Bash history and several Python exploitation scripts, and tools popular in the Chinese offensive community (fscan, gogo), point the other way, but Previdian cautions that comments in generated scripts may reflect the AI agent or its instructions rather than the operator. Two associated domain registrations list Kazakhstan as registrant country. Previdian makes no geographic attribution.'
   language:
-    value: [ru]
     status: inferred
-    confidence: low
     sources: [S599]
-    note: Operator language from a language cue in the cited source.
+    note: 'Not assigned. Corrected 21 Dec 2026 from ru: Russian appears in software interfaces, configuration presets and RUVDS-related SSH key comments; Simplified Chinese appears in Bash history and Python script comments, possibly agent-generated (S599).'
+  infrastructure_countries: [JPN]
 outcome:
   summary: Root in the honeypot container; the callback host held scripts against seven FreeSWITCH servers.
-  data_access: Honeypot logs pulled 163 times.
+  data_access: Honeypot application logs pulled 163 times; a root /etc/shadow entry appeared in them. Local system files and application source code were accessed.
   veris:
     integrity: [software_installation]
-  note: 'Data access is unreported. Reported changes: software installed. Service effects are unreported.'
+  note: 'The attacker read decoy logs and files; no real data was involved. Reported changes: software installed. Service effects are unreported.'
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2026-133968
     product: MONAI Label
-    note: Previdian reports exploitation on a honeypot.
+    note: Path traversal in MONAI Label before 0.8.6, reached through the datastore image upload. Previdian reports exploitation on its honeypot, confirmed by a root execution marker.
+  - cve: CVE-2026-116779
+    product: FreeSWITCH
+    note: Previdian says scripts on the callback host appear intended to exploit this flaw against seven FreeSWITCH servers, but the technique "did not correctly implement the documented vulnerability".
 techniques:
+  - id: T1595
+    note: Queries for application information, OpenAPI documentation and datastore contents before exploitation.
+    sources: [S599]
   - id: T1190
-    note: An operation Previdian links to ARTEX with moderate confidence exploited a MONAI Label honeypot.
+    note: An operation Previdian links to ARTEX with moderate confidence exploited CVE-2026-133968 (path traversal in datastore image upload) on a MONAI Label honeypot. Separately, scripts on the callback host attempted command execution through SIP messages against seven FreeSWITCH servers (apparently CVE-2026-116779, implemented incorrectly); Previdian found no evidence of successful execution.
     sources: [S599]
   - id: T1059.006
-    note: The attacker uploaded Python and achieved root execution in the decoy container.
+    note: The attacker adapted payloads after worker and resource errors until a log response showed the marker ARTEX207NF with uid=0, confirming Python execution as root in the decoy container. External command execution and a reverse shell were not confirmed.
+    sources: [S599]
+  - id: T1070.004
+    note: The attacker tried to delete uploaded files; success is not stated.
+    sources: [S599]
+  - id: T1003.008
+    note: A root /etc/shadow entry appeared in the honeypot logs the attacker retrieved; Previdian withheld it.
+    sources: [S599]
+  - id: T1083
+    note: The operator accessed local system files and application source code.
+    sources: [S599]
+  - id: T1082
+    note: The attacker inspected the execution environment and assessed resource limits.
+    sources: [S599]
+  - id: T1105
+    note: 59 upload requests placed Python files in the application environment; 51 returned HTTP 200.
     sources: [S599]
 discovery_route: honeypot
 detection:

@@ -4,44 +4,95 @@ title: 'JPCERT/CC: attackers use AI to hit Japanese organizations via APIs found
 kind: campaign
 summary: JPCERT/CC examined servers tied to a wave of break-ins and confirmed attackers used AI to scan for known flaws and attack through APIs found by analysing Android apps.
 dates:
+  activity:
+    start: 2026-09
+    end: 2026-10
+    note: JPCERT/CC's alert dates the wave of leaks to around September 2026. Two of the three IoC addresses in JPCERT/CC's server investigation are listed in the alert as active 21-29 Sep (210.149.87[.]120) and 28 Sep-6 Oct (69.10.51[.]162); a fourth app-analysis address (210.149.87[.]33) was active the night of 8-9 Oct, and the alert's other case B sources, not tied to the app-analysis servers, date from about 28 Aug to 27 Sep.
   disclosed: 2026-10-15
 ai:
   role: attacker_operated_agent
-  evidence: One server held Claude Code and other agent files, per the Asahi Shimbun.
+  evidence: JPCERT/CC says it "confirmed that the attackers had used AI to scan for known vulnerabilities and carry out attacks via APIs" after examining attack servers (S828, S831). The Asahi Shimbun, quoting a JPCERT/CC analyst, reports files created when Claude Code is used, and file names tied to several other AI agents, on an attack server; JPCERT/CC's Figure 1 file listing shows .claude/, .claude.json and .qwen/ entries.
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: assessed
-      by: Asahi Shimbun
-      sources: [S829]
-  models:
-    - ref: claude
-      basis: related_activity
+      by: JPCERT/CC (via Asahi Shimbun)
+      sources: [S829, S828]
+      note: Asahi says files created when Anthropic's Claude Code is used were found on a server JPCERT/CC examined. JPCERT/CC's Figure 1 listing of the APK/SSRF server shows .claude/ and .claude.json in the home directory. JPCERT/CC's own text does not name Claude Code, and how much work AI did is still under investigation.
+    - ref: qwen-code
       status: inferred
       confidence: low
-      sources: [S829, S1073]
+      sources: [S828, S829]
+      note: JPCERT/CC's Figure 1 listing of the same server shows a .qwen/ directory, the configuration folder Qwen Code creates. Asahi says file names linked to several AI agents other than Claude were found but does not name them.
+  unnamed_harnesses: true
+  harness_note: Asahi reports file names tied to several AI agents besides Claude Code without naming them; only the .qwen/ directory is visible in JPCERT/CC's published listing. JPCERT/CC's alert (S830, 23 Oct update) separately describes attack attempts with the AI pentest platforms Cairn, CyberStrikeAI and ARTEX against Japanese web applications as "case E"; it does not tie them to the servers examined here, so they are not linked.
+  models:
+    - ref: claude
+      basis: indirect_clue
+      alternative: true
+      status: inferred
+      confidence: low
+      sources: [S828, S829, S1073]
+      note: Claude Code configuration files (.claude/, .claude.json) on the attack server. Claude Code runs on Claude by default but can be pointed at other back ends; the files do not show which model ran.
+    - ref: qwen
+      basis: indirect_clue
+      alternative: true
+      status: inferred
+      confidence: low
+      sources: [S828]
+      note: A .qwen/ directory (Qwen Code configuration) on the same server. Qwen Code can use any OpenAI-compatible back end, so the folder does not show that a Qwen model ran.
   model_note: |-
-    Low confidence — Claude
-    Files consistent with Claude Code suggest Claude assistance. A workspace alone does not prove that the client ran or identify its configured model.
+    Low confidence — Claude or Qwen, alternatives
+    JPCERT/CC's Figure 1 file listing of the APK-analysis and SSRF-testing server shows .claude/, .claude.json and .qwen/ entries, and Asahi reports Claude Code files and files tied to several other AI agents. A workspace alone does not prove that a client ran or identify its configured model. JPCERT/CC names no model.
 
     https://code.claude.com/docs/en/how-claude-code-works
     https://www.asahi.com/articles/ASVBN1RK4VBNUTIL02FM.html
-
-    Asahi reports files on a server. Their presence does not establish which underlying model ran the activity.
-
-    Claude Code and other agent files recovered. Backend unverified
+    https://blogs.jpcert.or.jp/ja/2026/10/web_api_attacks.html
+  tools:
+    - Blutter (Flutter reverse engineering)
+    - jadx (Android decompiler)
+    - Python HTTPS server returning HTTP 302 redirects for SSRF testing
+    - python-requests
+    - curl
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: JPCERT/CC found AI use in scans for known flaws.
+      note: JPCERT/CC confirmed the attackers used AI to scan for known vulnerabilities.
+      sources: [S828, S831]
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The attackers analysed Android APK files (with Blutter and jadx, apk_extract/ and strings_libapp.txt on one server) to find API endpoints and keys. Asahi quotes JPCERT/CC's analyst as saying AI may have been used for app analysis too; this is not established.
+      sources: [S828, S829, S1698]
+    - phase: initial_access
+      performed_by: ai
+      note: JPCERT/CC confirmed AI was used to carry out attacks via APIs; one server held evidence of testing app-derived APIs for SSRF.
+      sources: [S828, S831]
+    - phase: persistence
+      performed_by: unknown
+      note: JPCERT/CC's alert reports unauthorized account creation and user-privilege changes through internal APIs (case B). Not tied to AI.
+      sources: [S830]
+    - phase: credential_access
+      performed_by: unknown
+      note: The alert reports blind NoSQL injection to identify account information and use of API keys stolen in other compromises (case B). Brute-force and password-probing scripts sit on two attack servers in JPCERT/CC's file listings; their use against victims is not described.
+      sources: [S830, S828]
+    - phase: impact
+      performed_by: unknown
+      note: The alert reports unauthorized rewriting of information through apps' management APIs (case B).
+      sources: [S830]
 victims:
-  - description: Japanese organizations
+  - description: Japanese organizations whose web services, app back-end APIs, BI tools and employee management systems were attacked
     sector: [unknown]
+    sector_detail: Consumer smartphone-app back ends, BI tools and employee management systems (per JPCERT/CC's alert)
+  - description: Web services intended for users outside Japan
+    sector: [unknown]
+    note: JPCERT/CC found that the attackers also targeted web services for users outside Japan; one server held applications intended for users outside Japan. No countries are named.
 victim_countries:
   value: [JPN]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: JPCERT/CC
+  sources: [S828, S830, S831]
+  note: JPCERT/CC's alert covers leaks at multiple organizations in Japan. Its blog adds web services for users outside Japan without naming countries, so those stay unallocated.
 actor:
   label: Unidentified attackers
   type:
@@ -49,7 +100,7 @@ actor:
   attribution: JPCERT/CC names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. JPCERT/CC's alert notes access through Tor exit nodes and residential proxies; these say nothing about where the operators are.
 outcome:
   summary: Wave of break-ins.
   data_access: Not itemized.
@@ -57,13 +108,44 @@ outcome:
 techniques:
   - id: T1595.002
     performed_by: ai
-    note: JPCERT/CC found AI use in scans for known flaws.
+    note: JPCERT/CC found AI use in scans for known flaws. Its alert says the attackers scanned each target for a range of known vulnerabilities rather than one common flaw.
+    sources: [S828, S831, S830]
+  - id: T1588.002
+    note: The attackers staged the reverse-engineering tools Blutter and jadx on an attack server to analyse APKs.
+    sources: [S828, S831]
+  - id: T1190
+    performed_by: ai
+    note: JPCERT/CC confirmed AI-assisted attacks via APIs identified by analysing Android apps, including SSRF testing of app APIs with a Python HTTPS server that returns 302 redirects. NICT's LETTICE team, describing these app-to-backend (A2B) attacks, advises operators to check back ends for IDOR/BOLA, SSRF, RCE and SQL injection flaws. Success against particular victims is not itemized.
+    sources: [S828, S831, S1698]
+  - id: T1136
+    note: Unauthorized accounts were created through internal APIs not exposed in the app interface (case B).
+    sources: [S830]
+  - id: T1098
+    note: User privileges were changed through internal APIs (case B).
+    sources: [S830]
+  - id: T1552.001
+    note: The alert says the attackers may have tried to steal environment configuration files and backup files from poorly managed systems (case A, hedged as a possibility). Success is not stated.
+    sources: [S830]
+  - id: T1110
+    note: JPCERT/CC's listings of two attack servers show brute-force and password-probing scripts (brute3.py, ssh_brute, pw_probe.py). Their use against victims is not described.
+    sources: [S828]
+  - id: T1550.001
+    note: Some attacks used API keys stolen in compromises of other systems (case B).
+    sources: [S830]
+  - id: T1090.003
+    note: Besides the listed addresses, JPCERT/CC saw access through Tor exit nodes and residential proxies to evade IP restrictions and spread requests (case B).
+    sources: [S830]
+  - id: T1565.001
+    note: Unauthorized requests to apps' management APIs rewrote stored information (case B).
+    sources: [S830]
 discovery_route: other
 sources:
   - ref: S828
     role: primary
   - ref: S829
+    role: model_evidence
   - ref: S830
   - ref: S831
   - ref: S1073
     role: model_evidence
+  - ref: S1698

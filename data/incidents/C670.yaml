@@ -1,78 +1,123 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C670
-title: 'Symantec: SQL Server intrusion in South Asia with automation or AI patterns'
+title: 'Symantec: SQL Server intrusion at a South Asian IT services company with automation or AI patterns'
 kind: incident
 parent: C668
-summary: From 2 Sep 2026 attackers came in through SQL Server, kept access with scheduled tasks, copied stored password data, renamed a blocked Tailscale-like tunnel tool, sprayed passwords against an external database server and stole a spreadsheet.
+relationships:
+  - type: possible_overlap
+    record: C675
+    note: The blog (S987) lists this as the third of three linked South Asian organizations. The whitepaper (S1718) instead places "Two IIS hosts at the same company" (the IT services company with the 2 Sep SQL Server foothold) alongside an IIS application at another organization, which reads as the blog's second organization in C675 being this company. The sources do not resolve this.
+    sources: [S987, S1718]
+summary: From 2 Sep 2026 attackers came in through SQL Server at an IT services company, ran 19 commands in about 20 seconds that scheduled SYSTEM tasks, dumped the registry hives and installed a Tailscale-like tunnel tool (renamed after it was blocked), sprayed passwords against an external database server, reached a second host over an SMB admin share and stole a spreadsheet in base64 chunks.
 dates:
   activity:
     start: 2026-09-02
-    end: 2026-10
-    note: 2 Sep–early Oct 2026; reported 12 Nov 2026
+    end: 2026-10-05
+    note: Foothold on 2 Sep 2026; a daily launch kept persistence alive until 5 Oct 2026 (S1718). Reported 12 Nov 2026.
   disclosed: 2026-11-12
 ai:
   role: ai_use_stated_unspecified
-  evidence: Symantec counts the case among its AI-assisted intrusions; commands ran about a second apart in sessions about three hours apart. It gives no case-specific AI evidence and leaves open whether an operator was in the loop.
-  harness_note: Operator harness is unreported.
+  evidence: Symantec counts the case among its AI-assisted intrusions. Commands ran about a second apart in sessions about three hours apart, with labelled sections and numbered scripts (S987). The whitepaper adds a burst of 19 reconnaissance commands in about 20 seconds and batches of long, numbered scripts starting at the same minutes past every third hour, "which points to a scheduled or looping driver" (S1718). In its November blog Symantec says that in most of these cases the evidence could not show whether an operator was in the loop (S987).
+  harness_note: Operator harness is unreported; the whitepaper reads the three-hourly batches as a scheduled or looping driver (S1718).
   model_note: |-
-    The account of this case and the related record C668 do not establish the model for this target.
+    Neither Symantec account names a model; the whitepaper says that in these cases "We found no instances where a vendor or model could be identified from the available data" (S1718).
 
     https://www.security.com/blog-post/ai-assisted-attack-us-retailer
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intruders entered through SQL Server.
-      sources: [S987]
+      note: The earliest activity, on 2 Sep, came through the SQL Server database service; how the attackers reached it is not stated.
+      sources: [S987, S1718]
     - phase: persistence
       performed_by: unknown
-      note: The attackers used scheduled tasks to maintain access.
-      sources: [S987]
+      note: The attackers scheduled SYSTEM tasks; a single daily launch kept persistence alive until 5 Oct.
+      sources: [S987, S1718]
     - phase: credential_access
       performed_by: unknown
-      note: The attackers copied password data and sprayed passwords against a database server.
-      sources: [S987]
+      note: The attackers dumped the SAM, SYSTEM and SECURITY hives and sprayed passwords against an external database server.
+      sources: [S987, S1718]
     - phase: defense_evasion
       performed_by: unknown
-      note: The attackers renamed a blocked tunnelling tool.
+      note: The attackers renamed a Tailscale-like tunnelling tool after security software blocked it.
       sources: [S987]
+    - phase: command_and_control
+      performed_by: unknown
+      note: The attackers installed a mesh-networking tunnel tool like Tailscale to create a hidden tunnel.
+      sources: [S987, S1718]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The attackers later accessed a second host over an SMB admin share.
+      sources: [S1718]
+    - phase: exfiltration
+      performed_by: unknown
+      note: A spreadsheet whose name suggests application security details was compressed, base64-encoded and printed out in 1,800-character chunks.
+      sources: [S987, S1718]
 victims:
-  - description: Organization apparently in South Asia
-    sector: [unknown]
+  - description: IT services company in a South Asian country
+    sector: [software_it]
+    sector_detail: IT services
+    note: The blog describes only an organization that "appear[s] to be in south Asia" (S987); the whitepaper identifies the SQL Server foothold of 2 Sep as being at an IT services company in a South Asian country (S1718).
 victim_countries:
   status: reported
-  source_confidence: assessed
-  sources: [S987]
-  note: Symantec says the organization appears to be in South Asia.
+  source_confidence: confirmed
+  sources: [S987, S1718]
+  note: The blog says the organization appears to be in South Asia; the whitepaper places it in a South Asian country without naming it.
   regions: [south_asia]
 actor:
   label: Unidentified attackers
   type:
-    note: 'Actor type follows the attribution: Symantec names no attacker.'
-  attribution: Symantec names no attacker.
+    note: 'Actor type follows the attribution: Symantec names no attacker and says "The motive for these attacks is unclear."'
+  attribution: Symantec names no attacker; the case shares tools or infrastructure with the other South Asian intrusions in C675.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Access maintained into early October.
-  data_access: Stored password data; a spreadsheet apparently on application security.
+  summary: Access maintained until 5 Oct 2026; a spreadsheet stolen.
+  data_access: SAM, SYSTEM and SECURITY hives; a spreadsheet apparently on application security.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, internal]
     integrity: [software_installation, modify_configuration]
   note: 'The cited reporting describes credentials and internal data accessed or taken. Reported changes: software installed and configuration changed. Service effects are unreported.'
-quantities_note: One of the AI-assisted intrusions in Symantec's 12 Nov 2026 report (C668).
+quantities:
+  - value: 19
+    unit: commands
+    description: 19 reconnaissance commands in about 20 seconds
+    quote: At the IT services company, a foothold on a SQL Server host on September 2 was followed by a burst of 19 reconnaissance commands in about 20 seconds.
+    outcome: executed
+    scope: Burst after the 2 Sep 2026 foothold
+    source: S1718
+    source_date: 2026-12-15
+quantities_note: One of the AI-assisted intrusions in Symantec's 12 Nov 2026 report (C668). May describe the same company as the second organization in C675.
 techniques:
   - id: T1053.005
-    note: The attackers used scheduled tasks to maintain access.
-    sources: [S987]
-  - id: T1110.003
-    note: The attackers copied password data and sprayed passwords against a database server.
-    sources: [S987]
+    note: The attackers scheduled SYSTEM tasks to keep their access; a daily launch kept it alive until 5 Oct.
+    sources: [S987, S1718]
   - id: T1036
-    note: The attackers renamed a blocked tunnelling tool.
+    note: The attackers renamed the Tailscale-like tunnel tool after security software blocked it.
     sources: [S987]
+  - id: T1003.002
+    note: The attackers copied the system's stored password data, dumping the SAM, SYSTEM and SECURITY hives.
+    sources: [S987, S1718]
+  - id: T1110.003
+    note: The attackers sprayed passwords against an external database server; the result is not stated.
+    sources: [S987]
+  - id: T1021.002
+    note: The attackers accessed a second host over an SMB admin share.
+    sources: [S1718]
+  - id: T1560
+    note: The spreadsheet was compressed before being encoded.
+    sources: [S1718]
+  - id: T1572
+    note: The attackers installed a mesh-networking tunnel tool like Tailscale to create a hidden tunnel.
+    sources: [S987, S1718]
+  - id: T1030
+    note: The spreadsheet was base64-encoded and printed out through the command channel in 1,800-character chunks.
+    sources: [S987, S1718]
 discovery_route: incident_response
 sources:
   - ref: S987
     role: primary
+  - ref: S1718
+    section: AI-assisted intrusions on IIS and SQL servers (Organizations in South Asia)

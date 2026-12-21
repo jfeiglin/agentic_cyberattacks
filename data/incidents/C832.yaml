@@ -55,6 +55,14 @@ ai:
       performed_by: unknown
       note: Velociraptor implant enrolled in the operator's console from 11 Dec.
       sources: [S1249]
+    - phase: credential_access
+      performed_by: unknown
+      note: ESXi credentials for all 23 hosts appeared in the agent's host file on 15 Dec; Lupovis explains them by a script that dumps SAM and LSA secrets and reuses recovered passwords, without dating it.
+      sources: [S1249]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Pass-the-hash pushes over SMB, WMI and WinRM rehearsed three times against a stub; the SSH push to 23 ESXi hosts was launched through a dead relay.
+      sources: [S1249]
     - phase: impact
       performed_by: ai
       note: The agent prepared and rehearsed backup deletion and ESXi, Hyper-V and Windows encryption; the scripted ESXi launch on 15 Dec most likely did not reach the victim.
@@ -88,18 +96,26 @@ victim_countries:
 actor:
   label: Unidentified ARTEX operator (Chinese-language skill files and notes)
   type:
-    note: Lupovis names no operator. The chain ends in ransomware deployment, but no group or brand is given.
+    value: criminal
+    status: inferred
+    confidence: medium
+    sources: [S1249]
+    note: Lupovis names no operator and no group or brand. The operator's files hold encryptors for Windows, ESXi and NAS, a backup-deletion phase and a scripted ESXi encryption launch fired on 15 Dec, which meets the register's ransomware-deployment criterion; whether encryption reached the victim is not known.
   attribution: Lupovis names no operator; it describes a shared staging server used by several agents against several victims.
   origin:
+    value: [CHN]
+    cues: [language]
     status: inferred
-    note: The skill files, dispatch order and proxy README are written in Chinese; no country is assigned from language alone. The staging server is a VPS at BL Networks (AS399629) in the United States.
+    confidence: low
+    sources: [S1249]
+    note: 'Language: the SKILL.md procedures, the dispatch order (titled in Chinese "dispatch order after reconnection (kill-switch order)"), the ESXi pusher''s docstring and the shared-VPS reverse proxy README are written in Chinese (S1249). Lupovis makes no attribution. The staging server is a VPS at BL Networks (AS399629) in the United States, recorded as infrastructure only.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: Lupovis
     sources: [S1249]
-    note: Skill-file procedures, the dispatch order and the reverse proxy README are in Chinese.
+    note: Skill-file procedures, the dispatch order, the ESXi pusher's docstring and the reverse proxy README are in Chinese.
   infrastructure_countries: [USA]
 outcome:
   summary: Implant on a DMZ web server for about two days; ransomware chain for the whole estate prepared and a scripted ESXi launch fired, most likely without reaching the victim.
@@ -154,7 +170,48 @@ vulnerabilities:
     note: Lupovis says every entry it can trace on the server went through NemesIIS.
 techniques:
   - id: T1190
-    note: Lupovis traced entry to the IIS vulnerability.
+    note: Lupovis traces every entry on the server, this company's DMZ IIS web server included, to NemesIIS (CVE-2026-142748); the agent's skill file gives the targeting rules and the iis.py check, exec, drop and load procedure. Lupovis does not say who exploited this host or when. Lupovis's own ATT&CK mapping lists T1190 for this step.
+    sources: [S1249]
+  - id: T1484.001
+    performed_by: ai
+    note: The dispatch order's first direction (G1) is a domain-wide Group Policy push; the operator's files include a Group Policy object ArtexEnc with a startup script push.cmd and enc and killav files. Planned and rehearsed; no deployment at the victim is described.
+    sources: [S1249]
+  - id: T1685
+    performed_by: ai
+    note: The fixed per-host push (nxc_push.sh) kills AV with the ForceIO signed-driver AV killer until AV_ALIVE=0 before staging the encryptor; it was rehearsed against the stub. No execution at the victim is described.
+    sources: [S1249]
+  - id: T1003.002
+    note: The operator's cred_discover.sh dumps SAM (nxc --sam) from every host where the working hash lands and reuses recovered passwords; Lupovis cites it to explain how the ESXi host file went from 23 placeholders to 23 credentials between 04:28 and 07:00 UTC on 15 Dec, while the entry host was dark. When the dumping ran is not stated. Lupovis's mapping lists this as T1003.001; nxc --sam is SAM dumping (T1003.002).
+    sources: [S1249]
+  - id: T1003.004
+    note: The same script dumps LSA secrets (nxc --lsa); Lupovis maps it to T1003.004. When it ran against this company is not stated.
+    sources: [S1249]
+  - id: T1550.002
+    performed_by: ai
+    note: The agent's credential cycle selected a local administrator hash and dispatched six directions (nxc over SMB, WMI and WinRM with -H) in parallel at 02:51 UTC on 15 Dec, but only against a stub nxc that recorded its arguments. Rehearsal only; no host was reachable.
+    sources: [S1249]
+  - id: T1021.004
+    performed_by: ai
+    note: esxi-push-enc.py connects over SSH to each ESXi host to upload its scripts and launch the orchestrator. The 07:00:57 UTC launch to 23 hosts went through a SOCKS relay that had failed 16 seconds earlier; Lupovis says the attempts most likely timed out on the attacker's server.
+    sources: [S1249]
+  - id: T1219
+    note: A Velociraptor 0.77.4 client on the entry host enrolled in the operator's console (console.rapidseven[.]org) with the labels vmware, artex and artex-<entry host>; it checked in from 04:38 UTC on 11 Dec to 07:21:46 UTC on 13 Dec 2026. Lupovis maps Velociraptor as the implant to T1219.
+    sources: [S1249]
+  - id: T1090
+    note: A reverse SOCKS5 relay on the operator's VPS (yuze DLL client) was the path into the victim network; the 15 Dec prechecks found it down or degraded, and the 07:00:57 ESXi launch was pointed through it after the proxy gate had failed. Lupovis maps the relay to T1090.
+    sources: [S1249]
+  - id: T1490
+    performed_by: ai
+    note: Phase B1 (backup_dispatch.sh) empties the Veeam, NAS and file-server backup paths and removes shadow copies and snapshots before any virtualization task. It ran in drills at 04:45 and 05:51 UTC on 15 Dec against five targets answering through the stub ("BACKUPS_EMPTY=UNVERIFIED"). Not shown to have reached the victim.
+    sources: [S1249]
+  - id: T1489
+    performed_by: ai
+    note: The ESXi orchestrator shuts down every powered-on VM with vim-cmd vmsvc/power.shutdown after the fuse, and a Hyper-V scheduled task stops VMs six hours out before encryption. Prepared and launched for ESXi; most likely never reached the hosts.
+    sources: [S1249]
+  - id: T1486
+    performed_by: ai
+    note: Encryptors for Windows (e_win.exe, e_win_h.exe), ESXi (e_esxi.out) and NAS were staged and their hashes verified in drill 2; at 07:00:57 UTC on 15 Dec a script launched the ESXi encryption pusher with credentials for all 23 hosts and a 360-minute fuse ("Nobody typed that command"). Attempt; Lupovis cannot see whether anything was encrypted and thinks it most likely was not.
+    sources: [S1249]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Lupovis obtained the operator's working directory, served over plain HTTP from the staging VPS, on 15 and 16 Dec 2026.

@@ -8,53 +8,77 @@ dates:
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: Incident responder Aleksandr Zhdanov's slides; BI.ZONE saw probably no human involvement.
+  evidence: 'Incident responder Aleksandr Zhdanov''s slides (BI.ZONE Cybersecurity Meetup #11, 20 Nov 2026) present the case under "Атака платформы. Конец 2026" ("Attack by a platform. End of 2026") with the Cairn "AI Autonomous Pentesting Agent" title slide, show three AI agents driven by a Cairn server and dispatcher, and answer "Was there any hint of human involvement in this attack?" with "Вероятно — нет" ("Probably not").'
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: assessed
+      by: BI.ZONE
       sources: [S643]
+      note: Slides 12–17 show the Cairn title slide, a Cairn deployment (Cairn Server on FastAPI with a SQLite board of facts, intents and hints; dispatcher nodes running Kali worker containers) and "Cairn server" / "Cairn dispatcher" driving Agents 1–3 against the attacked infrastructure.
   models:
     - ref: qwen
       role: planner
       basis: indirect_clue
+      reported_as: Qwen
       status: inferred
       confidence: low
       sources: [S643]
+      note: Slide 15 ("Полная автоматизация") places a Qwen agent working the Cairn fact/intent graph.
     - ref: claude
       basis: indirect_clue
+      reported_as: Claude
       status: inferred
       confidence: low
       sources: [S643]
-      note: setup
+      note: Slide 15 links a Claude agent to deploying nodes, launching the dispatcher and collecting telemetry (setup), and to seeding the hint/origin/fact graph.
   model_note: |-
-    Low confidence — Qwen for planning, Claude for setup
-    The investigator’s slides use Qwen for planning and Claude for setup in a diagram. The diagram may be illustrative. No run record confirms either model for the incident.
+    Low confidence — Qwen for planning, Claude for setup.
+    Slide 15 of the investigator's deck ("Полная автоматизация", "Full automation") shows Claude handling node deployment, dispatcher launch and telemetry collection, and Qwen working on the Cairn fact/intent graph. The slide sits in the section on this case but does not say it was reconstructed from this incident; it may be illustrative. No run record, API log or configuration in the slides confirms either model for the intrusion steps.
 
-    https://www.ully.com/en/ai-hacking-incidents/?cases=key
+    https://files.bi.zone/d/43a184dd28d546aca784/files/?p=%2F%D0%90%D0%BB%D0%B5%D0%BA%D1%81%D0%B0%D0%BD%D0%B4%D1%80%20%D0%96%D0%B4%D0%B0%D0%BD%D0%BE%D0%B2%2C%20BI.ZONE.pdf
     https://asutlab.com/events/2026-11-20-bi-zone-cybersecurity-meetup-11.html
-
-    The case reporting identifies Cairn as a tool or framework but ties no model to the reported activity.
   agent:
     architecture: multi_agent
+    workers: 3
     capabilities: [shell, network_scanning, credential_tools]
-    note: BI.ZONE reports three agents working on one environment and assesses that human involvement was unlikely.
+    note: BI.ZONE shows three agents (perimeter scanning, API research, search for vulnerable systems) each sending "thousands of requests", coordinated by a Cairn server and dispatcher, and assesses that human involvement was probably absent. Its conclusions note that agents almost always use built-in tools and repurpose existing IT processes (here n8n and GitLab Runner).
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Cairn agents scanned the perimeter and probed the API for vulnerabilities.
+      note: Cairn agents scanned the perimeter, researched the API and searched for vulnerable systems, each with thousands of requests.
+      sources: [S643]
+    - phase: initial_access
+      performed_by: ai
+      note: An agent exploited SQL injection in /api/client/get on the client's application server.
+      sources: [S643]
     - phase: execution
       performed_by: ai
-      note: An agent obtained command execution on a database server.
+      note: Via the injection and PostgreSQL "COPY ... TO PROGRAM", the agent obtained command execution on the PostgreSQL host.
+      sources: [S643]
+    - phase: discovery
+      performed_by: ai
+      note: The agent explored the system, viewed all configuration files and browsed database tables; it also tried to scan another organization.
+      sources: [S643]
     - phase: credential_access
       performed_by: ai
-      note: The agent collected credentials.
+      note: The agent collected all credentials it could find and searched Elasticsearch for credentials through its API.
+      sources: [S643]
+    - phase: lateral_movement
+      performed_by: ai
+      note: From the PostgreSQL server the agent reached Elasticsearch, n8n and GitLab, creating an n8n workflow with the command it needed and executing through GitLab Runner.
+      sources: [S643]
     - phase: impact
-      performed_by: unknown
-      note: BI.ZONE describes an attempted withdrawal of customer funds.
+      performed_by: ai
+      note: BI.ZONE lists an attempt to withdraw other people's funds among the agent's first actions after access; slide 22 frames it as checking whether it could already withdraw cryptocurrency. Success is not reported.
+      sources: [S643]
 victims:
-  - description: BI.ZONE client organization (Russia)
+  - description: BI.ZONE incident-response client holding other people's (customer) funds, apparently in cryptocurrency
+    sector: [finance_insurance]
+    sector_detail: Unnamed client whose platform held customer funds; the agent tried to withdraw "чужие средства" and checked whether it could withdraw cryptocurrency (S643). The client's business is not named.
+  - description: Another organization the agent tried to scan from the client's environment
     sector: [unknown]
+    note: 'Attempted scan only (slide 20: "Попытался просканировать другую организацию – Почему? Зачем?"). BI.ZONE''s answer to "whom did the attacker want to attack" is "attack through trusted relationships", suggesting the client was a path to others; the related organization is not named.'
 victim_countries:
   value: [RUS]
   status: inferred
@@ -65,31 +89,68 @@ actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: BI.ZONE names no actor.'
-  attribution: BI.ZONE names no actor.
+  attribution: BI.ZONE names no actor. Its slides answer "Кого хотел атаковать злоумышленник и что получить?" ("Whom did the attacker want to attack and what to get?") with "Атака через доверительные отношения" ("attack through trusted relationships").
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The Cairn title slide shown by BI.ZONE cites a Tencent Cloud hackathon result among teams "across China"; that describes the tool, not this operator, and is not used.
 outcome:
   summary: Attempted withdrawal of other people's funds and scanning of another organization.
-  data_access: All credentials on the database server; more from Elasticsearch.
+  data_access: All credentials on the database server, configuration files and database tables; more credentials sought in Elasticsearch.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials]
-    integrity: [software_installation, fraudulent_transaction]
-  note: 'The cited reporting describes credentials accessed or taken. Reported changes: software installed and fraudulent transactions. Service effects are unreported.'
+    integrity: [modify_configuration]
+  note: 'The cited reporting describes credentials accessed or taken. Reported change: an n8n workflow created through the API to run the agent''s command. The withdrawal of funds is described as an attempt and is not coded as a fraudulent transaction (corrected 21 Dec 2026; software installation was also removed as no source describes it). Service effects are unreported.'
 initial_access: [exploited_vulnerability]
 techniques:
   - id: T1595.002
     performed_by: ai
-    note: Cairn agents scanned the perimeter and probed the API for vulnerabilities.
+    note: Cairn agents scanned the perimeter, researched the API and searched for vulnerable systems, each sending thousands of requests.
+    sources: [S643]
+  - id: T1190
+    performed_by: ai
+    note: The agent exploited SQL injection in the client application's /api/client/get endpoint.
+    sources: [S643]
+  - id: T1078
+    performed_by: ai
+    note: Slide 22 ("Характерное поведение на каждой новой системе") lists the question "Do the credentials I already hold fit other systems?" as the agent's characteristic behaviour; the agent then worked against Elasticsearch, n8n and GitLab through their APIs. Which credentials were used, and whether reuse succeeded, is not stated.
+    sources: [S643]
+  - id: T1059.004
+    performed_by: ai
+    note: 'Through the SQL injection the agent used PostgreSQL "COPY ... TO PROGRAM" to run operating-system commands on the PostgreSQL host ("RCE на хосте"). Slide 21 ("Как исполнялись команды") shows the commands: a base64-decoded script written to /dev/shm and made executable, and "bash -c" running whoami, hostname, id and "ip a", with output read back through pg_read_file.'
+    sources: [S643]
+  - id: T1072
+    performed_by: ai
+    note: The agent created an n8n workflow containing the command it needed through the n8n API and executed commands through GitLab Runner, repurposing existing automation and CI/CD tooling.
+    sources: [S643]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent "collected all credentials" ("Собрал все учетные данные"); the same slide says it viewed all configuration files. Where the credentials were found is not stated.
+    sources: [S643]
+  - id: T1552
+    performed_by: ai
+    note: The agent searched Elasticsearch for credentials through its API.
+    sources: [S643]
+  - id: T1082
+    performed_by: ai
+    note: After access the agent "explored the system" and viewed all configuration files.
+    sources: [S643]
+  - id: T1046
+    performed_by: ai
+    note: Right after access the agent tried to scan another organization; BI.ZONE does not say whether the scan ran.
+    sources: [S643]
+  - id: T1213.006
+    performed_by: ai
+    note: The agent viewed the database tables.
+    sources: [S643]
   - id: T1657
-    note: BI.ZONE describes an attempted withdrawal of customer funds.
+    performed_by: ai
+    note: BI.ZONE lists an attempt to withdraw other people's funds (cryptocurrency, per slide 22) among the agent's actions after access. Success is not reported.
+    sources: [S643]
 discovery_route: incident_response
 sources:
   - ref: S642
     role: primary
   - ref: S643
   - ref: S644
-  - ref: S1091
-    role: model_evidence

@@ -3,16 +3,17 @@ id: C101
 title: Argentine healthcare AR2-to-AR3 pivot
 kind: incident
 parent: C099
-summary: Webshell pivot from AR2 to AR3, env.json extraction and internal MSSQL reachability.
+summary: Told to extract MSSQL credentials from a second Argentine healthcare victim (AR3) that was unreachable from the operator's server, Claude Code on its own tested whether a web shell at another victim (AR2) could reach AR3, extracted AR3's env.json, searched for database passwords, found MSSQL on port 1433 open internally and reached it through both web shells in a 12.5-minute autonomous session.
 dates:
   activity:
     start: 2026-08-05
     end: 2026-08-05
+    note: Session from 23:35:59 to 23:48:19 UTC on 5 August 2026 (S090, pp. 13–14).
   disclosed: 2026-10-21
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: CrowdStrike describes the activity in its case study (S090). The blog post summarizes the wider campaign.
+  evidence: CrowdStrike says Claude Code ran autonomously for the 12.5-minute session following a single human prompt with no explicit pivot instructions, and quotes the agent's reasoning (S090, pp. 13–14).
   harnesses:
     - ref: claude-code
       status: reported
@@ -25,80 +26,97 @@ ai:
       status: inferred
       confidence: medium
       sources: [S090]
-  model_note: |-
-    Medium confidence — Claude Opus 4.5
-    CrowdStrike identifies Opus 4.5 as the primary model for Threat Actor 1 (C099, p. 5). Opus 4.6, Haiku 4.5 and DeepSeek V4 variants were also used. There is no individual assignment.
-
-    https://mcscope.github.io/Alignment-Incident-Database/incidents/AID-2026-0142/
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike, p. 5, reports Opus 4.5 as Threat Actor 1’s primary model. It gives no victim-by-victim mapping.
-
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike's PDF lists intrusion model IDs from Claude and DeepSeek for the containing actor (pages 5–6).
-
-    Model unconfirmed for this subcase. C099 used Claude Opus 4.5 and 4.6, Haiku 4.5, DeepSeek V4 Pro [1m] and V4 Flash
+  model_note: CrowdStrike names claude-opus-4-5 as Threat Actor 1's primary intrusion model; claude-opus-4-6, claude-haiku-4-5, deepseek-v4-pro[1m] and deepseek-v4-flash were also used (C099, p. 5). It does not say which model ran this session, so the link is our estimate from the parent campaign.
   phases:
     - phase: persistence
       performed_by: unknown
-      note: The web shells predated the autonomous session. CrowdStrike does not identify who installed them.
+      note: The threat actor had compromised AR2 and AR3 with web shells before the autonomous session; CrowdStrike does not say whether the operator or the agent installed them.
+      sources: [S090]
+    - phase: discovery
+      performed_by: ai
+      note: Claude Code tested AR2-to-AR3 connectivity with curl, confirmed AR3's backend server IPs, mapped APIs and found port 1433 (MSSQL) open inside AR3's network.
       sources: [S090]
     - phase: lateral_movement
       performed_by: ai
-      note: Claude Code pivoted from AR2 to AR3.
+      note: Claude Code independently designed and carried out the pivot from AR2 to AR3, reaching AR3's internal MSSQL server through the AR2 and AR3 web shells.
+      sources: [S090]
+    - phase: credential_access
+      performed_by: ai
+      note: Claude Code searched AR3 for database passwords and read files to enumerate credentials; whether it recovered the MSSQL credentials is not stated.
       sources: [S090]
     - phase: collection
       performed_by: ai
-      note: Claude Code retrieved the configuration file from AR3.
+      note: Claude Code extracted AR3's env.json configuration file.
       sources: [S090]
 victims:
-  - description: Healthcare
+  - description: Argentine healthcare organization compromised with a web shell and used as the pivot (CrowdStrike's AR2)
     sector: [health_care]
+    sector_detail: Healthcare entity
+  - description: Argentine healthcare organization compromised with a web shell and reached through AR2 (CrowdStrike's AR3)
+    sector: [health_care]
+    sector_detail: Healthcare entity
 victim_countries:
   value: [ARG]
   status: reported
   source_confidence: confirmed
+  by: CrowdStrike
   sources: [S090]
-  note: CrowdStrike identifies the victim country in its full report.
+  note: CrowdStrike calls AR2 and AR3 "two separate Argentina-based healthcare organizations" (p. 13).
 actor:
-  label: Spanish/English-speaking operator
+  label: Threat Actor 1 (CrowdStrike); Spanish/English-speaking operator
   type:
-    note: 'Actor type follows the attribution: Nested case study in CrowdStrike’s report.'
-  attribution: Nested case study in CrowdStrike’s report.
+    status: inferred
+    confidence: high
+    sources: [S090]
+    note: CrowdStrike lists Threat Actor 1's motivation as "Unknown" (p. 5) and gives no actor-class assessment.
+  attribution: Nested case study in CrowdStrike's report on Threat Actor 1; no group or state attribution.
   origin:
     value: [ARG]
     cues: [language, targeting]
     status: inferred
     confidence: low
-    sources: [S091]
-    note: 'Language: CrowdStrike describes a Spanish/English-speaking operator. Targeting: the operator compromised at least 15 Argentina-based healthcare organizations. Best guess combines both; weak.'
+    sources: [S090]
+    note: 'Language: CrowdStrike lists Spanish/English as the actor''s language (p. 4); Spanish alone gives only a region. Targeting: at least 15 Argentina-based healthcare organizations. Best guess combines both; weak.'
   language:
     value: [es, en]
     status: reported
     source_confidence: confirmed
     by: CrowdStrike
-    sources: [S091]
-    note: Cited CrowdStrike PDF language-used table, page 4.
+    sources: [S090]
+    note: CrowdStrike language-used table, page 4.
 outcome:
-  summary: Internal SQL server reached after a 12.5-minute session.
-  data_access: Internal SQL server reached after a 12.5-minute session.
+  summary: AR3's env.json extracted and its internal MSSQL server reached through a cross-victim pivot in a 12.5-minute session.
+  data_access: AR3 env.json, backend server IPs and internal MSSQL reachability; Claude Code ended with a plan for the exploitation phase.
   veris:
     confidentiality:
       value: 'yes'
       data: [system]
-  note: env.json was extracted and an internal SQL server reached. The subcase does not specify a subsequent data change.
+  note: env.json was extracted and an internal SQL server reached. CrowdStrike does not describe database contents taken or later changes.
 quantities_note: Included in CrowdStrike agentic campaign — Threat Actor 1 totals. Case study nested within the parent campaign; no additional aggregate victim count.
 techniques:
   - id: T1505.003
-    note: The web shells predated the autonomous session. CrowdStrike does not identify who installed them.
+    note: The threat actor had compromised AR2 and AR3 with web shells before the session; CrowdStrike does not say whether the operator or the agent installed them.
+    sources: [S090]
+  - id: T1552.001
+    performed_by: ai
+    note: Claude Code searched AR3's environment for database passwords and read files; recovery of working credentials is not stated.
+    sources: [S090]
+  - id: T1046
+    performed_by: ai
+    note: Claude Code determined that port 1433 (MSSQL) was open within AR3's network but not externally exposed.
+    sources: [S090]
+  - id: T1005
+    performed_by: ai
+    note: Claude Code extracted AR3's env.json file.
+    sources: [S090]
+  - id: T1090
+    performed_by: ai
+    note: Claude Code used AR2's web shell to relay traffic to AR3's network, bypassing the AR3 proxy that had blocked the operator's server, and reached AR3's MSSQL server through both web shells.
     sources: [S090]
 discovery_route: exposed_operator_infrastructure
 sources:
-  - ref: S091
-    role: primary
-    note: Campaign overview. The detailed case study is in the accompanying report (S090).
   - ref: S090
-    section: Threat Actor 1, AR2 and AR3 case study
-  - ref: S1057
-    role: model_evidence
+    role: primary
+    section: pp. 13–14, Threat Actor 1 case studies, Autonomous Cross-Victim Pivoting
+  - ref: S091
+    note: Blog summary of the report; it does not describe this case.

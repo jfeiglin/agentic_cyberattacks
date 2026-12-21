@@ -20,13 +20,14 @@ ai:
       by: Microsoft Threat Intelligence
       sources: [S1136]
       checked: 2026-12-21
-  model_note: Microsoft names no model.
+  model_note: Microsoft names no model. It says ARTEX activity "rapidly adapted to each environment and to the operator's apparent objective", without describing the model behind it.
   tools: [srv.exe, PrintSpoofer, GodPotato]
   agent:
     capabilities: [shell, credential_tools, exploitation_tools]
   phases:
     - phase: execution
       performed_by: ai
+      note: The IIS worker launched the ASP.NET compiler (vbc.exe) and, a second later, the "cmd /c echo artex-7421" probe (Server A).
       sources: [S1136]
     - phase: credential_access
       performed_by: ai
@@ -34,6 +35,11 @@ ai:
       sources: [S1136]
     - phase: discovery
       performed_by: ai
+      note: DNS and domain discovery (Server B); file-inspection commands, DNS and TCP probing and a TCP connection with an initial stream read (Server C).
+      sources: [S1136]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Redis probes launched through a script-decoding workflow that carried the ARTEX name (Server D).
       sources: [S1136]
     - phase: privilege_escalation
       performed_by: ai
@@ -101,12 +107,48 @@ vulnerabilities:
 techniques:
   - id: T1190
     performed_by: ai
-  - id: T1552.001
+    note: Code execution through NemesIIS; on Server A the IIS worker launched the ASP.NET compiler (vbc.exe) before the ARTEX probe.
+    sources: [S1136]
+  - id: T1059.003
     performed_by: ai
-    note: Configuration searches for machineKey, Vault references and connection strings.
+    note: '"cmd /c echo artex-7421" native execution probe one second after vbc.exe (Server A).'
+    sources: [S1136]
   - id: T1505.003
     performed_by: ai
-    note: Attempted sh.aspx web shell.
+    note: Attempt to write the web shell sh.aspx under an Office Web Apps web root using srv.exe (Server C); success not stated.
+    sources: [S1136]
+  - id: T1134.001
+    performed_by: ai
+    note: Privilege-tool invocations (Server A, tools not named) and attempts to retrieve and use PrintSpoofer and GodPotato (Server D); security controls blocked the GodPotato activity.
+    sources: [S1136]
+  - id: T1140
+    performed_by: ai
+    note: Redis probes with credential-like arguments launched repeatedly through a script-decoding workflow that carried the ARTEX name (Server D).
+    sources: [S1136]
+  - id: T1552.001
+    performed_by: ai
+    note: Searches of configuration for machineKey settings (Server A) and of configuration files and binaries for HashiCorp Vault references, token indicators and connection strings (Server B); credential-material checks (Server D). Microsoft does not say what was found.
+    sources: [S1136]
+  - id: T1552.005
+    performed_by: ai
+    note: Probes of a local Azure Arc identity endpoint to test whether access could extend beyond the application's permissions (Server A); outcome not stated.
+    sources: [S1136]
+  - id: T1016
+    performed_by: ai
+    note: DNS and domain discovery (Server B) and DNS and TCP probing to check network reachability (Server C).
+    sources: [S1136]
+  - id: T1083
+    performed_by: ai
+    note: File-inspection commands (Server C).
+    sources: [S1136]
+  - id: T1021.002
+    performed_by: ai
+    note: Credentialed attempts to access the IPC, NETLOGON and SYSVOL shares (Server B) and tries at SMB shares (Server D); success not stated.
+    sources: [S1136]
+  - id: T1105
+    performed_by: ai
+    note: Attempted retrieval of PrintSpoofer and GodPotato (Server D).
+    sources: [S1136]
 discovery_route: vendor_telemetry
 detection:
   method: Microsoft observed the activity directly on four IIS servers.

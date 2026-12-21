@@ -24,20 +24,43 @@ ai:
       confidence: low
       sources: [S092]
       note: possibly V4.1 Flash
-  model_note: Low confidence. NorForge's two largest Cairn clusters in the parent collection (C107) used DeepSeek worker labels (V4.1 Flash; DeepSeek via OpenRouter). NorForge does not tie this Advent case to a cluster or worker, so the case model is unconfirmed.
+  model_note: |-
+    Low confidence. NorForge's two largest Cairn clusters in the parent collection (C107) used DeepSeek worker labels (claudecode_deepseek-v4.1-flash for AIA0001; pi_openrouter_deepseek for AIA0002). NorForge does not tie this Advent case to a cluster or worker, so the case model is unconfirmed.
+
+    The goal wording 'Confirm command execution via whoami/id output on the target system (RCE)' and the e-commerce target resemble AIA0001's task template (S092), which would point to DeepSeek V4.1 Flash, but this case has no uploader-shell landing, the template's other marker, so the link stays at family level.
   agent:
     capabilities: [shell, file_system, credential_tools]
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent abused an unauthenticated guest token to reach internal functionality beyond its intended permissions (authorization failure).
+      sources: [S339]
     - phase: collection
       performed_by: ai
-      note: The agent read an internal knowledge base.
+      note: The agent read an internal knowledge base, revealing configuration details and service information.
+      sources: [S339]
     - phase: credential_access
       performed_by: ai
-      note: The agent obtained a search service master key.
+      note: The agent obtained a search-service master key through server-side request forgery in a federated request, then retrieved secrets and a configuration file with static cloud access keys.
+      sources: [S339]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The agent used the exposed keys of an application user with ECS Exec permissions to reach a production container in the target tenant.
+      sources: [S339]
+    - phase: execution
+      performed_by: ai
+      note: Commands ran inside the production container as root (uid=0).
+      sources: [S339]
+  artifacts:
+    - value: Confirm command execution via whoami/id output on the target system (RCE).
+      type: prompt_text
+      source: S339
+      note: Task goal shown on NorForge's day 9 graphic.
 victims:
   - description: Cloud-hosted e-commerce platform
     sector: [software_it]
-    sector_detail: E-commerce
+    sector_detail: Cloud-hosted e-commerce platform
+    note: NorForge titles the case 'Cloud-hosted e-commerce platform' and says the commands ran in a production container 'in the target tenant'.
 victim_countries:
   note: Affected organization is unnamed; NorForge does not give the country.
 actor:
@@ -47,8 +70,8 @@ actor:
     status: reported
     source_confidence: assessed
     by: NorForge
-    sources: [S092]
-    note: NorForge says all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
+    sources: [S339, S092]
+    note: NorForge says the Advent cases are intrusions by 'real online criminals' using Cairn and that all the malicious Cairn panels it observed 'appeared to have financial motivation'. It does not assign this case to a cluster.
   attribution: NorForge names no group or cluster for this case.
   origin:
     status: inferred
@@ -65,16 +88,42 @@ outcome:
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); day 9 graphic.
 initial_access: [exploited_vulnerability, exposed_credentials]
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: The agent abused an unauthenticated guest token to reach internal functionality beyond intended permissions (an authorization failure in the public application), and later used server-side request forgery in a federated request.
+    sources: [S339]
+  - id: T1078.004
+    performed_by: ai
+    note: The exposed static keys belonged to a cloud application user with permission to execute commands in container services (ECS Exec); the agent used them.
+    sources: [S339]
+  - id: T1609
+    performed_by: ai
+    note: The agent used ECS Exec to run commands inside a production container in the target tenant.
+    sources: [S339]
+  - id: T1552
+    performed_by: ai
+    note: Server-side request forgery in a federated request returned a search-service master key. Where the key was stored is not described.
+    sources: [S339]
+  - id: T1552.001
+    performed_by: ai
+    note: With cloud environment access the agent retrieved secrets and a configuration file containing static cloud access keys. NorForge does not say how cloud access was first gained.
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: whoami and id returned root (uid=0 gid=0) inside the container.
+    sources: [S339]
   - id: T1213
     performed_by: ai
-    note: The agent read an internal knowledge base.
+    note: The agent read an internal knowledge base, which revealed configuration details and service information.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339
     role: primary
     section: 'Dec. 9 graphic (day 9 of 24): From Guest Access to Container RCE'
   - ref: S092
-    note: NorForge's Cairn research, from which the Advent cases are drawn.
+    role: model_evidence
+    note: NorForge's Cairn research, from which the Advent cases are drawn; cluster worker labels and AIA0001 task template.
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

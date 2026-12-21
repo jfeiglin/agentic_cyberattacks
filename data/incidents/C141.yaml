@@ -3,22 +3,24 @@ id: C141
 title: Every8D
 kind: incident
 parent: C127
-summary: Mail-gateway command execution enabled configuration and database-credential collection. The listener recorded 118 exfiltration events.
+summary: Shellshock (CVE-2014-6271) delivered over SMTP gave command execution on an Every8D mail gateway, followed by host reconnaissance, theft of Apache configuration and an internal MSSQL credential, exfiltrated in 118 events to the operator's listener. The platform's operator denies having the systems VULONE describes.
 dates:
   activity:
     start: 2026-09-24
     end: 2026-10-14
-    note: 24 September–14 October 2026; exposed server observed 29 September–15 October
+    note: 24 September–14 October 2026 (campaign window); exposed server observed 29 September–15 October. VULONE's timeline lists Every8D in the fintech, airlines and cloud batch of 26–30 September.
   disclosed: 2026-10-18
 ai:
   role: attacker_operated_agent
-  evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs.
+  autonomy: human_supervised
+  evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs. It calls Every8D the most complete compromise in the set and says the exfiltration was recorded by the listener on the operator's C2. VULONE describes a human setting objectives and constraints and reviewing results by hand, with agents doing most of the enumeration, exploitation and post-exploitation collection; it does not say which steps in this project the agents performed.
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: confirmed
       by: VULONE
       sources: [S094]
+      note: The operator's platform was an instance of the open-source Cairn framework; one dispatcher ran short-lived Kali-based worker containers per project, each routed to one LLM gateway, with state in a single SQLite database.
   models:
     - ref: deepseek-v4.1-flash
       role: worker
@@ -29,36 +31,54 @@ ai:
       by: VULONE
       sources: [S094]
   model_note: |-
-    VULONE reports that all task workers in this deployment used a single model through a local gateway, global:deepseek-v4.1-flash. This is a deployment-wide assignment.
+    VULONE reports that all task workers in this deployment routed through a local gateway to a single model, global:deepseek-v4.1-flash; one gateway key recorded 36,771,234,882 tokens. This is a deployment-wide assignment: VULONE gives no per-project model split. Other model identifiers seen in provider traffic were cline-pass/deepseek-v4.1-flash and deepseek/deepseek-v4.1-flash. The account pool also held credentials for at least two other, unnamed LLM services used as fallbacks; no fallback model is identified.
 
     https://vulone.com/blog/a-china-linked-operator-used-ai-agents-to-attack-governments-across-asia
+  tools:
+    - i051_shock_rce.py (Shellshock-over-SMTP exploit kit in the operator's exposed directory)
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The kit exploited Shellshock over SMTP. The target's mail filtering inspected MAIL FROM and message data but not the RCPT TO envelope line; the payload in the recipient field was passed by qmail into bash.
+      sources: [S094]
     - phase: execution
       performed_by: unknown
-      note: The intruders ran commands on the mail gateway.
+      note: Commands ran as uid=510(vpopmail) on a RHEL5-era mail gateway.
+      sources: [S094]
+    - phase: discovery
+      performed_by: unknown
+      note: Full host reconnaissance followed.
       sources: [S094]
     - phase: credential_access
       performed_by: unknown
-      note: The intruders collected database credentials.
+      note: The intruders recovered an internal MSSQL credential.
       sources: [S094]
     - phase: collection
       performed_by: unknown
-      note: The intruders collected configuration data.
+      note: The intruders stole the Apache configuration.
       sources: [S094]
     - phase: exfiltration
       performed_by: unknown
-      note: The listener recorded 118 exfiltration events.
+      note: The results were exfiltrated in 118 events to a listener on the operator's C2.
       sources: [S094]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S094]
+    note: Campaign-wide. Workers reached the model only through the operator's local gateway, which used adapted third-party open-source software to proxy and rotate an account pool of six batch-registered subscription accounts and 16 Gmail-based CodeBuddy identities checked in daily for free credits. VULONE presents the pool as cost avoidance and describes no model refusals or refusal workarounds.
 victims:
-  - description: teamplus.com.tw
+  - org: every8d
     sector: [software_it]
-    sector_detail: Bulk-messaging platform
+    sector_detail: Bulk-messaging (SMS) platform
+    note: VULONE gives the domain teamplus.com.tw for Every8D. 互動資通, which operates Every8D, told iThome that Every8D has no bulk mail-sending business or related system services and that its internal network has none of the systems or architecture VULONE described.
 victim_countries:
   value: [TWN]
   status: reported
   source_confidence: confirmed
-  sources: [S094]
-  note: The report identifies Taiwan for this activity.
+  by: VULONE
+  sources: [S094, S1584]
+  note: VULONE calls Every8D a Taiwanese bulk-messaging platform; iThome calls it a domestic (Taiwanese) bulk SMS platform.
 actor:
   label: Chinese-speaking operator or small group
   type:
@@ -67,32 +87,72 @@ actor:
     source_confidence: assessed
     by: VULONE
     sources: [S094]
-    note: 'Actor type follows the attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.'
-  attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.
+    note: 'Actor type follows the campaign attribution: VULONE assesses the operator as financially motivated ("every incentive in the operation is financial") and found no evidence of state sponsorship.'
+  attribution: 'VULONE assesses the operator as "China-linked, Chinese-speaking, financially motivated" and found "no evidence of state sponsorship in the artifacts we examined", while noting that state interest in the government access "cannot be excluded from the outside". It assesses "with high confidence" that the command-and-control infrastructure belonged to "a single operator or a very small group". It does not attribute the operation to the "SOUL" campaign reported by Gambit Security: same tooling ecosystem (high confidence), same campaign "not supported", same operator "possible, unproven".'
   origin:
     value: [CHN]
-    cues: [attribution, language]
+    cues: [attribution, language, tooling]
     status: inferred
     confidence: medium
     sources: [S094]
-    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator or small group (high confidence on a single operator).'
+    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator (§7.1). Language: task hints, project objectives, script comments and commit messages on the operator''s server are in Simplified Chinese. Tooling: VULONE says the Chinese-language tooling ecosystem and part of the money layer (a Tencent-operated LLM service farmed for free credits) trace to China. VULONE says the operator''s physical location is unknown; one operator session came from a Kenyan mobile connection on 5 October. The Singapore C2 and cloud hosts are hosting only.'
   language:
     value: [zh]
     status: reported
-    source_confidence: assessed
+    source_confidence: confirmed
     by: VULONE
     sources: [S094]
+    note: Task hints, project objectives, script comments and commit messages are in Simplified Chinese. The operator's prompts required everything sent to or written on victim systems to be English/ASCII, so victim-side language traces were deliberately English.
+  infrastructure_countries: [SGP]
 outcome:
+  summary: Command execution on a mail gateway, with configuration and database-credential theft. The platform operator disputes the account.
+  data_access: Host reconnaissance output, Apache configuration and an internal MSSQL credential.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, system]
-  note: Configuration and database credentials were collected, with 118 exfiltration events recorded. Additional persistent modifications are not allocated in this record.
-quantities_note: Included in VULONE Cairn campaign totals. Included in the VULONE Cairn campaign totals.
+  note: VULONE corroborated this case with 118 exfiltration events recorded by the operator's listener. The platform's operator told iThome that Every8D has none of the systems VULONE describes, so whose mail gateway was compromised is disputed. Additional persistent modifications are not reported.
+quantities:
+  - value: 118
+    unit: exfiltration events
+    description: Exfiltration events to the operator's listener
+    quote: all exfiltrated in 118 events to a listener on the C2
+    outcome: exfiltrated
+    scope: Every8D mail-gateway compromise only
+    source: S094
+    source_section: §6.3
+    source_date: 2026-10-19
+quantities_note: Included in the VULONE Cairn campaign totals (C127).
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2014-6271
+    product: GNU Bash (via qmail on a RHEL5-era mail gateway)
+    note: Shellshock, delivered in the SMTP RCPT TO envelope line, which the mail filtering did not inspect.
+techniques:
+  - id: T1190
+    note: Shellshock (CVE-2014-6271) exploited over SMTP against an internet-facing mail gateway.
+    sources: [S094]
+  - id: T1059.004
+    note: The payload was passed by qmail into bash and ran as uid=510(vpopmail).
+    sources: [S094]
+  - id: T1552.001
+    note: Editorial mapping. An internal MSSQL credential was recovered on the host; VULONE does not say where it was stored, but the operator's kit included scripts to walk victim filesystems for secrets.
+    sources: [S094]
+  - id: T1082
+    note: VULONE reports "full host reconnaissance" after execution; the commands are not listed.
+    sources: [S094]
+  - id: T1005
+    note: The Apache configuration was taken from the gateway.
+    sources: [S094]
+  - id: T1041
+    note: The results were exfiltrated in 118 events to a listener on the operator's C2 server (VULONE describes the operation's exfiltration as HTTP PUT /ev/<urlencoded command> requests to the listeners).
+    sources: [S094]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: VULONE reviewed the recovered project database and agent session logs.
+  method: VULONE reviewed the recovered project database, agent session logs and the operator's listener captures.
 sources:
   - ref: S094
     role: primary
-    section: §6.2–6.5
+    section: §2; §6; §6.3; §8
+  - ref: S1584
+    note: Carries the platform operator's denial to iThome.

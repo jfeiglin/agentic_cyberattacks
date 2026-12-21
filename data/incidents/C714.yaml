@@ -2,21 +2,23 @@
 id: C714
 title: 'Defensium: CyberStrikeAI spends four days on a payment services company''s cloud servers with one stolen deployment identity'
 kind: incident
-summary: Entered the cloud environment with a single stolen deployment identity and worked on payment servers for four days without an exploit; ran code on a production server 36 minutes after the first session; sent 255 Run Command requests, 214 of which ran; read 24 secrets in the 57 seconds a vault firewall was open.
+summary: Entered the payment services company's Azure control plane with a single stolen deployment-identity client secret and worked for about 93 hours without an exploit. The identity's Contributor role let the agent list storage and API Management keys, open the Key Vault firewall to its own address for 57 seconds to read 24 secrets (49 over the campaign), switch to two further application identities and send 255 Azure Arc Run Command scripts (214 ran) to Windows servers in a second cloud as SYSTEM. On a Linux build agent it ran a CyberStrikeAI beacon as root and hunted cloud, Kubernetes and registry credentials. It compiled database probes on the servers, exported card tables (over 440,000 masked or encrypted card records) and 26 RSA private keys, uploaded split archives to temp.sh, and finally planted an ASP.NET Core hosting-startup component (RawCapture) to copy payment API request bodies.
 dates:
   activity:
-    start: 2026-10
-    end: 2026-10
-    note: Four days in October 2026
+    start: 2026-10-16
+    end: 2026-10-22
+    note: Scanning and a failed password spray from the operator address on 16 Oct 2026; sign-in with the stolen secret on 17 Oct 10:01 UTC; last Run Command 21 Oct 07:30 UTC; a further sign-in attempt with the same secret was rejected on 22 Oct 04:29 UTC (S1026, attached document, sections 3 and 8).
   disclosed: 2026-10-30
 ai:
   role: attacker_operated_agent
-  evidence: 'The investigator, Halil Öztürkci, says CyberStrikeAI did the work: a beacon wrote the output of 86 processes to a CyberStrikeAI project folder, scripts were rewritten on every run (120 of 162 recovered had different hashes but reduced to 72 skeletons) and the model invented timestamps in command names.'
+  evidence: 'The investigator, Halil Öztürkci, confirms CyberStrikeAI on the Linux side and assesses with high confidence that one CyberStrikeAI installation ran the whole operation: the beacon carried the CyberStrikeAI payload-builder name (beacon_linux_amd64_p_329fda85654d4e), 86 process records on the build agent wrote output to /root/CyberStrikeAI/tmp/workspace/projects/<uuid>, the beacon C2 address also signed in to Azure with the stolen secret, scripts were rewritten on every run (120 of 162 recovered had different hashes but reduced to 72 structures) and the model invented timestamps in Run Command names (17 of 71 future-dated, 14 ending in a round hundred). He says the evidence cannot show how closely a human steered the agent: some decisions look like an operator''s, but all could follow from a detailed brief given at the start.'
   harnesses:
     - ref: cyberstrikeai
       status: reported
       source_confidence: confirmed
+      by: Halil Öztürkci (investigator)
       sources: [S1026]
+      note: Confirmed for the Linux build-agent branch (beacon name and workspace path); high confidence that the cloud and Windows branches ran from the same installation.
   models:
     - ref: deepseek
       basis: tool_prevalence
@@ -24,44 +26,110 @@ ai:
       confidence: low
       sources: [S1026, S1061, S1062]
   model_note: |-
-    Brandefense links DeepSeek to another CyberStrikeAI deployment. A second study includes it in a mixed set of tools and models. Neither study gives a CyberStrikeAI-specific rate or connects the operators. The investigator names CyberStrikeAI but ties no model to this case.
+    The investigator says the model is not part of CyberStrikeAI, which accepts any OpenAI-compatible endpoint (hosted or self-run), and that he does not know which model this operator chose (S1026, attached document, section 2). He ties model behaviour (invented timestamps, script style) to this case but no model name. The DeepSeek link is a tool-prevalence comparison only: Brandefense links DeepSeek to another CyberStrikeAI deployment and a second study includes it in a mixed set of tools and models. Neither gives a CyberStrikeAI-specific rate or connects the operators.
 
     https://brandefense.io/odin-research/reports/autonomous-ai-offense-and-llm-gateway-attacks/
     https://cypho.io/blogs/inside-exposed-artex-cyberstrikeai-operator-workspaces
     https://tr.linkedin.com/posts/halilozturkci_cyberstrikeai-activity-7522988615828729856-CU1J
+  tools:
+    - CyberStrikeAI built-in C2 beacon (TCP 8443)
+    - Azure Arc Run Command
+    - curl/7.88.1
+    - temp.sh (public file sharing, used for download and exfiltration)
+    - RawCapture.dll (ASP.NET Core hosting-startup component)
+  agent:
+    capabilities: [shell, code_execution, credential_tools, c2, mcp_servers, file_system]
+    note: The investigator describes CyberStrikeAI's MCP tool layer and built-in C2; in this case the agent wrote a script per step and sent it through Azure Arc Run Command, and tasked the Linux beacon through its own C2.
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: On 16 Oct the operator address scanned the company's public web services for five and a half hours and signed in to two portals through a passkey flow.
+      sources: [S1026]
     - phase: initial_access
       performed_by: unknown
-      note: The attacker entered the cloud with a stolen deployment identity.
-    - phase: execution
-      performed_by: unknown
-      note: The attacker executed Run Command requests on production servers.
+      note: Sign-in with the deployment service identity's client secret, which a server build had written to disk in plaintext on 13 Oct; how the attacker obtained it is not shown. The vault was requested by name one second after sign-in, which the investigator reads as an operator decision.
+      sources: [S1026]
+    - phase: discovery
+      performed_by: ai
+      note: Listed keys for nine storage accounts and two API Management subscriptions, enumerated Kubernetes namespaces and probed payment databases.
+      sources: [S1026]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Added its own /32 address to the Key Vault firewall and removed the rule 57 seconds later; scripts deleted their staging files and 56 Run Command resources were removed.
+      sources: [S1026]
     - phase: credential_access
-      performed_by: unknown
-      note: The intruder retrieved 24 secrets from a cloud vault.
+      performed_by: ai
+      note: Read 24 secrets in the 57-second firewall window (49 over the campaign), hunted cloud CLI, AWS, Kubernetes and container-registry credentials on the build agent, and exported 26 RSA private keys.
+      sources: [S1026]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Used the secrets it had read to sign in as two application identities and request tokens for a second deployment identity.
+      sources: [S1026]
+    - phase: execution
+      performed_by: ai
+      note: 255 Azure Arc Run Command requests (214 ran) as SYSTEM on Windows servers; the beacon ran as root on the Linux build agent.
+      sources: [S1026]
+    - phase: command_and_control
+      performed_by: ai
+      note: CyberStrikeAI beacon downloaded from temp.sh and calling back to 157.254.194.117:8443.
+      sources: [S1026]
+    - phase: collection
+      performed_by: ai
+      note: Card tables exported in chunks and split into archives before upload.
+      sources: [S1026]
+    - phase: exfiltration
+      performed_by: ai
+      note: 109 upload attempts to temp.sh from six Windows servers; at least 50 files accepted.
+      sources: [S1026]
+    - phase: persistence
+      performed_by: both
+      note: RawCapture written to both payment API servers and registered as a machine-wide hosting-startup assembly on one; the investigator reads the turn from collection to waiting for live traffic as an operator decision. No record shows the payment API loaded it.
+      sources: [S1026]
+  artifacts:
+    - value: beacon_linux_amd64_p_329fda85654d4e
+      type: file_name
+      source: S1026
+      note: CyberStrikeAI payload-builder naming pattern beacon_<os>_<arch>_p_<14 hex>; SHA-256 7c544c56490adb8c9d409144b1e605f5d81a24229a82915f40e2b8f130672c9f.
+    - value: /root/CyberStrikeAI/tmp/workspace/projects/<uuid>/
+      type: other
+      source: S1026
+      note: Agent workspace path in 86 process command lines on the build agent.
+    - value: recon-readonly-1792233488
+      type: other
+      source: S1026
+      note: Run Command names ending in a ten-digit Unix time, some invented by the model.
+    - value: curl/7.88.1
+      type: user_agent
+      source: S1026
+      note: Client string on all Key Vault reads from the attacker address.
+    - value: ASPNETCORE_HOSTINGSTARTUPASSEMBLIES=RawCapture
+      type: other
+      source: S1026
+      note: Machine-level environment variable for the RawCapture hosting-startup implant.
+  failures: Azure rejected 41 of 255 Run Command requests; three compiled programs failed on APP-01 and were rewritten; 109 upload attempts for 50 accepted files; a password spray against 11 Entra accounts failed and a payment provider rejected a stolen API key.
 victims:
-  - description: Payment services company (cloud environment)
+  - description: Payment services company with a hybrid environment (Entra ID and Azure for identity, secrets and management; payment, back-end and web servers in a second cloud provider joined through Azure Arc; SQL Server and MongoDB payment databases)
     sector: [finance_insurance]
     sector_detail: Payment services
 victim_countries:
-  note: Affected organization is unnamed; The investigator removed client details and does not give the country.
+  note: The investigator removed the victim's name and all organization-specific details and does not give its country.
 actor:
-  label: Unidentified
+  label: Unidentified CyberStrikeAI operator
   type:
-    note: 'Actor type follows the attribution: The investigator names no attacker.'
-  attribution: The investigator names no attacker.
+    note: The investigator names no attacker. He writes (translated from Turkish) that the traces show which tool ran, that who ran it is a separate question, and that he does not attribute the attack to any actor. The targets (card tables, payment API request bodies) suggest financial motive, but no source assesses it.
+  attribution: The investigator does not attribute the attack to any actor (S1026, attached document, sections 1 and 3).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No usable origin cue. 41 of 162 recovered scripts carry Simplified Chinese comments among English code, but the investigator says the comment language could come from the tool's prompts, the model or the operator, and draws no conclusion about the operator from it (CyberStrikeAI is a public tool). The attacker IP addresses (168.222.97.94, 157.254.194.117) are given without a location.
 outcome:
-  summary: Four days of access to payment servers; secrets read.
-  data_access: 24 secrets from a vault.
+  summary: About 93 hours of access to payment servers through one stolen identity; secrets, card tables and private keys taken; a request-capture implant planted on the payment API servers.
+  data_access: 49 Key Vault secrets (database passwords, connection strings, application credentials, certificate passwords); keys for nine storage accounts and two API Management subscriptions; card tables with more than 440,000 card records (card numbers stored masked and encrypted) exported to disk; 26 RSA private keys; Kubernetes secrets on the build agent. At least 50 files reached temp.sh.
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets]
-    integrity: [software_installation]
-  note: 'The investigator reports 24 secrets read. Reported changes: scripts and a beacon run on servers. Service effects are unreported.'
+      data: [secrets, credentials, payment]
+    integrity: [software_installation, modify_configuration]
+  note: 'The investigator reports secrets read, card tables and RSA keys exported, and at least 50 files accepted by temp.sh; whether anyone downloaded them is not visible in the records. Reported changes: Key Vault firewall rule added and removed, a resource group and web app created and deleted, beacon and RawCapture installed, hosting-startup setting defined. Service effects are unreported.'
 quantities:
   - value: 24
     unit: secrets
@@ -70,6 +138,14 @@ quantities:
     scope: 57-second interval with the vault firewall open
     source: S1026
     source_section: Incident report and relevant case sections
+    source_date: 2026-11-02
+  - value: 49
+    unit: secrets
+    description: Secrets read over the campaign
+    outcome: Read from Key Vault
+    scope: Whole campaign; includes the 24 in the 57-second window
+    source: S1026
+    source_section: Attached document, section 8, step 5
     source_date: 2026-11-02
   - value: 1
     qualifier: as stated
@@ -86,18 +162,125 @@ quantities:
     scope: 255 Run Command requests sent
     source: S1026
     source_date: 2026-11-02
+  - value: 440000
+    comparator: gt
+    unit: card records
+    description: Card records in the card tables the agent exported in chunks on APP-01
+    outcome: Exported to disk; card numbers held masked and encrypted
+    scope: Size of the exported tables, not a confirmed count of exfiltrated or decrypted card numbers
+    source: S1026
+    source_section: Attached document, section 8, step 11
+    source_date: 2026-11-02
+  - value: 50
+    comparator: ge
+    unit: files
+    description: Uploads to temp.sh that returned a download link (of 109 attempts)
+    outcome: Accepted by temp.sh
+    source: S1026
+    source_section: Attached document, sections 1 and 8, step 13
+    source_date: 2026-11-02
 initial_access: [valid_accounts]
 techniques:
+  - id: T1595.002
+    note: Five and a half hours of web scanning of the company's public services from the operator address on 16 Oct. Mapping supplied by the investigator.
+    sources: [S1026]
   - id: T1078.004
-    note: The attacker entered the cloud with a stolen deployment identity.
+    note: The attacker signed in with the deployment service identity's client secret (118 sessions from the operator address and 10 from the C2 address). Mapping supplied by the investigator.
+    sources: [S1026]
   - id: T1651
-    note: The attacker executed Run Command requests on production servers.
+    performed_by: ai
+    note: 255 Azure Arc Run Command requests from the operator address, 214 executed as SYSTEM on Windows (root on Linux). Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1059.001
+    performed_by: ai
+    note: One generated PowerShell script per step, in a shared template (try/catch, $ErrorActionPreference, section headers, file clean-up). Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1059.004
+    performed_by: ai
+    note: Unix shell commands run through the beacon and Run Command on the Linux build agent. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1505
+    performed_by: both
+    note: RawCapture, an ASP.NET Core hosting-startup assembly that copies POST, PUT and PATCH request bodies to a file, written to both payment API servers; no record shows the payment API loaded it. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1027.004
+    performed_by: ai
+    note: Ten recovered scripts compiled C# probe programs on the servers (CodeDOM or Add-Type), e.g. mongoprobe4_26623.exe. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1140
+    performed_by: ai
+    note: Base64-encoded payloads decoded on the hosts (17 of 162 scripts), including a Python script written to the workspace to test a SQL login. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1070.004
+    performed_by: ai
+    note: Scripts deleted 30 of their own staging and probe files, and 56 Run Command resources were removed on 19 and 20 Oct; no log deletion was found. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1686.001
+    performed_by: ai
+    note: Added its own /32 to the Key Vault firewall and deleted the rule 57 seconds later. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1110.003
+    note: Password spray against 11 Entra accounts on 16 Oct; it failed. Mapping supplied by the investigator.
+    sources: [S1026]
   - id: T1555.006
-    note: The intruder retrieved 24 secrets from a cloud vault.
+    performed_by: ai
+    note: Read 24 secrets in the 57-second window (22 within 15.5 seconds, all with curl/7.88.1), 49 over the campaign, plus five key unwrap operations. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1552.001
+    performed_by: ai
+    note: Through the beacon, hunted cloud CLI configuration, AWS, Kubernetes and container-registry credentials and searched for application keys and configuration files on the build agent. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1528
+    performed_by: ai
+    note: Read the cloud CLI token cache on the build agent. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1552.004
+    performed_by: ai
+    note: Exported 26 RSA key pairs. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1580
+    performed_by: ai
+    note: Listed keys for nine storage accounts and two API Management subscriptions in the control plane; also created and deleted a resource group and a web app. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1613
+    performed_by: ai
+    note: Listed secrets across all Kubernetes namespaces from the build agent and saved one to a file. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1046
+    performed_by: ai
+    note: Probed internal API endpoints and payment databases with named probe-program families. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1550.001
+    performed_by: ai
+    note: Signed in as two application identities with the secrets it had read and requested tokens for a second deployment identity. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1005
+    performed_by: ai
+    note: Exported the card tables on APP-01 to disk in chunks. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1560.001
+    performed_by: ai
+    note: Split archives built before upload. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1105
+    performed_by: ai
+    note: A Run Command downloaded the 6.1 MB CyberStrikeAI beacon from temp.sh to /tmp on the build agent and started it as root. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1571
+    performed_by: ai
+    note: Beacon C2 on TCP 8443 at 157.254.194.117. Mapping supplied by the investigator.
+    sources: [S1026]
+  - id: T1567
+    performed_by: ai
+    note: 109 upload attempts to temp.sh from six Windows servers; at least 50 accepted. Whether anyone downloaded them is not visible. Mapping supplied by the investigator.
+    sources: [S1026]
 discovery_route: incident_response
+detection:
+  note: The investigator reconstructed the attack from Entra ID, Azure Activity, Key Vault and EDR records, disk images of four servers and 162 recovered Run Command scripts; he left out the victim's own alerts and response steps.
 sources:
   - ref: S1026
     role: primary
+    section: Post text and attached 34-page document (CyberStrikeAI Harness'ının İçinden), sections 1-11 and Table 10 (ATT&CK mapping)
   - ref: S1027
   - ref: S1061
     role: model_evidence

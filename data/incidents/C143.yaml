@@ -3,16 +3,16 @@ id: C143
 title: Air India
 kind: incident
 parent: C127
-summary: Java deserialization in iCargo deployed a webshell and enabled command execution.
+summary: Unauthenticated Java deserialization on Air India's iCargo cargo system led to a webshell and command execution, according to the operator's platform records recovered by VULONE.
 dates:
   activity:
     start: 2026-09-24
     end: 2026-10-14
-    note: 24 September–14 October 2026; exposed server observed 29 September–15 October
+    note: 24 September–14 October 2026 (campaign window); exposed server observed 29 September–15 October. VULONE's campaign timeline places Air India in the 26–30 September fintech, airlines and cloud batch.
   disclosed: 2026-10-18
 ai:
   role: attacker_operated_agent
-  evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs.
+  evidence: VULONE recovered the project database, dispatcher records, 116 worker-container records and 11,180 AI session logs. The per-target results come from the operator's own platform records; VULONE corroborated the strongest cases against exfiltration logs and listener captures and leaves victim-side verification to notifications and law enforcement.
   harnesses:
     - ref: cairn
       status: reported
@@ -29,28 +29,40 @@ ai:
       by: VULONE
       sources: [S094]
   model_note: |-
-    VULONE reports that all task workers in this deployment used a single model through a local gateway, global:deepseek-v4.1-flash. This is a deployment-wide assignment.
+    VULONE reports that all task workers route through a local gateway to a single model, global:deepseek-v4.1-flash; one gateway key recorded 36,771,234,882 tokens. This is a deployment-wide assignment, not a per-target observation. VULONE also lists cline-pass/deepseek-v4.1-flash and deepseek/deepseek-v4.1-flash among the model identifiers in provider traffic.
 
-    https://vulone.com/blog/a-china-linked-operator-used-ai-agents-to-attack-governments-across-asia
+    The gateway drew on six subscription LLM accounts, a farm of 16 Gmail-based CodeBuddy identities (a Tencent-operated service) checked in daily for free credits, and fallback credentials for at least two other LLM services. Which account or provider served the work on this target is not reported (S094 §5.2, §8).
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Unauthenticated Java deserialization on the iCargo cargo system.
+      sources: [S094]
     - phase: persistence
       performed_by: unknown
-      note: Deserialization led to web shell deployment.
+      note: The deserialization led to a webshell.
       sources: [S094]
     - phase: execution
       performed_by: unknown
-      note: VULONE reported command execution.
+      note: VULONE reports command execution on the cargo system.
       sources: [S094]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S094]
+    note: The workers reached the model through a local gateway backed by an adapted third-party open-source pool that proxies and rotates CodeBuddy accounts, plus batch-registered subscription accounts. VULONE presents the pool as cost avoidance; it quotes the operator's objectives and rules but reports no jailbreak, pretext or refusal handling.
 victims:
-  - description: airindia.com
+  - org: air-india
+    description: airindia.com; iCargo cargo system
     sector: [transportation_logistics]
-    sector_detail: Airline
+    sector_detail: Airline (air cargo management system)
+    note: iCargo is IBS Software's cargo management platform, which Air India selected in 2024 to digitise its end-to-end cargo operations (S1586). VULONE does not say where the affected iCargo instance is hosted or whether it is operated by Air India or by IBS Software.
 victim_countries:
   value: [IND]
   status: inferred
   confidence: high
-  sources: [S094]
-  note: VULONE lists Air India in its industry section. India is inferred from the airline’s home country. The report does not give the location of the affected cargo system.
+  sources: [S094, S1586]
+  note: VULONE lists Air India (airindia.com) in its industry section. India is inferred from the airline's home country; IBS Software's press release calls Air India "India's leading global airline". The report does not give the location of the affected cargo system. VULONE's separate list of government targets identifies India independently of the airline.
 actor:
   label: Chinese-speaking operator or small group
   type:
@@ -59,36 +71,48 @@ actor:
     source_confidence: assessed
     by: VULONE
     sources: [S094]
-    note: 'Actor type follows the attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.'
-  attribution: VULONE assesses a China-linked, financially motivated operator and attributes the infrastructure to one operator or a small group with high confidence.
+    note: 'Actor type follows the attribution: VULONE assesses the operator as financially motivated ("every incentive in the operation is financial") and found no state sponsorship in the artifacts.'
+  attribution: 'VULONE assesses the operator as "China-linked, Chinese-speaking, financially motivated", and assesses "with high confidence" that the command-and-control infrastructure "belonged to a single operator or a very small group". It reports "No state sponsorship observed in the artifacts" while noting that state interest in the government access cannot be excluded. It does not attribute the operation to the SOUL campaign reported by Gambit Security: same tooling ecosystem (high confidence), same campaign not supported, same operator "Possible, unproven".'
   origin:
     value: [CHN]
-    cues: [attribution, language]
+    cues: [attribution, language, tooling]
     status: inferred
     confidence: medium
     sources: [S094]
-    note: 'Attribution: VULONE assesses a China-linked, Chinese-speaking, financially motivated operator or small group (high confidence on a single operator).'
+    note: VULONE assesses the operator as China-linked and Chinese-speaking. Task hints, script comments and commit messages are in Simplified Chinese; the tooling ecosystem is Chinese-language; part of the money layer is a Tencent-operated LLM service (CodeBuddy) farmed for free credits. VULONE says the operator's physical location is unknown to it, flags a residential mobile connection in Kenya on 5 October as an anomaly, and notes that language indicates origin, not allegiance. The operator forced everything sent to targets into English/ASCII, so there is no language cue on the victim side. Singapore hosting (CTG Server C2, Vultr and Alibaba Cloud operator sessions) is not used as an origin cue.
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: VULONE
     sources: [S094]
+    note: Task hints, script comments, commit messages and watchdog-script comments are in Simplified Chinese (S094 §2, §5.1, §7). A standing "highest red line" rule required all payloads and files written to victims to be English/ASCII only.
+  infrastructure_countries: [SGP]
 outcome:
-  summary: Webshell and command execution.
+  summary: Webshell and command execution on the cargo system.
   veris:
     integrity: [software_installation]
-  note: A webshell was deployed and command execution established.
-quantities_note: Included in VULONE Cairn campaign totals. Included in the VULONE Cairn campaign totals.
+  note: A webshell was deployed and command execution established, per the operator's records. VULONE does not report what was collected from this host; its campaign-wide collection findings (host enumeration, database credentials, admin tokens, mail configuration, source code) are not attributed to individual targets.
+quantities_note: Included in the VULONE Cairn campaign totals.
+initial_access: [exploited_vulnerability]
 techniques:
+  - id: T1190
+    note: Unauthenticated Java deserialization against the iCargo cargo system, a public-facing application. No CVE is given.
+    sources: [S094]
+  - id: T1059
+    note: VULONE reports command execution following the webshell; the interpreter is not stated.
+    sources: [S094]
   - id: T1505.003
-    note: Deserialization led to web shell deployment.
+    note: The deserialization led to a webshell on the cargo system.
     sources: [S094]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: VULONE reviewed the recovered project database and agent session logs.
+  method: VULONE reviewed the recovered project database and agent session logs after a researcher's tip about the operator's server exposing its /tmp directory over unauthenticated HTTP (29 September–15 October 2026).
 sources:
   - ref: S094
     role: primary
-    section: §6.2–6.5
-notes: The earlier wording treated the company’s country as explicit in S094. Its list of government targets identifies India separately from the airline.
+    section: §6.3 Industry; §5.3; §7
+  - ref: S1586
+    role: location_basis
+    note: Identifies iCargo as IBS Software's cargo platform adopted by Air India, and Air India as an Indian airline.
+notes: The earlier wording treated the company's country as explicit in S094. Its list of government targets identifies India separately from the airline. Per-step performers are left unknown because VULONE describes agents doing most enumeration, exploitation and post-exploitation work, but also records manual exploit runs from the operator's shell history, and does not separate them per target.

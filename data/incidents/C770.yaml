@@ -36,6 +36,10 @@ ai:
       sources: [S1088]
   model_note: ThreatLabz reports one Cairn configuration for the campaign, using DeepSeek-Flash-Cyber; it does not give a model per attack.
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The threat actor used administrative credentials for the server obtained through other means.
+      sources: [S1088]
     - phase: credential_access
       performed_by: unknown
       note: While Cairn explored access routes, the threat actor discovered a zero-day that exposed the ASP.NET machine key.
@@ -72,7 +76,7 @@ actor:
     sources: [S1088]
 outcome:
   summary: ASP.NET machine key leaked; remote code execution on the report server.
-  data_access: The server's ASP.NET machine key; code execution.
+  data_access: The server's ASP.NET machine key; code execution. Neither Zscaler nor VentureBeat says what data on the server, if any, was accessed.
   veris:
     confidentiality:
       value: 'yes'
@@ -83,12 +87,25 @@ initial_access: [valid_accounts]
 vulnerabilities:
   - product: Microsoft Power BI Report Server
     zero_day: true
-    note: Leaked the ASP.NET machine key. ThreatLabz gives no CVE or vendor status.
+    note: Leaked the ASP.NET machine key. ThreatLabz gives no CVE, affected versions or fix. Zscaler told VentureBeat it reported the flaw to Microsoft; Microsoft said it was "limited in what we can share publicly at this time" and had not confirmed the flaw by 11 Dec 2026 (S1737). Whether the flaw works without administrative credentials is not stated.
+techniques:
+  - id: T1078
+    note: The threat actor used administrative credentials obtained through other means; ThreatLabz does not say how.
+    sources: [S1088, S1737]
+  - id: T1190
+    performed_by: ai
+    note: Cairn forged a __VIEWSTATE payload with the leaked machine key and sent it to the server to obtain remote code execution.
+    sources: [S1088, S1737]
+  - id: T1212
+    note: While Cairn explored access routes, the threat actor discovered and used a zero-day in Power BI Report Server that leaked the ASP.NET machine key.
+    sources: [S1088]
 discovery_route: other
 sources:
   - ref: S1088
     role: primary
     section: RCE on a Power BI report server
+  - ref: S1737
+    note: Zscaler's report of the flaw to Microsoft, Microsoft's response, and the open questions on versions and data accessed.
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

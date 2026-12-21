@@ -19,12 +19,14 @@ ai:
       sources: [S051]
   models:
     - ref: deepseek
+      role: worker
       basis: parent_campaign
       status: inferred
-      confidence: medium
-      sources: [S051, S1053]
+      confidence: high
+      sources: [S051, S1053, S1563]
+      note: Raised from medium to high (register sweep, 21 Dec 2026) because CrowdStrike's December update states that across the campaign "workers used DeepSeek models"; the hands-on steps recorded for this target are worker-agent actions. CrowdStrike still maps no model to this specific target.
   model_note: |-
-    Medium confidence — DeepSeek
+    High confidence — DeepSeek (raised from medium on 21 Dec 2026; see the link note)
     Vectra reports DeepSeek as the main model for VAPOR PANDA’s ARTEX campaign. A second commercial model remains unnamed. Attribution to the second US pharmaceutical target is inferred.
 
     https://www.vectra.ai/blog/artex-in-real-attacks-three-campaigns-since-september
@@ -33,7 +35,13 @@ ai:
     CrowdStrike identifies the models at campaign level only. It does not map either model to this target.
 
     Model unconfirmed for this target. C039 used DeepSeek and a second, unidentified commercial model
+
+    CrowdStrike's 10 Dec 2026 update (S1563) says workers used DeepSeek models while planners used DeepSeek and a second, subscription-based LLM; the second model is unnamed, so planner steps may also have involved it.
   phases:
+    - phase: execution
+      performed_by: ai
+      note: The agent abused an unauthenticated orchestration service to obtain root access in a production container environment.
+      sources: [S051]
     - phase: persistence
       performed_by: ai
       note: The agent deployed web shells.
@@ -45,6 +53,10 @@ ai:
     - phase: credential_access
       performed_by: ai
       note: The agent read LAPS passwords.
+      sources: [S051]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent abused resource-based constrained delegation to impersonate a privileged account.
       sources: [S051]
 victims:
   - description: Pharmaceuticals
@@ -69,11 +81,18 @@ actor:
   attribution: CrowdStrike assigns the activity to China-nexus VAPOR PANDA and explicitly distinguishes it from Storm-0940.
   origin:
     value: [CHN]
-    cues: [attribution]
+    cues: [attribution, language, time_zone]
     status: inferred
     confidence: medium
     sources: [S051]
-    note: 'Attribution: CrowdStrike assigns the activity to VAPOR PANDA, a China-nexus adversary.'
+    note: 'Attribution: CrowdStrike assigns the activity to VAPOR PANDA, a China-nexus adversary. Language and time zone (campaign level, C039): recovered transcripts show the operator issuing instructions in Chinese, timestamped in China Standard Time.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: CrowdStrike
+    sources: [S051, S1563]
+    note: Campaign-level evidence (C039); CrowdStrike says a single operator likely directed the whole campaign with short Chinese-language prompts.
 outcome:
   summary: Production-container root and privileged-account impersonation.
   data_access: LAPS passwords and a privileged impersonation path.
@@ -85,9 +104,21 @@ outcome:
   note: LAPS passwords were read and webshells deployed. The source reports privileged impersonation and container root; no separate service impact is recorded.
 quantities_note: Included in VAPOR PANDA totals. Nested context. Source describes this example separately; count of distinct legal organizations across examples is unallocated.
 techniques:
+  - id: T1609
+    performed_by: ai
+    note: The agent abused an unauthenticated orchestration service to obtain root access in a production container environment. Editorial mapping; CrowdStrike gives no technique for this step.
+    sources: [S051]
   - id: T1505.003
     performed_by: ai
-    note: The agent deployed web shells.
+    note: The agent deployed web shells (JSP and PHP web shells in CrowdStrike's campaign-level mapping).
+    sources: [S051]
+  - id: T1134.001
+    performed_by: ai
+    note: The agent abused resource-based constrained delegation to impersonate a privileged account (CrowdStrike maps this to T1134.001).
+    sources: [S051]
+  - id: T1555
+    performed_by: ai
+    note: The agent read Local Administrator Password Solution (LAPS) passwords (CrowdStrike maps this to T1555).
     sources: [S051]
 discovery_route: vendor_telemetry
 detection:
@@ -96,4 +127,6 @@ sources:
   - ref: S051
     role: primary
   - ref: S1053
+    role: model_evidence
+  - ref: S1563
     role: model_evidence

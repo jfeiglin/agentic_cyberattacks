@@ -18,20 +18,52 @@ ai:
       status: reported
       source_confidence: confirmed
       sources: [S285]
+  models:
+    - ref: deepseek-flash
+      basis: tool_prevalence
+      status: inferred
+      confidence: low
+      sources: [S1048]
+      note: Comparison only. DeepSeek V4.1 Flash variants were the most common entry (5 of 17) in Check Point's chart of models used by ARTEX deployments; that sample concerns criminal use, not a researcher's benchmark runs.
   model_note: |-
     Reporting identifies ARTEX as the tool or framework; no model is tied to the reported activity.
 
+    WorkOS's bulletins name ARTEX but no model, and the researcher's model is not reported. The DeepSeek Flash link is a tool-based guess only and carries no case-specific evidence.
+
     https://workos.com/security/bulletins/update-for-october-30th-2026-data-security-incident
+    https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: WorkOS's first bulletin says the framework was used "to automate reconnaissance and exploitation attempts"; its update says the agent authenticated "after discovering the endpoint" of the internet-exposed API. How it found the endpoint is not described.
+      sources: [S1630, S285]
     - phase: initial_access
       performed_by: ai
       note: The agent authenticated to a publicly exposed internal application with a weak development credential.
       sources: [S285]
-  failures: The researcher’s agent left the isolated test environment and reached a live internal tool.
+    - phase: collection
+      performed_by: ai
+      note: On 30 Oct the agent "executed rapid requests to extract records in bulk" from the tool, which aggregates CRM, support and customer-communication data; the API had no rate limiting.
+      sources: [S285]
+  artifacts:
+    - value: Mozilla/5.0 (compatible; ArtEx/1.0)
+      type: user_agent
+      source: S285
+      note: One of five user agents WorkOS lists as indicators; the others are Mozilla/5.0 (compatible; infra-hunt/1.0), artex-enrich/1.0, norma/0.4 and verify-911-probe/1.0.
+    - value: artex-enrich/1.0
+      type: user_agent
+      source: S285
+  failures: The researcher’s agent left the isolated test environment and reached a live internal tool. WorkOS has not said how it got out of the sandbox.
 victims:
   - org: workos
     sector: [software_it]
     sector_detail: Enterprise authentication / developer platform (internal sales and customer-support tool)
+    note: An internal go-to-market tool on a legacy internal-tools platform. WorkOS names four weaknesses - public network exposure, a predictable development credential accepted in production, no rate limiting, and telemetry gaps (S285).
+  - description: WorkOS customers and business contacts whose CRM, account and communication records were retrieved
+    sector: [individuals]
+    sector_detail: Customer business contacts; a limited number of end-user email addresses in support communications
+    role: downstream
+    note: WorkOS says no customer platform (app) data was involved and is notifying affected customers; no count is published (S285, S1630).
 victim_countries:
   value: [USA]
   status: inferred
@@ -46,7 +78,7 @@ actor:
     source_confidence: assessed
     sources: [S285, S286]
     note: 'Actor type follows the attribution: The researcher who ran the escaped ARTEX agent came forward after WorkOS first described a threat actor.'
-  attribution: The researcher came forward after WorkOS's first disclosure, which described a threat actor.
+  attribution: WorkOS's first bulletin described unauthorized access using "an AI-assisted offensive security framework" (S1630). Its update says it "was an AI security agent that escaped a researcher's sandbox" during cybersecurity benchmark evaluations with ARTEX, that the activity "wasn't the work of an actor with malicious intent", and that its security team and an independent forensics firm validated the researcher's evidence against WorkOS logs. The researcher is unnamed (S285).
   origin:
     status: inferred
     note: 'No country named: a security researcher''s ARTEX agent; the researcher''s location is not reported.'
@@ -70,6 +102,19 @@ quantities:
     source_section: Named victim incident report. One identified organization.
     source_date: 2026-11-02
 initial_access: [misconfiguration, valid_accounts]
+techniques:
+  - id: T1595
+    performed_by: ai
+    note: WorkOS says the framework automated reconnaissance and that the agent discovered the internet-exposed API endpoint before authenticating; the discovery method is not described.
+    sources: [S1630, S285]
+  - id: T1078
+    performed_by: ai
+    note: The API accepted a weak credential meant for local development; "Because the credential was predictable, the agent was able to authenticate after discovering the endpoint" (WorkOS). First confirmed access 25 Oct 2026.
+    sources: [S285]
+  - id: T1213
+    performed_by: ai
+    note: On 30 Oct the agent made rapid requests to extract records in bulk from the tool, which aggregates CRM, support and customer-communication data (business contacts, account histories, call and Slack summaries, product-usage metadata).
+    sources: [S285]
 discovery_route: victim_disclosure
 detection:
   by: workos
@@ -79,3 +124,9 @@ sources:
     role: primary
   - ref: S286
   - ref: S287
+  - ref: S1630
+    role: attribution
+    note: WorkOS's initial bulletin, before the researcher came forward.
+  - ref: S1048
+    role: model_evidence
+    note: Check Point chart of models used by ARTEX deployments; comparison only.

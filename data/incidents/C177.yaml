@@ -3,16 +3,15 @@ id: C177
 title: University campus-card system
 kind: incident
 parent: C174
-summary: Root database and Grafana administrator access.
+summary: Hunt.io lists root database access and Grafana administrator access to a university campus-card environment among the campaign's confirmed compromises. It does not describe how the access was obtained or what was done with it.
 dates:
   activity:
-    start: 2026-05-15
     end: 2026-08-04
-    note: Supporting records dated 15 May–4 August 2026; reported 3 September
+    note: Hunt.io does not say which workspace held this case; its last AttackCapture date is 4 August 2026. Reported 3 September 2026.
   disclosed: 2026-09-03
 ai:
   role: attacker_operated_agent
-  evidence: Hunt.io documents this target in the linked SecFlow workspaces; the campaign used Claude, Qwen and DeepSeek workers.
+  evidence: Hunt.io documents this target among the confirmed compromises of the linked SecFlow workspaces; the campaign used Claude, Qwen and DeepSeek workers.
   harnesses:
     - ref: secflow
       status: reported
@@ -32,67 +31,84 @@ ai:
   models:
     - ref: deepseek-v4-pro
       basis: parent_campaign
+      alternative: true
       status: inferred
       confidence: low
       sources: [S099]
-  model_note: |-
-    Low confidence — DeepSeek V4 Pro
-    Three of five profiles in C174 named DeepSeek V4 Pro. This makes it a candidate, though profile counts do not measure actual usage. Claude and Qwen are also possible. No target-specific model record was found.
-
-    https://rogueaitracker.com/incidents/secflow-fengtai-government-campaign
-    https://hunt.io/blog/chinese-operator-secflow-claude-qwen-deepseek-asia
-
-    Hunt.io describes swappable profiles and three DeepSeek V4 Pro routes. Its worker inventory does not assign all three families to each target.
-
-    Model unconfirmed for this target. C174 lists Claude ACP, Qwen Code and DeepSeek V4 Pro profiles
+    - ref: claude
+      basis: parent_campaign
+      alternative: true
+      status: inferred
+      confidence: low
+      sources: [S099]
+    - ref: qwen
+      basis: parent_campaign
+      alternative: true
+      status: inferred
+      confidence: low
+      sources: [S099]
+  model_note: 'Model unconfirmed for this target. Hunt.io says SecFlow "coordinated reconnaissance, exploitation, and reporting across Claude, Qwen, and DeepSeek workers" and that the runtime "could switch between Claude, Qwen, and DeepSeek profiles without changing the task interface" (S099). Its runtime table lists five profiles: claude-acp (Claude via claude.niestools.com), deepseek-v4-pro, deepseek-v4-pro-anthropic and deepseek-v4-pro-official (DeepSeek V4 Pro via deepseek.niestools.com or api.deepseek.com), and qwen-code (Qwen via the Alibaba DashScope-compatible API). Hunt.io does not say which profile worked on which target, so the three families are linked as alternatives from the parent campaign (C174). The earlier link to DeepSeek V4 Pro alone rested on three of five profiles naming it; profile counts do not measure model use.'
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intruders obtained database and Grafana administrator access.
+      note: The intruders obtained root database and Grafana administrator access; the route is not described.
       sources: [S099]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: inferred
+    confidence: low
+    sources: [S099]
+    note: From the parent campaign (C174). SecFlow's Claude and DeepSeek profiles routed through private niestools.com relays; official DeepSeek and DashScope routes were also configured, and the route used for this target is not reported.
 victims:
   - description: University campus-card system
     sector: [education]
-    sector_detail: University campus card services
+    sector_detail: University campus card services (database and Grafana monitoring)
 victim_countries:
   value: [CHN]
-  status: reported
-  source_confidence: confirmed
+  status: inferred
+  confidence: medium
   sources: [S099]
-  note: The report identifies China for this activity.
+  note: The campus-card passage names no country or university. Hunt.io lists "government and education systems in mainland China" among the campaign's targets, and the case appears alongside the Chinese education AI platform. Earlier coded as reported; changed to inferred.
 actor:
   refs: [nie]
   label: Chinese-speaking operator using the handle Nie
   type:
-    note: 'Actor type follows the attribution: Hunt.io links the workspaces through a shared SOCKS endpoint, account reuse, SecFlow artifacts and a payload-delivery connection. The model proxy used niestools.com.'
-  attribution: Hunt.io links the workspaces through a shared SOCKS endpoint, account reuse, SecFlow artifacts and a payload-delivery connection. The model proxy used niestools.com.
+    sources: [S099]
+    note: No actor class is coded. Hunt.io calls the operator "Chinese-speaking" and gives no state-nexus, criminal or motive assessment. It ties the five workspaces to one operator through infrastructure, tooling, accounts and the Nie handle, not to a named group or state.
+  attribution: 'Hunt.io describes a "Chinese-Speaking Operator" and connects five exposed open directories through "recurring infrastructure, shared tooling, reused accounts, and the Nie handle across proxy credentials, build paths, and the niestools.com domain family": the shared SOCKS5 endpoint 103.45.65[.]93:35888 (often with the username Nie), GLUTTON MCP build paths under C:\Users\nie and /Users/nie, GLUTTON authorization at glutton.niestools.com, SecFlow model routes through claude.niestools.com and deepseek.niestools.com, and a direct second-stage payload link between the fake MySQL server and the payload host. Hunt.io calls this "a second, separate campaign" from its July 2026 report on a Chinese-speaking operator using Claude Code and DeepSeek.'
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S099]
-    note: 'Language: Hunt.io describes a Chinese-speaking operator using the handle Nie.'
+    note: 'Language only: Hunt.io describes a "Chinese-speaking operator" (S099) without saying which material shows the language or where the operator is. Chinese maps to China under the register''s rule; the guess is weak. The Chinese-language proxy-pool console at proxy.niestools.com is tool interface language and is not used. Hunt.io gives ASNs for the workspaces (AS45090, AS45102, AS14061) but not hosting countries, and rented servers are not an origin cue.'
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: Hunt.io
     sources: [S099]
-    note: Cited source identifies Chinese-language operator material; parent actor applies to linked workspaces.
+    note: Hunt.io's title and text describe a "Chinese-Speaking Operator"; the report does not detail the language evidence. The campaign-level assessment applies to all linked workspaces.
 outcome:
+  data_access: Root database access and Grafana administrator access.
   veris:
     confidentiality:
       value: potentially
       data: [unknown]
   note: Root database and Grafana administrator access are recorded, while particular data reads or modifications are not established for this target.
-quantities_note: Included in SecFlow Asia campaign totals. Included in the SecFlow Asia campaign totals.
+quantities_note: Included in the SecFlow Asia campaign totals.
+techniques:
+  - id: T1078
+    note: Hunt.io's ATT&CK table places "database and Grafana access" under Valid Accounts; how the root database and Grafana administrator credentials were obtained is not described. The campaign's CVE table separately lists a Grafana path-traversal workflow (CVE-2021-43798) without naming its target, so it is not tied to this case.
+    sources: [S099]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: hunt-io
   method: Hunt.io reviewed records from linked SecFlow workspaces.
 sources:
   - ref: S099
     role: primary
-    section: Fengtai Government compromise; Other exposed workspaces
+    section: Key findings; MITRE ATT&CK mapping
   - ref: S1064
     role: model_evidence

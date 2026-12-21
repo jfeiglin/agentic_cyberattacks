@@ -7,7 +7,8 @@ dates:
   activity:
     start: 2025-06
     note: From June 2025 (GTIG); emails to Ukrainian executive authorities reported to CERT-UA on 10 Jul 2025; use against targets in Poland during 2025
-  disclosed: 2025-07-10
+  disclosed: 2025-07-17
+  note: CERT-UA received the report on 10 Jul 2025 and published its advisory on 17 Jul 2025; the disclosed date was corrected on 21 Dec 2026 from the reporting date to the publication date.
 ai:
   role: runtime_model_malware
   evidence: CERT-UA and Google GTIG describe malware that sends text prompts to Qwen2.5-Coder-32B-Instruct through the Hugging Face API and runs the commands it gets back; GTIG calls APT28's use its first observation of malware querying an LLM in live operations. Poland's CSIRT GOV describes the same mechanism in a variant used against targets in Poland.
@@ -21,6 +22,7 @@ ai:
     - ref: qwen2.5-coder-32b-instruct
       access_route: hugging_face_api
       provider: hugging-face
+      reported_as: Qwen2.5-Coder-32B-Instruct (GTIG); Qwen 2.5-Coder-32B-Instruct (CERT-UA)
       status: reported
       source_confidence: confirmed
       by: CERT-UA and GTIG
@@ -30,19 +32,48 @@ ai:
 
     https://cert.gov.ua/article/6284730
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: Emails were sent from compromised mailboxes, and CERT-UA says command and control ran on legitimate but compromised resources.
+      sources: [S1007, S1104]
     - phase: initial_access
       performed_by: unknown
-      note: Phishing delivered the disguised executable.
+      note: Phishing delivered the disguised executable, as an email attachment in Ukraine and as a link to an archive on a file-sharing service in Poland.
+      sources: [S1007, S1104]
+    - phase: execution
+      performed_by: ai
+      note: The malware sent fixed text prompts to Qwen2.5-Coder-32B-Instruct and executed the one-line Windows commands the model returned, without checking them.
+      sources: [S391, S1007, S1104]
     - phase: discovery
-      performed_by: unknown
-      note: The malware gathered system, process and network details using model-generated commands.
+      performed_by: ai
+      note: The malware gathered system, hardware, process, service, network and Active Directory details using model-generated commands.
+      sources: [S391, S1007, S1104]
     - phase: collection
+      performed_by: ai
+      note: Model-generated commands recursively copied Office, PDF and TXT documents from Documents, Downloads and Desktop into a staging folder.
+      sources: [S391, S1007, S1104]
+    - phase: exfiltration
       performed_by: unknown
-      note: The malware copied local documents.
+      note: The collected data was sent out over SFTP or HTTP POST (CERT-UA, depending on version) or SSH (CSIRT GOV); the exfiltration code is part of the malware, not model-generated.
+      sources: [S1007, S1104]
+  safeguard_bypass:
+    value: [stolen_account_or_key]
+    status: reported
+    source_confidence: assessed
+    by: GTIG
+    sources: [S391]
+    note: GTIG says PROMPTSTEAL "likely uses stolen API tokens to query the Hugging Face API". The prompts themselves ask only for system-inventory and file-copy commands, with no jailbreak described.
 victims:
-  - description: Government executive authorities; security and defence sector
+  - description: Ukrainian executive authorities; security and defence sector
     sector: [public_administration]
     sector_detail: Executive authorities, security and defense
+    role: cohort_member
+    note: CERT-UA's advisory is titled as attacks on the security and defence sector; the emails went to executive authorities (C682).
+  - description: Targets in Poland; CSIRT GOV says APT28's registered attacks in 2025 targeted Polish government administration
+    sector: [public_administration]
+    sector_detail: Government administration
+    role: cohort_member
+    note: See C683.
 victim_countries:
   value: [POL, UKR]
   status: reported
@@ -78,19 +109,68 @@ outcome:
 quantities_note: Campaign record for both reported uses; C682 (Ukraine) and C683 (Poland) keep each country's evidence separate. The sources do not say whether the two uses belong to one campaign or two.
 initial_access: [phishing]
 techniques:
+  - id: T1586.002
+    note: The emails were sent from compromised email accounts (CERT-UA; CSIRT GOV for the related APT28 campaigns in Poland).
+    sources: [S1007, S1104]
+  - id: T1584
+    note: CERT-UA says the command-and-control infrastructure was deployed on legitimate but compromised resources.
+    sources: [S1007]
+  - id: T1588.007
+    note: The operators used a Qwen model served through the Hugging Face API, which GTIG says was likely reached with stolen API tokens; CSIRT GOV maps this to T1588.007.
+    sources: [S391, S1104]
   - id: T1566
-    note: Phishing delivered the disguised executable.
+    note: Phishing delivered the disguised executable, as a ZIP attachment in Ukraine (C682) and a link to a file-sharing archive in Poland (C683).
+    sources: [S1007, S1104]
+  - id: T1204.002
+    note: The recipient had to run the executable, disguised as a document (.pif) or an AI image generator.
+    sources: [S1007, S391, S1104]
+  - id: T1059.003
+    performed_by: ai
+    note: The malware ran the model-generated one-line commands through cmd.exe.
+    sources: [S391, S1007]
+  - id: T1027.010
+    note: The commands are not in the malware's code but generated by the model at run time, which CSIRT GOV says hindered detection during analysis.
+    sources: [S1104]
   - id: T1082
-    note: The malware gathered system, process and network details using model-generated commands.
+    performed_by: ai
+    note: Model-generated commands (systeminfo, wmic) collected computer and hardware information into %PROGRAMDATA%\info\info.txt.
+    sources: [S391, S1007, S1104]
   - id: T1057
-    note: The malware gathered system, process and network details using model-generated commands.
+    performed_by: ai
+    note: Model-generated commands listed running processes (tasklist).
+    sources: [S391, S1007]
+  - id: T1007
+    performed_by: ai
+    note: Model-generated commands listed services (net start).
+    sources: [S391, S1007]
   - id: T1016
-    note: The malware gathered system, process and network details using model-generated commands.
+    performed_by: ai
+    note: Model-generated commands collected network configuration (ipconfig /all, wmic nic).
+    sources: [S391, S1007, S1104]
+  - id: T1087.002
+    performed_by: ai
+    note: Model-generated dsquery commands enumerated the user, computer, groups, OUs, sites, subnets, servers and domain in Active Directory.
+    sources: [S391, S1007]
+  - id: T1083
+    performed_by: ai
+    note: Model-generated commands recursively searched Documents, Downloads and Desktop for Office, PDF and TXT files.
+    sources: [S391, S1007, S1104]
   - id: T1005
-    note: The malware copied local documents.
+    performed_by: ai
+    note: Model-generated commands copied local documents.
+    sources: [S391, S1007, S1104]
+  - id: T1074.001
+    performed_by: ai
+    note: The documents and system information were staged in %PROGRAMDATA%\info.
+    sources: [S391, S1007]
+  - id: T1048
+    note: Data was sent out over SFTP (to 144.126.202[.]227:22) or HTTP POST to a compromised website, depending on the version (CERT-UA), or over SSH (CSIRT GOV).
+    sources: [S1007, S1104]
 discovery_route: incident_response
 sources:
   - ref: S1007
     role: primary
   - ref: S391
   - ref: S1008
+  - ref: S1104
+    section: Kierunek rosyjski, pp. 51-57

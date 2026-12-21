@@ -48,15 +48,23 @@ ai:
     - phase: initial_access
       performed_by: unknown
       note: The Nxploited kit first planted a web shell through the guardrail test endpoint; the agent then used the same endpoint.
+      sources: [S1295]
+    - phase: execution
+      performed_by: ai
+      note: Ran code through the guardrail test endpoint; switched from adduser to useradd on Debian and tried python3 -m pip and apt-get when pip was missing.
+      sources: [S1295]
     - phase: persistence
       performed_by: ai
-      note: Created the user linuxpenguin and replaced the SSH server.
+      note: Created the user linuxpenguin and replaced the SSH server with its own (asyncssh-based, per its disclosed goal, on port 2222).
+      sources: [S1295]
     - phase: privilege_escalation
       performed_by: ai
       note: Set the root password to its own.
+      sources: [S1295]
     - phase: credential_access
       performed_by: ai
       note: Read the gateway configuration, including its master key.
+      sources: [S1295]
   safeguard_bypass:
     value: [self_hosted_open_weights, modified_weights]
     status: reported
@@ -101,7 +109,10 @@ victim_countries:
 actor:
   label: Unidentified operator (the agent calls the requesting user "v4rcy")
   type:
-    note: AI Honeypot names no actor.
+    status: inferred
+    confidence: medium
+    sources: [S1295]
+    note: AI Honeypot names no actor and makes no actor assessment; v4rcy is only the user name the agent's goal gives for the requester.
   attribution: AI Honeypot names no actor; the agent's disclosed goal attributes the request to a user named v4rcy.
   origin:
     value: [TUR]
@@ -150,20 +161,36 @@ vulnerabilities:
     note: Reached through the guardrail test endpoint.
 techniques:
   - id: T1190
+    performed_by: ai
+    note: CVE-2026-42271 through the LiteLLM guardrail test endpoint. The agent ran code through it at 20:42; the Nxploited kit from the same address had used the same endpoint at 18:00.
+    sources: [S1295]
+  - id: T1059.004
+    performed_by: ai
+    note: Ran shell commands (useradd after the Alpine form of adduser failed on Debian; python3 -m pip and apt-get when pip was missing).
+    sources: [S1295]
   - id: T1505.003
-    note: Nx Shell web shell planted by the kit.
+    note: The Nxploited LiteLLM kit planted "Nx Shell" browser terminal pages (/swagger/Nx_28672.html, /swagger/Nx_39058.html) from the same address before the agent arrived.
+    sources: [S1295]
   - id: T1136.001
     performed_by: ai
-    note: Backdoor user linuxpenguin.
+    note: Created the backdoor user linuxpenguin, per its disclosed goal to add the user on 17 "Nx Shell LiteLLM honeypot containers".
+    sources: [S1295]
   - id: T1098
     performed_by: ai
-    note: Root password changed.
+    note: Set the root password to the same password, which AI Honeypot says went beyond the disclosed goal.
+    sources: [S1295]
+  - id: T1552.001
+    performed_by: ai
+    note: Read the gateway configuration, including its master key.
+    sources: [S1295]
 discovery_route: honeypot
 detection:
   method: AI Honeypot decoy LiteLLM gateway
 sources:
   - ref: S1295
     role: primary
+  - ref: S1290
+    section: DET-016
 provenance:
   added: 2026-12-21
   verification: source_checked

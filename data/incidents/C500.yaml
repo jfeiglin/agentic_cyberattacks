@@ -7,7 +7,7 @@ dates:
   disclosed: 2026-11-25
 ai:
   role: attacker_operated_agent
-  evidence: The DFIR Report recovered ARTEX engagement logs.
+  evidence: The DFIR Report recovered, from an exposed open directory, the operator's own engagement logs "produced by an agentic offensive framework (\"ARTEX\")" running a templated "full-chain" playbook across dozens of fintech, crypto-payment and iGaming targets. Its summary image lists the 11 critical and 13 high findings with their categories and descriptions; victim names and credentials are redacted.
   harnesses:
     - ref: artex
       status: reported
@@ -27,20 +27,38 @@ ai:
 
     The DFIR Report gave these profile names in a 27 November reply to its 25 November post. The indexed thread and the 25 November entry at https://openattacks.ai/timeline/ preserve the reply. No per-request model is identified.
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The framework's logged findings include unauthenticated access to public-facing applications through an NPS auth_key bypass, RuoYi path traversal, SQL injection, SSRF to Redis and missing authentication on APIs.
+      sources: [S617]
+    - phase: credential_access
+      performed_by: ai
+      note: Cloud, database, payment and AI API keys, password hashes, a TOTP seed and a root SSH private key were recovered from public database dumps, configuration files, front-end bundles and path traversal.
+      sources: [S617]
+    - phase: persistence
+      performed_by: ai
+      note: One finding records an SSH key written to /root/.ssh/authorized_keys through Redis CONFIG SET and SAVE.
+      sources: [S617]
+    - phase: collection
+      performed_by: ai
+      note: Findings record reads of customer PII, policy data, listings and internal documents through IDOR, broken access control, public S3 objects and SharePoint links.
+      sources: [S617]
     - phase: exfiltration
       performed_by: unknown
       note: The engagement logs document exfiltrated secrets.
+      sources: [S617]
 victims:
   - description: Dozens of fintech, crypto-payment and iGaming targets
     sector: [finance_insurance, arts_entertainment]
     sector_detail: Fintech, cryptocurrency payments and online gambling
+    note: Victim names are redacted. Findings mention payment and wallet (AML-bypass) endpoints, XRPL transaction-signature whitelists, policy data with names and licence plates, and listings with financial and legal documents.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Unidentified threat actor
   type:
     note: 'Actor type follows the attribution: The DFIR Report names no actor.'
-  attribution: The DFIR Report names no actor.
+  attribution: The DFIR Report names no actor; it describes the material as a threat actor's open directory.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -50,8 +68,9 @@ outcome:
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets, credentials]
-  note: The cited reporting describes secrets and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [secrets, credentials, personal]
+    integrity: [modify_configuration]
+  note: The cited reporting describes secrets and credentials accessed or taken, and findings that expose customer PII. One finding records an SSH key written to authorized_keys; other system changes are unreported. Service effects are unreported.
 quantities:
   - value: 46
     unit: findings
@@ -67,6 +86,63 @@ quantities:
     scope: Subset of the 46 documented findings
     source: S617
     source_date: 2026-11-25
+  - value: 13
+    unit: findings
+    description: 13 high
+    outcome: rated high
+    scope: Subset of the 46 documented findings
+    source: S617
+    source_date: 2026-11-25
+  - value: 16
+    unit: findings
+    description: 16 medium
+    outcome: rated medium
+    scope: Subset of the 46 documented findings
+    source: S617
+    source_date: 2026-11-25
+  - value: 6
+    unit: findings
+    description: 6 low
+    outcome: rated low
+    scope: Subset of the 46 documented findings
+    source: S617
+    source_date: 2026-11-25
+vulnerabilities:
+  - product: RuoYi (common/downloadFile)
+    note: 'The logs describe an unauthenticated arbitrary file read in RuoYi''s common/downloadFile as a "CVE-2023-32310 variant", used to read /etc/passwd, /etc/shadow, a root id_rsa and application configs with database and OSS secrets (S617). No CVE is recorded here: CVE-2023-32310 is a DataEase IDOR (NVD), not a RuoYi file read, so the label in the logs is wrong.'
+techniques:
+  - id: T1190
+    performed_by: ai
+    note: 'Logged findings against public-facing applications: an NPS v0.26.10 default/empty auth_key bypass giving full admin API access; RuoYi common/downloadFile path traversal (labelled a CVE-2023-32310 variant in the logs, although that CVE is a DataEase IDOR); unauthenticated blind and stacked-query SQL injection running as sysadmin in a MicroESB endpoint; gopher SSRF to an internal unauthenticated Redis; a NoSQL operator injection in a login endpoint (an error response only, so success is unclear); and missing authentication on payment and whitelist API endpoints. Per The DFIR Report the logs were produced by ARTEX.'
+    sources: [S617]
+  - id: T1098.004
+    performed_by: ai
+    note: Through SSRF to an internal unauthenticated Redis, CONFIG SET and SAVE wrote an SSH key to /root/.ssh/authorized_keys for remote code execution.
+    sources: [S617]
+  - id: T1552.001
+    performed_by: ai
+    note: Credentials recovered from files and public artefacts, per the logged findings, included a Cloudflare API key, OpenAI and Claude API keys and FTP credentials in a public WordPress database dump, Aliyun OSS AccessKey and production RDS MySQL credentials from application YAML files, a WeChat APIv3 key from an exposed Spring Boot /actuator/env, a hardcoded admin test API key and a TOTP 2FA seed in front-end JavaScript, and an access password in Vite environment variables.
+    sources: [S617]
+  - id: T1552.004
+    performed_by: ai
+    note: A root SSH private key (/root/.ssh/id_rsa) was downloaded through path traversal; the finding notes it enables full server and lateral compromise.
+    sources: [S617]
+  - id: T1003.008
+    performed_by: ai
+    note: The RuoYi path-traversal finding records reads of /etc/passwd and /etc/shadow.
+    sources: [S617]
+  - id: T1530
+    performed_by: ai
+    note: Anonymous read of a config.json in a public Amazon S3 bucket leaked backend admin, auth and payment URLs for 122 production and 159 UAT subdomains.
+    sources: [S617]
+  - id: T1213.002
+    performed_by: ai
+    note: More than 30 internal Microsoft 365/OneDrive documents shared as 'Anyone with the link' were reached through links indexed in a public XLSX.
+    sources: [S617]
+  - id: T1213
+    performed_by: ai
+    note: IDOR and broken access control findings record reads of all 113 user records with PII, full CRUD on all listings with financial and legal S3 document URLs, and an unauthenticated XLSX export of policy data (names, licence plates, status).
+    sources: [S617]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: The DFIR Report recovered ARTEX engagement logs.

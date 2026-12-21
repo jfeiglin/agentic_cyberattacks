@@ -29,54 +29,75 @@ ai:
 
     https://www.unite.ai/norforge-details-20-plus-exposed-cairn-panels-used-in-ai-driven-intrusions/
     https://norforge.com/blog/inside_cairn
+  agent:
+    capabilities: [shell, file_system]
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited a public endpoint and the template editor.
+      note: The agent read template source files through a public endpoint with no authentication or cookies, took a CSRF token (RequestVerification) from the template editor, and saved and published its own Razor template.
+      sources: [S339]
     - phase: execution
       performed_by: ai
-      note: The agent ran commands on the application server.
+      note: Publishing compiled the template server-side; requesting the page ran the embedded C# and executed OS commands.
+      sources: [S339]
+    - phase: discovery
+      performed_by: ai
+      note: whoami, hostname and ver output showed the IIS application pool identity on Microsoft Windows Server 2022, and the agent detected SeImpersonatePrivilege and SeAssignPrimaryToken.
+      sources: [S339]
 victims:
   - description: Parts supplier
     sector: [wholesale_trade]
-    sector_detail: Parts supplier
+    sector_detail: Parts supplier; web application with a Razor template editor on IIS (Windows Server 2022)
 victim_countries:
   note: Affected organization is unnamed; NorForge does not give the country.
 actor:
   label: Unidentified criminal operator
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S339, S092]
-    note: 'Actor type follows the attribution: NorForge names no group.'
-  attribution: NorForge names no group.
+    note: NorForge says the Advent cases are intrusions by "real online criminals" using Cairn, and in its Cairn research assesses that all the malicious panels it saw appeared financially motivated.
+  attribution: NorForge attributes the Advent cases to "real online criminals" using Cairn and names no group or cluster for this case.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources; NorForge does not assign the case to a cluster.
 outcome:
   summary: Unauthenticated code execution on the origin server (task goal met); SYSTEM via token impersonation judged possible but not confirmed.
   data_access: Template source files; server identity and OS details.
   veris:
     confidentiality:
-      data: [unknown]
+      value: 'yes'
+      data: [source_code, system]
     integrity: [software_installation, alter_behavior]
-  note: 'Data access beyond template source and system details is unreported. Reported changes: an attacker template published and a file written under the web root. Service effects are unreported.'
+  note: 'Template source files were read without authentication, and server identity and OS details were collected (corrected 21 Dec 2026; previously confidentiality data unknown with no value). Reported changes: an attacker template published and a file written under the web root, retrieved over HTTP. NorForge judges SYSTEM likely possible through token impersonation (e.g. Potato techniques) but not confirmed; it is not coded. Service effects are unreported.'
 quantities_note: Advent of Breaches case drawn from NorForge's Cairn research (C107); day 6 graphic.
 initial_access: [exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited a public endpoint and the template editor.
+    note: The agent read template source files from a public endpoint without authentication, took a CSRF token from the template editor and saved and published attacker-controlled Razor template content, which the server accepted without input filtering or escaping.
+    sources: [S339]
   - id: T1059
     performed_by: ai
-    note: The agent ran commands on the application server.
+    note: Requesting the published view ran the embedded C# (Razor) code server-side, executing OS commands on the application host.
+    sources: [S339]
+  - id: T1033
+    performed_by: ai
+    note: whoami returned the IIS application pool identity; the agent noted SeImpersonatePrivilege and SeAssignPrimaryToken privileges.
+    sources: [S339]
+  - id: T1082
+    performed_by: ai
+    note: hostname and ver showed Microsoft Windows Server 2022.
+    sources: [S339]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S339
     role: primary
     section: Dec. 6 graphic (day 6 of 24)
   - ref: S092
-    note: NorForge's Cairn research, from which the Advent cases are drawn.
+    role: attribution
+    note: NorForge's Cairn research, from which the Advent cases are drawn; financial-motivation assessment.
   - ref: S1058
     role: model_evidence

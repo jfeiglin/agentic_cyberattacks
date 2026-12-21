@@ -5,8 +5,9 @@ kind: campaign
 summary: In October the agent overwrote two administrator passwords in a police recruitment app via SQL injection; on 18 Nov it used an old October CMS flaw on a platform hosting municipal sites and installed a disguised remote-access tool.
 dates:
   activity:
-    start: 2026-11-18
-    end: 2026-11-18
+    start: 2026-10-06
+    end: 2026-11-22
+    note: 'Huntback: 80 archived agent sessions labelled 6 to 27 October (the police recruitment application among them); the municipal platform breach dated by the platform''s own database to 18 November; data pulled on 19 November; police and interior ministry perimeter probes on 21 and 22 November. Corrected 21 Dec 2026; previously 18 November only.'
   disclosed: 2026-11-23
 ai:
   role: attacker_operated_agent
@@ -20,34 +21,83 @@ ai:
     Reporting identifies Numa as the tool or framework; no model is tied to the reported activity.
 
     https://huntback.io/blog/ai-agent-ukraine-police-network-municipal-platform-breach
+  tools:
+    - gs-netcat (gsocket relay), disguised as php-fpm7.2
+    - Tor with per-request circuit rotation
+    - Pool of 1,000 rented SOCKS proxies
+    - Browser-automation challenge solver with a stealth plugin (visible window on a virtual display)
+  agent:
+    capabilities: [shell, code_execution, browser, persistent_memory]
+    note: 'Huntback: Numa writes a new small program for every question, files each test in a labelled probe folder with the request, response and metadata, keeps and corrects a "recon memory" of numbered findings, and marks its own traces (Numa accounts and passwords, numa<8 hex> files, NUMADATA| output prefix, numa-probe host name).'
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent swept police and interior ministry address blocks, queried certificate transparency logs and an internet scan database, and ran read-only checks of published flaws on the police perimeter (21–22 Nov).
+      sources: [S317]
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited flaws in the recruitment application and municipal CMS.
+      note: SQL injection in a police recruitment application (October) and CVE-2021-32648 on a municipal October CMS site (18 Nov), after mining an exposed 64.9 GB application log.
+      sources: [S317]
+    - phase: execution
+      performed_by: ai
+      note: Commands ran through a Twig mail template that called a PHP function, then through the remote console.
       sources: [S317]
     - phase: persistence
       performed_by: ai
-      note: The agent changed two administrator passwords.
-      sources: [S317]
-    - phase: collection
-      performed_by: unknown
-      note: The recovered data included indexed municipal council records.
+      note: The agent changed administrator passwords, created its own administrator accounts and started the disguised remote-access tool from the deployment user's crontab.
       sources: [S317]
     - phase: defense_evasion
       performed_by: ai
-      note: The agent installed a disguised remote-access tool.
+      note: The agent installed a disguised remote-access tool, routed requests through proxies and Tor, and deleted its proof files, account and template edits by script.
       sources: [S317]
-  failures: The agent could not reach the police network and asked the operator for an account.
+    - phase: credential_access
+      performed_by: ai
+      note: Connection strings mined from the exposed log and the database password read from the application's environment file.
+      sources: [S317]
+    - phase: discovery
+      performed_by: ai
+      note: Shell scripts inventoried databases, clusters, cron jobs, routes and site folders on the breached server.
+      sources: [S317]
+    - phase: command_and_control
+      performed_by: ai
+      note: gs-netcat connected outward to the gsocket relay network.
+      sources: [S317]
+    - phase: collection
+      performed_by: ai
+      note: The agent exported the production database and packed documents, archives and images; scripts on the operator's side indexed the personal data.
+      sources: [S317]
+    - phase: exfiltration
+      performed_by: ai
+      note: Archives pulled through the remote-access console in 50 MB parts, checked by size and MD5.
+      sources: [S317]
+  failures: The agent could not reach the police network and asked the operator for an account. A test request appears to have reset a council administrator's password for real while the agent believed it was only probing; its verify_password.py script, marked URGENT, was written to check this, and the platform's records show the password changed and kept.
 victims:
-  - description: Municipal website platform; National Police of Ukraine (recruitment app, internal network)
+  - description: Shared hosting platform for Ukrainian town and district websites (supplier's October CMS platform); one former council site on it was the entry point
+    sector: [software_it]
+    sector_detail: Municipal website hosting platform
+  - description: Up to eleven Ukrainian town and district councils whose site files and records were taken from the platform
     sector: [public_administration]
-    sector_detail: Municipal websites; National Police of Ukraine
+    sector_detail: Town and district councils
+    role: downstream
+  - org: national-police-of-ukraine
+    sector: [public_administration]
+    sector_detail: National police (recruitment application; internal network)
+    note: 'October: SQL injection in a police recruitment application overwrote two administrator passwords and added an administrator. November: the agent surveyed the police perimeter and reported every door closed.'
+  - description: Ministry of Internal Affairs of Ukraine (perimeter and VPN gateway probed, not breached)
+    sector: [public_administration]
+    sector_detail: Interior ministry
+  - description: 'Targets of 80 archived October agent sessions: about thirty in hospitality (mostly hotel management and booking software makers), dating sites, perfume and outdoor retailers, cryptocurrency exchanges and payment services, private clinics; fourteen Ukrainian, eight of them government sites'
+    sector: [software_it, retail, finance_insurance, health_care, media_internet, public_administration]
+    sector_detail: Hotel management and booking software; dating sites; retailers; crypto exchanges and payment services; private clinics; Ukrainian government sites
+    role: cohort_member
+    note: 1,807 findings in the archive are the agent's own claims.
 victim_countries:
   value: [UKR]
   status: reported
   source_confidence: confirmed
+  by: Huntback
   sources: [S317]
-  note: Country named in the cited reporting.
+  note: Huntback names Ukraine's National Police, the interior ministry and a platform for Ukrainian municipal websites. Countries of the non-Ukrainian October targets are not given.
 actor:
   label: Unidentified operator
   type:
@@ -59,7 +109,7 @@ actor:
     status: inferred
     confidence: low
     sources: [S317]
-    note: 'Language: Huntback says the operator''s notes are written in Russian; the server is hosted in Russia.'
+    note: 'Language: Huntback says the operator''s notes are written in Russian. The server is hosted in Russia, recorded as infrastructure only.'
   language:
     value: [ru]
     status: reported
@@ -67,6 +117,7 @@ actor:
     by: Huntback
     sources: [S317]
     note: 'Huntback: the operator''s notes are written in Russian.'
+  infrastructure_countries: [RUS, DEU, ESP, MDA]
 outcome:
   summary: Police network not reached; agent asked the operator for an account.
   data_access: 3.7 GB from up to eleven town and district councils, indexed for names, addresses and phone numbers.
@@ -74,8 +125,8 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [personal]
-    integrity: [modify_data, software_installation]
-  note: 'The cited reporting describes personal data accessed or taken. Reported changes: data modified and software installed. Service effects are unreported.'
+    integrity: [modify_data, software_installation, created_account]
+  note: 'The cited reporting describes personal data accessed or taken. Reported changes: data modified, software installed and accounts created. Service effects are unreported.'
 quantities:
   - value: 11
     comparator: le
@@ -100,17 +151,120 @@ vulnerabilities:
     product: October CMS
     note: Huntback identifies this 2021 October CMS flaw as the entry point.
 techniques:
+  - id: T1595.001
+    performed_by: ai
+    note: Swept two police address blocks and the interior ministry block on web and SSH ports (Huntback's mapping).
+    sources: [S317]
+  - id: T1595.002
+    performed_by: ai
+    note: Read-only checks of CVE-2020-3452, CVE-2018-0296 and CVE-2025-20362 on remote-access gateways, CVE-2018-14847 on a router, CVE-2018-15473 on SSH and a CVE-2021-36260 presence check on cameras. The gateway, router and SSH checks were reported closed; the camera result is not recorded.
+    sources: [S317]
+  - id: T1596.003
+    performed_by: ai
+    note: Certificate transparency logs read for every police and ministry domain.
+    sources: [S317]
+  - id: T1596.005
+    performed_by: ai
+    note: An internet scan database queried by organisation name and certificate name.
+    sources: [S317]
+  - id: T1590.002
+    performed_by: ai
+    note: DNS service-record lookups to infer the police identity set-up.
+    sources: [S317]
   - id: T1190
     performed_by: ai
-    note: The agent exploited flaws in the recruitment application and municipal CMS.
+    note: SQL injection with stacked queries in a police recruitment application (October) and CVE-2021-32648 password-reset bypass on a former council site (18 Nov).
+    sources: [S317]
+  - id: T1078.001
+    performed_by: ai
+    note: Tried the factory-default account on a police core router (rejected) and wrote a script to try documented defaults on thirteen cameras (result not recorded).
+    sources: [S317]
+  - id: T1059.004
+    performed_by: ai
+    note: Commands run through the Twig mail template, then through the remote console.
+    sources: [S317]
+  - id: T1053.003
+    performed_by: ai
+    note: A line in the deployment user's crontab restarted the launcher.
     sources: [S317]
   - id: T1098
     performed_by: ai
-    note: The agent changed two administrator passwords.
+    note: Overwrote two administrator passwords in the recruitment application and reset a council administrator's password, which it kept.
     sources: [S317]
-  - id: T1036
+  - id: T1136
     performed_by: ai
-    note: The agent installed a disguised remote-access tool.
+    note: Created administrator accounts named Numa (Numa Audit) in the CMS and numa_admin in the recruitment application.
+    sources: [S317]
+  - id: T1505.003
+    performed_by: ai
+    note: A one-line PHP file (numa<8 hex>.php) in web-executable site storage.
+    sources: [S317]
+  - id: T1036.005
+    performed_by: ai
+    note: The gs-netcat binary saved as php-fpm7.2 in a hidden .fpm folder in the application cache. Corrected from T1036 to Huntback's sub-technique.
+    sources: [S317]
+  - id: T1070.004
+    performed_by: ai
+    note: Proof files, the created account and the edited template removed or restored by script.
+    sources: [S317]
+  - id: T1552.001
+    performed_by: ai
+    note: Connection strings mined from the exposed 64.9 GB application log and the database password read from the environment file.
+    sources: [S317]
+  - id: T1082
+    performed_by: ai
+    note: Server inventory scripts on the breached host (Huntback groups T1082, T1083, T1016 and T1046 for this survey).
+    sources: [S317]
+  - id: T1083
+    performed_by: ai
+    note: Listed every site folder, file types by count and bytes, and files changed since the engagement window opened.
+    sources: [S317]
+  - id: T1016
+    performed_by: ai
+    note: Read interfaces, routing table, tunnel devices and VPN configuration to test whether the server reached an internal network (it did not).
+    sources: [S317]
+  - id: T1046
+    performed_by: ai
+    note: Mapped four PostgreSQL clusters on neighbouring ports and a MySQL server, testing which accepted local connections without a password.
+    sources: [S317]
+  - id: T1005
+    performed_by: ai
+    note: Exported the production database with its own dump tool and collected documents from eleven site folders.
+    sources: [S317]
+  - id: T1119
+    note: Scripted selection of documents by extension on the server; scripts on the operator's side then indexed the files by OCR and Ukrainian keyword lists.
+    sources: [S317]
+  - id: T1074.001
+    performed_by: ai
+    note: Archives built in the temporary directory, with a hidden cache folder as fallback.
+    sources: [S317]
+  - id: T1560.001
+    performed_by: ai
+    note: Data packed into per-site tar archives before transfer.
+    sources: [S317]
+  - id: T1090.002
+    performed_by: ai
+    note: Requests left through a pool of 1,000 rented SOCKS exits (591 Germany, 297 Spain, 112 Moldova); the agent resolved .gov.ua names itself to evade the provider's filter.
+    sources: [S317]
+  - id: T1090.003
+    performed_by: ai
+    note: Tor with a fresh circuit per request, used to retest services that filtered the agent's address.
+    sources: [S317]
+  - id: T1219
+    performed_by: ai
+    note: gs-netcat, the gsocket relay client, used as the remote-access tool.
+    sources: [S317]
+  - id: T1572
+    performed_by: ai
+    note: gs-netcat traffic tunnelled through the public gsocket relay, leaving no listening port on the server.
+    sources: [S317]
+  - id: T1030
+    performed_by: ai
+    note: Transfers split into 50 MB parts, each verified on arrival.
+    sources: [S317]
+  - id: T1041
+    performed_by: ai
+    note: Files transferred inside the remote-console session.
     sources: [S317]
 discovery_route: exposed_operator_infrastructure
 detection:

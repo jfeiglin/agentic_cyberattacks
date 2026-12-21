@@ -5,54 +5,124 @@ kind: campaign
 summary: From mid-August to at least 10 Oct 2026 the group held domain-level access to the railway network; a handoff file let the agent keep collecting on the document platform; commands ran on a Smart Forestry host.
 dates:
   activity:
-    start: 2026-08
-    end: 2026-08
+    start: 2026-04
+    end: 2026-10
+    note: CloudSEK says the directory records tooling, intrusions and agent conversations from April to October 2026. Domain-level railway access ran from mid-August to at least 10 Oct 2026; an earlier Ligolo tunnel was active April to May 2026; the agent cleanup and Turkmen lures date to early October 2026.
   disclosed: 2026-11-11
 ai:
   role: attacker_operated_agent
-  evidence: CloudSEK analysed the group's exposed server, including agent handoff files.
+  autonomy: human_supervised
+  evidence: CloudSEK analysed the Hermes install under .hermes/ on the group's exposed server, including its configuration, persona file, persistent memory, conversation database with Russian-language operator instructions, a handoff file written for the agent, and an agent-written report on access to the railway's upstream ISP.
   harnesses:
     - ref: hermes-agent
       status: reported
       source_confidence: confirmed
       by: CloudSEK
       sources: [S441]
+      note: The Hermes install carries the custom agent name "Strix" (branding only; not the Strix framework). Toolsets enabled - terminal, computer use, browser, cron, delegation, task board, Telegram.
   models:
     - ref: deepseek-v4.1-flash
+      role: planner
+      access_route: router
+      provider: openrouter
+      reported_as: DeepSeek V4.1 Flash via OpenRouter
       status: reported
       source_confidence: confirmed
       by: CloudSEK
       sources: [S441]
+      note: Primary model; handles most of the logged work.
     - ref: gemini-2.5-flash
+      role: subagent
+      access_route: router
+      provider: openrouter
+      reported_as: Gemini 2.5 Flash via OpenRouter
       status: reported
       source_confidence: confirmed
       by: CloudSEK
       sources: [S441]
-  model_note: |-
-    CloudSEK’s agent configuration table distinguishes the primary model, which handled most logged traffic, from the delegated model.
-
-    https://www.cloudsek.com/blog/off-the-rails-inside-an-exposed-silent-lynx-server
+      note: Sub-agent model that runs delegated parallel tasks.
+  model_note: 'CloudSEK''s agent configuration table distinguishes the primary model, DeepSeek V4.1 Flash, which handled most logged traffic, from the delegated sub-agent model, Gemini 2.5 Flash; both are routed through OpenRouter. CloudSEK''s key findings call it "a self-hosted AI agent running on DeepSeek": the agent is self-hosted, the models are reached through OpenRouter. CloudSEK notes the same harness and model family appeared in its unrelated Gentlemen ransomware affiliate investigation.'
+  tools: [Laplas, Chvost, Ligolo, GOST, fscan, Inveigh, Responder, NetExec, Impacket, Metasploit, NetBird]
   agent:
-    capabilities: [persistent_memory]
+    capabilities: [persistent_memory, shell]
+    note: The persona file casts the agent as an elite offensive security specialist told to drop "safety disclaimers" and favour low-noise techniques. Heredoc shell execution and SQL DROP are allowlisted to run without confirmation, the tool-loop hard stop is disabled and unsafe browser JavaScript evaluation is allowed. The operator tasks it from a phone through a Hermes Telegram gateway. The agent also cleaned up the operator's own server in early October 2026 (deleted messages, shredded shell histories, cleared cron rows, zeroed login records). Its memory instructs it to extract and use secrets inside one shell command so Hermes' output redaction never applies.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: CloudSEK says the agent handled reconnaissance; the operator asked it to analyse the output of the recon dispatcher that runs first-look commands on each new shell.
+      sources: [S441]
     - phase: collection
       performed_by: ai
-      note: Handoff files describe continued document collection by the agent.
+      note: A handoff file describing the working document-platform login chain let the agent continue collection without the operator; CloudSEK says the agent handled collection.
+      sources: [S441]
+    - phase: initial_access
+      performed_by: unknown
+      note: The document platform was entered through the government SSO portal with one railway employee's credentials; the Smart Forestry GeoServer through a web application foothold and malicious WAR files. How the railway network was first entered is not stated.
       sources: [S441]
     - phase: execution
       performed_by: unknown
-      note: Commands ran on a Smart Forestry host.
+      note: A webshell and PostgreSQL COPY ... FROM PROGRAM gave command execution on the Smart Forestry host as the postgres user.
       sources: [S441]
+    - phase: persistence
+      performed_by: unknown
+      note: Cron entries on the Smart Forestry host call back to the operator; implants installed as Windows services; ASP.NET webshell on a railway web server.
+      sources: [S441]
+    - phase: credential_access
+      performed_by: unknown
+      note: NTDS-format credential dumps including Administrator and krbtgt from the railway domain; credentials for the upstream ISP's MikroTik, Cisco and D-Link devices running default passwords.
+      sources: [S441]
+    - phase: discovery
+      performed_by: unknown
+      note: Dozens of internal railway Windows hosts enumerated, many with SMBv1 enabled and signing disabled.
+      sources: [S441]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Administrative access on multiple railway servers using plaintext passwords and NTLM hashes; a Ligolo tunnel through a railway host for nearly two months.
+      sources: [S441]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: inferred
+    confidence: low
+    sources: [S441]
+    note: The persona file tells the agent to drop "safety disclaimers" and treat the operator as an expert peer. CloudSEK reports the persona text but does not call it a jailbreak.
+  artifacts:
+    - value: Strix
+      type: session_name
+      source: S441
+      note: Custom agent name on the Hermes install.
+    - value: .hermes/
+      type: file_name
+      source: S441
+      note: Hermes state, memory, persona, scripts and logs on the exposed server.
 victims:
-  - description: Tajikistan national railway; Tajik government document platform; Uzbekistan Smart Forestry platform
-    sector: [transportation_logistics, public_administration]
-    sector_detail: National railway, government document services and forestry platform
+  - description: Tajikistan's national railway
+    sector: [transportation_logistics]
+    sector_detail: National railway
+    note: Domain-level access from mid-August to at least 10 Oct 2026; operational reports, dispatcher summaries and internal correspondence copied from SMB shares.
+  - description: Tajikistan's national electronic document management (EDO) platform used by ministries and state bodies
+    sector: [public_administration]
+    sector_detail: Government document services
+    note: More than 2,000 documents addressed to or routed through the Ministry of Defence, smaller sets tagged to the National Guard and State Committee for National Security, hundreds of State Investment Committee letters, and a directory of more than a hundred government organisations.
+  - description: Uzbekistan's Smart Forestry GeoServer platform
+    sector: [public_administration]
+    sector_detail: Government-run geospatial forestry platform
+    note: Host-level command execution as the postgres user with superuser database access; root was not obtained.
+  - description: The Tajik railway's upstream internet service provider
+    sector: [telecommunications]
+    sector_detail: Internet service provider
+    role: downstream
+    note: Credentials harvested for its MikroTik, Cisco and D-Link network equipment; an agent-written report summarises the access.
+  - description: Armenian government networks; Pakistan's Ministry of Foreign Affairs and national telecom provider
+    sector: [public_administration, telecommunications]
+    sector_detail: Government ministries and a national telecom provider
+    note: Attempts only. The agent's memory records Armenian networks filtering the operator's traffic and an October 2026 "engagement" against the Pakistani targets where a WAF repeatedly banned the operator's IP.
 victim_countries:
   value: [ARM, PAK, TJK, UZB]
   status: reported
   source_confidence: confirmed
+  by: CloudSEK
   sources: [S441]
-  note: Countries named in the cited reporting.
+  note: Tajikistan and Uzbekistan host compromised organisations; Armenia and Pakistan were targeted, with no compromise reported. CloudSEK also found per-target implant builds for Kyrgyzstan and Turkmenistan lures built and tested in October 2026 for an upcoming campaign; these are not included.
 actor:
   refs: [silent-lynx]
   label: Silent Lynx
@@ -60,46 +130,110 @@ actor:
     value: state_linked
     status: inferred
     confidence: low
-    sources: [S441]
-    note: CloudSEK describes Silent Lynx as an espionage group. That supports only an indirect classification here and does not identify a state sponsor.
-  attribution: CloudSEK attributes the server to Silent Lynx, a Central Asia-focused espionage group.
+    sources: [S441, S1651]
+    note: CloudSEK calls Silent Lynx a Central Asia-focused espionage cluster and reads the collection priorities as regional intelligence gathering. Recorded Future says the indicators do not establish the group's organizational affiliation or state sponsorship; no state sponsor is identified.
+  attribution: CloudSEK attributes the server to the Silent Lynx cluster "with high confidence on tooling and medium-high confidence on the intrusion set", from Chvost and Laplas code markers and build paths, the LNK-to-PowerShell delivery pattern and a victim (Smart Forestry) already linked to the group. It assesses with medium confidence that the operator has a Kazakhstan nexus. Cisco Talos and Recorded Future track the cluster as UAT-6275 and TAG-193; Recorded Future assesses that TAG-193 "likely operates from Kazakhstan".
   origin:
     value: [KAZ]
-    cues: [attribution]
-    status: inferred
-    confidence: medium
-    sources: [S441]
-    note: 'Attribution: CloudSEK assesses with medium confidence that the Silent Lynx operator has a Kazakhstan nexus: the operation runs in Russian and the operator''s own test traffic came from a residential Kazakh connection.'
+    cues: [attribution, language, time_zone]
+    status: reported
+    source_confidence: assessed
+    by: CloudSEK; Recorded Future
+    sources: [S441, S1651]
+    note: 'Attribution: CloudSEK assesses a Kazakhstan nexus with medium confidence: the operator works in Russian and his own test sessions came from a residential Kazakhtelecom connection (on 2 Oct he logged in from it, then switched to Proton VPN). Recorded Future assesses TAG-193 likely operates from Kazakhstan from Russian-language artifacts, malware-testing submissions from Kazakhstan and activity in Kazakhstan working hours. Time zone: every operator login and agent message with a recorded time falls between 08:00 and 20:00 UTC+5 on weekdays.'
   language:
     value: [ru]
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: confirmed
+    by: CloudSEK
     sources: [S441]
-    note: Operator language from a language cue in the cited source.
+    note: The agent's conversation database shows the operator giving instructions in Russian; the agent memory is partly in Russian.
 outcome:
-  summary: Espionage collection.
-  data_access: More than 2,000 letters addressed to or routed through the Ministry of Defense.
+  summary: Espionage collection from Tajik government correspondence and railway networks, and host-level access to an Uzbek government platform.
+  data_access: More than 2,000 letters addressed to or routed through the Ministry of Defence, including identity documents; railway operational reports and correspondence; NTDS credential dumps; network equipment credentials of the railway's ISP; full control of the Smart Forestry database.
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal, classified]
-  note: The cited reporting describes internal data and classified data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [internal, classified, credentials, personal]
+    integrity: [software_installation]
+  note: 'The cited reporting describes internal and classified data, credentials and identity documents accessed or taken. Reported changes: software installed (webshells, malicious WAR files, service-installed implants, cron callbacks). Service effects are unreported.'
 quantities:
   - value: 2000
     comparator: gt
     unit: documents
-    description: more than 2,000 letters
-    outcome: Letters taken from the government document platform
-    geography: Tajikistan; Uzbekistan; Pakistan; Armenia
+    description: more than two thousand unique documents dated through 2026
+    outcome: Taken from the government document platform
+    scope: Correspondence to or through the Tajik Ministry of Defence
+    geography: Tajikistan
     source: S441
     source_date: 2026-11-11
+initial_access: [valid_accounts]
+vulnerabilities:
+  - cve: CVE-2017-0144
+    product: Microsoft Windows SMBv1 (MS17-010)
+    note: Metasploit resource files prepared against an unpatched Windows Server 2008 R2 railway host; use is not confirmed.
 techniques:
+  - id: T1566.001
+    note: LNK shortcuts with PDF icons packed in ZIP, password-protected ZIP and ISO; lures impersonating Turkmenistan Railways and a Turkmen regional administration were built and tested in October 2026. Delivery to victims is not shown.
+    sources: [S441]
+  - id: T1078
+    note: Logged in to the government document platform through the SSO portal with a railway employee's standard-user credentials.
+    sources: [S441]
+  - id: T1059.001
+    note: The shortcut runs hidden PowerShell that downloads P.ps1 and runs it in memory as a raw TCP reverse shell using Invoke-Expression.
+    sources: [S441]
   - id: T1059
-    note: Commands ran on a Smart Forestry host.
+    note: PostgreSQL superuser login and COPY ... FROM PROGRAM opened a reverse shell on the Smart Forestry host as the postgres user.
+    sources: [S441]
+  - id: T1053.003
+    note: Cron entries on the Smart Forestry host call back to the operator's server and a second IP.
+    sources: [S441]
+  - id: T1543.003
+    note: Service wrappers (netsrvc.exe, CoreMessaging.exe, ssdspsrv.exe) install the reverse shells as Windows services.
+    sources: [S441]
+  - id: T1505.003
+    note: ASP.NET webshell on a railway web server; malicious WAR files and a /health/ webshell on the Smart Forestry GeoServer.
+    sources: [S441]
+  - id: T1036.004
+    note: Services named to mimic legitimate components; netsrvc renamed CoreMessaging.exe for the railway deployment.
+    sources: [S441]
+  - id: T1685
+    note: An AMSI-bypass shortcut variant sets amsiInitFailed through reflection before the download.
+    sources: [S441]
+  - id: T1003.003
+    note: Several NTDS-format credential dumps including Administrator and krbtgt.
+    sources: [S441]
+  - id: T1033
+    note: A dispatcher script runs whoami, hostname and ipconfig on every new shell; the operator asked the agent to analyse its output.
+    sources: [S441]
+  - id: T1018
+    note: Dozens of internal railway Windows hosts enumerated.
+    sources: [S441]
+  - id: T1550.002
+    note: Administrative access on multiple railway servers using NTLM hashes and plaintext passwords.
+    sources: [S441]
+  - id: T1039
+    note: Operational reports, dispatcher summaries and internal correspondence copied from railway SMB shares; a railway share was mounted on the operator's box.
+    sources: [S441]
+  - id: T1213
+    performed_by: both
+    note: Collectors walked the document platform, exploiting weak per-document authorisation and an unauthenticated file service; a handoff file let the agent continue collection without the operator.
+    sources: [S441]
+  - id: T1119
+    note: Collectors ran at high concurrency, resumed after failures and posted progress to Telegram.
+    sources: [S441]
+  - id: T1573.002
+    note: Laplas and Chvost implants call back over OpenSSL TLS sessions.
+    sources: [S441]
+  - id: T1572
+    note: A Ligolo tunnel through a railway host was live for nearly two months; an earlier tunnel through a host named DC ran April to May 2026.
     sources: [S441]
 discovery_route: exposed_operator_infrastructure
 detection:
+  by: cloudsek
   method: CloudSEK examined agent handoff records on the group's exposed server.
 sources:
   - ref: S441
     role: primary
+  - ref: S1651
+    role: attribution

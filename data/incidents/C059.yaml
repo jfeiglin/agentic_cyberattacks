@@ -10,7 +10,7 @@ dates:
   disclosed: 2026-11-09
 ai:
   role: attacker_operated_agent
-  evidence: Datadog CloudTrail, source infrastructure and ARTEX-specific markers; laboratory screenshots are separate from this production example.
+  evidence: Datadog CloudTrail, source infrastructure and ARTEX-specific markers (some SignUp calls carried the user agent "Mozilla/5.0 ARTeX"); laboratory screenshots are separate from this production example.
   harnesses:
     - ref: artex
       status: reported
@@ -33,16 +33,29 @@ ai:
 
     https://securitylabs.datadoghq.com/articles/artex-agentic-attacks-aws-environments/
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent registered an account in a public Cognito user pool after iterating against a PreSignUp Lambda tenant-domain check.
+      sources: [S062]
     - phase: credential_access
-      performed_by: unknown
-      note: The intruders acquired application tokens and temporary AWS credentials.
+      performed_by: ai
+      note: The agent collected user pool tokens and traded them for short-term AWS credentials under the CognitoIdentityCredentials role session.
       sources: [S062]
     - phase: discovery
-      performed_by: unknown
-      note: The intruders attempted enumeration under the associated role.
+      performed_by: ai
+      note: Every session Datadog reviewed opened with unauthenticated S3 read requests (GetObject, ListObjects and similar). Under the authenticated role the agent then attempted nearly every read-only discovery call it could; all failed for lack of permissions.
       sources: [S062]
+  artifacts:
+    - value: Mozilla/5.0 ARTeX
+      type: user_agent
+      source: S062
+      note: Seen on some of the SignUp calls; others used curl or typical browser user agents.
+    - value: artex-hqheizfk.invalid
+      type: domain
+      source: S062
+      note: Appeared in a rejected tenantDomain value (hxxps://artex-hqheizfk[.]invalid/x) while the agent iterated against the PreSignUp check.
 victims:
-  - description: Application using AWS Cognito where the operator registered an account and probed the associated role
+  - description: Application using AWS Cognito where the operator registered an account and probed the associated role (unnamed)
     sector: [unknown]
 victim_countries:
   note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
@@ -50,10 +63,11 @@ actor:
   label: Unidentified
   type:
     note: 'Actor type follows the attribution: Datadog Security Labs names no actor.'
-  attribution: Datadog Security Labs names no actor.
+  attribution: Datadog Security Labs names no actor for this activity. It notes that Microsoft tied ARTEX to China-aligned Storm-0940, but does not link this activity to Storm-0940.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    sources: [S062]
+    note: No origin cue in the cited sources. The spike came from 154.64.252.77 (NetLab Global, a hosting provider), and the exposed ARTEX consoles Datadog found were often in Mandarin; hosting and a tool's interface language are not used for origin.
 outcome:
   summary: Public account creation and temporary credential issuance; observed service-discovery calls denied.
   data_access: Role policy denied all observed discovery calls.
@@ -63,6 +77,27 @@ outcome:
     integrity: [created_account]
     availability: [none_observed]
   note: A public application account was created and temporary credentials issued through the normal signup flow. All observed protected service-discovery calls were denied; issuing an account its own token is not disclosure of another party’s protected data.
+techniques:
+  - id: T1078.004
+    performed_by: ai
+    note: After InitiateAuth, RespondToAuthChallenge, GetUser and GetTokensFromRefreshToken, the agent traded its tokens for short-term AWS credentials under the identity pool's authenticated role (CognitoIdentityCredentials role session).
+    sources: [S062]
+  - id: T1136.003
+    performed_by: ai
+    note: On 26-27 Oct 2026 the agent self-registered an account in a public Cognito user pool (SignUp), iterating against the pool's PreSignUp Lambda tenant-domain check with values such as api.github.com and example.com and trying a custom:isAdmin attribute that the schema rejected.
+    sources: [S062]
+  - id: T1555.006
+    performed_by: ai
+    note: 'Attempted: ListSecrets and DescribeParameters calls under the authenticated role, denied.'
+    sources: [S062]
+  - id: T1580
+    performed_by: ai
+    note: 'Attempted: the agent tried read-only discovery calls such as DescribeLogGroups, GetRestApis, DescribeRepositories, ListFunctions20150331 and ListTopics, all of which failed because the role lacked permissions; it also attempted ListUserPools (outcome not stated).'
+    sources: [S062]
+  - id: T1619
+    performed_by: ai
+    note: Every reviewed session opened with unauthenticated S3 requests calling ListObjects and similar read APIs; with the Cognito-issued credentials the agent then attempted ListBuckets and GetBucket* calls, which the role policy denied.
+    sources: [S062]
 discovery_route: vendor_telemetry
 detection:
   method: Datadog examined AWS CloudTrail activity alongside infrastructure and agent identifiers.

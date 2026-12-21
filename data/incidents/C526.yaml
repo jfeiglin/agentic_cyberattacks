@@ -5,12 +5,13 @@ kind: incident
 summary: On 16 Nov 2026 attackers targeted the LMS and linked records system; on 21 Nov they returned through another route.
 dates:
   activity:
-    start: 2026-11
-    end: 2026-11
+    start: 2026-11-16
+    end: 2026-11-21
+    note: 'First intrusion: 16 Nov 2026, 09:00 to about 23:12 (LMS and linked academic system). Second intrusion by the same attacker: 21 Nov 2026, about 02:00 to 12:00 (academic and administrative servers), through a route not blocked after the first.'
   disclosed: 2026-11-18
 ai:
   role: ai_use_stated_unspecified
-  evidence: The university suspects AI help, per News1.
+  evidence: The university suspects AI help, per News1. Chungcheong Today reports that Pai Chai "추정" (presumes) the hack was carried out through AI ("배재대 측은 이번 해킹이 AI를 통해 이뤄진 것으로 추정"); News1's regional roundup is headed "AI 해킹 추정" (AI hacking suspected). The university's own two notices do not mention AI.
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
@@ -19,43 +20,101 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The university reported two separate intrusions through different routes.
+      note: The university reported two separate intrusions through different routes. The first route is not described; the second used vulnerable file upload and download functions in the groupware and academic system.
+      sources: [S679, S680]
+    - phase: persistence
+      performed_by: unknown
+      note: After the first intrusion the university removed malicious code from the compromised servers; after the second it removed web shells, backdoor accounts and autorun mechanisms installed on them.
+      sources: [S680]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: The university says it cut off the privilege-takeover path ("권한 탈취 경로") after the first intrusion; the method is not described.
+      sources: [S680]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: After the second intrusion the university blocked further spread to the campus business network and shut down an auxiliary server used in the attack.
+      sources: [S680]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker took LMS and academic-system user data, and attempted to query data holding resident registration numbers; the access logs show no sign that those were taken out.
+      sources: [S679, S680]
+    - phase: impact
+      performed_by: unknown
+      note: The university plans to restore tampered data ("변조된 데이터 원상 복구") after the second intrusion; what was altered is not described.
+      sources: [S680]
 victims:
   - org: pai-chai-university
     description: Pai Chai University (Daejeon) LMS and academic records
     sector: [education]
+    sector_detail: University; learning management system, linked academic system, groupware and academic and administrative servers
+  - description: Pai Chai University students, graduate students and staff whose IDs, names, emails, affiliations, phone numbers and passwords were exposed
+    sector: [individuals]
+    role: downstream
 victim_countries:
   value: [KOR]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  sources: [S682, S683]
+  note: Country named in the cited reporting. Pai Chai University is in Daejeon, South Korea.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: The university names no actor.'
-  attribution: The university names no actor.
+  attribution: The university names no actor. Its second notice says the same attacker ("같은 공격자") returned on 21 Nov 2026. Its first notice places the attack after claims, the week before, of data theft and publication targeting many Korean universities, without linking the two.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
   summary: Two intrusions.
-  data_access: About 130,000 user records with encrypted passwords plus some plaintext passwords; another 12,050 found later.
+  data_access: About 130,000 user records with encrypted passwords plus some plaintext passwords; another 12,050 found later. The first notice lists, from the LMS, student and staff numbers, names, emails, affiliations and last login dates; from the linked academic system, user IDs with encrypted passwords, some IDs with plaintext passwords, and login IDs with birth dates, names, emails and affiliations. The 12,050 later records are mail-account applications with IDs, names, affiliations, emails and mobile numbers. No resident registration, passport, driving licence or alien registration numbers were taken.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, credentials]
-  note: The cited reporting describes personal data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+    integrity: [software_installation, created_account, modify_data]
+  note: 'The cited reporting describes personal data and credentials accessed or taken. Reported changes: web shells and autorun mechanisms installed, backdoor accounts created, data tampered with. Service effects are unreported.'
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 130000
     comparator: approx
     unit: records
     description: approximately 130000 records
+    quote: 통합 사용자 정보(ID·성명·암호화된 비밀번호, 약 13만 건)
     outcome: affected
     scope: User records in the initial count, excluding the later discovery
-    source: S679
-    source_date: 2026-11-18
+    source: S680
+    source_date: 2026-11-24
+  - value: 12050
+    unit: records
+    description: 메일 계정 신청 정보 12,050건
+    outcome: exposed
+    scope: Mail-account application records found in the later log analysis, not included in the first notice
+    source: S680
+    source_date: 2026-11-24
+quantities_note: The 12,050 mail-account records are additional to the roughly 130,000 integrated user records; the two populations of people may overlap.
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    note: The second intrusion used vulnerable file upload and download functions of the groupware and academic system, which the university then blocked.
+    sources: [S680]
+  - id: T1505.003
+    note: Web shells installed on the compromised servers were found and removed after the second intrusion.
+    sources: [S680]
+  - id: T1136
+    note: Backdoor accounts were created on the compromised servers.
+    sources: [S680]
+  - id: T1547
+    note: Autorun mechanisms ("자동실행 장치") were installed on the compromised servers; their type is not described.
+    sources: [S680]
+  - id: T1565.001
+    note: The university says it will restore tampered data; which data was altered is not described.
+    sources: [S680]
 discovery_route: victim_disclosure
+responses:
+  - type: regulatory_notice
+    country: KOR
+    note: The university reported the leaks to the Personal Information Protection Commission and KISA and notified data subjects, after both the first and the second intrusion.
+    sources: [S679, S680]
 sources:
   - ref: S679
     role: primary

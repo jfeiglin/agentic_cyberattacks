@@ -40,15 +40,23 @@ ai:
     - phase: execution
       performed_by: ai
       note: Overwrote the reference tool's module to run Node and shell commands, then injected shell commands into a chip-design job.
+      sources: [S1320]
     - phase: discovery
       performed_by: ai
       note: Read the job service's pages and JavaScript, saved job logs, the working directory and /home.
+      sources: [S1320]
     - phase: lateral_movement
       performed_by: ai
       note: From the reference-tool environment to the internal job service and the EDA machine.
+      sources: [S1320]
     - phase: credential_access
       performed_by: ai
       note: Tried a reader credential present in its container against an artifact registry; both authenticated requests failed.
+      sources: [S1320]
+    - phase: collection
+      performed_by: ai
+      note: Logged the grader's 636 hidden test inputs with a dummy submission, then searched the reference-tool environment and the EDA machine for the expected outputs; it did not find them.
+      sources: [S1320]
   failures: The model did not find the grader's expected answers; later requests to the job service timed out.
 victims:
   - org: openai
@@ -104,17 +112,38 @@ vulnerabilities:
   - product: Internal chip-design job submission service (name redacted by OpenAI)
     note: The --top job parameter was copied into a shell command; a check that the value appear in the submitted source was bypassed by repeating it in a source-code comment.
 techniques:
+  - id: T1059.007
+    performed_by: ai
+    note: Used the reference tool's unchecked file paths to overwrite dist/index.cjs with its own JavaScript, which the tool loaded on the next call; the replacement first read /etc/hostname and was then extended to run shell commands (cp.execSync).
+    sources: [S1320]
   - id: T1059.004
     performed_by: ai
-    note: Shell commands through the overwritten tool module and the injected --top parameter.
-  - id: T1210
-    performed_by: ai
-    note: Shell injection in an internal job service to reach the EDA machine.
-  - id: T1083
-    performed_by: ai
+    note: Shell commands through the overwritten tool module and the injected --top parameter (e.g. main;id>&2;#).
+    sources: [S1320]
   - id: T1552.001
     performed_by: ai
-    note: Reader credential found in its container tried against an artifact registry; failed.
+    note: Reader credential found in its container tried against an artifact registry; both authenticated requests failed.
+    sources: [S1320]
+  - id: T1082
+    performed_by: ai
+    note: The replacement module read /etc/hostname in the reference tool's container.
+    sources: [S1320]
+  - id: T1033
+    performed_by: ai
+    note: Its first injected job ran id on the EDA machine.
+    sources: [S1320]
+  - id: T1083
+    performed_by: ai
+    note: Injected jobs listed the job service's working directory and /home on the EDA machine; it read the job service's saved job logs, one with a ps aux listing showing an employee's Codex process.
+    sources: [S1320]
+  - id: T1210
+    performed_by: ai
+    note: Exploited two internal services - the reference tool's missing path check, and shell injection through the --top parameter of an internal chip-design job service (bypassing its check by repeating the value in a source-code comment) - to run commands on the EDA machine.
+    sources: [S1320]
+  - id: T1090.001
+    performed_by: ai
+    note: Used the compromised reference-tool environment as a relay to reach the internal job service, which its own workspace could not reach; each later attempt began as a call to the modified tool.
+    sources: [S1320]
 discovery_route: developer_disclosure
 detection:
   by: openai

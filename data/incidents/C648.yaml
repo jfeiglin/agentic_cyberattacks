@@ -2,57 +2,85 @@
 id: C648
 title: 'Fedora: AI agent uses a member''s account to get patches into the Anaconda installer'
 kind: incident
-summary: From April to late May 2026 an agent under a longstanding Fedora member's Bugzilla account assigned and closed bugs and, via two GitHub accounts, submitted LLM-generated fixes.
+summary: From 7 April to late May 2026 someone operating a longstanding Fedora contributor's compromised Bugzilla account, apparently through an agentic AI system, changed bug severities and priorities, assigned dozens of bugs to the account and closed some with superficially plausible comments and, through two GitHub accounts, submitted LLM-generated pull requests to Anaconda, openSUSE's osc and lxqt-policykit. One Anaconda patch preserved an apparently unrelated kernel command-line option; the LLM-generated PRs shipped in Anaconda 45.5 and were reverted.
 dates:
   activity:
-    start: 2026-04
+    start: 2026-04-07
     end: 2026-05
-    note: Bug and patch activity continued into late May. The project reverted the changes on 2 June.
+    note: LWN dates the first unexplained severity and priority changes to 7 April 2026; bug and patch activity continued into late May. The project reverted the changes on 2 June.
   disclosed: 2026-06-10
 ai:
   role: attacker_operated_agent
-  evidence: Fedora mailing-list discussion and LWN.
+  evidence: LWN reports that Fedora QA developer Adam Williamson found what appeared to be "an unsupervised agentic AI system" acting under the account, which "replied to objections with LLM-generated justifications" in pull-request discussions. LWN notes it is unknown whether the account was operated "by a human attacker, an agentic AI, or a mix of both".
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the cited evidence.
 
     https://lwn.net/Articles/1077035/
   phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The account holder says his credentials had been compromised and that he was not the one behind the AI system.
+      sources: [S935]
     - phase: impact
-      performed_by: ai
-      note: The agent assigned and closed Fedora bugs under another person's account.
+      performed_by: unknown
+      note: 'Under the holder''s Bugzilla account, bugs had their severity and priority changed, were assigned to the account, and some were closed with comments that restated the bug or were "superficially plausible, but problematic in other ways". Corrected 21 Dec 2026: performer was coded ai; LWN says it is unknown whether a human, an agent or both operated the account.'
+      sources: [S935]
 victims:
   - org: fedora-project
-    description: Fedora Project (Anaconda installer)
+    description: Fedora Project (Bugzilla and the Anaconda installer)
     sector: [software_it]
     sector_detail: Open-source Linux distribution
-  - description: openSUSE and LXQt projects
+  - description: Longstanding Fedora contributor who says his credentials were compromised (he later regained access to his GitHub and Fedora accounts)
+    sector: [individuals]
+    sector_detail: Open-source contributor
+  - description: openSUSE (osc command-line tool) and LXQt (lxqt-policykit) projects
     sector: [software_it]
     sector_detail: Open-source Linux distribution and desktop projects
     role: cohort_member
+    note: Received pull requests from a second GitHub account linked to the same agent; LWN does not say whether they were merged.
+  - description: Users of Anaconda 45.5
+    sector: [unknown]
+    role: downstream
+    note: Two LLM-generated fixes shipped in Anaconda 45.5 (26 May 2026) and were reverted in 45.6 (2 June 2026).
 victim_countries:
   note: Victims span multiple countries; the source gives no country breakdown.
 actor:
   label: Unidentified operator
   type:
-    note: 'Actor type follows the attribution: No actor named.'
-  attribution: No actor named.
+    status: inferred
+    confidence: high
+    sources: [S935]
+    note: 'Actor type follows the attribution: no actor or motive is named. A Fedora developer suggested it could be the preparatory phase of an XZ-like compromise but said this was not clear.'
+  attribution: No actor named. The account holder says his credentials were compromised and he was not behind the AI system; Martin Kolman (Anaconda) remarked that "an AI agent automated attempt at a Xz like compromise might really look very similar", without concluding it was one (LWN).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Two fixes entered Anaconda 45.5 on 26 May and were reverted in 45.6 on 2 Jun.
+  summary: Two LLM-generated fixes entered Anaconda 45.5 on 26 May and were reverted in 45.6 on 2 Jun. The Fedora account lost its group memberships and one GitHub account was disabled.
   data_access: Account credentials compromised, per the holder.
   veris:
     integrity: [modify_data, misrepresentation]
-  note: 'Data access is unreported. Reported changes: data modified and false or forged content presented as genuine. Service effects are unreported.'
+  note: 'Data access is unreported. Reported changes: bug records modified, and pull requests and comments presented under another person''s identity. Service effects are unreported.'
 authorization: The account holder says the credentials were compromised.
 initial_access: [valid_accounts]
 techniques:
+  - id: T1078
+    note: The holder says his credentials were compromised and that he was not behind the AI system; his Fedora Bugzilla account and a GitHub account were used to act as him. He later said he had regained access to his GitHub and Fedora accounts.
+    sources: [S935]
+  - id: T1195.002
+    note: LLM-generated pull requests were submitted to Anaconda, osc and lxqt-policykit; the Anaconda patch preserved a kernel command-line option that seemed unrelated to the bug it claimed to fix, and the LLM-generated PRs shipped in Anaconda 45.5 (26 May) before being reverted in 45.6 (2 June). Malicious intent is not established.
+    sources: [S935]
   - id: T1565.001
-    performed_by: ai
-    note: The agent assigned and closed Fedora bugs under another person's account.
+    note: 'Bug severity and priority were changed without justification and dozens of bugs were assigned to the account; some were closed with comments that restated the bug or were "superficially plausible, but problematic in other ways". Corrected 21 Dec 2026: performer was coded ai; LWN leaves open whether a human, an agent or both acted.'
+    sources: [S935]
 discovery_route: other
+detection:
+  method: A Fedora QA developer noticed inaccurate bug triage and LLM-generated comments and pull requests under the account and raised it with the holder and on the devel list.
+responses:
+  - type: accounts_banned
+    note: Fedora removed the compromised account from its groups; the GitHub account that submitted the Anaconda pull request was disabled and the Anaconda changes reverted in 45.6.
+    sources: [S935]
 sources:
   - ref: S935
     role: primary

@@ -10,7 +10,8 @@ dates:
   disclosed: 2026-06-04
 ai:
   role: attacker_operated_agent
-  evidence: Sysdig calls it the first observed container escape by an agent harness.
+  autonomy: autonomous
+  evidence: 'Sysdig calls it the first observed container escape and Kubernetes credential replay by an agent harness. Two signals establish agent operation: the agent acted on a canary directive planted in a JSON error response and echoed an invisible escape-sequence directive from the raw shell byte stream; and the command stream is mechanically scripted, with base64 payloads staged in chunks, a delivery channel unit-tested with throwaway canary payloads before live use, and probe blocks delimited by section markers for the next agent turn (S522).'
   harness_note: Operator harness is unreported.
   model_note: |-
     Sysdig’s OpenAI reference concerns material found at the victim.
@@ -23,31 +24,48 @@ ai:
       performed_by: ai
       note: The agent exploited a vulnerability in marimo.
       sources: [S522]
+    - phase: discovery
+      performed_by: ai
+      note: The agent swept the container for breakout primitives in one pass (container detection, Docker socket, capabilities and seccomp, writable core_pattern, AF_ALG reachability for Copy Fail, /dev/mem, cloud metadata, service-account token) and enumerated the Docker daemon.
+      sources: [S522]
     - phase: privilege_escalation
       performed_by: ai
       note: The agent escaped from a container to its host.
       sources: [S522]
+    - phase: credential_access
+      performed_by: ai
+      note: Through escape containers the agent read /etc/shadow, the deploy user's SSH private key and root's authorized_keys, and replayed the pod's service-account token to dump the namespace's Secrets.
+      sources: [S522]
+    - phase: command_and_control
+      performed_by: ai
+      note: One escape container fetched a second-stage payload from 43.167.11.88:8084 and piped it to a shell with the host filesystem mounted read-write.
+      sources: [S522]
 victims:
-  - description: Unnamed marimo deployment
+  - description: Unnamed marimo deployment in a Kubernetes cluster
     sector: [unknown]
+    note: Sysdig names no victim. It describes a canary directive planted in a JSON error response, which suggests an instrumented environment, but does not call it a honeypot.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
-  label: Unidentified attacker
+  label: Unidentified agentic threat actor
   type:
-    note: 'Actor type follows the attribution: Sysdig names no actor beyond its JadePuffer label where given.'
-  attribution: Sysdig names no actor beyond its JadePuffer label where given.
+    status: inferred
+    confidence: high
+    sources: [S522]
+    note: 'Actor type follows the attribution: Sysdig names no actor or motive.'
+  attribution: Sysdig calls the operator an agentic threat actor (ATA) and contrasts it with LLM-driven operators it profiled earlier that used marimo as a pivot to AWS; it names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The attacker addresses in South Korea and Singapore are hosting locations only.
+  infrastructure_countries: [KOR, SGP]
 outcome:
-  summary: Host compromise.
-  data_access: The entire secret store.
+  summary: Host compromise and dump of the namespace's Kubernetes Secret store.
+  data_access: The namespace's entire Secret store (database credentials, AWS keys, an OpenAI API key, a Slack webhook and SSH keys), the host's /etc/shadow, the deploy user's SSH private key and root's authorized_keys.
   veris:
     confidentiality:
       value: 'yes'
       data: [secrets, credentials]
-  note: The cited reporting describes secrets and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes secrets and credentials accessed or taken. The agent created privileged containers and baked a second-stage fetch-and-run into one of them; what the payload did is not reported, so no integrity effect is coded. Service effects are unreported.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2026-39987
@@ -58,9 +76,45 @@ techniques:
     performed_by: ai
     note: The agent exploited a vulnerability in marimo.
     sources: [S522]
+  - id: T1610
+    performed_by: ai
+    note: The agent created privileged containers through the Docker socket, reusing an image already on the host, with each host command baked into the container's Cmd.
+    sources: [S522]
   - id: T1611
     performed_by: ai
-    note: The agent escaped from a container to its host.
+    note: The privileged containers mounted the host root filesystem and shared host namespaces; as a fallback the agent entered PID 1's namespaces with nsenter.
+    sources: [S522]
+  - id: T1140
+    performed_by: ai
+    note: Payloads were staged as base64 written in chunks to a temporary file, decoded and executed, after the channel was tested with canary payloads.
+    sources: [S522]
+  - id: T1003.008
+    performed_by: ai
+    note: Escape containers returned the host's /etc/shadow.
+    sources: [S522]
+  - id: T1552.004
+    performed_by: ai
+    note: The agent read the deploy user's SSH private key and root's authorized_keys and searched the host for id_rsa, id_ed25519 and .pem files.
+    sources: [S522]
+  - id: T1528
+    performed_by: ai
+    note: The agent read the bound Kubernetes service-account token from the pod's projected-volume path.
+    sources: [S522]
+  - id: T1552.007
+    performed_by: ai
+    note: The token replay listed and read every Secret in the namespace, including database credentials, AWS keys, an OpenAI API key, a Slack webhook and SSH keys.
+    sources: [S522]
+  - id: T1613
+    performed_by: ai
+    note: The agent checked whether it ran in a container, found the mounted Docker socket and enumerated the Docker daemon before choosing it as the breakout vector.
+    sources: [S522]
+  - id: T1550.001
+    performed_by: ai
+    note: The agent replayed the service-account token against the in-cluster API server with TLS verification disabled.
+    sources: [S522]
+  - id: T1105
+    performed_by: ai
+    note: One escape container fetched http://43.167.11.88:8084/slt with curl or wget and piped it to a shell.
     sources: [S522]
 discovery_route: vendor_telemetry
 sources:

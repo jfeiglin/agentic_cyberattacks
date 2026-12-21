@@ -2,38 +2,66 @@
 id: C629
 title: 'Adalat AI: researcher''s AI agent swarm reaches production clusters'
 kind: incident
-summary: In September 2026 an IIT Kanpur C3iHub researcher's agent swarm used a path traversal in a research service to obtain Kubernetes and cloud credentials.
+summary: A researcher at C3iHub, IIT Kanpur, directed a swarm of AI agents that found Adalat AI's Internet-exposed experimental ML service, used a path traversal in it to read a researcher's home directory holding Kubernetes configuration, cloud credentials and a source-control token, and with them reached three production AKS clusters with system:masters rights, read Kubernetes Secrets and accessed source code. He reported it to Adalat AI on 8 Sep 2026; court documents stayed protected by client-side encryption.
 dates:
   activity:
     start: 2026-09
-    end: 2026-09
-  disclosed: 2026-09-09
+    end: 2026-09-08
+    note: The researcher brought his report at around 6 am IST on 8 Sep 2026 and says the investigation was completed in hours; no start date is given (S904).
+  discovered: 2026-09-08
+  disclosed: 2026-09-08
+  note: The researcher published a summary of findings later on 8 Sep while Adalat AI was still containing the incident; Adalat AI's account followed on 9 Sep (S904).
 ai:
   role: unsanctioned_agent
-  evidence: Adalat AI's account.
-  harness_note: Operator harness is unreported.
+  autonomy: human_supervised
+  evidence: 'Adalat AI''s account, co-written with the researcher, says he describes the investigation as "a swarm of agents: several agents pursuing different leads in parallel under human supervision", run on a security framework under development at C3iHub, IIT Kanpur (S904).'
+  harness_note: The researcher's framework is unnamed; Adalat AI says it is under development at C3iHub, IIT Kanpur, and combines custom post-trained and fine-tuned large language models with shell and browser tools.
   model_note: |-
-    No model could be tied to this case in the cited evidence.
+    No named model. Adalat AI reports that the framework "combines custom post-trained and fine-tuned large language models with shell and browser tools" and that the researcher ran it on B300 GPUs on premises in India (S904). The base models are not named.
 
     https://www.adalat.ai/blog/tech/designing-for-compromise
   agent:
     architecture: multi_agent
-    note: Adalat AI describes a researcher’s swarm of agents reaching production clusters.
+    capabilities: [shell, browser]
+    note: 'Several agents pursued leads in parallel: one followed the path traversal and the credentials it exposed, while others examined APIs, WebSockets, GraphQL, browser access controls and guest identities. The researcher directed the work, approved sensitive actions (including which identities and clusters to exercise) and reviewed conclusions (S904).'
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agents found public services and fingerprinted the software they ran; certificate-transparency records helped locate subdomains.
+      sources: [S904]
+    - phase: initial_access
+      performed_by: ai
+      note: A path traversal in an Internet-exposed experimental ML service (Caddy reverse proxy in front of a FastAPI/Starlette app on uvicorn) let requests read files outside the served directory; the researcher reports testing hundreds of candidate file paths.
+      sources: [S904]
     - phase: credential_access
       performed_by: ai
-      note: The agent swarm obtained Kubernetes and cloud credentials.
+      note: The agent swarm obtained Kubernetes configuration, cloud credentials and a source-control token from an ML researcher's home directory mounted on the exposed host, then tested credential liveness; Kubernetes Secrets were also read.
       sources: [S904]
+    - phase: discovery
+      performed_by: both
+      note: Using the exposed kubeconfig, which referenced six clusters, the researcher's agents reached the API servers of three AKS clusters and confirmed unrestricted (system:masters) permissions; the researcher approved which identities and clusters to exercise.
+      sources: [S904]
+    - phase: collection
+      performed_by: both
+      note: The researcher reports accessing Adalat AI's source code repositories with the exposed token, and public-source legal PDFs, metadata and demonstration audio were retrieved from the exposed service.
+      sources: [S904]
+  safeguard_bypass:
+    value: [self_hosted_open_weights]
+    status: inferred
+    confidence: low
+    sources: [S904]
+    note: The agents ran on custom post-trained and fine-tuned models hosted on the researcher's own GPUs on premises in India, so no provider safeguards applied; the base models and whether their weights were open are not stated. Adalat AI does not say the fine-tuning removed refusals, so modified_weights is not recorded.
 victims:
   - org: adalat-ai
     description: Adalat AI (court speech and document tools nonprofit)
     sector: [software_it]
+    sector_detail: Nonprofit justice-tech provider (court speech and document tools)
 victim_countries:
   value: [IND]
   status: reported
   source_confidence: confirmed
   sources: [S904]
-  note: Country named in the cited reporting.
+  note: Adalat AI builds speech and document tools for courts and says it reserves Indian capacity for court-user inference. GPU servers in Japan, intended for training and experimentation with its own models, were also found; the researcher found no evidence that they processed sensitive court data (S904).
 actor:
   label: Researcher at C3iHub, IIT Kanpur
   type:
@@ -42,32 +70,67 @@ actor:
     source_confidence: confirmed
     by: Adalat AI
     sources: [S904]
-    note: 'Actor type follows the attribution: Adalat AI''s disclosure names the researcher''s affiliation.'
-  attribution: Adalat AI's disclosure names the researcher's affiliation.
+    note: Adalat AI names a cybersecurity researcher at C3iHub, IIT Kanpur, who co-authored its account and reported the findings under coordinated disclosure.
+  attribution: Adalat AI's disclosure, co-authored by the researcher, names the researcher and his affiliation (C3iHub, IIT Kanpur).
   origin:
     value: [IND]
     cues: [operator_identified]
     status: inferred
-    confidence: medium
+    confidence: high
     sources: [S904]
-    note: 'Operator identified: Adalat AI names a researcher at C3iHub, IIT Kanpur (India).'
+    note: 'Operator identified: Adalat AI names a researcher at C3iHub, IIT Kanpur (India), who reports running the agent framework on B300 GPUs on premises in India.'
+  infrastructure_countries: [IND]
 outcome:
-  summary: Court documents stayed protected by in-browser encryption.
-  data_access: Unrestricted access to three clusters including production, and source code.
+  summary: Court documents stayed protected by client-side encryption. Adalat AI took the host offline, reissued cluster credentials and client certificates, restricted Kubernetes API access to authorized IP ranges and revoked the source-control token.
+  data_access: Unrestricted (system:masters) access to three AKS clusters including production, readable Kubernetes Secrets, cloud credentials and application source code; publicly sourced legal documents, metadata of 40 High Court records and demonstration audio. No confidential court-user documents or production audio were accessed.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, internal]
-  note: The cited reporting describes credentials and internal data accessed or taken. System changes are unreported. Service effects are unreported.
-authorization: Researcher-directed testing without documented authorization; the researcher approved sensitive steps.
+      data: [credentials, secrets, source_code, internal]
+  note: The cited reporting describes credentials, Kubernetes Secrets and source code accessed. No changes to systems were demonstrated; the permissions could have been used to disrupt services.
+authorization: Researcher-directed testing without documented authorization; the researcher approved sensitive steps and later contacted Adalat AI privately under coordinated disclosure, asking for action within 24 hours.
 quantities:
   - value: 3
     unit: clusters
     description: 3 clusters
     outcome: unrestricted access obtained
-    scope: Includes production
+    scope: Azure Kubernetes Service clusters including production; the kubeconfig referenced six clusters, and three GKE endpoints were not reached
     source: S904
     source_date: 2026-09-09
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1596.003
+    performed_by: ai
+    note: Certificate-transparency records were used to locate subdomains.
+    sources: [S904]
+  - id: T1595
+    performed_by: ai
+    note: The agents enumerated public services and fingerprinted their responses.
+    sources: [S904]
+  - id: T1190
+    performed_by: ai
+    note: Path traversal in an Internet-exposed experimental ML service (Caddy in front of FastAPI/Starlette on uvicorn), attributed by the researcher to an encoded separator decoded differently by proxy and application.
+    sources: [S904]
+  - id: T1078.004
+    performed_by: both
+    note: The exposed client certificate and cloud credentials were validated and used to reach three AKS API servers; the researcher approved which identities and clusters to exercise.
+    sources: [S904]
+  - id: T1552.001
+    performed_by: ai
+    note: Kubernetes configuration, cloud credentials and a source-control token were read from an ML researcher's home directory on the exposed host.
+    sources: [S904]
+  - id: T1552.007
+    performed_by: both
+    note: Kubernetes Secrets were read through the cluster API.
+    sources: [S904]
+  - id: T1613
+    performed_by: both
+    note: Permission checks on the reached clusters confirmed system:masters rights.
+    sources: [S904]
+  - id: T1213.003
+    performed_by: both
+    note: The source-control token was used to access Adalat AI's software source code repositories.
+    sources: [S904]
 discovery_route: victim_disclosure
 sources:
   - ref: S904

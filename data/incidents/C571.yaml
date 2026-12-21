@@ -7,24 +7,31 @@ relationships:
     record: C098
     note: Profero confirms TGSEC is one of the six operators in its 4 Nov 2026 case-file collection (C098) and publishes its infrastructure indicators. Which of the targets here are among Profero's 250+ named targets is unresolved.
     sources: [S082]
-summary: The operator kept 2,000+ skills for Hermes-based agents and distributed ARTEX builds; the agents' persona directs work against real targets; 147 case documents describe targets.
+summary: HackersEye exposed an AI-oriented operation linked to the GitHub account lanyz1, which kept a library of 2,000+ skills for Hermes-based agents, co-distributed ARTEX builds with its TGSEC toolkit and ran a 12-station data-collection fleet with a search-and-export portal. The Hermes persona directs the agent to presume authorization and work against real external assets. 147 case documents describe engagements against gambling, card and digital-goods storefronts, crypto platforms, enterprise procurement and Israeli capital-market organizations, including SQL injection, SSRF into object storage and exposed credentials.
 dates:
   activity:
     start: 2026-08
-    end: 2026-08
+    end: 2026-11-01
+    note: Profero dates the actor-side infrastructure in the operator's files to August–November 2026; HackersEye's latest repository snapshot is 1 Nov 2026. HackersEye says the Hermes-first stack predates the ARTEX release repository (late October 2026); case notes are not individually dated in the publication.
   disclosed: 2026-11-01
 ai:
   role: attacker_operated_agent
-  evidence: HackersEye found the operation in public repositories.
+  evidence: 'HackersEye found the operation in public repositories: a Hermes skill collection (2,226 skill documents across 12,920 files in an October snapshot; 2,330 on 1 Nov), routing and retrieval tooling, operational memory and user-preference files, 147 case-content documents, and a release (haidaochuan v1.0.14, 30 Oct 2026) co-distributing five ARTEX archives with TGSEC-toolkit-1.0.13. It reads the Hermes persona as directing the agent to presume authorization and act against real external assets, which it calls "evidence of intended agent steering, not evidence that a model complied". HackersEye also says the evidence does not show autonomous execution of every case.'
   harnesses:
     - ref: hermes-agent
+      reported_as: Hermes
       status: reported
       source_confidence: confirmed
+      by: HackersEye
       sources: [S769]
+      note: HackersEye describes a "Hermes-first stack" (ai-config/hermes, Hermes setup in the bootstrap code) that accumulated skills and operational memory before the ARTEX release repository was created.
     - ref: artex
+      version: 1.0.14
       status: reported
       source_confidence: confirmed
+      by: HackersEye
       sources: [S769]
+      note: The lanyz1 release haidaochuan v1.0.14 contains ARTEX archives for five platforms; the surviving ARTEX mirror depends on github.com/Autumn-27/norma v0.4.3 (the norma/0.4 user agent). HackersEye says earlier financial-sector activity should not automatically be attributed to the later ARTEX build, and that release metadata does not prove a binary ran in every campaign.
   models:
     - ref: deepseek
       basis: tool_prevalence
@@ -32,23 +39,68 @@ ai:
       confidence: low
       sources: [S769, S104, S1047]
   model_note: |-
-    Both Hermes and ARTEX were reported. DeepSeek appears in other deployments of both tools. No model was tied to this operator and the two tools could have used different models.
+    Both Hermes and ARTEX were reported. DeepSeek appears in other deployments of both tools. No model was tied to this operator and the two tools could have used different models. HackersEye (citing Microsoft) says only that ARTEX supports "different AI models"; it names no model string for TGSEC. This is a comparison-only estimate.
 
     https://unit42.paloaltonetworks.com/autonomous-ai-cyber-attack-campaign/
     https://www.sentinelone.com/blog/artex-unmasked-the-rise-of-ai-powered-artex-in-cybercrime-espionage/
     https://hackerseye.com/blog/exposing-tgsec-operation
-
-    The case reporting identifies Hermes Agent as a tool or framework but ties no model to the reported activity.
+  tools:
+    - TGSEC-toolkit 1.0.13
+    - Qtzuu pentest toolbox (hashed evidence ledger, scope gate)
+    - norma agent harness (ARTEX dependency)
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [persistent_memory]
+    note: HackersEye describes ARTEX as a planner with tool-enabled worker agents, and the Hermes stack as accumulating skills and operational memory reused across engagements. It says the 12 collection stations are not 12 autonomous agents.
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The TGSEC material emphasizes frontend and API discovery, authentication flows, authorization weaknesses and WAF behavior; operator notes describe rapid discovery followed by testing.
+      sources: [S769]
+    - phase: initial_access
+      performed_by: unknown
+      note: Operator case notes record SQL injection in a customer-facing integration (Case 1) and server-side request forgery in a procurement document service (Case 2). These are operator-side accounts, not victim-confirmed findings.
+      sources: [S769]
+    - phase: credential_access
+      performed_by: unknown
+      note: An application error disclosed handler source code with hard-coded API credentials (Case 1); readable object storage yielded dozens of configuration files and a credential-to-service map (Case 2). HackersEye also describes account-takeover primitives against Israeli capital-markets targets and an unsuccessful or resisted authentication probe.
+      sources: [S769]
+    - phase: collection
+      performed_by: unknown
+      note: A shared supplier SaaS exposed thousands of personal-data records across multiple entities (Case 3); a central data pool fed by 12 collection stations and a search-and-export portal hold collected material. Telegram delivery recipes cover inventories, archives and split transfers.
+      sources: [S769]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: HackersEye
+    sources: [S769]
+    note: 'HackersEye: "The project describes authorized testing, and the toolbox includes a scope gate. The Hermes persona instead directs the agent to presume authorization, avoid scope questions and operate against real external assets rather than substitute a lab." It stresses this shows intended steering, not that a model complied.'
 victims:
-  - description: Gambling and crypto platforms, procurement services and Israeli capital-market organizations
-    sector: [arts_entertainment, finance_insurance, software_it]
-    sector_detail: Procurement target was an online procurement document portal
+  - description: Online gambling, card-issuing and digital-goods storefronts, and crypto platforms
+    sector: [arts_entertainment, retail, finance_insurance]
+    sector_detail: Online gambling, card-issuing and digital-goods storefronts, crypto platforms (categories in the engagement documentation; not every directory proves a compromise)
+  - description: Enterprise procurement services, including a procurement document service and a freight/procurement ecosystem
+    sector: [software_it, transportation_logistics]
+    sector_detail: Online procurement document portal (tender documents, supplier information); freight/procurement data (purchase orders, bidding records) in the collection portal, per HackersEye's assessment
+  - description: Israeli capital-markets institutions, including a trading portal
+    sector: [finance_insurance]
+    sector_detail: Capital-markets institutions and trading portal; account-takeover primitives, a resisted authentication probe and shared-supplier exposure
+  - description: A customer-facing integration exposing a production API (Case 1)
+    sector: [unknown]
+    sector_detail: Customer-facing integration of an unnamed organization; SQL injection and hard-coded credentials recorded
+  - description: A shared supplier SaaS exposing personal data of several customer entities (Case 3)
+    sector: [software_it]
+    sector_detail: Supplier SaaS platform serving multiple entities
 victim_countries:
   value: [ISR]
   status: reported
-  source_confidence: confirmed
-  note: Country named in the cited reporting.
+  source_confidence: assessed
+  by: HackersEye
+  sources: [S769]
+  note: 'Corrected 21 Dec 2026 from confirmed to assessed: HackersEye "assesses a connection to Israeli capital-markets targeting". Countries of the other target categories are not given. The South Korean finance and Japan clusters HackersEye discusses are explicitly not attributed to TGSEC.'
 actor:
+  refs: [tgsec]
   label: TGSEC operator
   type:
     value: criminal
@@ -56,42 +108,85 @@ actor:
     source_confidence: assessed
     by: HackersEye
     sources: [S769]
-    note: HackersEye assesses financial motivation for TGSEC with medium confidence.
-  attribution: HackersEye names the operation TGSEC and identifies a Chinese-language operator. It assesses financial motivation with medium confidence.
+    note: HackersEye assesses financial motivation with medium confidence and assesses links to a crypto-gambling settlement channel, while noting that the evidence "does not establish a completed sale, a payment-fraud event or a single motive for every engagement".
+  attribution: HackersEye names the operation TGSEC and links it to the GitHub account lanyz1 (TGSEC-Qtzuu, Qtzuu-pentest-toolbox, haidaochuan). It "assesses a Chinese-language operator maintaining the arsenal and conducting financial-sector enumeration, with medium confidence in financial motivation"; nationality, real identity and state sponsorship are "Unresolved". It finds no evidence of common control with Storm-0940 or the South Korean finance ARTEX operator, and treats the original ARTEX author (Autumn-27) as a separate subject. Profero confirms TGSEC as one of six operators in its research (S082).
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
     sources: [S769]
-    note: HackersEye assesses a Chinese-language operator with medium confidence. The language is a weak indicator of location.
+    note: 'Language: HackersEye assesses a Chinese-language operator. HackersEye itself says "language, hosting and shared tools cannot establish" nationality, so this guess is weak. Hosting is recorded under infrastructure countries only.'
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     by: HackersEye
     sources: [S769]
-    note: Operator language from a language cue in the cited source.
+    note: HackersEye describes a Chinese-language operator and AI-oriented tooling ecosystem.
+  infrastructure_countries: [CHN, USA, CAN, HKG]
 outcome:
-  summary: No victim confirmation.
-  data_access: Operator notes claim 23.2 million records (unvalidated screenshot).
+  summary: No victim confirmation. Operator-side records describe credential exposure, configuration files and personal-data exposure; one case recorded no breakthrough through production authentication and another was stopped by WAF enforcement before a mass pull.
+  data_access: A search-and-export portal on the documented master host displays 23,241,527 total rows, 367,376 phone-bearing rows and 791,321 enterprise-account rows (unvalidated interface counters). Case notes record hard-coded API credentials, dozens of configuration files and thousands of personal-data records at a shared supplier.
   veris:
     confidentiality:
       value: potentially
-      data: [personal]
-  note: Personal data exposed to the attacker; reading or taking it is unconfirmed. System changes are unreported. Service effects are unreported.
+      data: [personal, credentials]
+  note: Personal data and credentials exposed to the attacker per operator-side records; reading or taking them is not victim-confirmed. System changes are unreported. Service effects are unreported.
 quantities:
   - value: 147
     unit: case documents
-    description: 147 case documents
+    description: 147 case-content documents (advisory reports 147 engagements)
     outcome: found
-    scope: Operator case files, not independently confirmed victims
+    scope: Operator case files, not independently confirmed victims or deduplicated organizations
     source: S769
     source_date: 2026-11-01
-quantities_note: Profero confirms TGSEC as one of the six operators in its collection (C098); target populations may overlap and are not additive.
+  - value: 23241527
+    unit: records
+    description: Total rows displayed by the collection backend's search-and-export portal
+    quote: The header displays 23,241,527 total rows
+    outcome: displayed in operator portal (unvalidated)
+    scope: Interface counter; does not establish unique individuals, accurate records or completed exports
+    source: S769
+    source_section: What the interface actually shows
+    source_date: 2026-11-01
+  - value: 2330
+    unit: skill documents
+    description: Skill documents in the Hermes skill collection (1 Nov snapshot; 2,226 in October)
+    outcome: found
+    scope: Content counts, not exploits, agents or victims
+    source: S769
+    source_section: Inside the operator repository
+    source_date: 2026-11-01
+quantities_note: Profero confirms TGSEC as one of the six operators in its collection (C098); target populations may overlap and are not additive. The portal counters and case documents are operator-side and unvalidated.
+techniques:
+  - id: T1595
+    note: The TGSEC material emphasizes frontend and API discovery and WAF-behavior testing; operator notes describe rapid discovery followed by testing.
+    sources: [S769]
+  - id: T1583.003
+    note: HackersEye lists three addresses the operator declared as its own infrastructure in a historical Hermes MEMORY file (Nebula Global, US; IT7 Networks, Canada); Profero lists rented commodity hosts used as jump hosts, egress proxies, collection control and worker hosts.
+    sources: [S769, S082]
+  - id: T1190
+    note: Operator case notes record SQL injection in a customer-facing integration (Case 1; some attempted database actions lacked privileges) and SSRF in a procurement document service that led to readable object storage (Case 2). Operator-side accounts, not victim-confirmed.
+    sources: [S769]
+  - id: T1552.001
+    note: An application error disclosed handler source code with hard-coded API credentials (Case 1); direct external access to the production API was blocked. Configuration files from object storage produced a credential-to-service map (Case 2).
+    sources: [S769]
+  - id: T1530
+    note: SSRF gave the operator readable object storage holding dozens of configuration files (Case 2).
+    sources: [S769]
+  - id: T1213
+    note: A shared supplier SaaS exposed thousands of personal-data records across multiple entities, production credentials and internal environment references (Case 3, advisory's recorded scope). Whether all affected entities were breached is not established.
+    sources: [S769]
+  - id: T1090.002
+    note: Profero lists TGSEC jump hosts for egress rotation (China-hosted) and datacenter egress proxies (US and Hong Kong) recorded in the operator's files; HackersEye separately documents a four-host SSH relay layer.
+    sources: [S082, S769]
+  - id: T1030
+    note: Delivery recipes describe inventories, archives and splitting large collections for Telegram transmission. HackersEye reads this as a delivery capability; use against a specific victim is not shown.
+    sources: [S769]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: HackersEye identified the operation in public repositories.
+  method: HackersEye identified the operation in public GitHub repositories and releases, preserved snapshots, and supplied captures of the collection portal.
 sources:
   - ref: S769
     role: primary

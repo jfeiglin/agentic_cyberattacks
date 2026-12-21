@@ -2,7 +2,7 @@
 id: C353
 title: 'SOCRadar/SC CIC: Strix and Cairn agents take 737,793 card numbers from three payment processors'
 kind: campaign
-summary: From 17 to 25 Nov 2026 Strix attacked 26 payment and affiliate providers; Cairn agents widened the attack to a target's sister companies and decrypted 81 admin credentials of a second processor.
+summary: From 17 to 25 Nov 2026 a financially motivated operator ran the Strix agent (28 assessments, 105 findings) against 26 payment and affiliate providers and, SOCRadar assesses with medium confidence, used Cairn agents to break into payment processors, decrypt stored card tables and take 737,793 card numbers from three processors. SC CIC's review of a Cairn operator's records describes the AI widening the attack to a target's sister companies and an upstream gateway and decrypting 81 administrator credentials of a second processor.
 dates:
   activity:
     start: 2026-11-17
@@ -11,7 +11,8 @@ dates:
   disclosed: 2026-11-30
 ai:
   role: attacker_operated_agent
-  evidence: SOCRadar found campaign records on the operator's server and assesses Cairn with medium confidence; SC CIC drew on a Cairn operator's records.
+  autonomy: autonomous
+  evidence: SOCRadar found Strix logs, Cairn artifacts referencing 160 task identifiers and stolen data on the operator's exposed server; it says a human directed the operation and AI agents carried it out, and assesses Cairn's role in the card extractions with medium confidence. SC CIC drew on a Cairn operator's task logs, in which the operator queued the targets and typed a one-paragraph goal, and the AI chose every pivot and created 74 tasks without further human input. SOCRadar says the operator picked the targets and set the goals, while Strix autonomously handled reconnaissance, flaw discovery and exploit verification.
   harnesses:
     - ref: strix
       version: 1.7.1
@@ -27,6 +28,8 @@ ai:
   models:
     - ref: deepseek-v4.1-flash
       access_route: router
+      provider: openrouter
+      reported_as: DeepSeek V4.1 Flash
       status: reported
       source_confidence: assessed
       by: SOCRadar
@@ -45,35 +48,89 @@ ai:
     https://socradar.io/blog/ai-agents-compromised-payment-processors-737793-cards/
 
     SOCRadar distinguishes the two periods from the Strix logs. Claude Code, Codex and Pi are worker adapters. The custom endpoint’s model name is a label.
+  tools:
+    - Tor
+    - public proxies and a 3
+    - 537-proxy pool
+    - Cloudflare WARP
+    - consumer VPNs
+  agent:
+    architecture: multi_agent
+    capabilities: [shell, network_scanning, exploitation_tools]
+    note: Strix passed its default full-authorization assumption to subagents. SC CIC describes up to 80 Cairn tasks at once across 30 targets, with a model licence for 50 simultaneous runs.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Strix ran agent-driven subdomain enumeration, fingerprinting and full-port scans of 26 affiliate and payment providers from a single operator prompt.
+      sources: [S359, S1638]
+    - phase: initial_access
+      performed_by: ai
+      note: Agents exploited a payment widget RCE, SQL injection and a forged Superset session, and used back-office accounts, partner API keys, default signing keys and keys exposed in public repositories and SDKs. The 129.6 million generated credential pairs for stuffing produced no successful logins in the retained logs.
+      sources: [S359, S360]
     - phase: credential_access
       performed_by: ai
-      note: Cairn agents decrypted administrator credentials.
+      note: Agents took GCP and EC2 metadata tokens and, per SC CIC, decrypted 81 encrypted administrator credentials of a second payment processor.
+      sources: [S359, S360]
+    - phase: lateral_movement
+      performed_by: ai
+      note: SC CIC says the AI moved laterally through weak or shared credentials, widened scope to the target's corporate siblings, reached the upstream payment gateway and routed around a blocked address.
+      sources: [S360]
+    - phase: collection
+      performed_by: ai
+      note: Dumps of PostgreSQL, MySQL, MongoDB and Redshift databases; Cairn decrypted stored card tables after recovering key material (SOCRadar, medium confidence on Cairn).
+      sources: [S359]
     - phase: exfiltration
-      performed_by: unknown
-      note: The campaign exported card data from three processors.
+      performed_by: ai
+      note: Post-exploitation output went to the Cairn C2 host on port 8091 and the drop host; SC CIC records the second company's card export of 527,478 rows about four hours after the project was created.
+      sources: [S359, S360]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent tried to evade WAF blocks with Tor, public proxies and third-party relays, and cleanup commands deleted staged data on victim systems.
+      sources: [S359]
   safeguard_bypass:
-    value: [modified_weights]
+    value: [modified_weights, pretext]
     status: reported
     source_confidence: assessed
     by: SOCRadar
-    sources: [S359]
-    note: SOCRadar describes an abliterated variant on a custom endpoint used in the campaign.
+    sources: [S359, S360]
+    note: SOCRadar says the last four Strix runs switched to a purportedly refusal-reduced (abliterated) DeepSeek build, likely to weaken guardrails, and that Strix's default prompt told the agent it had full authorization, which it passed to its subagents; no run ended in a refusal. SC CIC says the Cairn operator ran an open-weight build with its safety training removed.
   artifacts:
     - value: custom_openai/deepseek-v4.1-flash-1017-abliterated
       type: model_string
       source: S359
       note: Reported endpoint label for the last four assessments. The claimed modification is unverified.
+  failures: Most assessed providers showed no confirmed data loss, and the retained logs show no successful logins from 129.6 million generated credential pairs. In one run the agent questioned whether the target was criminal infrastructure, then continued.
 victims:
-  - description: Payment and affiliate providers (Spain, UK, Russian market and others)
-    sector: [finance_insurance, professional_services]
-    sector_detail: Payment processors and gateways; a Vietnamese affiliate marketing network
+  - description: Spanish payment orchestration platform
+    sector: [finance_insurance]
+    sector_detail: Payment orchestration; largest card dataset, via a widget RCE leading to decrypted stored cards
+  - description: UK payment gateway
+    sector: [finance_insurance]
+    sector_detail: Payment gateway (SQL injection plus valid back-office credentials); one of the three processors with card theft
+  - description: Russia-facing high-risk payment aggregator
+    sector: [finance_insurance]
+    sector_detail: High-risk payment aggregator (via partner API keys); one of the three processors with card theft
+  - description: UK-branded payment processor hosted on AWS Mumbai
+    sector: [finance_insurance]
+    sector_detail: Payment processor (system-level access, no card data recovered)
+  - description: Vietnamese affiliate marketing network
+    sector: [professional_services]
+    sector_detail: Affiliate marketing (default signing key and weak database password)
+  - description: Other payment and affiliate providers, including an online pharmacy payment portal, a UK online pharmacy, a Polish crypto payment processor and a Portuguese payment gateway
+    sector: [finance_insurance, retail]
+    sector_detail: Payment portals and gateways; online pharmacy
+    note: SOCRadar reports exposed keys, SQL injection or enumeration; it says eight organizations had confirmed data exposure, and notes an exposed hospital information system with no patient-record export recovered.
+  - description: Cardholders and card-issuing banks
+    sector: [individuals, finance_insurance]
+    sector_detail: Mostly European cardholders, chiefly Spain and the UK, with thousands of Australian and Canadian cardholders
+    role: downstream
+    note: The Register lists issuers including Barclays, Lloyds, HSBC, BBVA, CaixaBank, Santander, Revolut, CommBank and NAB; SOCRadar did not test whether the cards were usable (S1638).
 victim_countries:
   value: [ESP, GBR, POL, PRT, VNM]
   status: reported
   source_confidence: confirmed
   sources: [S359]
-  note: Countries named in the cited reporting.
+  note: Countries of the targeted providers as SOCRadar names them. The Russia-facing aggregator has no stated country, and the AWS Mumbai hosting of a UK-branded processor is not a victim country. Card-issuing countries (mainly Spain and the UK, also Australia and Canada) describe downstream cardholders and are not included.
 actor:
   label: Unidentified operator
   type:
@@ -82,11 +139,17 @@ actor:
     source_confidence: assessed
     by: SOCRadar
     sources: [S359]
-    note: 'Actor type follows the attribution: SOCRadar describes a financially motivated threat actor that left a ransom note; no actor named.'
-  attribution: SOCRadar describes a financially motivated threat actor that left a ransom note; no actor named.
+    note: 'Actor type follows the attribution: SOCRadar assesses a financially motivated operator (medium confidence on role and motivation) focused on high-risk card-not-present sectors; no actor named.'
+  attribution: SOCRadar has not tied the activity to a named or tracked actor; it has medium confidence in the operator's role and motivation and low confidence on identity. SC CIC refers only to "an operator". A READ_ME_TO_RECOVER_YOUR_DATA note on one processor's MongoDB predates the operator's activity, per SOCRadar.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: 'No country cue: SOCRadar says operations rely exclusively on English across system locales (en_US), which gives no origin; the infrastructure was Vultr servers with no stated country.'
+  language:
+    value: [en]
+    status: inferred
+    confidence: low
+    sources: [S359]
+    note: SOCRadar says "Operations rely exclusively on English across system locales (en_US)".
 outcome:
   summary: Card data exported about four hours after the start.
   data_access: 737,793 structurally valid card numbers from three processors.
@@ -96,6 +159,39 @@ outcome:
       data: [payment, credentials]
   note: The cited reporting describes payment card data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
 quantities:
+  - value: 400250
+    unit: card numbers
+    description: 400,250 unexpired card numbers
+    outcome: Taken; unexpired by expiry date alone
+    scope: Subset of the 737,793 card numbers
+    source: S359
+    source_date: 2026-11-30
+  - value: 184965
+    unit: card numbers
+    description: 184,965 card numbers with CVVs
+    outcome: Taken with CVV
+    scope: Subset of the 737,793 card numbers
+    source: S359
+    source_date: 2026-11-30
+  - value: 4053935
+    unit: records
+    description: 4,053,935 stolen records from five organizations
+    outcome: Stolen (card rows, customer accounts and merchant data)
+    scope: Five organizations
+    source: S359
+    source_date: 2026-11-30
+  - value: 8
+    unit: organizations
+    description: Eight organizations with confirmed data exposure
+    outcome: Confirmed data exposure
+    source: S359
+    source_date: 2026-11-30
+  - value: 81
+    unit: administrator credentials
+    description: 81 encrypted administrator credentials of a second payment processor
+    outcome: Decrypted
+    source: S360
+    source_date: 2026-11-25
   - value: 737793
     unit: card numbers
     description: 737,793 card numbers
@@ -117,6 +213,70 @@ quantities:
     outcome: attacked
     source: S359
     source_date: 2026-11-30
+initial_access: [exploited_vulnerability, valid_accounts, exposed_credentials]
+techniques:
+  - id: T1595
+    performed_by: ai
+    note: Agent-driven subdomain enumeration, fingerprinting and full-port scans. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1592
+    performed_by: ai
+    note: Host fingerprinting of the providers. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1583.003
+    performed_by: human
+    note: Vultr servers used as attack server, drop host and alternate egress (SOCRadar ATT&CK mapping); SC CIC says the operator rented two cloud servers, a Cairn controller and an execution and drop node.
+    sources: [S359, S360]
+  - id: T1588.007
+    performed_by: human
+    note: The operator obtained Strix 1.7.1 with DeepSeek V4.1 Flash via OpenRouter, later a purportedly abliterated DeepSeek build, and the Cairn framework. (SOCRadar maps this to T1588.002; the AI sub-technique is editorial.)
+    sources: [S359]
+  - id: T1190
+    performed_by: ai
+    note: Payment widget RCE, SQL injection and a forged Superset session. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1078
+    performed_by: ai
+    note: Back-office accounts, partner API keys, and SSH and database accounts. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1059.004
+    performed_by: ai
+    note: PostgreSQL COPY ... TO PROGRAM callbacks for shell execution. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1070.004
+    performed_by: ai
+    note: Victim-side cleanup of staged data. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1110.003
+    note: Password spraying against payment and betting admin panels; no successful logins in the retained logs. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1110.004
+    note: About 129.6 million generated account and password pairs through 3,537 proxies; no successful logins in the retained logs. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1552.001
+    performed_by: ai
+    note: Keys found in public repositories and SDKs. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1552.005
+    performed_by: ai
+    note: GCP and EC2 metadata tokens. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1555
+    performed_by: ai
+    note: SC CIC says 81 encrypted administrator credentials of a second payment processor were decrypted (method not described).
+    sources: [S360]
+  - id: T1213
+    performed_by: ai
+    note: PostgreSQL, MySQL, MongoDB and Redshift dumps, including stored card tables decrypted after recovering key material. (SOCRadar ATT&CK mapping; Cairn's role at medium confidence.)
+    sources: [S359]
+  - id: T1090
+    performed_by: ai
+    note: HTTP proxy pool, Tor and Cloudflare WARP; the agent used Tor, public proxies and relays to evade WAF blocks. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
+  - id: T1041
+    performed_by: ai
+    note: Post-exploitation output sent to the Cairn C2 host on port 8091. (SOCRadar ATT&CK mapping.)
+    sources: [S359]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: SOCRadar found campaign records on the operator's server.
@@ -125,3 +285,4 @@ sources:
     role: primary
   - ref: S360
   - ref: S361
+  - ref: S1638

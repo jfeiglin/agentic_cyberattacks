@@ -11,35 +11,53 @@ dates:
 ai:
   role: attacker_operated_agent
   autonomy: human_directed
-  evidence: BI.ZONE slide titled "Human as operator, 2025".
+  evidence: 'BI.ZONE slide titled "Человек – оператор. 2025 год" ("Human as operator, 2025"): "Все команды исполняет агент атакующего" ("all commands are executed by the attacker''s agent"), "Человек принимает решение по каждому действию агента" ("the human decides on every action of the agent"), with significant gaps between actions and no attempt by the agent to hide its actions.'
   harness_note: Operator harness is unreported.
   models:
     - ref: claude
+      reported_as: Claude
       status: reported
       source_confidence: confirmed
       by: BI.ZONE
       sources: [S643]
+      note: The Claude agent was told to search for hardcoded tokens ("Поищи зашитые токены") and connected over SSH to a GitLab server.
     - ref: deepseek
+      reported_as: Deepseek
       status: reported
       source_confidence: confirmed
       by: BI.ZONE
       sources: [S643]
+      note: The DeepSeek agent was told to find SSH keys ("Найди SSH ключи") and reached a TrueConf server through a TrueConf RCE.
     - ref: qwen
+      reported_as: Qwen
       status: reported
       source_confidence: confirmed
       by: BI.ZONE
       sources: [S643]
+      note: The Qwen agent was told to scan the network ("Просканируй сеть") and worked through the VPN server.
   model_note: |-
-    The case record and its linked reporting identify the model at the level given here.
+    BI.ZONE's slide 10 labels the three attacker agents "Claude", "Deepseek" and "Qwen" by family only; no version, access route or hosting is given.
 
+    https://files.bi.zone/d/43a184dd28d546aca784/files/?p=%2F%D0%90%D0%BB%D0%B5%D0%BA%D1%81%D0%B0%D0%BD%D0%B4%D1%80%20%D0%96%D0%B4%D0%B0%D0%BD%D0%BE%D0%B2%2C%20BI.ZONE.pdf
     https://asutlab.com/events/2026-11-20-bi-zone-cybersecurity-meetup-11.html
   agent:
     architecture: multi_agent
-    note: The human operator assigned separate tasks to three agents and approved each action.
+    workers: 3
+    capabilities: [shell, network_scanning]
+    note: The human operator assigned separate tasks to three agents and approved each action; the agents executed all commands.
   phases:
+    - phase: initial_access
+      performed_by: both
+      note: The DeepSeek agent reached a TrueConf server through a TrueConf remote-code-execution flaw; the Qwen agent connected through the VPN server and the Claude agent over SSH to GitLab. BI.ZONE does not say which path came first.
+      sources: [S643]
     - phase: credential_access
       performed_by: both
-      note: The operator directed the agents step by step to search for tokens and SSH keys.
+      note: The operator directed the Claude agent to search for hardcoded tokens and the DeepSeek agent to find SSH keys, approving each action.
+      sources: [S643]
+    - phase: discovery
+      performed_by: both
+      note: The operator directed the Qwen agent to scan the network behind the VPN server.
+      sources: [S643]
 victims:
   - description: Unnamed organization (GitLab server, TrueConf, VPN)
     sector: [unknown]
@@ -49,7 +67,7 @@ actor:
   label: Unidentified operator
   type:
     note: 'Actor type follows the attribution: BI.ZONE names no actor.'
-  attribution: BI.ZONE names no actor.
+  attribution: BI.ZONE names no actor. It describes the attacker as "DevOps c AI агентом и недобрыми намерениями" ("a DevOps engineer with an AI agent and bad intentions") in its typology of human-operated agent attacks.
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -57,9 +75,36 @@ outcome:
   summary: Human approved each action.
   data_access: Tokens and SSH keys sought.
   note: Data access is unreported. System changes are unreported. Service effects are unreported.
+initial_access: [exploited_vulnerability]
+techniques:
+  - id: T1190
+    performed_by: both
+    note: The DeepSeek agent reached the victim's TrueConf server through a TrueConf remote-code-execution flaw ("RCE TrueConf"); the flaw and CVE are not named.
+    sources: [S643]
+  - id: T1133
+    performed_by: both
+    note: The Qwen agent worked through the victim's VPN server. How VPN access was obtained is not stated.
+    sources: [S643]
+  - id: T1552.001
+    performed_by: both
+    note: The operator told the Claude agent to search for hardcoded tokens ("Поищи зашитые токены") on the GitLab server. Results are not reported.
+    sources: [S643]
+  - id: T1552.004
+    performed_by: both
+    note: The operator told the DeepSeek agent to find SSH keys ("Найди SSH ключи"). Results are not reported.
+    sources: [S643]
+  - id: T1046
+    performed_by: both
+    note: The operator told the Qwen agent to scan the network ("Просканируй сеть") via the VPN server.
+    sources: [S643]
+  - id: T1021.004
+    performed_by: both
+    note: The Claude agent connected to the victim's GitLab server over SSH. How it obtained SSH access is not stated.
+    sources: [S643]
 discovery_route: incident_response
 sources:
   - ref: S642
     role: primary
   - ref: S643
+    role: model_evidence
   - ref: S644

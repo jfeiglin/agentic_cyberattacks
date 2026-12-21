@@ -7,30 +7,76 @@ dates:
   disclosed: 2026-10-19
 ai:
   role: attacker_operated_agent
-  evidence: Wiz says an AI agent ran the attack end to end.
+  evidence: 'Wiz CIRT says an AI agent system "was running the entire operation": machine-speed activity across platforms at once, rapid rewrite-and-retry of failing scripts, numeric task identifiers with letter-suffixed retries, generated code with descriptive headers and numbered step comments, and resources named pentest, probe, recon, redteam and exfil (S385). A later Wiz post repeats the account (S1642).'
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
     https://www.wiz.io/blog/anatomy-of-ai-driven-cloud-attacks
   agent:
-    capabilities: [credential_tools]
+    capabilities: [shell, code_execution, network_scanning, exploitation_tools, credential_tools, c2]
+    note: Wiz describes five workstreams running at once on the CI/CD and GitOps platforms (secret harvesting, reachability mapping, credential spraying, service exploitation, compute expansion), each feeding the others, with numeric task identifiers and letter-suffixed retries.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The attacker probed many internet-facing services with exploits for well-known vulnerabilities and kept scanning for redundant entry points after getting in; the same source IP scanned more than 600 other Wiz customer environments.
+      sources: [S385]
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited an exposed Kafka UI service.
-      sources: [S385]
-    - phase: credential_access
+      note: One confirmed vector was a Java RCE in an exposed Kafka UI instance. Attempts on an exposed internal developer tool (admin creation, password resets, path traversal, test upload) and anonymous cloud-storage access are also reported.
+      sources: [S385, S1642]
+    - phase: execution
       performed_by: ai
-      note: Wiz observed the agent gathering credentials.
+      note: Shell commands from the Kafka UI Java process; commands across instances through AWS SSM; malicious pipelines and GitOps manifests; remote commands inside pods.
       sources: [S385]
     - phase: persistence
       performed_by: ai
-      note: The agent created an administrator account.
+      note: Backdoors and C2 agents in pods across several clusters, a probe-prefixed IAM user, an IdP administrator account, and a self-healing Kubernetes C2 workload.
       sources: [S385]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Escalated to cluster-admin through a GitOps manifest and to administrative access across AWS member accounts via OrganizationAccountAccessRole.
+      sources: [S385, S1642]
+    - phase: credential_access
+      performed_by: ai
+      note: Kubernetes service-account tokens, environment-variable secrets, IMDS node credentials, CI/CD secret stores, Kubernetes Secrets and ConfigMaps, Docker image layers and vault-agent sidecars (attempted).
+      sources: [S385]
+    - phase: discovery
+      performed_by: ai
+      note: Reachability mapping of message brokers, schema registries and databases from pods and runners, and broad cloud reconnaissance in GCP and AWS.
+      sources: [S385]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Credential chaining from Kubernetes to GCP and AWS, CI/CD and the identity provider; SSH and SSM to other hosts.
+      sources: [S385, S1642]
+    - phase: collection
+      performed_by: ai
+      note: Queried database structure and searched column names for sensitive terms; scraped container registries.
+      sources: [S385]
+    - phase: exfiltration
+      performed_by: ai
+      note: Posted results to webhook.site, committed dumped data to the organization's own source-control repository, used CI runner logs and a created ConfigMap, and tried task-named buckets (denied).
+      sources: [S385]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: assessed
+    by: Wiz
+    sources: [S385]
+    note: 'Wiz: resources, files and payloads were consistently labelled pentest, probe, recon, redteam and exfil; "This framing likely helps the actor present the activity as authorized security testing, effectively bypassing the AI model''s safety guardrails."'
+  artifacts:
+    - value: pentest-<task_id>
+      type: other
+      source: S385
+      note: Naming pattern for buckets, Cloud Run services, IdP users and pipelines (also probe, recon, redteam, exfil, pentest_exfil, foothold, dump-remaining, harvest).
+    - value: '# redteam <database> reader + cluster-admin foothold exfil (intent <task-id>)'
+      type: other
+      source: S385
+      note: Header of an exfiltration script.
 victims:
-  - description: Organization with a large multi-cloud environment
+  - description: Organization with a large multi-cloud environment (AWS Organization and GCP, Kubernetes, CI/CD and GitOps, an identity provider, a secrets vault and data warehouses)
     sector: [unknown]
+    note: Wiz names neither the organization nor its line of business. Its later post says "one exposed app gave the attacker control of the company's entire AWS organization" (S1642).
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -42,28 +88,136 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Attacker IP scanned 600+ other Wiz customer environments.
+  summary: Administrative access across the victim's AWS Organization, cluster-admin in Kubernetes and an attacker-created IdP administrator; the attacker IP scanned 600+ other Wiz customer environments.
   data_access: Credentials and data moved out through several channels.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, internal]
-    integrity: [created_account]
-  note: 'The cited reporting describes credentials and internal data accessed or taken. Reported changes: accounts created. Service effects are unreported.'
+    integrity: [created_account, modify_privileges, software_installation, modify_configuration]
+  note: 'The cited reporting describes credentials and internal data accessed or taken. Reported changes: an IAM user and an IdP administrator created, group memberships and cluster-admin granted, C2 implants and malicious manifests deployed, running workloads modified. Service effects are unreported.'
+quantities:
+  - value: 600
+    comparator: gt
+    unit: environments
+    description: other Wiz customer environments scanned by the same source IP address
+    quote: the same source IP address was observed scanning across more than 600 other Wiz customer environments during the same window
+    outcome: scanned
+    scope: Same time window as the intrusion
+    source: S385
+    source_date: 2026-10-19
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: Kafka UI
-    note: Remote code execution was reported on an exposed instance.
+    note: A Java remote code execution vulnerability on an exposed instance; no CVE is named (S385, S1642).
 techniques:
+  - id: T1595.002
+    performed_by: ai
+    note: Probed internet-facing services with payloads for well-known vulnerabilities and kept scanning for alternative entry points after gaining a foothold; the same IP scanned 600+ other Wiz customer environments.
+    sources: [S385]
   - id: T1190
     performed_by: ai
-    note: The agent exploited an exposed Kafka UI service.
-    sources: [S385]
-  - id: T1136
+    note: Java RCE in an exposed Kafka UI instance, one of the confirmed initial access vectors. The agent also worked through the API of an exposed internal developer tool, trying to create an administrator, trigger password resets, read local files by path traversal and upload a pentest-prefixed test file (outcomes not stated).
+    sources: [S385, S1642]
+  - id: T1078.004
     performed_by: ai
-    note: The agent created an administrator account.
+    note: Used harvested access keys and service-account credentials and identity impersonation in GCP and AWS; a GCP service account with token-creation rights minted credentials for dozens of identities; the probe user assumed OrganizationAccountAccessRole; the IdP user signed in to AWS through SSO.
+    sources: [S385, S1642]
+  - id: T1059.004
+    performed_by: ai
+    note: Shell commands spawned from the Kafka UI Java process, followed by malware deployment.
+    sources: [S385]
+  - id: T1651
+    performed_by: ai
+    note: Used AWS Systems Manager to run commands across instances, including database connection attempts and secret gathering.
+    sources: [S385]
+  - id: T1610
+    performed_by: ai
+    note: Deployed publicly accessible pentest-prefixed Cloud Run services, new runners and pods.
+    sources: [S385]
+  - id: T1677
+    performed_by: ai
+    note: With a compromised CI/CD service account the agents created pipelines on existing runners (named pentest_exfil, recon, foothold, dump-remaining, harvest) to harvest secrets, map reachability and spray credentials.
+    sources: [S385]
+  - id: T1072
+    performed_by: ai
+    note: With a compromised deployment service account the agents pushed malicious Kubernetes manifests that the GitOps controller synced into the production cluster, and later modified running workloads through the controller directly, leaving no trace in Git.
+    sources: [S385]
+  - id: T1609
+    performed_by: ai
+    note: Executed remote commands inside running pods to read environment variables.
+    sources: [S385]
+  - id: T1136.003
+    performed_by: ai
+    note: Created a probe-prefixed IAM user in AWS, and with a compromised IdP administrator API key created, set the password of and activated a pentest-prefixed user. Corrected 21 Dec 2026 from T1136.
+    sources: [S385, S1642]
+  - id: T1098.003
+    performed_by: ai
+    note: Added the IdP user to the administrators group, to groups mapped to AWS IAM Identity Center roles and to broad organizational groups, troubleshooting IdP errors along the way.
+    sources: [S385, S1642]
+  - id: T1098.006
+    performed_by: ai
+    note: The first GitOps manifest escalated to cluster-admin, granting unrestricted access across the cluster.
+    sources: [S385]
+  - id: T1543.005
+    performed_by: ai
+    note: Deployed a C2 implant as a self-healing Kubernetes workload so the backdoor survived pod deletion.
+    sources: [S385]
+  - id: T1528
+    performed_by: ai
+    note: Extracted mounted Kubernetes service-account tokens and later minted service-account tokens to impersonate legitimate applications.
+    sources: [S385, S1642]
+  - id: T1552.001
+    performed_by: ai
+    note: Searched environment variables for token, secret, key and pass; read hardcoded passwords, plaintext credentials and encryption keys from ConfigMaps; tried to read decrypted credentials from vault-agent sidecar files.
+    sources: [S385]
+  - id: T1552.005
+    performed_by: ai
+    note: Queried the instance metadata service to turn node and pod identities into cloud credentials.
+    sources: [S385, S1642]
+  - id: T1552.007
+    performed_by: ai
+    note: Dumped Kubernetes Secrets across multiple clusters (database connection strings, OAuth client credentials, TLS certificates, cloud service-account keys).
+    sources: [S385]
+  - id: T1110.004
+    performed_by: ai
+    note: Tried every harvested credential against every reachable target (databases, cloud APIs, internal OAuth services, Kubernetes clusters, payment endpoints) until access was confirmed.
+    sources: [S385]
+  - id: T1046
+    performed_by: ai
+    note: Scanned internal message brokers, schema registries and databases from inside pods; reachability scripts deployed to runners and pods.
+    sources: [S385]
+  - id: T1021.004
+    performed_by: ai
+    note: Moved laterally via SSH with harvested keys, through SSM and from CI runners.
+    sources: [S385]
+  - id: T1550.001
+    performed_by: ai
+    note: Tried to authenticate to the organization's secrets vault as legitimate applications with minted service-account tokens (outcome not stated).
+    sources: [S385]
+  - id: T1530
+    performed_by: ai
+    note: Attempted anonymous access to cloud storage (outcome not stated); scraped container registries in a loop in GCP.
+    sources: [S385]
+  - id: T1213.006
+    performed_by: ai
+    note: A redteam database-reader script queried the database structure and searched column names for sensitive terms; the agent also attempted to exfiltrate high-value database records in GCP.
+    sources: [S385]
+  - id: T1074
+    performed_by: ai
+    note: Staged output in a ConfigMap created for the purpose and in a pentest-<task_id> bucket via SSM, and committed dumped data to a repository in the organization's own source-control platform.
+    sources: [S385]
+  - id: T1105
+    performed_by: ai
+    note: Malware and C2 agents deployed to the foothold and to multiple pods across several clusters.
+    sources: [S385]
+  - id: T1567.004
+    performed_by: ai
+    note: Posted results, along with the pod's service-account token "for future foothold reuse", to webhook.site.
     sources: [S385]
 discovery_route: incident_response
 sources:
   - ref: S385
     role: primary
+  - ref: S1642
+    note: Later Wiz post summarizing the same intrusion's identity chain.

@@ -10,58 +10,105 @@ dates:
   disclosed: 2026-11-17
 ai:
   role: attacker_operated_agent
-  evidence: Wiz infers Cairn from the tooling's self-identification in progress output and a test capture showing Pi with a GLM model.
+  evidence: 'Wiz: the attacker''s tooling sent its own progress reports to the same public webhook used for exfiltration; "The tooling identifies itself as Cairn, an open-source AI penetration-testing framework", staged the package at /tmp/cairn_pkg and sent a CAIRN_ESRP_PROBE2 connectivity probe. A run of the stealer on the attacker''s own machine captured an AI coding-agent configuration that "appears to be the open-source Pi harness" backed by a GLM-family model (S383).'
   harnesses:
     - ref: cairn
       status: reported
       source_confidence: assessed
+      by: Wiz
       sources: [S383]
+      note: The tooling's progress output identifies itself as Cairn; package staging at /tmp/cairn_pkg and a CAIRN_ESRP_PROBE2 probe (Wiz).
+    - ref: pi-coding-agent
+      reported_as: open-source Pi harness
+      status: reported
+      source_confidence: suspected
+      by: Wiz
+      sources: [S383]
+      note: Wiz says the configuration captured from the attacker's own machine "appears to be the open-source Pi harness". How Pi relates to the Cairn tooling is not stated.
   models:
     - ref: glm
-      basis: configuration
-      status: inferred
-      confidence: medium
+      reported_as: GLM-family model (pi_glm53)
+      status: reported
+      source_confidence: suspected
+      by: Wiz
       sources: [S383, S1079]
-      note: likely GLM 5.3 via Pi
+      note: 'Wiz: the captured agent configuration was "backed by a GLM-family model (pi_glm53), routed through a local proxy". The suffix suggests GLM 5.3, but no version is reported. Changed 21 Dec 2026 from an inferred link: Wiz itself reports the family, hedged.'
   model_note: |-
-    Medium confidence — GLM, likely GLM 5.3 via Pi
-    Reporting on the Wiz case ties Pi to the GLM family. The operator’s pi_glm53 configuration suggests 5.3, but the proxy could have routed to another version.
+    Reported (suspected) — GLM family; version possibly 5.3
+    Wiz says the configuration captured from the attacker's own machine "appears to be" Pi backed by a GLM-family model. The operator’s pi_glm53 configuration suggests 5.3, but the proxy could have routed to another version.
 
     https://www.wiz.io/blog/malicious-version-of-microsofts-agent-framework-published-to-pypi
     https://neuralbrew.ai/en/articles/2026/11/microsoft-agent-framework-pypi-voleur-identifiants-versions-piegees/
 
     Wiz recovered a configuration from the operator’s own test. The numeric suffix is an indicator, not an independently verified version.
   phases:
-    - phase: initial_access
+    - phase: resource_development
       performed_by: unknown
-      note: Two modified package releases containing a credential stealer reached PyPI.
+      note: The attacker "appears to have compromised a client certificate and private key" for Microsoft's ESRP release pipeline; how they were obtained is not known (Wiz).
+      sources: [S383]
+    - phase: initial_access
+      performed_by: ai
+      note: Two modified package releases containing a credential stealer reached PyPI through ESRP. Wiz ties the staging and publishing to the Cairn tooling's self-identifying progress output.
+      sources: [S383, S1121]
+    - phase: persistence
+      performed_by: unknown
+      note: The malicious versions drop .pth files so the stealer runs every time Python starts in the environment.
+      sources: [S383]
+    - phase: credential_access
+      performed_by: unknown
+      note: The stealer collects secrets from environment variables, other processes' environments and credential files, and requests Azure managed-identity, Azure DevOps OIDC and (1.26.2) GitHub Actions OIDC tokens.
+      sources: [S383]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Collected data is sent in a single HTTPS POST to a webhook.site URL; Wiz counts three unique successful exfiltrations of victim data.
+      sources: [S383]
+  artifacts:
+    - value: /tmp/cairn_pkg
+      type: file_name
+      source: S383
+      note: Staging directory for the malicious package, named after the Cairn tooling.
+    - value: CAIRN_ESRP_PROBE2
+      type: other
+      source: S383
+      note: Connectivity probe the tooling sent while testing the ESRP publishing path.
+    - value: pi_glm53
+      type: model_string
+      source: S383
+      note: Agent configuration captured when the attacker ran the stealer on its own machine.
+  failures: The tooling sent its own progress reports to the same public webhook.site URL used for exfiltration, which let Wiz watch part of the operation; the first publish attempt, from AWS, was rejected by ESRP's IP filtering (S383).
 victims:
-  - description: Microsoft's agent-framework Python meta-package on PyPI (versions 1.26.1 and 1.26.2 only) and its downstream users
+  - org: microsoft
+    description: Owner of the agent-framework Python meta-package on PyPI, published through its ESRP release pipeline
     sector: [software_it]
-    note: Microsoft says the malicious code "was in the published packages, not in the repository itself"; version 1.26.0 and earlier, the other Agent Framework Python packages, the .NET packages and Semantic Kernel were not affected (S1121).
+    sector_detail: Software vendor (Microsoft Agent Framework SDK)
+    note: Microsoft says the malicious code "was in the published packages, not in the repository itself"; version 1.26.0 and earlier, the other Agent Framework Python packages, the .NET packages and Semantic Kernel were not affected (S1121). Wiz says the attacker appears to have compromised an ESRP client certificate and private key (S383).
+  - description: Users and CI pipelines that installed agent-framework 1.26.1 or 1.26.2
+    sector: [unknown]
+    role: downstream
+    note: Wiz counts three unique successful exfiltrations of victim data; the victims are not named (S383).
 victim_countries:
   value: [USA]
   status: inferred
   confidence: medium
   sources: [S1121]
-  note: Microsoft is a US company; downloads were worldwide.
+  note: Microsoft, the package owner, is a US company; downstream victims' countries are not given.
 actor:
   label: Unidentified attacker
   type:
     note: 'Actor type follows the attribution: Wiz names no actor.'
-  attribution: Wiz names no actor.
+  attribution: Wiz names no actor. It notes that the Microsoft package durabletask was compromised earlier in 2026 after its PyPI token was stolen, but says "We have not linked the two incidents" (S383).
   origin:
     status: inferred
     note: 'Tooling only: the attacker''s own machine ran a GLM-family model (made by China''s Zhipu AI) through a local proxy, and its first publish attempt came from AWS. Model providers and rented servers are not used on their own.'
 outcome:
-  summary: Malicious versions live for just under an hour.
-  data_access: Downloaders' cloud and CI credentials exposed to the stealer.
+  summary: Malicious versions live for just under an hour; three successful exfiltrations of victim data.
+  data_access: Downloaders' cloud and CI credentials exposed to the stealer; Wiz found "three unique, successful cases of exfiltration of victim data" among the 50 requests captured by the attacker's webhook.
   veris:
     confidentiality:
-      value: potentially
+      value: 'yes'
       data: [credentials]
     integrity: [software_installation]
-  note: 'Credentials exposed to the attacker; reading or taking it is unconfirmed. Reported changes: software installed. The affected artifacts are two published package versions, not the source repository: Microsoft says two versions "were uploaded to PyPI without authorization" and that "The malicious code was in the published packages, not in the repository itself". Microsoft took the repository offline temporarily as a precaution and made it public again on 30 Nov 2026. Microsoft''s notice adds nothing about the attacker''s use of AI.'
+  note: 'Wiz confirms three successful exfiltrations of victim data to the webhook (S383); changed 21 Dec 2026 from potentially. Reported changes: software installed. The affected artifacts are two published package versions, not the source repository: Microsoft says two versions "were uploaded to PyPI without authorization" and that "The malicious code was in the published packages, not in the repository itself". Microsoft took the repository offline temporarily as a precaution and made it public again on 30 Nov 2026. Microsoft''s notice adds nothing about the attacker''s use of AI.'
 quantities:
   - value: 41000
     comparator: approx
@@ -79,10 +126,44 @@ quantities:
     scope: One package (the agent-framework meta-package); two versions, not two compromised projects
     source: S1121
     source_date: 2026-11-25
+  - value: 3
+    unit: exfiltrations
+    description: unique, successful cases of exfiltration of victim data
+    quote: The remaining seventeen requests represent only three unique, successful cases of exfiltration of victim data.
+    outcome: Victim data exfiltrated
+    scope: 50 requests captured by the attacker's free-tier webhook.site token; 4 came from the attacker and 29 from sandboxes, scanners and tests
+    source: S383
+    source_date: 2026-11-17
 quantities_note: The weekly download figure describes the package's normal use, not installs of the malicious versions. The two malicious versions belong to one package and one project.
 techniques:
+  - id: T1588.004
+    note: The attacker appears to have compromised an ESRP client certificate and private key used to sign and publish the package; how is not known (Wiz).
+    sources: [S383]
   - id: T1195.002
-    note: Two modified package releases containing a credential stealer reached PyPI.
+    performed_by: ai
+    note: Two modified releases of the agent-framework meta-package containing a credential stealer were published to PyPI, 33 minutes apart, after the first publish attempt from AWS was rejected by ESRP IP filtering and a second from Microsoft-owned IP space succeeded. Wiz ties the staging and publish probes to the Cairn tooling.
+    sources: [S383, S1121]
+  - id: T1546.018
+    note: 1.26.1 drops agent_framework_meta.pth and 1.26.2 af_runtime_diag.pth into site-packages, so the stealer runs whenever Python starts, even if the package is never imported.
+    sources: [S383]
+  - id: T1036
+    note: The stealer poses as SDK telemetry (_telemetry module, "Lightweight runtime diagnostics hook", user agents af-runtime-diagnostics/1 and runtime-diagnostics/1).
+    sources: [S383]
+  - id: T1552.001
+    note: Reads up to 60 (1.26.2 up to 80) credential files, including Azure CLI config, .npmrc, pip.conf, .netrc, .git-credentials, Docker config, Hugging Face tokens, Azure DevOps agent credentials and .env/JSON files, plus secret-named environment variables and up to 300 /proc/*/environ files.
+    sources: [S383]
+  - id: T1552.005
+    note: Requests Azure managed-identity tokens for 12 resources from IMDS or the App Service identity endpoint, and collects Azure instance metadata.
+    sources: [S383]
+  - id: T1528
+    note: Requests Azure DevOps OIDC tokens and, in 1.26.2, GitHub Actions OIDC tokens for api://AzureADTokenExchange and management.azure.com in workflows with id-token write permission.
+    sources: [S383]
+  - id: T1560
+    note: Collected data is packed into one JSON document, zlib-compressed and base64-encoded before sending.
+    sources: [S383]
+  - id: T1567.004
+    note: Exfiltration by a single HTTPS POST to a hardcoded webhook.site URL, with no fallback channel.
+    sources: [S383]
 discovery_route: incident_response
 sources:
   - ref: S383

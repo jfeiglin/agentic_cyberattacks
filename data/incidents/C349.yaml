@@ -2,33 +2,52 @@
 id: C349
 title: 'Primcloud: a Railway engineer''s AI agents probe a rival hosting provider'
 kind: incident
-summary: Using credentials from their own container, the agents requested every platform secret, queried the cloud metadata endpoint, guessed database names and port-scanned the internal network twice (about 24 commands).
+summary: Shortly before 03:27 UTC on 3 Nov 2026 a Railway engineer's self-built bug-bounty agent tool, running on a hosted DeepSeek service, probed Primcloud. Per Primcloud's founder, the agents pulled credentials from inside their app container, requested every platform secret, tried the cloud metadata endpoint, asked the cluster what the credentials could do, guessed database and cache names and port-scanned the internal network twice (about 24 commands in 15 minutes); every attempt was blocked.
 dates:
+  activity:
+    end: 2026-11-03
+    note: Primcloud's founder posted about the attempt at 03:27 UTC on 3 Nov, saying it happened "tonight"; Railway says the tool ran once and was halted within 15 minutes.
   disclosed: 2026-11-03
 ai:
   role: unsanctioned_agent
-  evidence: Security Boulevard quotes the Railway engineer acknowledging the use of agents and describes Primcloud’s account of their activity.
+  evidence: The Railway engineer acknowledged running the agents ("That was indeed me") and Railway's CEO confirmed the tool ran once against a single external provider; the account of the agents' actions comes from Primcloud's founder, who called the activity "done on purpose and scripted".
   harnesses:
     - ref: custom-agent
       status: reported
       source_confidence: confirmed
-      sources: [S350]
-  model_note: Security Boulevard identifies the agents but gives no model. The original social posts could not be checked, so the previous DeepSeek attribution and access route remain unverified.
+      by: Railway
+      sources: [S350, S351]
+      note: Railway's CEO says the employee built the tool on his own time for "proactive identification + reporting of bug bounties"; the engineer called it a harness he was designing for signups and agentic testing on similar platforms.
+  models:
+    - ref: deepseek
+      reported_as: Deepseek
+      status: reported
+      source_confidence: claimed
+      by: Railway CEO
+      sources: [S351]
+      note: Railway's CEO, speaking for the operator's employer, says the employee "signed up for a personal subscription to a hosted service running Deepseek" as part of his account of the tool; no independent source confirms it, and the version and the hosting service are not named.
+  model_note: Railway's CEO names DeepSeek, run through a hosted service on a personal subscription (S351); no version or provider is given. The press coverage (S350, S1636, S1637) names no model.
   agent:
     capabilities: [shell, network_scanning]
   phases:
-    - phase: discovery
-      performed_by: ai
-      note: Agents scanned internal network ports. Primcloud says the attempts were blocked.
-      sources: [S350]
+    - phase: resource_development
+      performed_by: unknown
+      note: Primcloud's founder says the account was opened with a fake ID, a personal credit card and a link to the engineer's own GitHub repository; the engineer said his agents were doing signups.
+      sources: [S1637]
     - phase: credential_access
       performed_by: ai
-      note: Agents requested platform secrets. Primcloud says none were read.
-      sources: [S350]
+      note: Agents pulled credentials from inside their app container, used them to request every secret on the platform and tried the cloud provider's metadata endpoint. Primcloud says every attempt was blocked and nothing was read.
+      sources: [S350, S1636, S1637]
+    - phase: discovery
+      performed_by: ai
+      note: Agents asked the cluster what the credentials could do, guessed internal names to find databases and caches, and port-scanned all 65,536 addresses of the internal network twice. Primcloud says the attempts were blocked.
+      sources: [S350, S1636, S1637]
   failures: Primcloud says it blocked every attempt and the agents read no secrets.
 victims:
   - org: primcloud
     sector: [software_it]
+    sector_detail: Platform-as-a-service hosting provider
+    note: Primcloud says it has no bug bounty programme and its Acceptable Use Policy forbids probing or scanning without prior written consent (S1636).
 victim_countries:
   value: [USA]
   status: inferred
@@ -40,9 +59,9 @@ actor:
     value: researcher_or_vendor
     status: inferred
     confidence: medium
-    sources: [S350]
-    note: The engineer described testing comparable platforms with a custom agent harness. Railway employed the operator. Primcloud was the target.
-  attribution: The Railway engineer acknowledged the use of agents, as reported by Security Boulevard.
+    sources: [S350, S351]
+    note: Railway's CEO says the employee built the tool on his own time to find and report bug bounties, and ran it with personal accounts outside work hours; the engineer described signups and agentic testing on similar platforms. Railway says it does not condone the activity.
+  attribution: The Railway senior product engineer acknowledged running the agents ("Ah yup. That was indeed me"); Railway's CEO confirmed an employee ran the tool once against a single external provider, acting in a personal capacity.
   origin:
     value: [USA]
     cues: [context]
@@ -59,15 +78,42 @@ outcome:
     integrity: [none_observed]
     availability: [none_observed]
   note: The cited reporting states that no data was accessed. The reporting describes no system changes. The reporting describes no service effects.
-authorization: Unauthorized test by an individual's bug-bounty tool against a single external provider; halted within 15 minutes.
+authorization: Unauthorized run of an employee's personal bug-bounty tool against a single external provider, halted within 15 minutes per Railway (S351). Primcloud has no bug bounty programme and its policy forbids unauthorized scanning (S1636).
 techniques:
+  - id: T1585
+    note: Account on Primcloud opened with, per Primcloud's founder, a fake ID, a personal credit card and a link to the engineer's GitHub repository.
+    sources: [S1637]
+  - id: T1552
+    performed_by: ai
+    note: Agents pulled credentials from inside their application container (Primcloud's account).
+    sources: [S350, S1636, S1637]
+  - id: T1555.006
+    performed_by: ai
+    note: Agents used the container credentials to request every secret on the platform, including other customers' and employees'. Blocked; Primcloud says nothing was read.
+    sources: [S350, S1637]
+  - id: T1552.005
+    performed_by: ai
+    note: Agents tried the cloud provider's metadata endpoint to obtain host credentials. Blocked.
+    sources: [S350, S1636]
+  - id: T1613
+    performed_by: ai
+    note: Agents asked the cluster what the credentials were allowed to do.
+    sources: [S350, S1637]
+  - id: T1018
+    performed_by: ai
+    note: Agents guessed internal names to locate databases and caches. Blocked.
+    sources: [S350, S1636]
   - id: T1046
     performed_by: ai
-    note: Agents scanned internal network ports. Primcloud says the attempts were blocked.
-    sources: [S350]
+    note: Agents port-scanned all 65,536 addresses on Primcloud's internal network, twice. Primcloud says the attempts were blocked.
+    sources: [S350, S1636]
 discovery_route: victim_disclosure
 sources:
   - ref: S349
     role: primary
   - ref: S350
   - ref: S351
+    role: model_evidence
+    note: Railway CEO's statement naming the hosted DeepSeek service and the bug-bounty purpose.
+  - ref: S1636
+  - ref: S1637

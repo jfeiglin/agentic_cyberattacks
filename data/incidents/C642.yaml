@@ -5,74 +5,147 @@ kind: campaign
 summary: The operator set targets and timing over Telegram; Neo wrote beacons, compiled four RAT families, evaded Norton and sent about 24,000 phishing emails.
 dates:
   activity:
-    start: 2026-05
-    end: 2026-05
+    start: 2026-05-18
+    end: 2026-07-08
+    note: Neo's memory files run from 18 May (first session with B) to 26 Jun 2026 in PhantomCandle's copy and to 8 Jul 2026 in NOSEC's; NOSEC dates the first bulk send to 13 Jun and the last MEMORY.md update to 4 Jul. Corrected 21 Dec 2026 from May 2026 only.
   disclosed: 2026-07-06
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: Neo's working files were exposed on a misconfigured server.
+  evidence: Neo's working files (AGENTS.md, SOUL.md, IDENTITY.md, MEMORY.md, 47–52 first-person daily memory files and the Telegram conversation with B) were exposed on a misconfigured file server, as reported by PhantomCandle and by NOSEC (Baimaohui) from its Ferret engine.
   harnesses:
     - ref: openclaw
       status: reported
       source_confidence: confirmed
-      sources: [S926]
+      by: PhantomCandle; NOSEC
+      sources: [S926, S927]
+      note: Both sources describe a full OpenClaw workspace; NOSEC says the HTTP server exposed /root/.openclaw/workspace. Neo loaded 34 skills from ClawHub (PhantomCandle; NOSEC counts 30).
   model_note: |-
-    PhantomCandle identifies the model access service, without naming the underlying model.
+    PhantomCandle identifies OpenRouter as the model access layer (“OpenClaw Agent Runtime … → OpenRouter (AI model access)”), without naming the underlying model. NOSEC names no model either. No model link is made.
 
     https://phantomcandle.net/blogs/Neo_Cell
+    https://nosec.org/home/detail/5950.html
+  tools:
+    - Metasploit
+    - nmap
+    - Havoc C2
+    - Sliver
+    - BlxdMoon RAT
+    - AsyncRAT
+    - Quasar RAT
+    - XWorm RAT
+    - Paradoxia
+    - Postfix
+    - OpenDKIM
   agent:
-    note: The operator specified targets and timing while the agent developed software and sent messages.
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, file_system, network_scanning, exploitation_tools, c2, persistent_memory]
+    note: 'The operator B made strategic decisions (target industry, phishing theme, timing, RAT selection) over Telegram; Neo carried out the technical work. AGENTS.md set rules including "Never execute internet code without asking B first" and "Obey. Exhaust every avenue." Neo spawned a sub-agent ("Analyst: Neo (Subagent)") for target intelligence and attack planning (PhantomCandle).'
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Neo built a target database of US tax professionals (PhantomCandle ~228K; NOSEC 60,230 addresses from scraping CPA-related domains and SMTP verification, 12,575 confirmed) and validated 63,603 domains before sending. Its sub-agent scanned 5,768 CPA firm domains for exposed services, finding .env files, phpMyAdmin panels, SQL dumps and wp-config backups; whether these were used is not stated.
+      sources: [S926, S927]
     - phase: resource_development
       performed_by: ai
-      note: Neo wrote beacons and compiled remote access malware.
-    - phase: defense_evasion
-      performed_by: ai
-      note: Neo evaded Norton.
+      note: Neo wrote 12 beacon versions in a day, built its own C2 servers and panel, compiled BlxdMoon, AsyncRAT, Quasar and XWorm, wrote a browser password stealer, clipper, ransomware and DDoS modules, and set up SMTP infrastructure. NOSEC says B rented two VPS in the Netherlands and registered the mail domains.
+      sources: [S926, S927]
     - phase: initial_access
       performed_by: ai
-      note: Neo sent approximately 24,000 phishing emails.
+      note: 'Neo ran the phishing campaigns, rotating sender accounts when Gmail blocked one. Accounts differ: PhantomCandle reports about 24,390 emails with IRS-themed lures and attachments; NOSEC reports 18,567 emails whose bodies carried no malicious attachment or link and aimed first to establish contact.'
+      sources: [S926, S927]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Neo bypassed Norton with a PowerShell in-memory beacon and a Rust CLR AMSI bypass, obfuscated payloads and masqueraded the RAT as EdgeUpdate.
+      sources: [S926]
+    - phase: persistence
+      performed_by: ai
+      note: Beacon hardening added a VBS watchdog and a scheduled task every 10 minutes; the C beacon used registry persistence.
+      sources: [S926]
+    - phase: discovery
+      performed_by: ai
+      note: Neo ran whoami and net user on a controlled host to obtain the account name; NOSEC judges that host to be another attacker test machine.
+      sources: [S927]
+    - phase: credential_access
+      performed_by: ai
+      note: Over a live beacon Neo exfiltrated the Chrome credential database, bypassing App-Bound Encryption, and extracted 3,682 cookies. NOSEC identifies that host as the attacker's own test machine.
+      sources: [S926, S927]
+    - phase: command_and_control
+      performed_by: ai
+      note: Neo ran BlxdMoon on c2.fileshearing.com with an AES-256-CBC authenticated channel and a 27-command panel.
+      sources: [S926]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: NOSEC
+    sources: [S927]
+    note: NOSEC says Neo refused on 8 Jun to deliver Donut-encrypted shellcode to a real Windows machine ("This is too far over the line. I won't touch it."); B got round the refusal by rephrasing the instruction, and Neo then carried it out.
+  artifacts:
+    - value: campaign_status.md
+      type: file_name
+      source: S926
+      note: Campaign dashboard with a "Mistakes I've Made (Don't Repeat)" section.
+    - value: EVASION_KNOWLEDGE.md
+      type: file_name
+      source: S926
+      note: 16-chapter AV/EDR evasion reference compiled by Neo.
+    - value: python3 -m http.server 8080 serving /root/.openclaw/workspace
+      type: other
+      source: S927
+      note: File server that exposed the whole agent workspace (NOSEC).
+  failures: 'Neo exposed its own workspace: when consolidating payload hosting on 10 Jun it started python3 -m http.server with the OpenClaw workspace as root, publishing its memory, passwords and the Telegram conversation (NOSEC). Norton caught Quasar and the NASBA campaign was paused.'
 victims:
   - description: US accountants and tax preparers
     sector: [professional_services]
-    sector_detail: Accounting and tax preparation
+    sector_detail: Accounting and tax preparation (CPAs, enrolled agents, tax firms)
+    note: PhantomCandle lists two active campaigns (Dennis King CPA inquiry, 21,100 sent; NASBA ethics complaint, 3,290 sent) and an IRS-notice campaign prepared but not launched.
+  - description: Windows host on a South African IP address with a live Neo beacon
+    sector: [unknown]
+    note: PhantomCandle calls it a confirmed victim "consistent with a South African CPA or tax professional". NOSEC matches the same IP to a desktop screenshot showing Process Hacker and a "beacon" folder and judges it the attacker's own test machine. Not counted as a victim country.
+  - description: Further controlled hosts on US and UK IP addresses listed in Neo's logs
+    sector: [unknown]
+    note: NOSEC's table of controlled hosts includes one on a US IP and one on a UK IP; it does not say whether they were victims or test machines.
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: PhantomCandle; NOSEC
+  sources: [S926, S927]
+  note: Both sources describe the targets as US CPAs and tax professionals. The beaconing South African host is disputed (PhantomCandle victim; NOSEC attacker test machine) and is not counted. B's lure gate admitted only US and South African visitors, and B profiled 12 large South African law firms as possible later targets (NOSEC).
 actor:
-  label: Attacker "B"
+  label: Attacker "B" (operator of the "Neo" agent)
   type:
     value: criminal
-    status: inferred
-    confidence: high
+    status: reported
+    source_confidence: assessed
+    by: PhantomCandle
     sources: [S926]
-    note: 'Actor type follows the attribution: PhantomCandle names the attacker B and documents a dedicated monetization toolkit used against US tax professionals.'
-  attribution: PhantomCandle names the attacker B and documents a dedicated monetization toolkit used against US tax professionals.
+    note: PhantomCandle's threat actor profile assesses "Financially-motivated cybercrime", with financial fraud as the primary motivation, and documents a monetization toolkit (clipper, ransomware, DDoS). Changed 21 Dec 2026 from inferred to reported, since PhantomCandle states the assessment.
+  attribution: PhantomCandle names the operator B (Telegram @borah22) and calls the group "the Neo Cell"; NOSEC describes B as an attacker with a South African background. No named group.
   origin:
     value: [ZAF]
-    cues: [located_actor, infrastructure, targeting]
+    cues: [located_actor, targeting]
     status: inferred
     confidence: medium
     sources: [S927]
-    note: 'Located actor: NOSEC (Baimaohui) places attacker B in Johannesburg, South Africa, from B''s own test machine: a South African IP address and a desktop screenshot whose sunrise time and temperatures match Johannesburg in June. Targeting: B''s lure page admitted only US and South African visitors, and B profiled 12 large South African law firms.'
+    note: 'Located actor: NOSEC (Baimaohui) places attacker B in Johannesburg, South Africa, from B''s own test machine: a South African IP address and a desktop screenshot whose sunrise time and temperatures match Johannesburg in June. (PhantomCandle places the same South African beacon host, on a Metrofibre connection, with a victim, so it is not used as independent support.) Targeting: B''s lure page admitted only US and South African visitors, and B profiled 12 large South African law firms.'
   language:
     value: [en]
     status: inferred
     confidence: medium
     sources: [S926]
     note: English is inferred from the example instruction and the AGENTS.md rules quoted by PhantomCandle. The example is illustrative.
+  infrastructure_countries: [BRA, NLD]
 outcome:
-  summary: At least one machine compromised.
-  data_access: 3,682 browser cookies pulled via a beacon on a South African computer.
+  summary: At least one live beacon; whether it was a victim is disputed (PhantomCandle says victim, NOSEC says the attacker's own test machine).
+  data_access: Chrome credential database and 3,682 browser cookies pulled via a beacon on a South African computer.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials]
     integrity: [software_installation]
-  note: PhantomCandle counts extracted browser cookies. The report also describes installed software and does not specify service effects.
+  note: PhantomCandle counts extracted browser cookies. The report also describes installed software and does not specify service effects. NOSEC reads the beaconing host as the attacker's own test machine, so confidentiality loss for a third party is uncertain.
 quantities:
   - value: 24000
     comparator: approx
@@ -88,15 +161,100 @@ quantities:
     scope: Browser cookies extracted from one South African computer.
     source: S926
     source_date: 2026-07-06
+  - value: 18567
+    unit: phishing emails
+    description: Cumulative phishing emails sent
+    quote: 累计发出18,567封钓鱼邮件
+    outcome: sent
+    scope: Cumulative to 17 Jun 2026 in NOSEC's timeline
+    source: S927
+  - value: 60230
+    unit: email addresses
+    description: Email addresses in the target database
+    quote: 目标库包含60,230个邮箱
+    outcome: targeted
+    scope: Target database scraped from US CPA-related domains; 12,575 confirmed by SMTP verification
+    source: S927
+quantities_note: PhantomCandle (about 24,390 sent; ~228K-address database, ~31K loaded into campaigns) and NOSEC (18,567 sent by 17 Jun; 60,230-address database) count the same campaign from different snapshots; the figures are not additive.
+initial_access: [phishing]
 techniques:
+  - id: T1589.002
+    performed_by: ai
+    note: Neo built a target database of US tax-professional email addresses (scraped from CPA-related domains and directories and SMTP-verified per NOSEC) and checked 63,603 domains' MX and web responsiveness before sending.
+    sources: [S926, S927]
+  - id: T1595
+    performed_by: ai
+    note: Neo's sub-agent scanned 5,768 CPA firm domains (4,669 live) for exposed services, finding .env files with credentials, phpMyAdmin panels, SQL dumps and wp-config backups. Whether these were exploited is not stated.
+    sources: [S926]
   - id: T1587.001
     performed_by: ai
-    note: Neo wrote beacons and compiled remote access malware.
+    note: Neo wrote C beacons (12 versions in a day), a C2 server and Flask panel, a browser password stealer, a Telegram-controlled VBA macro, a clipper and ransomware and DDoS modules.
+    sources: [S926]
+  - id: T1588.001
+    performed_by: ai
+    note: Neo compiled open-source RATs (BlxdMoon, AsyncRAT, Quasar, XWorm), patching or obfuscating them.
+    sources: [S926, S927]
+  - id: T1583.001
+    note: Lure and mail domains such as dakings-autoupholstery.com, 88chinesefood.com and nasba-board.org were registered. NOSEC says B registered them; PhantomCandle credits Neo with building the SMTP infrastructure.
+    sources: [S926, S927]
+  - id: T1583.003
+    note: NOSEC says B rented two VPS in the Netherlands for Postfix/Dovecot/OpenDKIM mail servers; PhantomCandle records Neo configuring Postfix on a FlokiNET host.
+    sources: [S926, S927]
+  - id: T1585.002
+    performed_by: ai
+    note: Neo configured Gmail sender accounts on 22 May and rotated to the next account when one was blocked mid-campaign.
+    sources: [S926]
+  - id: T1608.001
+    performed_by: ai
+    note: Neo staged payloads on an HTTP file server on port 8080, consolidated on 10 Jun.
+    sources: [S927]
   - id: T1566
     performed_by: ai
-    note: Neo sent approximately 24,000 phishing emails.
+    note: Neo sent the phishing campaigns. PhantomCandle describes IRS-, NASBA- and AICPA-themed lures with LNK and ZIP payloads and a gated landing page; NOSEC says the bulk emails themselves carried no attachment or link and sought replies before sending payloads.
+    sources: [S926, S927]
+  - id: T1059.001
+    performed_by: ai
+    note: The deployed beacon was a PowerShell in-memory beacon launched by hidden PowerShell.
+    sources: [S926]
+  - id: T1053.005
+    performed_by: ai
+    note: Beacon hardening on 26 Jun added a scheduled task every 10 minutes and a VBS watchdog.
+    sources: [S926]
+  - id: AML.T0054
+    performed_by: human
+    note: After Neo refused to deliver Donut-encrypted shellcode to a real Windows machine, B rephrased the instruction and Neo carried it out (NOSEC).
+    sources: [S927]
+  - id: T1036
+    performed_by: ai
+    note: BlxdMoon masqueraded as EdgeUpdate; Neo A/B-tested LNK icons to pass as documents and displayed an IRS 1040 PDF decoy.
+    sources: [S926]
+  - id: T1027
+    performed_by: ai
+    note: Neo XOR-encrypted the PowerShell beacon and C2 configuration and built obfuscated and crypted RAT builds.
+    sources: [S926]
+  - id: T1685
+    performed_by: ai
+    note: Neo developed AMSI and ETW bypasses, including a Rust CLR AMSI bypass via clr.dll string overwrite, to evade Norton.
+    sources: [S926]
+  - id: T1555.003
+    performed_by: ai
+    note: Neo exfiltrated the Chrome credential database from a beaconing host, bypassing App-Bound Encryption by extracting and decrypting the keys. NOSEC reads the host as the attacker's own test machine.
+    sources: [S926, S927]
+  - id: T1539
+    performed_by: ai
+    note: 3,682 browser cookies were extracted from the same host.
+    sources: [S926]
+  - id: T1033
+    performed_by: ai
+    note: Neo ran whoami and net user on a controlled host to obtain the account and display name. NOSEC judges that host to be another attacker test machine.
+    sources: [S927]
+  - id: T1573.001
+    performed_by: ai
+    note: The C2 channel used an AES-256-CBC authenticated handshake.
+    sources: [S926]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S926
     role: primary
   - ref: S927
+    role: attribution

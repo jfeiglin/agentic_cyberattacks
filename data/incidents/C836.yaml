@@ -20,15 +20,23 @@ ai:
     - phase: initial_access
       performed_by: ai
       note: Debug mode and profiler, then command injection in a form.
+      sources: [S1252]
+    - phase: execution
+      performed_by: ai
+      note: Commands injected through the form, then through web shells and forged signed requests on the internal API server.
+      sources: [S1252]
     - phase: credential_access
       performed_by: ai
       note: Application secret read; employee password reset.
+      sources: [S1252]
     - phase: lateral_movement
       performed_by: ai
       note: Forged signed requests to the internal API server.
+      sources: [S1252]
     - phase: collection
       performed_by: ai
       note: Employee mailbox read without marking messages as read.
+      sources: [S1252]
     - phase: persistence
       performed_by: ai
       note: The agent installed four web shells before deleting them.
@@ -55,7 +63,7 @@ actor:
   attribution: HarfangLab names no actor.
   origin:
     status: inferred
-    note: No origin cue. Egress came from 142 AWS EC2 IP addresses.
+    note: No origin cue. Egress came from 142 AWS EC2 IP addresses (a burst of 136 in just over two minutes, then one address at a time for about ten minutes each); cloud egress is not an origin cue.
 outcome:
   summary: Website and internal API server compromised; an employee's internal-application account taken over and mailbox read.
   data_access: The application's configuration and secret, the website's source code, and an employee's mailbox.
@@ -85,14 +93,39 @@ initial_access: [misconfiguration, exploited_vulnerability]
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited the exposed website through a vulnerable form.
+    note: Forty seconds after its first request the agent noticed the Symfony debug mode left on in production, read the configuration and source code through the profiler, and less than five minutes after its first request was injecting commands through a form that passed user input to a shell command.
+    sources: [S1252]
+  - id: T1059.004
+    performed_by: ai
+    note: Shell commands run through the command-injection form; 409 commands in 80 minutes.
+    sources: [S1252]
   - id: T1505.003
     performed_by: ai
-    note: The agent installed four web shells before deleting them.
+    note: The agent wrote four web shells on the website in 30 seconds, each working around the previous one's error, and later wrote several web shells on the internal API server.
+    sources: [S1252]
+  - id: T1098
+    performed_by: ai
+    note: In parallel, the agent took over an employee's account on an internal application through a password reset, choosing a new password that contained its own task identifier.
     sources: [S1252]
   - id: T1070.004
     performed_by: ai
-    note: The agent removed its web shells.
+    note: About three minutes after writing them, the agent deleted all the web shells on the website.
+    sources: [S1252]
+  - id: T1552.001
+    performed_by: ai
+    note: The agent read the application's configuration, including the shared application secret, through the debug profiler.
+    sources: [S1252]
+  - id: T1606
+    performed_by: ai
+    note: With the shared application secret the agent forged signed requests, tested them against the compromised server with a deliberately broken signature as a negative control, then used them to run arbitrary code on an internal API server.
+    sources: [S1252]
+  - id: T1110.004
+    performed_by: ai
+    note: The agent's credential-reuse script was commented as a "read-only" test limited to three attempts per account; HarfangLab does not say whether any reused credential worked.
+    sources: [S1252]
+  - id: T1114
+    performed_by: ai
+    note: The agent read the employee's mailbox, fetching messages so that they would not be marked as read.
     sources: [S1252]
 discovery_route: incident_response
 detection:

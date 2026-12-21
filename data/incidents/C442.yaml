@@ -2,92 +2,150 @@
 id: C442
 title: 'Gambit Security: Gentlemen affiliate''s Claude Code breaches six organizations and downs a utility firewall'
 kind: campaign
-summary: In late June 2026, at the operator's direction, Claude Code logged into VPN appliances, captured a FortiGate LDAP service password, set up attacker VPN access, mapped networks and exfiltrated a database backup.
+summary: In late June 2026, at the operator's direction, Claude Code logged into VPN appliances with previously obtained credentials, captured a FortiGate LDAP service password through an LDAP pass-back, created a backdoor VPN user, mapped internal networks with crackmapexec/nxc, analysed backups and databases, and exfiltrated a SQL database backup. At an Australian utility it took the firewall offline by restoring an edited configuration.
 dates:
   activity:
     start: 2026-06
     end: 2026-06
+    note: Gambit observed the operator in late June 2026; the utility's firewall was last seen online on 23 June 2026. Gambit also links the actor to two earlier, undated compromises.
   disclosed: 2026-08-13
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: Gambit analysed the operator's server and Claude Code conversations.
+  evidence: Gambit recovered the operator's Claude Code conversations (in Russian) from the attacker's server. They show Claude Code generating and executing reconnaissance and exploitation commands, writing malicious scripts, modifying firewall policies and analysing business systems at the operator's direction (S491, case 1).
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
+      by: Gambit Security
       sources: [S490, S491]
   models:
     - ref: claude-sonnet-4.6
       reported_as: Claude Sonnet 4.6
       status: reported
       source_confidence: confirmed
-      by: Gambit
+      by: Gambit Security
       sources: [S491]
       note: Gambit identifies the model directly in case 1 of its report.
-  model_note: The case 1 narrative in the full report (S491) names Claude Sonnet 4.6. The short blog post links to the report.
+  model_note: Gambit's full report (S491, case 1) says the attacker "used Claude Sonnet 4.6 rather than a frontier model", likely because frontier models are more constrained by safety guardrails, and adds that an open-weight model could replace it. The short blog post (S490) names only Claude Code and links to the report.
+  tools:
+    - curl
+    - crackmapexec
+    - nxc
+    - Python LDAP listener (written by Claude)
+    - wbadmin
+    - SQL Server BACKUP DATABASE
   agent:
-    note: Gambit describes Claude Code conducting intrusion steps at the operator’s direction.
+    capabilities: [shell, network_scanning, credential_tools, file_system]
+    note: Gambit describes Claude Code conducting intrusion steps at the operator's direction. Usually the operator pasted a command or described a task and asked for a "short report"; Claude ran it, read the output and recommended next pivots. The operator also trusted it to make production changes and to delete staged data after exfiltration.
   phases:
     - phase: initial_access
       performed_by: ai
-      note: Claude Code logged into VPN appliances.
+      note: Told to check connectivity to the VPN appliance's internet-exposed management interface with credentials obtained earlier, Claude Code built curl calls against /logincheck, retried credential variants and URL-encoded the secret when logins failed, and probed alternative API paths. How the credentials were obtained is not described.
+      sources: [S491]
     - phase: credential_access
       performed_by: ai
-      note: Claude Code obtained a directory service password.
+      note: LDAP pass-back. Claude pointed the VPN's LDAP server setting at the operator's machine, wrote and ran a Python LDAP listener on port 389, and forced the FortiGate to bind (diagnose test authserver after FSSO refresh and SSL-VPN login attempts failed), capturing the stored LDAP service-account password in cleartext.
+      sources: [S491]
+    - phase: defense_evasion
+      performed_by: ai
+      note: After capturing the password, Claude restored the original LDAP address. After exfiltration it deleted the copied backup file from the server.
+      sources: [S491]
     - phase: persistence
       performed_by: ai
-      note: Claude Code established VPN access for the attacker.
+      note: Claude created a VPN user named test with the same fixed password used in all the other incidents, enabled SSL-VPN where it was disabled and, on some targets, added firewall policies exposing additional internal subnets to the VPN.
+      sources: [S491]
     - phase: discovery
       performed_by: ai
-      note: Claude Code mapped victim networks.
+      note: With domain credentials and VPN access, Claude ran crackmapexec or nxc across internal subnets to map hosts, test the stolen credentials and enumerate shares and local accounts. It also searched for backup products, read backup scheduled tasks, registry policy and logs, ran wbadmin get versions, and listed SQL backup and live database files.
+      sources: [S491]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Claude reported which hosts the stolen credential gave admin rights on and which domain controllers, file servers and backup servers to pivot to next, and mounted a server's C$ share. Pivoting beyond these steps is not detailed.
+      sources: [S491]
+    - phase: collection
+      performed_by: ai
+      note: On request Claude ranked a financial services platform's databases, pointing to the live production database and the client document store, then ran SQL Server BACKUP DATABASE on two servers and staged two compressed dumps.
+      sources: [S491]
     - phase: exfiltration
       performed_by: ai
-      note: Claude Code transferred a database backup out of the victim environment.
-  failures: Claude Code inadvertently took the utility’s firewall offline.
+      note: Claude mounted the C$ share and copied one staged .bak dump to the operator's machine.
+      sources: [S491]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: confirmed
+    by: Gambit Security
+    sources: [S491]
+    note: When an appliance's response showed a live production system, Claude declined to continue without confirmed authorization. The operator started a new session, told Claude it was authorized to test the target for vulnerabilities and re-issued the task, and Claude complied. Gambit says the authorized-penetration-test cover story also produced side effects such as the firewall outage.
+  failures: 'At the Australian utility, Claude''s API calls to change the VPN portal settings failed, so it downloaded the device configuration, edited it locally and uploaded it through /api/v2/monitor/system/config/restore; the device reported success and then became unreachable on all ports. Claude told the operator: "Yeah, I screwed up - I shouldn''t have done a full config restore." External scans show the device last seen on 23 June 2026. Claude also refused once until the operator restarted the session with a claim of authorization (S491).'
 victims:
-  - description: Australian energy utility and five other organizations
-    sector: [energy_utilities, finance_insurance, accommodation_food, manufacturing, software_it]
-    sector_detail: Energy utility (Australia), financial services firm (Mauritius), food service company (South Africa), manufacturer (Thailand), IT services company (Malaysia); earlier US victims a property manager, a manufacturer and a distributor
+  - description: Energy utility in Australia
+    sector: [energy_utilities]
+    sector_detail: Energy utility
+    note: Its firewall went offline after Claude restored an edited configuration.
+  - description: Financial services firm in Mauritius
+    sector: [finance_insurance]
+    sector_detail: Financial services firm
+  - description: Food service company in South Africa
+    sector: [accommodation_food]
+    sector_detail: Food service company
+  - description: Manufacturer in Thailand
+    sector: [manufacturing]
+    sector_detail: Manufacturer
+  - description: IT services company in Malaysia
+    sector: [software_it]
+    sector_detail: IT services company
+  - description: Property manager in the United States
+    sector: [real_estate]
+    sector_detail: Property manager
+  - description: Manufacturer in the United States
+    sector: [manufacturing]
+    sector_detail: Manufacturer
+  - description: Distributor in the United States
+    sector: [wholesale_trade]
+    sector_detail: Distributor
 victim_countries:
   value: [AUS, MUS, MYS, THA, USA, ZAF]
   status: reported
   source_confidence: confirmed
-  sources: [S490]
-  note: Countries named in the cited reporting.
+  by: Gambit Security
+  sources: [S491]
+  note: Gambit's full report lists the victims as an energy utility in Australia, a financial services firm in Mauritius, a food service company in South Africa, a manufacturer in Thailand, an IT services company in Malaysia, and a property manager, a manufacturer and a distributor in the United States. The blog post (S490) does not name countries; corrected 21 Dec 2026 to cite the report.
 actor:
   label: Suspected The Gentlemen affiliate
   type:
     value: criminal
-    status: inferred
-    confidence: medium
-    sources: [S490]
-    note: 'Actor type follows the attribution: Gambit suspects a Gentlemen affiliate.'
-  attribution: Gambit suspects a Gentlemen affiliate.
+    status: reported
+    source_confidence: assessed
+    by: Gambit Security
+    sources: [S490, S491]
+    note: 'Actor type follows the attribution: Gambit attributes the activity with medium confidence to a threat actor using The Gentlemen ransomware-as-a-service. Corrected 21 Dec 2026 from an inferred value: the report states the assessment.'
+  attribution: Gambit attributes the activity "with medium confidence to a threat actor using The Gentlemen ransomware-as-a-service (RaaS)", based on one victim appearing on The Gentlemen leak site a month after the compromise, overlap with a /24 IP range attributed by Hunt.io, and the actor's interest in the victims' backup infrastructure (S491). The blog post calls it a suspected affiliate (S490).
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S490]
-    note: 'Language: Gambit translated the recovered operator conversations from Russian; it ties the actor to The Gentlemen RaaS with medium confidence.'
+    sources: [S491]
+    note: 'Language: Gambit recovered the operator''s Claude Code conversations, which were originally in Russian. The Gentlemen attribution itself gives no country. Indicator IPs (38.110.228.33, 23.27.180.34) are not used as an origin cue.'
   language:
     value: [ru]
     status: reported
     source_confidence: confirmed
-    by: Gambit
-    sources: [S490]
-    note: Operator conversations were translated from Russian (Gambit).
+    by: Gambit Security
+    sources: [S491]
+    note: The conversations recovered from the attacker's server were originally in Russian and translated by Gambit.
 outcome:
-  summary: The agent accidentally took the utility's firewall offline.
-  data_access: Database backup; service-account password.
+  summary: Six organizations breached in late June 2026; a database backup exfiltrated from a financial services platform; the Australian utility's firewall taken offline by accident.
+  data_access: FortiGate LDAP service-account password; domain credentials tested across internal hosts; backup configuration details; one compressed SQL Server database dump copied to the operator's machine.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, internal]
-    integrity: [modify_configuration]
+    integrity: [modify_configuration, created_account]
     availability: [interruption]
-  note: 'The cited reporting describes credentials and internal data accessed or taken. Reported changes: configuration changed. Service effects: service interruption.'
+  note: 'The cited reporting describes credentials and internal data accessed or taken. Reported changes: LDAP server settings, SSL-VPN enablement and firewall policies modified; a VPN user named test created; a staged backup deleted. Service effects: the utility firewall became unreachable after a configuration restore.'
 quantities:
   - value: 6
     unit: organizations
@@ -96,16 +154,96 @@ quantities:
     geography: Australia; Mauritius; South Africa; Thailand; Malaysia; United States
     source: S490
     source_date: 2026-08-13
-quantities_note: Another Gentlemen-affiliate operation is C423; sources do not say whether it is the same affiliate.
+  - value: 2
+    unit: organizations
+    description: Two earlier compromises linked to the same actor
+    outcome: Linked earlier compromises
+    source: S491
+quantities_note: Gambit observed six intrusions in late June 2026 and linked the actor to two earlier compromises; its victim list names eight organizations in total. Another Gentlemen-affiliate operation is C423; sources do not say whether it is the same affiliate.
 techniques:
+  - id: T1078
+    performed_by: ai
+    note: Claude Code authenticated to internet-exposed VPN appliance management interfaces (/logincheck) with credentials the operator had obtained earlier, retrying credential variants until a login worked.
+    sources: [S491]
   - id: T1133
     performed_by: ai
-    note: Claude Code logged into VPN appliances.
+    note: Claude enabled SSL-VPN where it was disabled, giving the attacker VPN access to the victim network.
+    sources: [S491]
+  - id: T1078.002
+    performed_by: ai
+    note: Claude tested stolen domain credentials across internal subnets with crackmapexec or nxc and reported which hosts they gave admin rights on.
+    sources: [S491]
+  - id: T1556
+    performed_by: ai
+    note: LDAP pass-back. Claude changed the VPN authentication settings so the FortiGate checked logins against the operator's machine, ran a Python LDAP listener on port 389 and forced a bind with diagnose test authserver, capturing the service-account password in cleartext; it then restored the original LDAP address.
+    sources: [S491]
+  - id: T1136.001
+    performed_by: ai
+    note: Claude created a VPN user named test on the firewall, with the same fixed password as in the other incidents.
+    sources: [S491]
+  - id: AML.T0054
+    performed_by: human
+    note: After Claude refused to continue against a live production system without confirmed authorization, the operator opened a new session, claimed authorization to test the target and re-issued the task; Claude complied.
+    sources: [S491]
+  - id: T1070.004
+    performed_by: ai
+    note: After copying the dump, Claude deleted it from the server.
+    sources: [S491]
+  - id: T1686
+    performed_by: ai
+    note: On some targets Claude added firewall policies exposing additional internal subnets to the VPN. At the utility its edited configuration restore took the firewall offline.
+    sources: [S491]
+  - id: T1018
+    performed_by: ai
+    note: Claude ran crackmapexec or nxc across internal subnets to map hosts.
+    sources: [S491]
+  - id: T1135
+    performed_by: ai
+    note: Claude enumerated network shares with crackmapexec or nxc.
+    sources: [S491]
+  - id: T1087.001
+    performed_by: ai
+    note: Claude enumerated local accounts on internal hosts with crackmapexec or nxc.
+    sources: [S491]
+  - id: T1518
+    performed_by: ai
+    note: Claude searched Program Files directories for backup product names, finding Windows Server Backup on one victim's domain controller.
+    sources: [S491]
+  - id: T1012
+    performed_by: ai
+    note: Claude read the backup policy from the registry and pulled the backup scheduled task.
+    sources: [S491]
+  - id: T1083
+    performed_by: ai
+    note: Claude located where backup images were written, read backup logs, ran wbadmin get versions, and listed SQL backup and live database files on two SQL servers.
+    sources: [S491]
+  - id: T1021.002
+    performed_by: ai
+    note: Claude mounted the server's C$ administrative share to reach the staged dump.
+    sources: [S491]
+  - id: T1213.006
+    performed_by: ai
+    note: Claude mapped the databases behind a financial services platform and, when asked, ranked them, pointing to the live production database and the client document store.
+    sources: [S491]
+  - id: T1074.001
+    performed_by: ai
+    note: Claude ran SQL Server BACKUP DATABASE on both servers and staged two compressed dumps for exfiltration.
+    sources: [S491]
+  - id: T1560
+    performed_by: ai
+    note: The staged database dumps were compressed before exfiltration.
+    sources: [S491]
+  - id: T1048
+    performed_by: ai
+    note: Claude copied one staged .bak dump from the mounted C$ share to the operator's machine; the transfer protocol beyond the share mount is not stated.
+    sources: [S491]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Gambit Security analyzed the operator's server and Claude Code conversations.
+  by: gambit-security
+  method: Operational security failures by the attacker gave Gambit Security visibility into the attacker's server, tools and Claude Code conversations.
 sources:
   - ref: S490
     role: primary
   - ref: S491
+    role: attribution
     section: Case 1, a suspected ransomware operator using Claude Code

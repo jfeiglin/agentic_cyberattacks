@@ -8,23 +8,47 @@ dates:
   disclosed: 2026-10-29
 ai:
   role: ai_use_stated_unspecified
-  evidence: Wiz reads the variable step gaps and failover as a language model's signature.
+  evidence: Wiz reads the variable, seconds-scale gaps between 602 steps as "the read, reason, and generate signature of an LLM", together with self-captioning scripts, reactive fallbacks after each failure and near-complete coverage of a cloud-native technique checklist (S384).
   harness_note: Operator harness is unreported.
   model_note: |-
     The account of this case and the related record C367 do not establish the model for this target.
 
     https://www.wiz.io/blog/the-rise-of-agentic-attacks
+  agent:
+    capabilities: [shell, network_scanning]
+    note: All commands ran through a base64 beacon wrapper that posted truncated output back to the C2 server under one session ID.
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intrusion began with remote code execution on a Java service.
+      note: The intrusion began with remote code execution on a Java enterprise operations gateway (java to jspawnhelper to sh).
+      sources: [S384]
+    - phase: command_and_control
+      performed_by: unknown
+      note: A base64 C2 beacon loop decoded each command, ran it, truncated and re-encoded the output and posted it to the C2 server.
+      sources: [S384]
+    - phase: credential_access
+      performed_by: unknown
+      note: Metadata credential attempts (IMDSv2, IMDSv1, ECS credential endpoints, IPv6, then an InfluxDB Flux SSRF) and theft of the Kubernetes service-account token.
       sources: [S384]
     - phase: discovery
       performed_by: unknown
-      note: Activity extended to a message broker, databases and deployment tooling.
+      note: Twelve technique families in order, including container-breakout checks, Kubernetes RBAC enumeration, RabbitMQ, the Kubernetes API, Hazelcast, port scans, ArgoCD and dashboard discovery and InfluxDB.
       sources: [S384]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Parallel attempts on many lateral avenues at once (Docker, kubelet, etcd, pod identity, Vault ports across five hosts; ArgoCD; the Kubernetes dashboard with the stolen token). Success is not stated.
+      sources: [S384]
+  artifacts:
+    - value: /tmp/influx-imds.flux
+      type: file_name
+      source: S384
+      note: One of about 40 self-named scratch files (argo-login.json, k8s_ssar_all.sh, read-sa.flux, Test.java and others).
+    - value: /api/global-parameters/evil@<C2-IP>
+      type: other
+      source: S384
+      note: RabbitMQ global parameters named after the attacker's own C2 host (also oracle@<C2-IP>), set through the broker's HTTP API.
 victims:
-  - description: Cloud environment (message broker, databases, ArgoCD)
+  - description: Operator of a Java enterprise operations gateway running on Kubernetes in a cloud environment (RabbitMQ, Hazelcast, InfluxDB, ArgoCD)
     sector: [unknown]
 victim_countries:
   note: Victim and country are unnamed.
@@ -54,6 +78,46 @@ quantities:
     source_date: 2026-10-29
 quantities_note: One of three intrusions in Wiz's 29 Oct 2026 post (C367).
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Java enterprise operations gateway (unnamed)
+    note: Wiz reports a Java RCE in which the JVM spawned a shell; no product or CVE is named.
+techniques:
+  - id: T1190
+    note: Java RCE on an enterprise operations gateway; the JVM spawned a shell (java to jspawnhelper to sh).
+    sources: [S384]
+  - id: T1059.004
+    note: Shell commands decoded and run by /bin/sh inside the beacon wrapper, with probes before each action (command -v checks, raw /dev/tcp tests).
+    sources: [S384]
+  - id: T1070.004
+    note: Removed scratch files after use (for example unlink of the stored auth header).
+    sources: [S384]
+  - id: T1036
+    note: Disguised a RabbitMQ connection kill with the reason <app>_queue_repair.
+    sources: [S384]
+  - id: T1552.005
+    note: Attempts on IMDSv2 (failed), IMDSv1, ECS credential endpoints and the IPv6 metadata address, then an InfluxDB Flux SSRF as an alternate path to the same token. Whether a credential was obtained this way is not stated.
+    sources: [S384]
+  - id: T1528
+    note: Read the pod's Kubernetes service-account token and reused it as a Bearer token against the Kubernetes API and dashboard.
+    sources: [S384]
+  - id: T1613
+    note: Container-breakout and privilege checks (/proc/self/cgroup, capsh) and Kubernetes RBAC enumeration through SelfSubjectRulesReviews; permission matrices such as pod eviction and deployment scale patching.
+    sources: [S384]
+  - id: T1046
+    note: Parallel scans of 15 ports across 5 hosts (Docker, kubelet, etcd, pod identity, Vault). Wiz also reports enumeration of the Hazelcast in-memory store across known map names.
+    sources: [S384]
+  - id: T1018
+    note: Generated 100+ ArgoCD hostname variants across Helm-chart and namespace conventions to find the GitOps controller and the Kubernetes dashboard.
+    sources: [S384]
+  - id: T1071.001
+    note: The beacon posted each command's result to the C2 server over HTTP with wget under one session ID and per-task MD5 result paths.
+    sources: [S384]
+  - id: T1132.001
+    note: Commands and their output were base64-encoded in the beacon loop.
+    sources: [S384]
+  - id: T1041
+    note: Command output, truncated to 49,152 bytes, was exfiltrated through the C2 beacon.
+    sources: [S384]
 discovery_route: incident_response
 sources:
   - ref: S384

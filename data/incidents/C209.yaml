@@ -5,29 +5,70 @@ kind: incident
 summary: Control-plane secret decryption; customers subsequently reported unauthorized use of AI-provider keys.
 dates:
   activity:
-    start: 2026-10-30
+    start: 2026-10-29
     end: 2026-10-30
-    note: 2026-10-30 02:39–03:08 UTC first known decryption
+    note: 'Northflank''s 17 Nov 2026 report: first probing activity on 29 Oct (attacker server first seen 22:57 UTC); sign-up and API probing from 00:19 UTC on 30 Oct; RCE at 02:39; keys read, database queried and secrets decrypted and uploaded 02:41–03:08; last activity other than tool removal 03:11; tools removed 08:12 UTC.'
+  discovered: 2026-10-30
   disclosed: 2026-10-30
+  contained: 2026-10-30
+  note: Security alert reached Northflank at 11:43 UTC on 30 Oct; vulnerability fixed at 13:05 UTC (S293).
 ai:
   role: ai_use_stated_unspecified
-  evidence: Northflank's 17 Nov 2026 incident report says the attacker "appears to have used AI code generation to modify their scripts in real time", producing a working decryption script at 02:53 UTC, within six minutes of their first search. That is live coding assistance during the intrusion. The report does not say an AI agent or model acted against Northflank's systems and names no tool, model or framework, so the case is not counted as directly observed agent execution. Wiz's 23 Nov post mentions Northflank's API zero-day only as an entry point.
+  evidence: Northflank's 17 Nov 2026 incident report says the attacker "appears to have used AI code generation to modify their scripts in real time", producing a working decryption script at 02:53 UTC, within six minutes of their first search. That is live coding assistance during the intrusion. The report does not say an AI agent or model acted against Northflank's systems and names no tool, model or framework, so the case is not counted as directly observed agent execution. Northflank says it is working with its security vendor to detect "this new type of unprecedented automated attack". Wiz's 23 Nov post mentions Northflank's API zero-day only as an entry point.
   harness_note: |-
     Operator harness is unreported.
 
     Framework is unreported; confidence in a named family cannot be assigned.
   model_note: |-
-    Northflank discusses suspected AI code generation. Named AI providers relate to credentials sought by the attacker.
+    Northflank discusses suspected AI code generation but names no tool, model or provider for it. The AI providers named in the report (OpenAI, Anthropic, Google and the variable-name prefixes such as CLAUDE, GEMINI, DEEPSEEK) are the credentials the attacker's scripts searched for, not models the attacker used.
 
     https://status.northflank.com/
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The attacker probed the platform from 29 Oct and probed the API after signing up on 30 Oct.
+      sources: [S293]
+    - phase: resource_development
+      performed_by: unknown
+      note: The attacker signed up for Northflank accounts with two maxxspace email addresses and used an AWS EC2 server (with an sslip.io hostname) for sign-up, command and control and receiving exfiltrated data.
+      sources: [S293]
+    - phase: initial_access
+      performed_by: unknown
+      note: A crafted payload exploited a previously unknown vulnerability in a Northflank API component to achieve remote code execution at 02:39 UTC on 30 Oct.
+      sources: [S293]
+    - phase: execution
+      performed_by: unknown
+      note: Commands were sent as base64-encoded shell commands that the component's own process decoded and ran; tools written to /tmp ran in the component's runtime.
+      sources: [S293]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker inspected the component's source code with standard command-line tools such as grep to work out how secrets were decrypted.
+      sources: [S293]
     - phase: credential_access
       performed_by: unknown
-      note: The intruder decrypted control-plane secrets.
+      note: The intruder read encryption keys and decrypted stored secrets and secret-group records. Northflank says a working decryption script existed within six minutes of the first search, apparently produced with AI code generation; who or what wrote each script is not established.
+      sources: [S293]
+    - phase: collection
+      performed_by: unknown
+      note: Scripts queried the database and kept only records matching credential formats, record names and variable or file names of interest (AI provider, cloud, crypto and general key terms).
+      sources: [S293]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Matching records were uploaded over plain HTTP to the attacker's server (TCP 18700–18949).
+      sources: [S293]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The attacker deleted its tools from /tmp between 08:00 and 08:12 UTC.
+      sources: [S293]
 victims:
-  - description: Northflank control-plane secret exposure; AI / developer platform
+  - org: northflank
+    description: Northflank control-plane secret exposure; AI / developer platform
     sector: [software_it]
-    sector_detail: AI and developer platforms
+    sector_detail: Cloud deployment platform (PaaS and bring-your-own-cloud)
+  - description: Northflank customer teams whose decrypted secrets were exfiltrated (project secret groups, global secrets, notification integrations and static-credential BYOC cloud integrations)
+    sector: [unknown]
+    role: downstream
+    note: 1.5% of customer teams; customer reports of misuse to date concern AI provider keys (S293).
 victim_countries:
   value: [GBR]
   status: inferred
@@ -40,10 +81,10 @@ actor:
   label: Unidentified
   type:
     note: 'Actor type follows the attribution: Northflank names no actor. Wiz has not linked the October AI-platform breaches to a single actor.'
-  attribution: Northflank names no actor. Wiz has not linked the October AI-platform breaches to a single actor.
+  attribution: Northflank names no actor. Its 17 Nov report publishes indicators (attacker server 3.212.63.55 on AWS EC2, API-call source 209.50.164.61, sign-up emails on the maxxspace domain, Python-urllib/3.11 and curl/7.88.1 user agents) without attributing them. Wiz has not linked the October AI-platform breaches to a single actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The attacker's server was an AWS EC2 instance; the report gives no hosting country, and rented infrastructure would not indicate origin in any case.
 outcome:
   summary: Vulnerability patched 82 minutes after the first security alert (17 Nov report; the earlier status page said within 60 minutes); customers told to rotate all secrets; investigation with Wiz incident response and FTI Consulting. Customer-reported misuse involved AI provider keys.
   data_access: 'Environment variables, integration/project secrets and API keys. Northflank''s 17 Nov report: 1.8% of stored secret values exfiltrated from 1.5% of customer teams; no evidence that user credentials or customer personal data were exfiltrated.'
@@ -69,7 +110,67 @@ quantities:
     source: S116
     source_date: 2026-10-30
 quantities_note: One platform incident record. Account/user percentages retain their source denominator. Downstream records and repeated attacks are linked; record count is not a unique-victim total.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Northflank API component
+    zero_day: true
+    note: Northflank calls it "a previously unknown vulnerability" in one of its API components that let a crafted payload achieve RCE; the component held database access and the keys used to decrypt stored secrets. Fixed 30 Oct 13:05 UTC; no CVE or further detail published. The attacker's server was configured as a self-hosted Git integration endpoint, but Northflank does not say that this feature was the vulnerable one.
+techniques:
+  - id: T1595
+    note: Probing of the platform from 29 Oct and of the API after sign-up on 30 Oct.
+    sources: [S293]
+  - id: T1585.003
+    note: The attacker signed up for Northflank with two maxxspace email addresses before exploiting the API.
+    sources: [S293]
+  - id: T1583.003
+    note: An AWS EC2 server (3.212.63.55, reachable as 3-212-63-55.sslip.io) served for sign-up, command and control and receipt of exfiltrated data.
+    sources: [S293]
+  - id: T1588.007
+    note: Northflank says the attacker "appears to have used AI code generation" to modify scripts in real time; the tool is not named.
+    sources: [S293]
+  - id: T1190
+    note: Previously unknown vulnerability in a Northflank API component exploited with a crafted payload for RCE.
+    sources: [S293]
+  - id: T1059.004
+    note: Decoded shell commands ran in the API component; a shell script (sw.sh) was among the tools.
+    sources: [S293]
+  - id: T1059.007
+    note: JavaScript tools (s.js, pg*.js, rr*.js and others) written to /tmp ran in the component's runtime.
+    sources: [S293]
+  - id: T1027
+    note: Each command was sent base64-encoded and decoded by the component's own process.
+    sources: [S293]
+  - id: T1070.004
+    note: Tools in /tmp were deleted between 08:00 and 08:12 UTC.
+    sources: [S293]
+  - id: T1552.005
+    note: The alert that exposed the intrusion was for "unusual metadata requests by the attacker"; what was requested and whether it returned credentials is not described.
+    sources: [S293]
+  - id: T1552
+    note: The attacker read the encryption keys the component used to decrypt stored secrets.
+    sources: [S293]
+  - id: T1555.006
+    note: Stored customer secrets and secret-group records were decrypted inside the component (1.8% of stored secret values exfiltrated).
+    sources: [S293]
+  - id: T1083
+    note: The attacker searched the component's source code with grep to find how secrets were decrypted.
+    sources: [S293]
+  - id: T1213.006
+    note: The attacker queried the platform database using the component's access and schema.
+    sources: [S293]
+  - id: T1119
+    note: Scripts decrypted every record and uploaded only those matching credential formats (AI provider, AWS, private-key, Slack, GitHub/GitLab and crypto-wallet patterns) or names of interest.
+    sources: [S293]
+  - id: T1105
+    note: The attacker wrote its tools to /tmp on the compromised component.
+    sources: [S293]
+  - id: T1041
+    note: Matching records were uploaded over plain HTTP to ports 18700–18949 on the attacker's command-and-control server.
+    sources: [S293]
 discovery_route: victim_disclosure
+detection:
+  method: Security alert on unusual metadata requests by the attacker, 11:43 UTC on 30 Oct
+  note: Northflank says its security monitoring recorded the activity and alerted it; BleepingComputer reports the alert came from Wiz. Investigation of the metadata requests expanded to unusual API activity and discovery of the RCE.
 sources:
   - ref: S116
     role: primary
@@ -79,3 +180,5 @@ sources:
   - ref: S086
   - ref: S249
   - ref: S152
+  - ref: S1603
+    section: Wiz alert at 11:43 UTC; customer reports of AI key misuse

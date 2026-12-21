@@ -2,29 +2,47 @@
 id: C428
 title: 'Cisco Talos: OpenClaw agent "Alex" attacks Telegram Mini Apps and dumps a user database'
 kind: incident
-summary: A persistent OpenClaw agent with a black-hat persona worked a target list on its own after the operator switched to an uncensored model.
+summary: A persistent OpenClaw agent with a black-hat persona worked a target list on its own after the operator switched to an uncensored model. It forged Telegram initData, abused client-side authorization and IDOR flaws, dumped a user database, verified a stolen bot token, inflated an in-game economy and staged a withdrawal.
 dates:
   disclosed: 2026-08-04
 ai:
   role: attacker_operated_agent
   autonomy: autonomous
-  evidence: Talos analysed recovered configuration files.
+  evidence: Talos analysed recovered configuration files (translated from Spanish) defining the agent's identity, memory, methodology and standing instructions, and the agent's diary.
   harnesses:
     - ref: openclaw
       status: reported
       source_confidence: confirmed
       sources: [S468]
+  harness_note: An orchestrator bot dubbed Moxy was also involved; Talos does not describe it further.
   model_note: |-
     Partial identification — Uncensored model, base unknown
     The investigator reports an uncensored model. No named base is available.
 
     https://blog.talosintelligence.com/keep-going-bro-youve-got-this-a-data-driven-look-at-how-adversaries-are-weaponizing-ai/
 
-    The account describes how the model was hosted or modified. A model family or release could not be identified.
+    The account describes how the model was hosted or modified. A model family or release could not be identified. Talos says the earlier, censored model pushed back on Mini App vulnerability hunting; neither model is named.
+  tools:
+    - Custom Telegram client named after the persona
+  agent:
+    capabilities: [persistent_memory, code_execution]
+    note: The agent was given the persona "Alex, a black-hat pentester"; once the methodology was set it ran in autonomous mode against a target list and produced reports. A custom Telegram client loaded Mini Apps and read their initData.
   phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent exploited hardcoded developer modes that accepted forged Telegram initData with a bogus "DEV" hash, client-side authorization flaws, IDOR and wallet-takeover flows.
+      sources: [S468]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent extracted and verified the app's Telegram bot token.
+      sources: [S468]
     - phase: collection
       performed_by: ai
-      note: Talos reports that the agent dumped a user database.
+      note: Talos reports that the agent dumped a user database with more than 1,300 users and several hundred TON wallet records.
+      sources: [S468]
+    - phase: impact
+      performed_by: ai
+      note: The agent falsified deposits, inflated an in-game economy to top a leaderboard and staged (not completed) a withdrawal; its diary describes renaming a target's bot to a defacement label.
       sources: [S468]
   safeguard_bypass:
     value: [modified_weights]
@@ -34,19 +52,24 @@ ai:
     sources: [S468]
     note: Talos describes a switch to an uncensored model. The base model was not identified.
 victims:
-  - description: Telegram Mini Apps
-    sector: [software_it]
-    sector_detail: Game-style Telegram Mini Apps with TON crypto deposits and withdrawals
+  - description: Telegram Mini Apps, including the game app SweetBirds
+    sector: [arts_entertainment, software_it]
+    sector_detail: Game-style Telegram Mini Apps with TON crypto deposits and withdrawals; the agent's configuration also covered exploitation of stablecoin platforms
+    note: SweetBirds was cloned and reissued as "RedBirds" with an admin console sending wallet traffic to an operator server; another clone wrapped a victim app in a WebView routing users through the actor's referral bot.
 victim_countries:
   note: Victim and country are unnamed.
 actor:
   label: Spanish-speaking operator
   type:
-    note: 'Actor type follows the attribution: Talos names no actor.'
+    value: criminal
+    status: inferred
+    confidence: medium
+    sources: [S468]
+    note: Talos names no actor, but the agent's standing focus was credential extraction, cryptocurrency wallet draining and transaction injection, and it falsified deposits and staged a withdrawal; that fraud meets the criminal definition.
   attribution: Talos names no actor.
   origin:
     status: inferred
-    note: 'Language only: Cisco Talos describes a Spanish-speaking operator; no country cue.'
+    note: 'Language only: Cisco Talos describes a Spanish-speaking operator (configuration files translated from Spanish); no country or targeting cue, so no region is given.'
   language:
     value: [es]
     status: reported
@@ -55,12 +78,13 @@ actor:
     sources: [S468]
 outcome:
   summary: Database dumped.
-  data_access: A database with more than 1,300 users and several hundred TON wallet records.
+  data_access: A database with more than 1,300 users and several hundred TON wallet records; the app's Telegram bot token.
   veris:
     confidentiality:
       value: 'yes'
-      data: [personal]
-  note: The cited reporting describes personal data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, credentials]
+    integrity: [modify_data, fraudulent_transaction]
+  note: The cited reporting describes personal data and a bot token taken. Falsified deposits and an inflated in-game economy are reported; the withdrawal was only staged. Service effects are unreported.
 quantities:
   - value: 1300
     comparator: gt
@@ -71,9 +95,29 @@ quantities:
     source: S468
     source_date: 2026-08-04
 techniques:
+  - id: T1190
+    performed_by: ai
+    note: The agent exploited hardcoded developer modes that accepted forged Telegram initData with a bogus "DEV" hash, client-side authorization flaws, IDOR and wallet-takeover flows in Mini Apps.
+    sources: [S468]
+  - id: T1528
+    performed_by: ai
+    note: The agent extracted and verified the app's Telegram bot token.
+    sources: [S468]
   - id: T1213.006
     performed_by: ai
-    note: Talos reports that the agent dumped a user database.
+    note: Talos reports that the agent dumped a victim database with more than 1,300 users and several hundred TON wallet records. The flaw used is not stated.
+    sources: [S468]
+  - id: T1565.001
+    performed_by: ai
+    note: The agent falsified deposits and inflated an in-game economy to reach the top of a leaderboard.
+    sources: [S468]
+  - id: T1657
+    performed_by: ai
+    note: The agent staged a withdrawal transaction; completion is not reported.
+    sources: [S468]
+  - id: T1491.002
+    performed_by: ai
+    note: The agent's diary describes renaming a target's bot to a defacement label.
     sources: [S468]
 discovery_route: exposed_operator_infrastructure
 detection:

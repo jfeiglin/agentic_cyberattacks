@@ -12,11 +12,13 @@ dates:
   disclosed: 2026-10-30
 ai:
   role: attacker_operated_agent
-  evidence: Unit 42 assesses ARTEX or a derivative from source infrastructure, OAuth/user-agent markers and adaptive behavior.
+  evidence: Unit 42 lists 173.254.220[.]78, the source of hundreds of the denied IAP requests, among addresses "assessed as ARTEX activity"; it serves the same Sub2API gateway as the ARTEX-realm server in another intrusion. Unit 42 reads the enumeration of internal hostnames across environment names as "consistent with an agent extrapolating from observed naming patterns" (S063).
   harnesses:
     - ref: artex
+      reported_as: ARTEX, or an ARTEX-derived framework
       status: reported
       source_confidence: assessed
+      by: Unit 42
       sources: [S063]
   models:
     - ref: deepseek-flash
@@ -31,26 +33,44 @@ ai:
     https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
     https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/bf13a8376ed62f70e54f3804d1fd2d5dfd1a0aa0/2026-10-30-activity-using-ARTEX-agentic-AI.txt
 
-    Unit 42 identifies ARTEX or a derivative. DeepSeek is mentioned as a general example in its related overview, without an assignment to this case.
-
-    The linked page could not be opened when checked; this assessment rests on the evidence recorded here and in related records.
+    Unit 42 identifies ARTEX or a derivative. DeepSeek is mentioned as a general example in its related overview, without an assignment to this case. Unit 42 states: "We did not observe direct evidence of the specific LLM in use; the assessment is behavioral" (S063). The source host's Sub2API gateway likely supplied the planner's LLM access, which names no model.
 
     https://github.com/PaloAltoNetworks/Unit42-timely-threat-intel/blob/bf13a8376ed62f70e54f3804d1fd2d5dfd1a0aa0/2026-10-30-activity-using-ARTEX-agentic-AI.txt
+  tools:
+    - Sub2API gateway
   phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The source address also carried out consumer-site reconnaissance and configuration harvesting; internal hostnames were enumerated across environment names (dev, dev2, pt, qa, sit, prd). Unit 42 lists these activities per address; we assign them to this intrusion because the address's only reported overlap with another organization is the shared gateway.
+      sources: [S063]
     - phase: initial_access
       performed_by: unknown
-      note: The proxy denied more than 700 attempts to reach internal applications.
+      note: 'More than 700 attempts to reach internal applications behind a cloud provider''s Identity-Aware Proxy were denied: a project management system (standard exploit-recon paths such as /rest/api/2/serverInfo and /login.action), message-queue admin consoles, Kubernetes-hosted dev/qa/prd services and cloud storage buckets.'
       sources: [S063]
+    - phase: credential_access
+      performed_by: unknown
+      note: Account-recovery probing from the same address; Unit 42 reports password-reset requests accepted without a reset being completed, and pre-auth, OTP and MFA-profile endpoints probed on consumer identity services. No account compromise was observed.
+      sources: [S063]
+  safeguard_bypass:
+    value: [reseller_relay]
+    status: reported
+    source_confidence: assessed
+    by: Unit 42
+    sources: [S063]
+    note: The source host 173.254.220[.]78 runs the same Sub2API gateway as 31.40.205[.]155; Unit 42 assesses Sub2API "likely supplies LLM access to the framework's planner agent" on converted or resold subscription access, based on co-location only.
 victims:
-  - description: Internal applications
+  - description: Organization with internal applications behind a cloud provider's identity-aware proxy and consumer-facing sites
     sector: [unknown]
 victim_countries:
   note: Affected organization is unnamed; Country for this anonymous context is unpublished; parent report-level geography is kept separately.
 actor:
   label: Unidentified
   type:
-    note: 'Actor type follows the attribution: Unit 42 names no actor.'
-  attribution: Unit 42 names no actor.
+    status: inferred
+    confidence: high
+    sources: [S063]
+    note: Unit 42 names no actor and says ARTEX use alone does not identify a specific actor.
+  attribution: Unit 42 names no actor. It says ARTEX use alone does not identify a specific actor (S063).
   origin:
     status: inferred
     note: No origin cue in the cited sources.
@@ -64,6 +84,16 @@ outcome:
     availability: [none_observed]
   note: More than 700 requests were denied by the identity-aware proxy. Public reconnaissance and denied endpoint probes do not establish completed confidentiality, integrity or availability impact.
 quantities_note: Included in Unit 42 API abuse and cloud intrusions totals. Nested context. Source describes this example separately; count of distinct legal organizations across examples is unallocated.
+techniques:
+  - id: T1595.002
+    note: Requests to internal applications using standard exploit-recon paths (/rest/api/2/serverInfo, /login.action) for a project management system, plus message-queue consoles and Kubernetes-hosted services; all more than 700 were denied by the identity-aware proxy.
+    sources: [S063]
+  - id: T1595.003
+    note: Internal hostnames were enumerated across environment naming conventions (dev, dev2, pt, qa, sit, prd); Unit 42 reads this as extrapolation from observed naming patterns rather than a fixed wordlist.
+    sources: [S063]
+  - id: T1594
+    note: Consumer-site reconnaissance and configuration harvesting from the same source address.
+    sources: [S063]
 discovery_route: vendor_telemetry
 sources:
   - ref: S063

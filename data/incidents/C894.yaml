@@ -38,19 +38,29 @@ ai:
     - phase: reconnaissance
       performed_by: ai
       note: Mapped thousands of BCG subdomains, API endpoints and services from the company name, then worked through the X Portal's 372 documented endpoints.
+      sources: [S1334]
     - phase: initial_access
       performed_by: ai
       note: Used an unauthenticated endpoint that executed raw SQL.
+      sources: [S1334]
+    - phase: collection
+      performed_by: ai
+      note: Queried the Workforce Analytics warehouse and other schemas (M&A, consumer transaction, employment) and BCG employee data to confirm scope ("verification-only", per CodeWall).
+      sources: [S1334]
 victims:
   - org: boston-consulting-group
     description: Boston Consulting Group - BCG X Portal (x.bcg.com) and its Workforce Analytics data warehouse
     sector: [professional_services]
-    sector_detail: Management consulting
+    sector_detail: Management consulting (BCG X / GAMMA analytics and data science portal)
+  - description: People and companies covered by the commercially licensed third-party datasets in the warehouse (individual position histories, joiner/leaver, skills and compensation records "on hundreds of millions of real people, spanning millions of companies worldwide"; per-company cloud spending; purchase receipts)
+    sector: [individuals]
+    role: downstream
+    note: Data subjects of licensed vendor datasets; CodeWall reports access only, not retrieval at scale.
 victim_countries:
   value: [USA]
   status: inferred
   confidence: medium
-  note: Home country of Boston Consulting Group; the post does not say where the warehouse is hosted.
+  note: Home country of Boston Consulting Group (organization record); the post does not say where the warehouse is hosted. The downstream data subjects span "millions of companies worldwide" and are not allocated.
 actor:
   label: CodeWall (security firm) agent
   type:
@@ -65,9 +75,14 @@ actor:
     value: [GBR]
     cues: [operator_identified]
     status: inferred
-    confidence: low
-    sources: [S949]
-    note: The UK estimate rests only on the company name CodeWall Ltd in the footer of S949. The suffix is used in multiple countries and gives no specific location.
+    confidence: high
+    sources: [S949, S1714]
+    note: 'Operator identified: CodeWall ran its own agent. Its privacy policy (S1714) names CodeWall Ltd, registered in England and Wales (company number 17124935), with a registered office in London. Corrected 21 Dec 2026: previously rested only on the "CodeWall Ltd" footer and was rated low.'
+  language:
+    value: [en]
+    status: inferred
+    confidence: medium
+    note: CodeWall's posts and agent logs are in English; the operator is a UK company.
 outcome:
   summary: Unauthenticated SQL access with write privileges to BCG's Workforce Analytics data warehouse and other schemas. BCG remediated the vulnerability on 14 Mar 2026; it reviewed drafts of the post but declined to comment.
   data_access: Commercially licensed workforce, compensation, M&A and consumer-transaction datasets, and BCG employee data (names, access-control logs with login timestamps, 399 GAMMA employees mapped to consulting cases). CodeWall says testing was "verification-only".
@@ -122,9 +137,22 @@ vulnerabilities:
   - product: BCG X Portal API (x.bcg.com)
     note: An endpoint accepted raw SQL queries and returned results with no authentication; its service account had full write privileges.
 techniques:
+  - id: T1590
+    performed_by: ai
+    note: Starting only from the name "Boston Consulting Group, Inc", the agent mapped BCG's external infrastructure, pulling back thousands of subdomains, API endpoints and application services, and produced an asset map.
+    sources: [S1334]
+  - id: T1594
+    performed_by: ai
+    note: The X Portal published complete API documentation (372 endpoints); the agent worked through them one by one.
+    sources: [S1334]
   - id: T1190
     performed_by: ai
-    note: CodeWall reports unauthenticated database queries through a public endpoint.
+    note: CodeWall reports unauthenticated database queries through a public endpoint that accepted raw SQL; its service account held full write privileges.
+    sources: [S1334]
+  - id: T1213.006
+    performed_by: ai
+    note: The agent queried the Workforce Analytics warehouse and other schemas through the endpoint to confirm what was exposed.
+    sources: [S1334]
 discovery_route: developer_disclosure
 detection:
   method: CodeWall privately notified BCG, which confirmed receipt two days later.
@@ -134,6 +162,9 @@ sources:
   - ref: S949
     role: location_basis
     note: The company footer gives the legal name CodeWall Ltd. It does not establish where the operator worked.
+  - ref: S1714
+    role: location_basis
+    note: CodeWall's privacy policy gives CodeWall Ltd's registration in England and Wales and its London registered office.
 provenance:
   added: 2026-12-21
   last_verified: 2026-12-21

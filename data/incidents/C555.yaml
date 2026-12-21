@@ -5,17 +5,20 @@ kind: campaign
 summary: The operator worked in CyberStrikeAI and graded progress per target; at one agency decrypted passwords were downloadable 5 h 17 min after the scanner flagged the server on 4 Oct 2026.
 dates:
   activity:
-    start: 2026-10
+    start: 2026-09
     end: 2026-10
+    note: An open-directory monitor first indexed the operator directory on 26 Sep 2026, and application logs the operator held for one victim date from 20-23 Sep; the scanner flag was on 4 Oct, staged files on 7 Oct, and the directory was unreachable by 31 Oct (S740).
   disclosed: 2026-11-12
 ai:
   role: attacker_operated_agent
-  evidence: The workspace path recurs hundreds of times in the open directory.
+  evidence: The Hunter's Ledger found the CyberStrikeAI workspace path hundreds of times in the operator's open directory and states it holds direct evidence of AI-platform use (rated HIGH). It holds no agent trace, so the model's share of individual steps is not established; a model writing the operator's Simplified Chinese ministry report is only a working hypothesis (MODERATE).
   harnesses:
     - ref: cyberstrikeai
       status: reported
       source_confidence: confirmed
+      by: The Hunter's Ledger
       sources: [S740]
+      note: Versions v1.7.5, v1.7.17 and v1.7.24 of the public platform were reviewed for the report; the operator's own version is not stated.
   models:
     - ref: deepseek
       basis: tool_prevalence
@@ -29,42 +32,115 @@ ai:
     https://cypho.io/blogs/inside-exposed-artex-cyberstrikeai-operator-workspaces
     https://the-hunters-ledger.com/reports/inv-2026-080-cyberstrike-ad-workbench/
 
-    The case reporting identifies CyberStrikeAI as a tool or framework but ties no model to the reported activity.
+    The case reporting identifies CyberStrikeAI as a tool or framework but ties no model to the reported activity: The Hunter's Ledger says the model calls run from the operator's server to "its model provider" without naming one, and the platform's database, configuration and agent traces were not held. Brandefense's CyberStrikeAI deployment was configured for deepseek-v4.1-flash; Cypho says logs across ARTEX, AntiFox, CyberStrikeAI and EkkoAI workspaces most often referenced DeepSeek (deepseek-v4.1-flash), Claude, GLM (glm-5.3), Kimi (kimi-k3), GPT-5/6 and Gemini Flash, without tying any to this operator.
+  tools: [nmap, masscan, rustscan, JexBoss, sqlcmd, PwnKit, GodPotato, Rubeus, Invoke-TheHash, chisel]
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: A scanner identified an affected agency server.
+      note: From a seed list of 26 Portuguese government domains, the workspace enumerated 10,422 subdomains and 5,846 live hosts and port-scanned with nmap, masscan and rustscan; JexBoss flagged an agency records server as vulnerable on 4 Oct 2026 (operator clock).
+      sources: [S740]
+    - phase: initial_access
+      performed_by: unknown
+      note: JexBoss against a JBoss 4.2.3 JMXInvokerServlet on an agency records server; an inferred SQL injection on a state agency website; valid-account use against a hosting provider's backup API. Fortinet and Veeam exploit scripts were staged but no victim response is held.
+      sources: [S740]
+    - phase: execution
+      performed_by: unknown
+      note: Web shells, sqlcmd and xp_cmdshell, encoded PowerShell, scheduled tasks and remote service creation (one SYSTEM service worked, an LSASS-dump service failed).
+      sources: [S740]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Stock PwnKit, an operator-written gconv module and renamed GodPotato builds were staged; their execution is not shown.
+      sources: [S740]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Base64 chunking through certutil -decode, hidden windows and renamed tool binaries (one GodPotato copy was still flagged by antivirus).
       sources: [S740]
     - phase: credential_access
       performed_by: unknown
-      note: The operator's workspace contained decrypted passwords.
+      note: SQL pulls of a 3,356-row user table and a 166,970-row password-backup table, with one fixed key decrypting all 111,404 stored values; failed LSASS dumps; Kerberoasting (55 AES256 tickets, no cracked password verified); LDAP and SSH password sprays with no hits; a memory dump of a domain member server; the hosting provider's root credentials and SSH keys.
       sources: [S740]
+    - phase: discovery
+      performed_by: unknown
+      note: Active Directory and trust enumeration, backup-agent inventory and a scan of 78 private addresses from an SSH jump host.
+      sources: [S740]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: SMB admin-share access and service creation on a second agency server; SOCKS and chisel tunnelling; a pass-the-hash attempt with Invoke-SMBExec gave no result.
+      sources: [S740]
+    - phase: collection
+      performed_by: unknown
+      note: 27 government DNS zone files (827 records) copied from the hosting provider; 26 scripted backup-API calls (11 file restores, 3 MySQL restores) aimed at customer data, with no customer output held.
+      sources: [S740]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The decrypted credential export was served from the operator's open directory (19 downloads by 10 addresses); a 25 MB file was pulled through a web shell in 252 base64 segments.
+      sources: [S740]
+  safeguard_bypass:
+    value: [pretext]
+    status: reported
+    source_confidence: assessed
+    by: The Hunter's Ledger
+    sources: [S740]
+    note: CyberStrikeAI's default system prompt tells the model it holds full authorisation (rated HIGH from the platform source). The report reads the artefacts as an operator using the pentest framing "to get the model to do what the operator wants"; whether the operator added its own authorisation text is rated INSUFFICIENT.
 victims:
-  - description: 22 targets, mostly Portuguese government agencies and a hosting provider
-    sector: [public_administration, software_it]
-    sector_detail: Government agencies and hosting
+  - description: Portuguese public-sector agency (records application server and internal application server; access shown)
+    sector: [public_administration]
+    sector_detail: Government agency records application
+  - description: Portuguese Active Directory domain (compromised; memory dump of a domain member server)
+    sector: [public_administration]
+    sector_detail: Government Active Directory domain
+  - description: Portuguese state agency website (compromised; administrator rows taken via inferred SQL injection)
+    sector: [public_administration]
+    sector_detail: State agency website
+  - description: Portuguese hosting provider (compromised; root credentials, SSH keys and backup API reached)
+    sector: [software_it]
+    sector_detail: Web hosting and DNS for government zones
+  - description: Hosting provider's customers, a Portuguese state IT body, public-sector portal, state institute and ministry and the central-government estate (reached)
+    sector: [public_administration]
+    sector_detail: Government bodies and hosted customers
+    role: downstream
+    note: The report grades these as reached, not compromised; no customer output is held.
+  - description: Brazilian commercial education-software site (reached)
+    sector: [software_it]
+    sector_detail: Education software
+  - description: Further Portuguese AD domains, two private companies and an association (listed only)
+    sector: [public_administration, professional_services, other_services]
+    sector_detail: Government domains, private companies, an association
+    role: cohort_member
 victim_countries:
-  value: [BRA, PRT]
+  value: [PRT, BRA]
   status: reported
   source_confidence: confirmed
+  by: The Hunter's Ledger
   sources: [S740]
-  note: Countries named in the cited reporting.
+  note: 'The report grades 22 target rows: most are Portuguese government bodies, a Portuguese hosting provider and Portuguese companies; one (V10) is a Brazilian education-software site. The owner of an SSH jump host (V22) is unknown.'
 actor:
-  label: Unidentified operator
+  label: Unidentified CyberStrikeAI operator
   type:
-    note: 'Actor type follows the attribution: The blog names no actor.'
-  attribution: The blog names no actor.
+    note: 'Actor type follows the attribution: The Hunter''s Ledger names no actor, persona or cluster and declines to create a tracking designation. It calls the observed data theft espionage (MODERATE) but holds motive undetermined (LOW), with financial, mission and practice readings open.'
+  attribution: The Hunter's Ledger attributes the activity to no named actor and creates no tracking designation; it calls the observed data theft "espionage" at MODERATE, holds motive undetermined at LOW, judges the activity unauthorised at MODERATE, and finds no established link to other cases.
   origin:
+    value: [CHN]
+    cues: [language]
     status: inferred
-    note: No origin cue in the cited sources.
+    confidence: low
+    sources: [S740]
+    note: 'Language: Chinese comments or labels appear in 188 of 394 non-library tooling files and the operator''s ministry report is 335 lines of Simplified Chinese (S740). The report itself says this shows who built the tooling "and nothing about nationality, location or authorisation", and a model may have written the report''s prose. Server-log time zone is unstated. The Vultr server announced from Paris is rented infrastructure and is not used.'
+  language:
+    value: [zh]
+    status: inferred
+    confidence: medium
+    sources: [S740]
+    note: Simplified Chinese ministry report and Chinese comments in the operator's tooling (S740).
+  infrastructure_countries: [FRA]
 outcome:
-  summary: Several targets compromised.
-  data_access: Decrypted user passwords; the hosting provider's root credentials and SSH keys.
+  summary: Access shown or compromise graded for five of 22 targets; decrypted credential exports were publicly downloadable from the operator's open directory. The Hunter's Ledger notified the national CERT on 10 Nov 2026.
+  data_access: An agency user table (3,356 rows with login, decrypted password, identity-card number, tax number, e-mail, name and phone), 111,404 decrypted stored passwords, the hosting provider's root credentials and SSH keys, a domain member server memory dump and 27 government DNS zone files. Theft of personnel or health records beyond these is rated INSUFFICIENT.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
-  note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [credentials, personal]
+  note: The cited reporting describes credentials and personal identifiers accessed or taken. System changes beyond staged files and a write test are not established. Service effects are unreported.
 quantities:
   - value: 22
     unit: targets
@@ -75,7 +151,82 @@ quantities:
     source_date: 2026-11-12
 techniques:
   - id: T1595.002
-    note: A scanner identified an affected agency server.
+    note: JexBoss logged an agency records application server as VULNERABLE on 4 Oct 2026 (operator clock).
+    sources: [S740]
+  - id: T1596.003
+    note: Certificate-transparency enumeration of subdomains from a seed list of 26 Portuguese government domains.
+    sources: [S740]
+  - id: T1583.003
+    note: Operator server on a Vultr VPS (AS20473, announced from Paris) with an open directory on port 8000 serving the credential exports (19 downloads by 10 addresses) and tool staging on port 8090.
+    sources: [S740]
+  - id: T1190
+    note: JexBoss against a JBoss 4.2.3 JMXInvokerServlet; an inferred SQL injection yielding two administrator rows from a state agency site. Fortinet CVE-2024-21762 and Veeam CVE-2024-40711 scripts were staged but no victim response is held.
+    sources: [S740]
+  - id: T1078
+    note: Valid-account use against the hosting provider's backup API; the route to the provider's root credentials is not held.
+    sources: [S740]
+  - id: T1059.001
+    note: PowerShell -EncodedCommand, Invoke-TheHash.
+    sources: [S740]
+  - id: T1053.005
+    note: Scheduled tasks used for execution.
+    sources: [S740]
+  - id: T1569.002
+    note: Remote services created through the Service Control Manager; TstSvc2 ran as SYSTEM, LsassDump failed.
+    sources: [S740]
+  - id: T1505.003
+    note: Web shells /sh/sh.jsp and /shell/cmd.jsp; shell bytes not held.
+    sources: [S740]
+  - id: T1136.002
+    note: A DNS Server plugin DLL built to create a "cyberstrike" account in Domain Admins was staged; execution is not shown.
+    sources: [S740]
+  - id: T1068
+    note: Stock PwnKit and an operator-written gconv module were staged; a run is not shown.
+    sources: [S740]
+  - id: T1134
+    note: Renamed GodPotato forks (SvcUtil.exe, SvcUtil_clean.exe); one copy was flagged by antivirus.
+    sources: [S740]
+  - id: T1140
+    note: Base64 chunks reassembled with certutil -decode.
+    sources: [S740]
+  - id: T1036
+    note: Potato tools renamed as SvcUtil.exe.
+    sources: [S740]
+  - id: T1555
+    note: SQL pulls of the user table (3,356 rows) and a password-backup table (166,970 rows); one fixed key decrypted 111,404 of 111,404 stored values.
+    sources: [S740]
+  - id: T1003.001
+    note: Five LSASS dump attempts (including rundll32 comsvcs.dll MiniDump) produced no file; a separate 72 MB memory dump of a domain member server (36 sessions) was taken.
+    sources: [S740]
+  - id: T1558.003
+    note: Kerberoasting yielded 55 AES256 records; cracking produced no verified password.
+    sources: [S740]
+  - id: T1110.003
+    note: LDAP password sprays of 3,100 and 18,558 attempts with zero hits; SSH and web attempts also failed.
+    sources: [S740]
+  - id: T1046
+    note: Port scans with nmap, masscan and rustscan across 5,846 live hosts (25 hosts, 58 open ports), and a scan of 78 private addresses from an SSH jump host.
+    sources: [S740]
+  - id: T1087.002
+    note: Active Directory enumeration.
+    sources: [S740]
+  - id: T1482
+    note: Domain trust enumeration.
+    sources: [S740]
+  - id: T1021.002
+    note: SMB C$ and ProgramData share access on a second agency server.
+    sources: [S740]
+  - id: T1550.002
+    note: Pass-the-hash attempt via Invoke-SMBExec, with no result.
+    sources: [S740]
+  - id: T1005
+    note: 27 DNS zone files (827 records) copied from the hosting provider; 26 scripted backup-API calls (11 file restores, 3 MySQL restores) aimed at customer data, with no output held.
+    sources: [S740]
+  - id: T1572
+    note: SOCKS tunnelling and a chisel reverse server on port 8081 of the operator host.
+    sources: [S740]
+  - id: T1041
+    note: A 25 MB file pulled through a web shell in 252 base64 segments.
     sources: [S740]
 discovery_route: exposed_operator_infrastructure
 sources:

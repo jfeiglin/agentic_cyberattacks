@@ -25,14 +25,33 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The intruder exploited a vulnerability in an inference service.
+      note: A request passed through NEAR AI's inference proxy to SGLang's operator (administrative) API, where a function that could execute code was reachable without an admin key; this gave code execution inside the engine on one inference server.
+      sources: [S119]
+    - phase: execution
+      performed_by: unknown
+      note: The attacker's code ran inside the SGLang engine in a confidential VM, with access to decrypted prompts and responses in processing.
+      sources: [S119]
     - phase: lateral_movement
       performed_by: unknown
-      note: The intruder reached internal legacy systems.
+      note: From the inference server the intruder reached NEAR AI infrastructure, including an internal system behind the deprecated Private Chat service and two legacy servers hosting older IronClaw and OpenClaw agents. The method is not described.
+      sources: [S119]
+    - phase: collection
+      performed_by: unknown
+      note: Account details (email, name, for some plan and balance) for about 100 Private Chat users were downloaded, and chat history, settings and logs retrieved from 18 legacy agents. On 8 Nov requests processed on the server, including confidential-mode requests, could have been observed; that they were is not established.
+      sources: [S119]
 victims:
-  - description: NEAR AI; AI / developer platform
+  - org: near-ai
+    description: NEAR AI; AI / developer platform
     sector: [software_it]
-    sector_detail: AI and developer platforms
+    sector_detail: Private (confidential-computing) AI inference cloud and hosted agents
+  - description: About 100 users of NEAR AI's deprecated Private Chat whose account details were downloaded
+    sector: [individuals]
+    role: downstream
+    note: Email addresses, names and, for some, plan and balance information (S119).
+  - description: Two NEAR AI Cloud customers whose API keys were exposed in logs
+    sector: [unknown]
+    role: downstream
+    note: The keys were revoked (S119).
   - description: Owners of IronClaw and OpenClaw agents hosted on NEAR AI's two legacy agent servers
     sector: [unknown]
     role: downstream
@@ -98,7 +117,14 @@ quantities_note: One platform incident record. 18 agents are confirmed copied; a
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: SGLang
-    note: The account attributes initial execution to a software flaw.
+    note: NEAR AI says that in the SGLang version it ran the admin-key protection on the operator API had gaps, since fixed upstream (sgl-project/sglang#41322 and
+techniques:
+  - id: T1190
+    note: A request through the public inference proxy reached SGLang's operator API and used an administrative function to execute code inside the engine.
+    sources: [S119]
+  - id: T1213
+    note: Account details were downloaded from an internal system behind Private Chat, and chat history, settings and logs retrieved from 18 legacy agents.
+    sources: [S119]
 discovery_route: victim_disclosure
 responses:
   - type: keys_revoked

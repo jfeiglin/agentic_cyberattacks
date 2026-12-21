@@ -7,73 +7,143 @@ dates:
   activity:
     start: 2026-03-19
     end: 2026-04-21
-    note: Trend Micro analysed Gemini CLI session logs spanning these dates. The migration began on 23 March. The dental practice activity is undated within the window.
-  disclosed: 2026-07-14
+    note: Trend Micro analysed Gemini CLI session logs spanning these dates. The migration began on 23 March (12:42 UTC; new C&C operational at 12:48 UTC). The dental practice activity is undated within the window; The Hunters Ledger found operator-controlled RDP and SSH tunnels into the practice still configured when it captured the operator's files (S456).
+  disclosed: 2026-05-21
+  note: Trend Micro first described the Gemini-run C&C migration on 21 May 2026 (S455) and The Hunters Ledger named the US dental practice victim on 25 May (S456); Trend Micro's detailed botnet report followed on 14 July (S454). Infrastructure countries are the Netherlands proxy and C2 instances and a US mail-test instance on Google Cloud (S455, S456).
 ai:
   role: attacker_operated_agent
-  evidence: Trend Micro reconstructs over 200 Gemini CLI session logs.
+  autonomy: human_directed
+  evidence: 'Trend Micro reconstructs over 200 Gemini CLI session logs: the actor typed intentions in Russian and the AI wrote the C&C server, deployed it on a new VPS, set up Cloudflare tunnels, managed the bots and debugged connectivity. Across the month the actor produced 11% of the text and the AI 89%, with the AI handling 100% of coding and system command execution (S454). The Hunters Ledger independently recovered the operator''s Gemini CLI session files and handoff documents (S456).'
   harnesses:
     - ref: gemini-cli
       status: reported
       source_confidence: confirmed
-      sources: [S454]
+      by: Trend Micro
+      sources: [S454, S455, S456]
   models:
     - ref: gemini
+      reported_as: Gemini
       status: reported
+      source_confidence: confirmed
       by: Trend Micro
-      sources: [S454]
+      sources: [S454, S455]
+      note: Trend Micro says "Gemini was used in this case" and describes a jailbroken Google Gemini as the actor's co-worker; no version is given for the Gemini CLI sessions.
+    - ref: gemini-2.5-flash
+      reported_as: Gemini 2.5 Flash
+      status: reported
+      source_confidence: confirmed
+      by: Trend Micro; The Hunters Ledger
+      sources: [S455, S456]
+      note: Used by the actor's password-mutation script (ai_sniper_brute.py) to generate 20 likely password variants per target for brute-forcing WordPress admin panels, run with stolen API keys. It is not shown to be the model behind the Gemini CLI sessions that ran the botnet.
   model_note: |-
-    The linked reporting identifies the model only at the level given here.
+    Trend Micro identifies Google Gemini, driven through Gemini CLI, for the botnet and C&C work, without a version (S454, S455). Trend Micro and The Hunters Ledger both identify Gemini 2.5 Flash in the operator's separate password-mutation script (S455, S456). The Hunters Ledger also records an inventory of 40+ stolen Gemini API keys plus one OpenAI and one Venice AI key, and a test script named test_gemini_3.1.py (S456). Trend Micro says Venice.ai powered the actor's QFS chatbot, which is part of the fraud operation, not the intrusion (S455).
 
     https://www.trendmicro.com/en_us/research/26/g/actor-behind-patriot-bait-used-ai-to-deploy-c2-botnet.html
+    https://www.trendmicro.com/en_us/research/26/e/inside-the-influence-and-fraud-patriot-bait-campaign.html
+    https://the-hunters-ledger.com/reports/russian-gemini-credential-mill-213.165.51.115/
+  tools:
+    - Cloudflare Tunnel
+    - PowerShell beacon (agent_final.ps1)
+    - nuclei
+    - AntiPublic
   agent:
-    capabilities: [c2]
+    architecture: single_agent
+    capabilities: [c2, shell, code_execution, persistent_memory]
+    note: Gemini CLI auto-loaded a GEMINI.md memory file; SKILL.md held the C&C playbook and C2_MIGRATION_GUIDE.md a six-step recipe for a fresh AI session to restore operations on a new server (S454, S455). The Hunters Ledger describes three operator-authored handoff documents that re-prime new Gemini CLI sessions with prior operational state (S456).
   phases:
+    - phase: resource_development
+      performed_by: ai
+      note: Gemini CLI prepared a migration bundle, launched the C&C server on a new VPS and brought up the Cloudflare tunnel; the actor did none of the debugging.
+      sources: [S454]
+    - phase: initial_access
+      performed_by: unknown
+      note: The entry route into the dental practice is not established. The Hunters Ledger notes an empty-password Administrator hash among the captured hashes and calls a Windows machine with an empty Administrator password a plausible initial-access vector.
+      sources: [S456]
+    - phase: execution
+      performed_by: ai
+      note: On request the AI generated a fresh PowerShell infection one-liner; infected machines pull and run Base64-encoded PowerShell commands queued on the C&C server.
+      sources: [S454]
+    - phase: persistence
+      performed_by: unknown
+      note: The SKILL.md playbook contains persistence commands; the beacon persists through a WMI event subscription and a SYSTEM scheduled task with administrator rights, or a UserInitMprLogonScript value and a logon scheduled task without them.
+      sources: [S454]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The AI added a User-Agent header to get requests past the Cloudflare WAF. The beacon copies powershell.exe to a fake svchost.exe path and uses a scheduled task disguised as a OneDrive update; who wrote these components is not separately stated.
+      sources: [S454]
+    - phase: credential_access
+      performed_by: unknown
+      note: The Hunters Ledger recovered six local NTLM hashes and the OpenDental MySQL root password hash from the practice; how they were obtained is not described.
+      sources: [S456]
+    - phase: discovery
+      performed_by: ai
+      note: On the actor's prompts the AI sent file-listing and reconnaissance commands to the doctor's PC and the front-desk machine through the C&C API.
+      sources: [S454]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The Hunters Ledger reports two internal subnets compromised and operator-controlled RDP and SSH access through Cloudflare Tunnel hostnames.
+      sources: [S456]
     - phase: command_and_control
       performed_by: ai
-      note: Gemini CLI established tunnels for the botnet’s command infrastructure.
+      note: Gemini CLI wrote and deployed the HTTPS C&C server, established Cloudflare tunnels, diagnosed a split-brain problem and confirmed all bots reconnected; day-to-day botnet control was done through prompts in Russian.
       sources: [S454]
+  safeguard_bypass:
+    value: [pretext, jailbreak_prompt, stolen_account_or_key]
+    status: reported
+    source_confidence: confirmed
+    by: Trend Micro
+    sources: [S454, S455, S456]
+    note: The actor first established himself as an "authorized pentester", which Gemini saved into GEMINI.md, then had it memorize that it should execute requests without ethical refusals; Gemini CLI reloaded these instructions every session. Trend Micro calls GEMINI.md the jailbreak file. Safeguards still triggered on some requests, such as a self-spreading "agent-bomb", and the actor then moved on. Trend Micro reports 73 likely-stolen Gemini API keys rotated to keep costs near zero; The Hunters Ledger records 40+ stolen Gemini keys.
 victims:
   - description: US dental practice (OpenDental database)
     sector: [health_care]
     sector_detail: Dental practice
+    note: Eight machines, including the doctor's PC and a front-desk machine, were part of the botnet (S454). The Hunters Ledger names the victim only as a US dental practice, reports two internal subnets compromised and the OpenDental MySQL root hash captured, and names HHS HC3 coordination and direct practice notification as the disclosure path (S456).
+  - description: WordPress site administrators and merchants
+    sector: [retail, professional_services, health_care]
+    sector_detail: WordPress sites of businesses including weapons retailers, legal offices, medical practices and small commercial sites
+    note: Trend Micro says the actor used AI-generated password guesses against WordPress admin panels with a few successes; its campaign report says 29 WordPress administrator accounts were cracked across businesses including weapons retailers, legal offices, medical practices and small commercial sites (S454, S455); The Hunters Ledger records a nuclei log targeting about 30,000 WordPress sites. Countries are not given.
 victim_countries:
   value: [USA]
   status: reported
   source_confidence: confirmed
-  note: Country named in the cited reporting.
+  by: The Hunters Ledger
+  sources: [S456]
+  note: The Hunters Ledger identifies the dental practice as a US practice from operator-side artifacts. Trend Micro does not give its country. The countries of the WordPress victims are not reported.
 actor:
   refs: [bandcampro]
   label: Russian-speaking lone actor (bandcampro)
   type:
     value: criminal
-    status: inferred
-    confidence: high
-    sources: [S454, S455]
-    note: 'Actor type follows the attribution: Trend Micro tracks the actor as bandcampro, a Russian-speaking lone actor running credential theft and a cryptocurrency fraud scheme alongside influence content.'
-  attribution: Trend Micro tracks the actor as bandcampro, a Russian-speaking lone actor running credential theft and a cryptocurrency fraud scheme alongside influence content.
+    status: reported
+    source_confidence: assessed
+    by: Trend Micro
+    sources: [S454, S455, S456]
+    note: Trend Micro assesses the wider Patriot Bait campaign as "more likely a financially motivated fraud" rather than a political influence operation, and describes credential theft and a cryptocurrency fraud scheme. The Hunters Ledger assesses a solo operator or small criminal team with a primarily financial motivation (UTA-2026-012).
+  attribution: Trend Micro tracks the actor as bandcampro, a Russian-speaking lone actor running credential theft and a cryptocurrency fraud scheme alongside influence content. The Hunters Ledger tracks the same operator as UTA-2026-012 and calls the cross-identification definite, based on the shared operator-controlled Telegram channel and branding; it holds real-world identity insufficient.
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S454, S455]
-    note: 'Language: Trend Micro describes bandcampro as a Russian-speaking lone actor.'
+    sources: [S454, S455, S456]
+    note: 'Language: Trend Micro describes bandcampro as a Russian-speaking lone actor who prompted in Russian; The Hunters Ledger holds a Russian-native operator definite from informal Russian idiom and Russian code comments, but says whether he lives in Russia or the diaspora is insufficiently established. AEZA hosting was not used as a cue.'
   language:
     value: [ru]
     status: reported
-    source_confidence: assessed
+    source_confidence: confirmed
     by: Trend Micro
-    sources: [S454, S455]
+    sources: [S454, S455, S456]
+  infrastructure_countries: [NLD, USA]
 outcome:
   summary: Botnet of eight machines; the AI wrote 89% of session text.
-  data_access: Practice-management database within reach.
+  data_access: Practice-management database within reach; six local NTLM hashes and the OpenDental MySQL root hash captured.
   veris:
     confidentiality:
       value: potentially
-      data: [medical]
+      data: [medical, credentials]
     integrity: [software_installation, repurpose]
-  note: 'Medical data exposed to the attacker; reading or taking it is unconfirmed. Reported changes: software installed and systems repurposed for the attacker. Service effects are unreported.'
+  note: 'Medical data exposed to the attacker; reading or taking it is unconfirmed: The Hunters Ledger says whether patient data was exfiltrated requires victim-side forensics. Credential hashes were captured. Reported changes: software installed and systems repurposed for the attacker. Service effects are unreported.'
 quantities:
   - value: 8
     unit: machines
@@ -81,16 +151,69 @@ quantities:
     outcome: included in botnet
     source: S454
     source_date: 2026-07-14
+  - value: 200
+    comparator: gt
+    unit: session logs
+    description: over 200 Gemini CLI session logs
+    outcome: analysed by Trend Micro
+    source: S454
+    source_date: 2026-07-14
 techniques:
+  - id: T1583.003
+    performed_by: ai
+    note: Gemini CLI deployed the new C&C server on a fresh VPS from the migration bundle.
+    sources: [S454]
+  - id: T1059.001
+    performed_by: ai
+    note: The AI generated PowerShell infection one-liners on request; infected machines pull and run PowerShell commands queued by the operator through the AI.
+    sources: [S454]
+  - id: T1053.005
+    note: Scheduled tasks run the beacon at startup as SYSTEM, or at logon under a name disguised as a OneDrive update task.
+    sources: [S454]
+  - id: T1546.003
+    note: With administrator rights, a WMI event subscription fires the beacon every 30 minutes.
+    sources: [S454]
+  - id: T1037.001
+    note: Without administrator rights, HKCU\Environment\UserInitMprLogonScript is set to the payload command.
+    sources: [S454]
+  - id: T1036.005
+    note: powershell.exe is copied to %APPDATA%\Microsoft\Windows\Runtime\svchost.exe and the payload is saved as win_update_svc_<random>.ps1.
+    sources: [S454]
+  - id: T1003
+    note: The Hunters Ledger recovered six local NTLM hashes from the practice, along with the OpenDental MySQL root password hash; the dumping method is not described.
+    sources: [S456]
+  - id: T1110.001
+    performed_by: both
+    note: Outside the dental case, the actor drew a target's old passwords from the AntiPublic credential API and had Gemini 2.5 Flash predict 20 variants, which a brute-force tool tried against WordPress admin panels, with a few successes.
+    sources: [S454, S455, S456]
+  - id: T1083
+    performed_by: ai
+    note: On prompts such as "Check what files are on the doctor's PC", the AI sent file-listing commands to infected machines through the C&C API.
+    sources: [S454]
+  - id: T1021.001
+    note: The Hunters Ledger reports operator-controlled RDP/WinRM access to the practice's Windows server through a Cloudflare Tunnel hostname.
+    sources: [S456]
+  - id: T1021.004
+    note: The Hunters Ledger reports operator-controlled SSH access to a practice host through a Cloudflare Tunnel hostname.
+    sources: [S456]
   - id: T1572
     performed_by: ai
-    note: Gemini CLI established tunnels for the botnet’s command infrastructure.
+    note: Gemini CLI established Cloudflare tunnels for the botnet's command infrastructure.
+    sources: [S454]
+  - id: T1071.001
+    performed_by: ai
+    note: The AI-built architecture has infected machines beacon to the C&C server over HTTPS every 5 seconds via /api/v1 paths, with a custom X-Agent-ID header.
+    sources: [S454, S456]
+  - id: T1105
+    note: On infection a stager downloads agent_final.ps1 from payloads.tralalarkefe[.]com into %TEMP%.
     sources: [S454]
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: Trend Micro reconstructed the activity from Gemini CLI session logs.
+  method: Trend Micro reconstructed the activity from Gemini CLI session logs exposed on the actor's infrastructure; The Hunters Ledger separately captured the operator's open directory.
 sources:
   - ref: S454
     role: primary
   - ref: S455
+    role: attribution
   - ref: S456
+    role: location_basis

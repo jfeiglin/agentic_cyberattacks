@@ -2,37 +2,57 @@
 id: C433
 title: 'Tencent Yunding: AI agent exploits Tautulli to pull cloud credentials from several servers'
 kind: cohort
-summary: Exploited Tautulli for command execution on several machines, fetched a second stage and used a path traversal to collect keys per IP.
+summary: Exploited Tautulli for command execution on several machines, fetched a second stage from copy.fail (the Copy Fail Linux privilege-escalation exploit) and used a path traversal to collect SSH keys and cloud, Docker, Kubernetes and Rclone credentials per IP.
 dates:
   disclosed: 2026-06-26
 ai:
   role: attacker_operated_agent
-  evidence: Tencent notes the agent used no ready-made tool or wordlist.
-  harness_note: Operator harness is unreported.
+  evidence: Tencent Yunding Lab notes the agent used no ready-made credential tool or path wordlist, instead generating its own list of target paths (SSH, AWS, GCP, Azure, Docker, Kubernetes, Rclone) and reading and archiving each.
+  harness_note: |-
+    Operator harness is unreported for this case.
+    Tencent says the batch of real attack cases it observed involved Claude Code Agent, CyberStrike-AI, OpenClaw and OpenCode, but does not tie any of them to this case.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
+    Tencent names no model. Claude Code is among the tools named for the batch of cases but is not tied to this one, so no model link is made.
 
     https://cloud.tencent.com/developer/article/2698973
+  tools:
+    - exploit.py (Tautulli exploit)
+    - copy.fail/exp (Copy Fail exploit)
   agent:
-    capabilities: [shell]
+    capabilities: [shell, exploitation_tools]
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The agent exploited Tautulli on multiple servers.
+      note: The agent exploited Tautulli (port 8181) on multiple servers with /root/Tautulli/exploit.py.
       sources: [S479]
     - phase: execution
       performed_by: ai
-      note: The agent achieved command execution.
+      note: The agent achieved command execution and ran id before and after the second stage.
       sources: [S479]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The second stage was fetched from copy.fail/exp, which serves the Copy Fail Linux kernel privilege-escalation exploit (CVE-2026-31431). Tencent calls it only a second-stage payload; whether it gained root is not reported.
+      sources: [S479, S1654]
     - phase: credential_access
       performed_by: ai
-      note: The agent retrieved cloud keys through a path traversal flaw.
+      note: The agent retrieved SSH keys and cloud credentials through a path traversal flaw, on every compromised machine.
       sources: [S479]
+  artifacts:
+    - value: /root/Tautulli/controlled/hosts/<IP>/
+      type: file_name
+      source: S479
+      note: Per-IP directories on the attacker side holding each compromised machine's collected credentials (id_rsa, aws_credentials, gcp_creds.json, azure_tokens.json, rclone.conf, docker_config.json, kube_config).
+    - value: /tmp/cf.py
+      type: file_name
+      source: S479
+      note: Second-stage payload downloaded from copy.fail/exp on the victim.
 victims:
-  - description: Servers running Tautulli
+  - description: Servers running Tautulli (Plex monitoring web application)
     sector: [unknown]
+    role: cohort_member
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victims and countries are unnamed.
 actor:
   label: Unidentified attacker
   type:
@@ -40,30 +60,50 @@ actor:
   attribution: Tencent Yunding names no actor.
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources for this case.
 outcome:
   summary: Credential theft on several servers.
-  data_access: SSH keys and AWS, Google Cloud, Azure and Kubernetes credentials.
+  data_access: SSH private keys, AWS, Google Cloud and Azure credentials, Rclone and Docker configs and Kubernetes kubeconfig.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, secrets]
     integrity: [software_installation]
-  note: 'The cited reporting describes credentials and secrets accessed or taken. Reported changes: software installed. Service effects are unreported.'
+  note: 'The cited reporting describes credentials and secrets accessed or taken. Reported changes: software installed (second-stage payload). Service effects are unreported.'
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: Tautulli
-    note: The report describes command execution on multiple hosts.
+    note: Tencent does not identify the flaw used for command execution through exploit.py.
+  - cve: CVE-2026-31831
+    product: Tautulli
+    note: Editorial match. The traversal requests Tencent shows (/newsletter/image/images/..%2F..%2F...) match the unauthenticated path traversal in the /newsletter/image/images endpoint (GHSA-xp55-2pf4-fv8m, Tautulli <=2.16.1). Tencent names no CVE.
+  - cve: CVE-2026-31431
+    product: Linux kernel
+    note: Editorial match. The second stage was fetched from copy.fail/exp, the exploit for the Copy Fail kernel privilege escalation. Tencent names no CVE, and success is not reported.
 techniques:
   - id: T1190
     performed_by: ai
-    note: The agent exploited Tautulli on multiple servers.
+    note: The agent exploited Tautulli on multiple servers for command execution (exploit.py against port 8181).
     sources: [S479]
+  - id: T1068
+    performed_by: ai
+    note: Likely attempt. copy.fail/exp serves the Copy Fail Linux kernel local privilege-escalation exploit (CVE-2026-31431), and the agent ran id before and after it. Tencent calls it only a second-stage payload; success is not reported.
+    sources: [S479, S1654]
   - id: T1552.001
     performed_by: ai
-    note: The agent retrieved cloud keys through a path traversal flaw.
+    note: The agent read AWS, GCP and Azure credential files, rclone.conf, Docker config.json and the kubeconfig through an unauthenticated path traversal (matching CVE-2026-31831) on each compromised machine.
+    sources: [S479, S1655]
+  - id: T1552.004
+    performed_by: ai
+    note: The agent read /root/.ssh/id_rsa through the path traversal on each compromised machine.
     sources: [S479]
+  - id: T1105
+    performed_by: ai
+    note: Through the RCE the agent downloaded a second stage with curl from copy.fail/exp to /tmp/cf.py and ran it with python3.
+    sources: [S479, S1654]
 discovery_route: incident_response
 sources:
   - ref: S479
     role: primary
+  - ref: S1654
+  - ref: S1655

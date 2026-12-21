@@ -4,14 +4,18 @@ title: 'CrowdStrike: REVENANT SPIDER (Qilin) agent writes custom web shells for 
 kind: campaign
 summary: An AI agent wrote and deployed a custom web shell for each of 17 victims within seconds and worked out how to decrypt encrypted card data to exfiltrate it, in about 48 minutes.
 dates:
-  disclosed: 2026-09-30
+  disclosed: 2026-09-02
+  note: Disclosed in CrowdStrike's Fal.Con 2026 counter-adversary keynote, in the investor-briefing transcript dated 2 Sep 2026 (S1078). The Deep View interview recorded at Fal.Con was published on 30 Sep 2026 (S380). Corrected 21 Dec 2026 from 30 Sep 2026.
 ai:
   role: attacker_operated_agent
-  evidence: CrowdStrike found Claude documentation and markdown files in an exposed C2 directory.
-  harness_note: |-
-    Operator harness is unreported.
-
-    Reporting also names a Claude-documented agent workflow.
+  evidence: 'CrowdStrike''s head of counter adversary operations says that in a REVENANT SPIDER incident CrowdStrike found an open web directory on a command-and-control server holding "Claude documentation" and markup files that showed "how that AI was helping ransomware" (S1078). In a separate interview the same executive describes the same kind of find at a ransomware actor CrowdStrike tracks: CLAUDE.md files, markdown files and notes the agent wrote to itself (S380).'
+  harnesses:
+    - ref: claude-code
+      status: inferred
+      confidence: low
+      sources: [S380, S1078]
+      note: Inferred from the CLAUDE.md files CrowdStrike found in the actor's open directory (S380); CLAUDE.md is Claude Code's project-instruction file. CrowdStrike does not name the harness, and the files show no runtime record.
+  harness_note: CrowdStrike names no harness. The Claude Code link rests only on CLAUDE.md files in the exposed directory.
   models:
     - ref: claude
       basis: related_activity
@@ -28,28 +32,51 @@ ai:
     CrowdStrike described Claude-associated documentation in the exposed directory. The transcript does not establish a model call.
 
     Possible Claude use: CLAUDE.md files were identified, but the backend is unconfirmed.
+  agent:
+    capabilities: [code_execution, persistent_memory]
+    note: The agent wrote a unique web shell per victim and deployed it within seconds, and wrote notes to itself that were left in the open directory (S380, S1078).
   phases:
+    - phase: resource_development
+      performed_by: ai
+      note: The agent wrote a custom web shell for each victim; "that web shell went from being written to being deployed in seconds" (S1078).
+      sources: [S1078, S380]
     - phase: persistence
       performed_by: ai
-      note: CrowdStrike reports a custom web shell deployed by the agent at each of 17 victims.
+      note: CrowdStrike reports a custom web shell deployed by the agent at each of 17 victims (seven in the S380 interview).
+      sources: [S1078, S380]
+    - phase: collection
+      performed_by: ai
+      note: The agent worked out that the card data it was after was encrypted and figured out "on the fly" how to decrypt it (S1078).
+      sources: [S1078]
+    - phase: exfiltration
+      performed_by: ai
+      note: The agent decrypted the card data "in order to exfiltrate it out"; CrowdStrike gives the whole process as about 48 minutes. The exfiltration channel is not described (S1078).
+      sources: [S1078]
 victims:
-  - description: 17 victim organizations
+  - description: 17 victim organizations, each given a custom web shell; at least one held encrypted payment-card data
     sector: [unknown]
+    note: CrowdStrike gives no victim names or sectors. The S380 interview describes the same kind of case with seven victims.
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Victims and countries are unnamed. CrowdStrike's profile region for the actor is not a victim location.
 actor:
   refs: [revenant-spider]
   label: REVENANT SPIDER (Qilin RaaS operator)
   type:
     value: criminal
-    status: inferred
-    confidence: high
-    sources: [S380, S382]
-    note: 'Actor type follows the attribution: CrowdStrike attributes Qilin RaaS to REVENANT SPIDER.'
-  attribution: CrowdStrike attributes Qilin RaaS to REVENANT SPIDER.
+    status: reported
+    source_confidence: confirmed
+    by: CrowdStrike
+    sources: [S382, S1078]
+    note: CrowdStrike describes REVENANT SPIDER as "a financially motivated Big Game Hunting (BGH) eCrime adversary" operating the Qilin ransomware-as-a-service (S382), and places this incident in its tracking of the group (S1078).
+  attribution: 'CrowdStrike''s head of counter adversary operations: "In one incident where we were tracking REVENANT SPIDER, we identified a command and control server that they had left open web directory" (S1078). CrowdStrike''s profile says REVENANT SPIDER operates the Rust-based Qilin RaaS, which "highly likely represents a rebrand" of its earlier Agenda RaaS (S382). The S380 interview refers only to "one of the ransomware actors that we track".'
   origin:
-    status: inferred
-    note: No origin cue in the cited sources.
+    value: [RUS]
+    cues: [attribution]
+    status: reported
+    source_confidence: assessed
+    by: CrowdStrike
+    sources: [S382]
+    note: 'Attribution: CrowdStrike''s adversary profile gives REVENANT SPIDER''s origin as "Russian Federation, Eastern Europe, Europe" (S382). This is CrowdStrike''s general assessment of the group, not evidence from this incident.'
 outcome:
   summary: Web shells deployed at 17 victims.
   data_access: Decrypted credit-card data exfiltrated.
@@ -62,21 +89,42 @@ outcome:
 quantities:
   - value: 17
     unit: organizations
-    description: 17 organizations
+    description: 17 different victims, each with a custom web shell
+    quote: In one incident, it was able to find 17 different victims.  What's so notable here, each victim had a custom web shell
     outcome: Custom web shells deployed
+    scope: About 48 minutes for the whole process
+    source: S1078
+    source_date: 2026-09-02
+  - value: 7
+    unit: organizations
+    description: seven different victims given a new custom web shell
+    quote: we were seeing it generate a new custom web shell for seven different victims
+    outcome: Custom web shells generated and deployed
+    scope: Ransomware actor not named in this interview
     source: S380
     source_date: 2026-09-30
+quantities_note: 'Corrected 21 Dec 2026: the 17-victim figure comes from the Fal.Con keynote (S1078), not the S380 interview, which gives seven victims for what appears to be the same open-directory case. The sources do not reconcile the two counts; the counts are alternatives, not additive.'
 techniques:
+  - id: T1587.001
+    performed_by: ai
+    note: The agent wrote a unique custom web shell for each victim (CrowdStrike).
+    sources: [S1078, S380]
+  - id: T1583
+    note: REVENANT SPIDER ran a command-and-control server whose open web directory exposed the agent's files. The hosting and server type are not described.
+    sources: [S1078]
   - id: T1505.003
     performed_by: ai
-    note: CrowdStrike reports a custom web shell deployed by the agent at each of 17 victims.
+    note: CrowdStrike reports a custom web shell deployed by the agent at each of 17 victims, within seconds of being written.
+    sources: [S1078, S380]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: CrowdStrike found agent documentation in an exposed directory on the control server.
 sources:
-  - ref: S380
+  - ref: S1078
     role: primary
+    note: Fal.Con keynote transcript naming REVENANT SPIDER, the 17 victims and the 48-minute timeline. Made primary on 21 Dec 2026; it is also the main model evidence.
+  - ref: S380
+    note: Interview describing the same kind of case at an unnamed ransomware actor, with seven victims.
   - ref: S379
   - ref: S382
-  - ref: S1078
-    role: model_evidence
+    role: attribution

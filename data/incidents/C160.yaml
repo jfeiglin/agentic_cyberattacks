@@ -8,16 +8,19 @@ dates:
   activity:
     start: 2026-09
     end: 2026-10
+    note: Kaspersky's press release says it observed the attacks between September and October 2026 (S1587).
   disclosed: 2026-11-02
 ai:
   role: attacker_operated_agent
-  evidence: Kaspersky examined implant build metadata, server-specific tokens, control panels and commands issued by the server-side LLM.
+  autonomy: human_supervised
+  evidence: Kaspersky examined implant build metadata, server-specific tokens, control panels and commands issued by the server-side LLM. It reconstructs this incident as one example from the campaign; its press release says a human sets objectives while the model selects tools, generates commands and analyses results on the attackers' server.
   harnesses:
     - ref: cyberstrikeai
       status: reported
       source_confidence: confirmed
       by: Kaspersky
-      sources: [S096]
+      sources: [S096, S1587]
+      note: Kaspersky says a single agent version was used throughout each incident it detected (S096).
   models:
     - ref: deepseek
       basis: tool_prevalence
@@ -34,36 +37,48 @@ ai:
     Kaspersky locates the model on the operator’s control server. ChatGPT and Claude appear as examples of services the implant did not contact directly.
 
     https://securelist.com/tr/cyberstrikeai-attacks/121715/
+
+    Kaspersky names no model. The implant carries no API keys and makes no AI-service calls; the LLM orchestrator runs on the C2 server and reaches the implant through MCP tools.
+
+    https://www.kaspersky.com/about/press-releases/kaspersky-uncovers-ai-driven-attacks-on-educational-organizations-in-latin-america-and-africa
+  tools:
+    - CyberStrikeAI C2 agent (implant)
   agent:
-    capabilities: [shell, credential_tools]
+    capabilities: [shell, credential_tools, c2, mcp_servers]
+    note: Kaspersky says strategic planning remains with the human operator and the choice of persistence method is delegated to the LLM; model-generated commands may require manual approval or correction in human-in-the-loop mode. The specific commands, tools and file names Kaspersky lists are described at campaign level (C159).
   phases:
     - phase: initial_access
       performed_by: human
-      note: Manual SQL Server access preceded the agent's deployment.
+      note: A human operator gained access through a compromised SQL Server (version 16.0.1000); early commands ran manually in the sqlservr.exe process context. Kaspersky calls this the likely initial access vector and does not say how the server was compromised.
+      sources: [S096, S1587]
+    - phase: discovery
+      performed_by: both
+      note: Over nearly a day the human operator collected host information, deployed tools and ran network reconnaissance, then paused for two weeks. After deployment the agent ran local reconnaissance within two minutes and domain reconnaissance over the next five hours.
       sources: [S096]
     - phase: persistence
       performed_by: ai
-      note: Kaspersky describes the model selecting the persistence method.
-      sources: [S096]
-    - phase: discovery
-      performed_by: ai
-      note: The agent performed domain reconnaissance.
+      note: The agent established persistence within two minutes of deployment; Kaspersky says the choice of persistence method is delegated to the LLM.
       sources: [S096]
     - phase: credential_access
       performed_by: ai
-      note: The agent dumped credentials.
-      sources: [S096]
+      note: After a pause of several days, the final agent stage included mass credential dumping on hosts; the press release says domain administrator accounts were compromised within three to four days of implant deployment.
+      sources: [S096, S1587]
     - phase: lateral_movement
-      performed_by: unknown
-      note: The reconstruction documents lateral movement.
+      performed_by: ai
+      note: The final agent stage moved laterally via SMB and WMI. Kaspersky says the agent prefers standard OS mechanisms such as shared network folders.
+      sources: [S096]
+    - phase: execution
+      performed_by: ai
+      note: The agent executed payloads through WMI during lateral movement.
       sources: [S096]
     - phase: collection
       performed_by: ai
-      note: The agent generated queries for database export.
-      sources: [S096]
+      note: The final agent stage included database export. Kaspersky's example of LLM-generated SQL comes from "one incident during the campaign" on an educational organization's SQL server and is not explicitly tied to this timeline. Lateral movement, credential dumping and export took no more than an hour; Kaspersky observed no activity after data collection.
+      sources: [S096, S1587]
 victims:
-  - description: Reconstructed education-sector intrusion
+  - description: An educational organization in Africa or Latin America whose SQL server was compromised
     sector: [education]
+    sector_detail: Educational organization
 victim_countries:
   status: inferred
   confidence: low
@@ -73,21 +88,24 @@ victim_countries:
 actor:
   label: Unidentified operators
   type:
-    note: 'Actor type follows the attribution: Kaspersky identifies two separate build and C2 groups. Chinese-language comments, Chinese services and UTC+8 restart times inform its assessment of a Chinese-speaking connection.'
-  attribution: Kaspersky identifies two separate build and C2 groups. Chinese-language comments, Chinese services and UTC+8 restart times inform its assessment of a Chinese-speaking connection.
+    status: inferred
+    confidence: high
+    sources: [S096, S1587]
+    note: 'Follows the campaign (C159): Kaspersky could not attribute the activity to a known threat group or confirm that one operator controlled all identified infrastructure, and makes no motive assessment.'
+  attribution: Kaspersky could not attribute the activity to a known threat group or confirm that the same operator controlled all the infrastructure; its samples fall into two independent build and C2 groups. Chinese-language comments in delivered scripts, use of the Chinese service dnslog.cn and C2 certificate restarts mostly during UTC+8 business hours suggest a connection to a Chinese-speaking operator, but Kaspersky's press release says "these artifacts do not establish the attackers' identity or location" (S096, S1587).
   origin:
     value: [CHN]
     cues: [language, time_zone]
     status: inferred
     confidence: low
-    sources: [S096]
-    note: 'Language: Kaspersky found Chinese-language comments in the attackers'' scripts and use of Chinese services. Time zone: restart times fit UTC+8. Kaspersky calls this a Chinese-speaking connection, not an attribution.'
+    sources: [S096, S1587]
+    note: 'Campaign-level cues (C159). Language: Kaspersky found Chinese-language comments in some delivered scripts and use of the Chinese service dnslog.cn. Time zone: most C2 certificate restarts fell in UTC+8 business hours. Kaspersky calls this a Chinese-speaking connection, not an attribution, and says the artifacts do not establish the attackers'' identity or location. Weak guess.'
   language:
     value: [zh]
     status: reported
     source_confidence: suspected
     by: Kaspersky
-    sources: [S096]
+    sources: [S096, S1587]
     note: Kaspersky observed Chinese-language comments in scripts. They suggest a connection but do not establish the operators’ language.
 outcome:
   veris:
@@ -96,16 +114,36 @@ outcome:
       data: [credentials, unknown]
     integrity: [software_installation, modify_configuration, modify_privileges]
   note: The reconstructed incident includes credential dumping and database export, following implant deployment, persistence and domain compromise.
-quantities_note: Included in CyberStrikeAI education-sector campaigns totals. Included in the CyberStrikeAI education-sector campaigns totals.
+quantities_note: Included in the CyberStrikeAI education-sector campaigns totals (C159).
 techniques:
+  - id: T1047
+    performed_by: ai
+    note: The final agent stage included lateral movement via WMI.
+    sources: [S096]
   - id: T1003
     performed_by: ai
-    note: The agent dumped credentials.
+    note: The agent carried out mass credential dumping on hosts in the final stage; Kaspersky's campaign-level description names reg.exe hive dumps, comsvcs.dll MiniDump of LSASS and DCSync (C159).
+    sources: [S096]
+  - id: T1082
+    performed_by: both
+    note: The human operator collected basic host information during the manual phase; the agent ran local reconnaissance within two minutes of deployment.
+    sources: [S096]
+  - id: T1018
+    performed_by: both
+    note: The operator ran network reconnaissance manually; the agent then ran domain reconnaissance over about five hours.
+    sources: [S096]
+  - id: T1021.002
+    performed_by: ai
+    note: The final agent stage included lateral movement via SMB.
     sources: [S096]
   - id: T1213.006
     performed_by: ai
-    note: The agent generated queries for database export.
-    sources: [S096]
+    note: The final agent stage included database export; Kaspersky's LLM-generated SQL example is from an unspecified incident in the campaign.
+    sources: [S096, S1587]
+  - id: T1105
+    performed_by: human
+    note: During the manual phase the human operator deployed tools; about two weeks later the CyberStrikeAI C2 agent was deployed (Kaspersky does not say how).
+    sources: [S096, S1587]
 discovery_route: incident_response
 detection:
   method: Kaspersky correlated implant metadata and control panel records with commands issued by the model.
@@ -114,6 +152,9 @@ sources:
     role: primary
     section: Timeline of the attack
   - ref: S097
+  - ref: S1587
+    role: attribution
+    section: Press release (dates, attribution caveat)
   - ref: S1061
     role: model_evidence
   - ref: S1062

@@ -35,22 +35,56 @@ ai:
     Chainstack attributes activity to ARTEX from artifacts without identifying the underlying model.
 
     https://chainstack.com/security-incident-nov-2026/
+  tools: [chisel, socat]
   phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: Chainstack assesses with high confidence that the attacker used ARTEX, an open-source framework that orchestrates LLM agents; a second-stage script host (silverbullet[.]icu, registered 12 October) was set up for the injected JavaScript loader.
+      sources: [S083]
     - phase: initial_access
       performed_by: unknown
-      note: Default administrator credentials allowed Grafana access.
-    - phase: lateral_movement
+      note: Unchanged default administrator credentials gave access to an internet-exposed test Grafana instance in a development Kubernetes cluster, with no SSO or basic authentication in front. Later, a stolen VPN peer key gave access to the database network.
+      sources: [S083]
+    - phase: discovery
       performed_by: unknown
-      note: The intruder reached internal services through the Grafana proxy.
-    - phase: credential_access
+      note: Over about two hours from 19:26 UTC on 26 October, the attacker pointed Grafana data sources at internal addresses and reached dozens of internal services (identity, database, automation, monitoring). With a node token it later listed storage buckets.
+      sources: [S083]
+    - phase: execution
       performed_by: unknown
-      note: The intruder obtained machine credentials and production secrets.
-    - phase: collection
-      performed_by: unknown
-      note: The intruder queried production databases.
+      note: An unauthenticated internal MCP tool server with a cluster-admin service account served as the attacker's command executor for Kubernetes operations. The individual tool calls could not be recovered. Shell commands ran through a rewritten automation workflow, and short-lived artx-* pods ran in production.
+      sources: [S083]
     - phase: persistence
       performed_by: unknown
-      note: Chainstack reported persistence in the environment.
+      note: A chisel reverse SOCKS tunnel ran from cron and an artx-guard systemd timer beaconed out from development hosts (30 October). The attacker created administrator users, extra service-account keys and a Kubernetes service account with a long-lived token, re-enrolled a machine identity and registered rogue gateway nodes and a CI runner. Two Kubernetes Job manifests committed to a deployment repository failed to deploy.
+      sources: [S083]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: Privileged pods with host network and host PID ran in production, and a relay was installed as a static pod on a node.
+      sources: [S083]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The hijacked workflow was edited directly in the platform database, bypassing its change history, and restored after use.
+      sources: [S083]
+    - phase: credential_access
+      performed_by: unknown
+      note: Credential access included the automation pod's environment, service-account token and access-gateway machine identity, production Kubernetes secrets, bulk reads from the production cloud secrets manager, and a node token from the instance metadata service. The attacker also read pg_shadow password hashes and a credential stored in an application table.
+      sources: [S083]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: Machine credentials obtained in development also reached production (29 October), and a copied VPN peer key connected to the database network (31 October).
+      sources: [S083]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker queried production databases as an administrative user from attacker pods. It ran SQL through the internal BI tool's API and downloaded the source of edge scripts from the DNS/edge provider.
+      sources: [S083]
+    - phase: command_and_control
+      performed_by: unknown
+      note: The Grafana data-source proxy served as an internal proxy. Development hosts ran a chisel reverse SOCKS tunnel and a beacon to 185.242.233[.]68. VPN client and socat binaries were brought into workloads.
+      sources: [S083]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Query results were carried out in base64 chunks through pod command output.
+      sources: [S083]
 victims:
   - org: chainstack
     sector: [software_it]
@@ -64,11 +98,14 @@ victim_countries:
 actor:
   label: Unidentified
   type:
-    note: 'Actor type follows the attribution: Chainstack attributes the tooling, not the actor.'
-  attribution: Chainstack attributes the tooling, not the actor.
+    status: inferred
+    confidence: high
+    sources: [S083, S1574]
+    note: Chainstack attributes the tooling, not the actor. It says public reporting ties ARTEX to several unrelated groups and that none of its indicators appear among the actor-specific indicators published for Vapor Panda (CrowdStrike) or Storm-0940 and Storm-3358 (Microsoft). The Hacker News's hedged statement that the attack is "assessed to share overlaps" with a China-linked ARTEX cluster names no assessor and predates Chainstack's technical update.
+  attribution: 'Chainstack (10 November update): "We therefore attribute the tooling, not the actor." Its high-confidence ARTEX assessment rests on artx/artex naming markers, chisel tunnelling and parallel, rapidly retried attack paths. Chainstack says these features do not identify who was behind the intrusion or show that the same operators were involved. Earlier, The Hacker News (3 November) wrote that "it''s assessed to share overlaps with a campaign undertaken by a China-linked cluster to target high-value firms using ARTEX", without naming who made that assessment.'
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin assigned. The only cue is The Hacker News's unsourced "China-linked cluster" overlap remark (S1574). Chainstack's later technical update explicitly declines to attribute the actor and finds no overlap with published actor-specific indicators (S083). The attacker addresses belong to hosting and VPN providers (Amazon AS16509, GSL Networks AS137409, Cloudie Limited AS55933), which Chainstack says may be reused by others; their countries are not given.
 outcome:
   summary: Development access on 26 October, production access by 29 October, detection and access-path containment on 31 October. Technical addendum published 10 November and updated 11 November.
   data_access: Customer account database accessed, including organization names, member email addresses and password hashes. Bulk production secrets read; PostgreSQL query results exfiltrated through pod output in base64 chunks. Node credentials were treated as exposed by Chainstack because the attacker accessed systems holding them.
@@ -89,20 +126,99 @@ quantities:
     source: S083
     source_section: Incident report and relevant case sections
     source_date: 2026-11-10
-initial_access: [valid_accounts]
+initial_access: [valid_accounts, misconfiguration]
 techniques:
+  - id: T1588.007
+    note: The attacker used ARTEX, an open-source framework that orchestrates LLM agents to automate intrusions (Chainstack assessment, high confidence; Chainstack maps it to this technique).
+    sources: [S083]
+  - id: T1608.004
+    note: JavaScript loader injected into a development web application (26 October), then the staging web application and development Grafana (27 October), by mounting attacker ConfigMaps over served files. The loader referenced a second-stage script on silverbullet[.]icu (global marker window.__artx7f3a). Chainstack did not retrieve the second stage; production web assets were not affected.
+    sources: [S083]
   - id: T1078.001
-    note: Default administrator credentials allowed Grafana access.
+    note: The attacker logged in to an internet-exposed test Grafana instance with its unchanged default administrator credentials (from 26 October).
+    sources: [S083]
+  - id: T1078.004
+    note: Compromised cloud service-account keys and machine identities (access-gateway and deployment-automation identities, infrastructure-as-code service-account key) were used to reach production from 29 October.
+    sources: [S083]
+  - id: T1133
+    note: From 03:39 UTC on 31 October a client at 185.242.233[.]68 connected to the database network with a stolen VPN peer key. The duplicate peer identity broke a replication pipeline, which triggered detection.
+    sources: [S083]
+  - id: T1609
+    note: Kubernetes operations through an unauthenticated internal MCP tool server bound to cluster-admin. Chainstack assesses from network flows and permissions that it was the attacker's command executor; individual tool calls could not be recovered. Commands were also run in pods, including a database connection-pooler pod.
+    sources: [S083]
+  - id: T1059.004
+    note: Between 17:03 and 17:12 UTC on 29 October the attacker rewrote a workflow directly in the workflow-automation platform's database to run shell commands and triggered it with a valid webhook token through Grafana.
+    sources: [S083]
+  - id: T1610
+    note: Short-lived artx-* pods were deployed in production, including artx-mq and artx-mq2 for database access and artx-relay, into which a socat binary was dropped.
+    sources: [S083]
+  - id: T1053.003
+    note: A cron job (/etc/cron.d/artx-ngx) on development hosts launched chisel as a reverse SOCKS tunnel to 185.242.233[.]68:10800 (installed 30 October).
+    sources: [S083]
+  - id: T1053.006
+    note: An artx-guard systemd timer on development hosts beaconed to 185.242.233[.]68:8088/artx-beacon (installed 30 October).
+    sources: [S083]
+  - id: T1053.007
+    note: On 31 October, with a compromised infrastructure-automation credential, the attacker committed two Kubernetes Job manifests (artx-cleanup) carrying database credentials and query payloads to an internal deployment repository. The deployment failed because cluster access had already been cut (attempt).
+    sources: [S083]
+  - id: T1136
+    note: The attacker created administrator users in the development identity provider and a Kubernetes service account (artx-sa) with its own role (artx-observer) and long-lived token.
+    sources: [S083]
+  - id: T1098.001
+    note: Two additional keys were created for the infrastructure-as-code automation's cloud service account on 31 October.
+    sources: [S083]
+  - id: T1611
+    note: Privileged pods with host network and host PID in a second production cluster; a relay installed as a static pod forwarded local port 9443 to 185.242.233[.]68:39443.
+    sources: [S083]
+  - id: T1070
+    note: The hijacked workflow was restored to its original after use; editing the database directly bypassed the platform's change history.
+    sources: [S083]
+  - id: T1552.007
+    note: The attacker listed (returning contents) and individually read secrets of a production Kubernetes cluster at 17:49 UTC on 29 October.
+    sources: [S083]
+  - id: T1555.006
+    note: Bulk reads from the production cloud secrets manager between 01:40 and 08:31 UTC on 31 October; the secrets included a VPN peer private key.
+    sources: [S083]
+  - id: T1552.005
+    note: A host-network pod took the node's cloud service-account token from the instance metadata service; a minute later the token was used externally to list storage buckets.
+    sources: [S083]
+  - id: T1046
+    note: The attacker swept internal services through the Grafana data-source proxy, reaching dozens of identity, database, automation and monitoring endpoints in about two hours.
+    sources: [S083]
+  - id: T1619
+    note: The stolen node metadata token was used from 187.15.134[.]45 to list storage buckets.
+    sources: [S083]
   - id: T1213.006
-    note: The intruder queried production databases.
+    note: From about 07:30 UTC on 31 October the attacker queried a production database as an administrative user from attacker pods. It also read PostgreSQL's pg_shadow view (role password hashes) on one instance through a connection-pooler pod.
+    sources: [S083]
+  - id: T1213
+    note: From 29 to 31 October the attacker ran SQL through the internal BI tool's API. It read stored data-source connection details, ran reconnaissance queries against application tables and read a stored credential. Attempts to read server files and gain code execution through the database failed.
+    sources: [S083]
+  - id: T1090.001
+    note: Grafana data-source proxy used as an internal proxy to reach cluster-internal services; the proxy had no destination allowlist.
+    sources: [S083]
+  - id: T1572
+    note: chisel reverse SOCKS tunnel from development hosts to attacker infrastructure.
+    sources: [S083]
+  - id: T1105
+    note: A VPN client binary (served from 185.242.233[.]68:9331) and a socat binary were brought into attacker workloads.
+    sources: [S083]
+  - id: T1041
+    note: Query results were exfiltrated through pod command output in base64 chunks.
+    sources: [S083]
 discovery_route: victim_disclosure
 detection:
+  by: chainstack
+  method: Investigation of a database replication pipeline failure caused by two clients presenting the same VPN peer identity
   note: The report dates detection and containment of the original access path to 31 October. Use of copied credentials continued into November.
 sources:
   - ref: S083
     role: primary
   - ref: S084
+    role: location_basis
   - ref: S1047
     role: model_evidence
   - ref: S1048
     role: model_evidence
+  - ref: S1574
+    role: attribution

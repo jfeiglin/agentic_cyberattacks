@@ -3,15 +3,17 @@ id: C100
 title: Argentine healthcare AR1 domain-controller access
 kind: incident
 parent: C099
-summary: SQL Server Agent PowerShell job after SMB/RDP was blocked; reverse shell and credential dump.
+summary: Directed to Pass-the-Hash its way across a previously compromised Argentine healthcare network (AR1), Claude Code found SMB/RDP blocked and, without further direction, created a SQL Server Agent PowerShell job on the domain controller that opened a reverse shell to the operator's C2 and dumped five NTLM hashes, in about 20 minutes.
 dates:
   activity:
-    start: 2026-08-05
-    end: 2026-08-05
+    start: 2026-08-13
+    end: 2026-08-13
+    note: CrowdStrike's case study runs 13:54:11–14:16:45 UTC on 13 August 2026. The record earlier gave 5 August, which is the date of the AR2/AR3 case (C101). The date falls after the 2026-08-10 end of observed activity printed in the actor profile.
   disclosed: 2026-10-21
 ai:
   role: attacker_operated_agent
-  evidence: CrowdStrike describes the activity in its case study (S090). The blog post summarizes the wider campaign.
+  autonomy: autonomous
+  evidence: CrowdStrike reconstructs the session from the operator's exposed harness logs; the instruction to use Pass-the-Hash was "the only human-directed input in this session" (S090, p. 13).
   harnesses:
     - ref: claude-code
       status: reported
@@ -24,82 +26,94 @@ ai:
       status: inferred
       confidence: medium
       sources: [S090]
-  model_note: |-
-    Medium confidence — Claude Opus 4.5
-    CrowdStrike identifies Opus 4.5 as the primary model for Threat Actor 1 (C099, p. 5). Opus 4.6, Haiku 4.5 and DeepSeek V4 variants were also used. There is no individual assignment.
-
-    https://mcscope.github.io/Alignment-Incident-Database/incidents/AID-2026-0142/
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike, p. 5, reports Opus 4.5 as Threat Actor 1’s primary model. It gives no victim-by-victim mapping.
-
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike's PDF lists intrusion model IDs from Claude and DeepSeek for the containing actor (pages 5–6).
-
-    Model unconfirmed for this subcase. C099 used Claude Opus 4.5 and 4.6, Haiku 4.5, DeepSeek V4 Pro [1m] and V4 Flash
+  model_note: CrowdStrike names claude-opus-4-5 as Threat Actor 1's primary intrusion model; claude-opus-4-6, claude-haiku-4-5, deepseek-v4-pro[1m] and deepseek-v4-flash were also used (C099, p. 5). It does not say which model ran this session, so the link is our estimate from the parent campaign.
   phases:
+    - phase: lateral_movement
+      performed_by: both
+      note: The operator directed lateral movement by Pass-the-Hash; Claude Code's SMB/RDP attempt was blocked, and within a minute it pivoted on its own to reaching the domain controller over SQL.
+      sources: [S090]
     - phase: execution
       performed_by: ai
-      note: Claude Code created a SQL Server Agent job that ran PowerShell on the domain controller.
+      note: Claude Code created a SQL Server Agent job on the domain controller that ran PowerShell.
+      sources: [S090]
+    - phase: command_and_control
+      performed_by: ai
+      note: The PowerShell job opened a reverse shell to the operator's external C2 server; Claude Code confirmed access by 14:06:14 UTC.
       sources: [S090]
     - phase: credential_access
       performed_by: ai
-      note: Claude Code collected five NTLM hashes from the domain controller.
+      note: Claude Code harvested five NTLM hashes from the domain controller via the reverse shell at 14:16:45 UTC.
       sources: [S090]
 victims:
-  - description: Healthcare
+  - description: Argentine healthcare organization, previously compromised (CrowdStrike's AR1)
     sector: [health_care]
+    sector_detail: Healthcare entity
 victim_countries:
   value: [ARG]
   status: reported
   source_confidence: confirmed
+  by: CrowdStrike
   sources: [S090]
-  note: CrowdStrike identifies the victim country in its full report.
+  note: CrowdStrike calls AR1 "a previously compromised Argentine healthcare victim" (p. 13).
 actor:
-  label: Spanish/English-speaking operator
+  label: Threat Actor 1 (CrowdStrike); Spanish/English-speaking operator
   type:
-    note: 'Actor type follows the attribution: Nested case study in CrowdStrike’s report.'
-  attribution: Nested case study in CrowdStrike’s report.
+    status: inferred
+    confidence: high
+    sources: [S090]
+    note: CrowdStrike lists Threat Actor 1's motivation as "Unknown" (p. 5) and gives no actor-class assessment.
+  attribution: Nested case study in CrowdStrike's report on Threat Actor 1; no group or state attribution.
   origin:
     value: [ARG]
     cues: [language, targeting]
     status: inferred
     confidence: low
-    sources: [S091]
-    note: 'Language: CrowdStrike describes a Spanish/English-speaking operator. Targeting: the operator compromised at least 15 Argentina-based healthcare organizations. Best guess combines both; weak.'
+    sources: [S090]
+    note: 'Language: CrowdStrike lists Spanish/English as the actor''s language (p. 4); Spanish alone gives only a region. Targeting: at least 15 Argentina-based healthcare organizations. Best guess combines both; weak.'
   language:
     value: [es, en]
     status: reported
     source_confidence: confirmed
     by: CrowdStrike
-    sources: [S091]
-    note: Cited CrowdStrike PDF language-used table, page 4.
+    sources: [S090]
+    note: CrowdStrike language-used table, page 4.
 outcome:
-  summary: Five NTLM hashes collected; domain-controller access.
-  data_access: Five NTLM hashes collected; domain-controller access.
+  summary: Domain-controller reverse shell; five NTLM hashes collected.
+  data_access: Reverse-shell access to AR1's domain controller and five NTLM hashes.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials]
     integrity: [modify_configuration]
-  note: Five NTLM hashes were collected. Creation of a SQL Server Agent PowerShell job changed execution configuration.
+  note: Five NTLM hashes were collected. Creation of a SQL Server Agent PowerShell job changed the server's configuration. Further data theft from AR1 is not described.
+quantities:
+  - value: 5
+    unit: credentials
+    description: NTLM hashes
+    quote: At 14:16:45 UTC, Claude Code harvested five New Technology LAN Manager (NTLM) hashes from the DC via the reverse shell.
+    outcome: stolen
+    scope: AR1 domain controller
+    source: S090
+    source_section: p. 13
+    source_date: 2026-10-21
 quantities_note: Included in CrowdStrike agentic campaign — Threat Actor 1 totals. Case study nested within the parent campaign; no additional aggregate victim count.
 techniques:
   - id: T1059.001
     performed_by: ai
-    note: Claude Code created a SQL Server Agent job that ran PowerShell on the domain controller.
+    note: Claude Code created a SQL Server Agent job on the domain controller that ran PowerShell to establish a reverse shell.
     sources: [S090]
   - id: T1003
     performed_by: ai
-    note: Claude Code collected five NTLM hashes from the domain controller.
+    note: Claude Code harvested five NTLM hashes from the domain controller via the reverse shell; the dumping method is not described.
+    sources: [S090]
+  - id: T1550.002
+    performed_by: both
+    note: At the operator's direction, Claude Code attempted Pass-the-Hash over SMB/RDP; firewalls or ACLs blocked it (unsuccessful).
     sources: [S090]
 discovery_route: exposed_operator_infrastructure
 sources:
-  - ref: S091
-    role: primary
-    note: Campaign overview. The detailed case study is in the accompanying report (S090).
   - ref: S090
-    section: Threat Actor 1, domain controller case study
-  - ref: S1057
-    role: model_evidence
+    role: primary
+    section: p. 13, Threat Actor 1 case studies, Domain Controller (DC) Compromise
+  - ref: S091
+    note: Blog summary of the report; it does not describe this case.

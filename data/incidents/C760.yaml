@@ -24,24 +24,51 @@ ai:
       note: Microsoft is more confident that an agentic framework was used than that it was ARTEX or a fork of it.
       checked: 2026-12-21
   harness_note: The framework may be an unidentified ARTEX fork; Microsoft says ARTEX has persisted through community forks and archived copies since its removal from GitHub in October 2026.
-  model_note: No model is named.
+  model_note: No model is named. Microsoft says the extent of AI involvement still has to be established separately.
   tools:
     - VBScript and PowerShell credential stealer (zz9911*.vbs, zz9911.ps1)
-    - DPAPI key-recovery DLL helpers (zzd64.dll)
+    - DPAPI key-recovery DLL helpers (zzd64.dll, zzd32.dll)
+    - launcher zz9911.exe and shortcut zz9911.lnk
+    - Group Policy startup script zz9911gpo.vbs
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: Microsoft says the framework was used to breach the update host but gives no detail of how.
+      note: Microsoft says that "using the framework, threat actors breached the hosting service for the company's update channel" but gives no detail of how, and could not confirm whether the update script itself was compromised; it infers abuse of the update path from attacker PHP control scripts on the same site.
       sources: [S1147]
     - phase: resource_development
       performed_by: ai
-      note: Revised collection scripts generated and redelivered seven times (assessed).
+      note: Revised collection scripts generated and redelivered seven times (assessed). Microsoft says numbered, repeatedly revised payloads are "consistent with the generate-test-revise cycles typical of agentic tooling".
+      sources: [S1147]
+    - phase: execution
+      performed_by: unknown
+      note: Startup VBScripts run through wscript.exe; a launcher starts zz9911.ps1 in hidden, non-interactive PowerShell with ExecutionPolicy Bypass; child processes include rundll32, cmd, reg, cmdkey and findstr.
+      sources: [S1147]
+    - phase: persistence
+      performed_by: unknown
+      note: All-users Startup folder and the machine Group Policy startup-scripts folder.
+      sources: [S1147, S1736]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Campaign DLLs run through rundll32; hidden PowerShell with execution-policy bypass. Field Effect saw the updater redeliver files after antivirus quarantine.
+      sources: [S1147, S1148]
+    - phase: discovery
+      performed_by: unknown
+      note: whoami, ipconfig, installed-program enumeration, cmdkey /list and registry queries for PuTTY and WinSCP.
       sources: [S1147]
     - phase: credential_access
       performed_by: unknown
+      sources: [S1147, S1148]
+    - phase: collection
+      performed_by: unknown
+      note: Output staged under C:\ProgramData\zz9911probe\ in host- and user-specific folders.
+      sources: [S1147, S1148]
+    - phase: command_and_control
+      performed_by: unknown
+      note: Beacons sent host identifiers to /zz9911b/b.php; downloaders fetched PowerShell from /zz9911b/p.ps1 and /zz9911b/g.php.
       sources: [S1147]
     - phase: exfiltration
       performed_by: unknown
+      note: HTTPS POST of text and Base64 file chunks (up to 100,000 characters) to /zz9911b/c.php on the update host.
       sources: [S1147, S1148]
   artifacts:
     - value: C:\ProgramData\zz9911probe\; zz9911v8.vbs to zz9911v14.vbs; zz9911_beacon.vbs
@@ -55,11 +82,13 @@ victims:
   - org: deutz
     description: Update host deutz-diagnose[.]de for the SerDia diagnostic software
     sector: [manufacturing]
-    note: Microsoft says the hosting service for the update channel was breached and that deutz.com showed no sign of compromise.
+    sector_detail: Industrial engine manufacturer (SerDia engine-diagnostic software)
+    note: Microsoft says the hosting service for the update channel was breached and that deutz.com showed no sign of compromise. Field Effect says deutz-diagnose[.]de's first TLS certificate was issued on 29 Oct 2026 and that it appears to use DNS infrastructure separate from the DEUTZ and Sontheim domains (S1148).
   - description: Over a thousand devices at hundreds of enterprises running the SerDia updater
     sector: [unknown]
     sector_detail: Industrial engines and equipment users
     role: downstream
+    note: No source names the affected organizations or their sectors. CSO Online notes that DEUTZ engines power machinery used in construction, agriculture, materials handling, rail, power generation and defence, and that SerDia runs on technicians' Windows diagnostic devices, but it does not say which sectors the affected organizations are in (S1736). Field Effect saw the malware in "multiple client environments" (S1148).
 victim_countries:
   value: [DEU]
   status: reported
@@ -106,9 +135,71 @@ quantities_note: Microsoft gives the number of enterprises only as "hundreds".
 initial_access: [supply_chain]
 techniques:
   - id: T1195.002
-  - id: T1555.003
+    note: Malicious scripts, a launcher, a shortcut and DLLs delivered through the official SerDia updater (DeutzUpdateTool.exe) from the breached update host. Mapping given by Microsoft and Field Effect.
+    sources: [S1147, S1148]
+  - id: T1059.005
+    note: VBScript beacons and collectors run through wscript.exe. Mapping given by Microsoft.
+    sources: [S1147]
+  - id: T1059.001
+    note: zz9911.ps1 run in hidden, non-interactive PowerShell with ExecutionPolicy Bypass. Mapping given by Microsoft.
+    sources: [S1147]
+  - id: T1059.003
+    note: cmd child processes. Mapping given by Microsoft.
+    sources: [S1147]
   - id: T1547.001
-    note: Startup-folder scripts.
+    note: Scripts, zz9911.exe and zz9911.lnk placed in the all-users Startup folder. Mapping given by Microsoft.
+    sources: [S1147]
+  - id: T1037
+    note: zz9911gpo.vbs placed in the machine Group Policy startup-scripts folder (C:\Windows\SysWOW64\GroupPolicy\Machine\Scripts\Startup\). Editorial mapping.
+    sources: [S1147]
+  - id: T1218.011
+    note: Script versions v10 and v11 ran the campaign DLL zzd64.dll through rundll32 (entry point "Run"). Mapping given by Microsoft.
+    sources: [S1147]
+  - id: T1564.003
+    note: PowerShell launched hidden and non-interactive. Editorial mapping.
+    sources: [S1147]
+  - id: T1555.003
+    note: Saved browser logins, session cookies and browser encryption-key material, with DPAPI browser-key recovery by PowerShell and DLL helpers. Mapping given by Microsoft and Field Effect.
+    sources: [S1147, S1148]
+  - id: T1555.004
+    note: Windows Credential Manager (cmdkey /list) and DPAPI files. Mapping given by Microsoft and Field Effect.
+    sources: [S1147, S1148]
+  - id: T1552.001
+    note: AWS and Git credentials, vault tokens, Kubernetes, Docker and npm configuration, remote-access and VPN client configurations, Wi-Fi keys, PowerShell history, unattended-installation files and SerDia/Sontheim licence and configuration files. Mapping given by Microsoft.
+    sources: [S1147, S1148]
+  - id: T1552.004
+    note: SSH private keys. Mapping given by Microsoft and Field Effect.
+    sources: [S1147, S1148]
+  - id: T1033
+    note: whoami. Editorial mapping.
+    sources: [S1147]
+  - id: T1082
+    note: Host identifiers collected by beacons and the collector. Mapping given by Microsoft.
+    sources: [S1147]
+  - id: T1016
+    note: ipconfig. Mapping given by Microsoft.
+    sources: [S1147]
+  - id: T1518
+    note: Installed-program enumeration. Editorial mapping.
+    sources: [S1147]
+  - id: T1012
+    note: Registry queries referencing PuTTY and WinSCP (from Microsoft's hunting queries). Editorial mapping.
+    sources: [S1147]
+  - id: T1005
+    note: Email client files (Thunderbird, Outlook) and other local files collected. Mapping given by Microsoft.
+    sources: [S1147]
+  - id: T1074.001
+    note: Output staged in host- and user-specific folders under C:\ProgramData\zz9911probe\. Editorial mapping.
+    sources: [S1147, S1148]
+  - id: T1105
+    note: Downloaders fetched PowerShell from /zz9911b/p.ps1 and /zz9911b/g.php on the update host and saved it to %TEMP%\zz9911.ps1.
+    sources: [S1147]
+  - id: T1071.001
+    note: Beacons sent host identifiers over HTTPS to /zz9911b/b.php. Editorial mapping.
+    sources: [S1147]
+  - id: T1048.002
+    note: Text and Base64 file chunks posted over HTTPS to /zz9911b/c.php; the scripts do not check the server response. Microsoft maps this to T1048.002; Field Effect maps the same upload to T1041. Microsoft says its target list reflects script capability, not a confirmed inventory of stolen data.
+    sources: [S1147, S1148]
 discovery_route: incident_response
 detection:
   note: Field Effect detected the malware on 3 December, before the delivery mechanism became public.
@@ -117,3 +208,5 @@ sources:
     role: primary
   - ref: S1148
     note: First report; observed the malware, its credential targets and upload, without an AI claim or confirmed delivery route.
+  - ref: S1736
+    note: Lists the sectors that use DEUTZ engines (construction, agriculture, materials handling, rail, power generation, defence) without confirming the affected organizations' sectors.

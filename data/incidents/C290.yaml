@@ -6,44 +6,78 @@ summary: Surveyed more than 1,000 managed IT providers on 3 Nov 2026; downloaded
 dates:
   activity:
     start: 2026-11-03
-    end: 2026-11-03
+    end: 2026-11-05
+    note: Activity on 3 Nov 2026 (UTC); the healthcare platform session token was refreshed on 5 Nov. Corrected 21 Dec 2026 from an end date of 3 Nov.
   disclosed: 2026-11-30
 ai:
   role: ai_use_stated_unspecified
-  evidence: GIL calls the crew AI-driven but names no tool, model or agent.
+  evidence: GIL calls the crew "AI-driven" (S302) and says the operator "attacked them with an AI-assisted toolkit" (S303), but names no tool, model or agent and does not say which steps the AI performed.
   harness_note: Operator harness is unreported.
   model_note: |-
     No model could be tied to this case in the evidence reviewed.
 
     https://gil.consulting/intel/reports/GIL-TR-2026-015-P
+  tools: [masscan]
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: The intruders surveyed more than 1,000 managed service providers.
+      note: The intruders surveyed more than 1,000 managed service providers in one day, located one provider's origin server behind Cloudflare through its SPF record, rDNS and a public phpinfo.php, and collected clinic and doctor names from the healthcare platform's public pages.
+      sources: [S302, S303]
     - phase: credential_access
       performed_by: unknown
       note: The intruders retrieved an exposed SSH private key.
+      sources: [S302]
+    - phase: discovery
+      performed_by: unknown
+      note: The origin server's ports were swept (only 80 and 443 open); on the healthcare platform about 140 API routes were mapped and 25 likely manager e-mail addresses tested against a manager-access route.
+      sources: [S302, S303]
+    - phase: initial_access
+      performed_by: unknown
+      note: An account was created through the healthcare platform's public Firebase sign-up API with a disposable Mailinator address; the platform's API accepted the unverified token. Allowlist-gated manager provisioning blocked data access.
+      sources: [S303]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The stolen key was tried once as root on a third-party Australian shared host and rejected; SSH on the victim's origin was closed to the internet, so the key was banked as a "dormant pivot".
+      sources: [S302]
+    - phase: persistence
+      performed_by: unknown
+      note: The healthcare platform session was refreshed two days later, with the intent to return.
+      sources: [S303]
 victims:
-  - description: Managed IT service providers; healthcare SaaS platform
+  - description: Managed IT provider whose web server served its SSH private key from a web-readable /.ssh/ folder
     sector: [software_it]
-    sector_detail: Managed IT services and health care software as a service
+    sector_detail: Managed IT services
+    note: One of the 1,000+ managed IT providers surveyed; key copied but unusable because SSH was firewalled.
+  - description: Managed IT providers surveyed by the crew (more than 1,000)
+    sector: [software_it]
+    sector_detail: Managed IT services
+    role: cohort_member
+    note: GIL does not publish outcomes at the other providers.
+  - description: Healthcare SaaS platform serving clinics and doctors
+    sector: [software_it, health_care]
+    sector_detail: Health care software as a service (Firebase-backed)
+    note: Unverified token minted through open Firebase sign-up; route census and manager-email enumeration; no data access per the attacker's own notes.
+  - description: Third-party Australian shared host
+    sector: [software_it]
+    sector_detail: Shared hosting
+    note: The stolen key was tried once as root and rejected.
 victim_countries:
   value: [AUS]
   status: reported
   source_confidence: confirmed
   sources: [S302]
-  note: Country named in the cited reporting.
+  note: Country named in the cited reporting. GIL says the key was tried "on another Australian host", placing the key-exposing provider and the shared host in Australia. The healthcare platform's country is not given (GIL's index lists its report as "Global"), and the countries of the other surveyed providers are not given.
 actor:
   label: Unidentified crew
   type:
     note: 'Actor type follows the attribution: GIL names no actor; details come from the operator''s exposed files.'
-  attribution: GIL names no actor; details come from the operator's exposed files.
+  attribution: GIL names no actor; details come from the operator's exposed files. GIL treats the key theft and the healthcare platform case as one operator's campaign (S303).
   origin:
     status: inferred
-    note: No origin cue in the cited sources.
+    note: No origin cue in the cited sources. The attacker switched IPs after being blocked; addresses are withheld.
 outcome:
   summary: Key held as a dormant pivot; outcomes at other providers unpublished.
-  data_access: SSH private key of one provider; healthcare platform access via open sign-up.
+  data_access: SSH private key of one provider; healthcare platform access via open sign-up, with clinic and doctor directory data collected but no data access past manager provisioning.
   veris:
     confidentiality:
       value: 'yes'
@@ -55,12 +89,52 @@ quantities:
     unit: organizations
     description: more than 1,000 IT providers surveyed
     outcome: Managed IT providers surveyed in one day
-    geography: Australia
     source: S302
     source_date: 2026-11-30
+  - value: 140
+    comparator: approx
+    unit: API routes
+    description: about 140 API routes mapped
+    outcome: mapped
+    scope: Healthcare SaaS platform
+    source: S303
+    source_date: 2026-11-15
+  - value: 25
+    unit: e-mail addresses
+    description: 25 likely manager e-mail addresses tested
+    outcome: tested; all rejected as not a manager
+    scope: Healthcare SaaS platform
+    source: S303
+    source_date: 2026-11-15
+initial_access: [exposed_credentials, misconfiguration]
 techniques:
+  - id: T1590
+    note: The origin server behind Cloudflare was found through the SPF record, rDNS and a public phpinfo.php exposing the private VPC address and docroot.
+    sources: [S302]
+  - id: T1595
+    note: WordPress REST and plugin probing of the provider's site, including a custom diagnostic route (rejected).
+    sources: [S302]
+  - id: T1589
+    note: Clinic slugs and doctor names were collected from the healthcare platform's public pages to guess manager e-mail addresses; the web app's JavaScript was archived.
+    sources: [S303]
+  - id: T1136.003
+    note: An account was created on the platform's Firebase project through the public accounts:signUp API with a disposable Mailinator address and no e-mail verification; the API accepted the token.
+    sources: [S303]
   - id: T1552.004
-    note: The intruders retrieved an exposed SSH private key.
+    note: The intruders downloaded /.ssh/id_rsa, authorized_keys, id_rsa.pub and known_hosts from the web root and confirmed the private key matched authorized_keys.
+    sources: [S302]
+  - id: T1046
+    note: A full port sweep of the origin server (masscan per GIL) found only 80 and 443 open.
+    sources: [S302]
+  - id: T1526
+    note: About 140 API routes were mapped with the new token (GIL's mapping).
+    sources: [S303]
+  - id: T1087
+    note: 25 authenticated calls to a manager-access route tested likely manager e-mail addresses; all returned "not a manager".
+    sources: [S303]
+  - id: T1021.004
+    note: The stolen key was tried once as root on a third-party Australian shared host and rejected; the victim's SSH was firewalled.
+    sources: [S302]
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S302

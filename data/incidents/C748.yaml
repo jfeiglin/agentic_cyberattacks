@@ -53,6 +53,18 @@ ai:
       performed_by: unknown
       note: Lockscreen PIN, password and pattern capture.
       sources: [S1133, S447]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Invisible overlays over Uninstall and similar buttons block removal (ESET; GTIG's AppProtectionDetector module).
+      sources: [S1133, S447]
+    - phase: discovery
+      performed_by: unknown
+      note: Collects device name, model and OS version and the list of installed apps.
+      sources: [S1133]
+    - phase: collection
+      performed_by: unknown
+      note: Screenshots on demand and screen and gesture recording for apps the server specifies.
+      sources: [S1133]
   safeguard_bypass:
     value: [pretext]
     status: reported
@@ -82,6 +94,7 @@ ai:
 victims:
   - description: Android users, mainly in Argentina, targeted through a fake "MorganArg" (Morgan Argentina) banking app and website imitating JPMorgan Chase
     sector: [individuals]
+    sector_detail: Android phone users lured with a fake banking app styled after Chase
     note: No infected device is reported. ESET has not seen PromptSpy in its telemetry. JPMorgan Chase's brand was impersonated; it is not a victim of an intrusion.
 victim_countries:
   value: [ARG]
@@ -126,6 +139,45 @@ quantities:
     source_date: 2026-02-19
 quantities_note: No victim counts are reported.
 initial_access: [phishing]
+techniques:
+  - id: AML.T0040
+    note: The malware posts the serialized UI hierarchy to gemini-2.5-flash-lite over HTTP POST, using a Gemini API key that is hardcoded by default and can be replaced through the C2 channel.
+    sources: [S1133, S447]
+  - id: T1204.002
+    note: The dropper, distributed from mgardownload[.]com as a Chase-styled "MorganArg" app, urges the user to install an "update" that is the PromptSpy payload, which must be installed manually. No infected victim is reported.
+    sources: [S1133]
+  - id: AML.T0054
+    note: GTIG says the hardcoded prompt "assigns a benign persona to bypass the LLM's safety filters" and frames the task as calculating UI geometry.
+    sources: [S447]
+  - id: T1036
+    note: App name MorganArg with an icon inspired by Chase bank, a fake website ESET says likely impersonated Chase, and a dropper that presents the PromptSpy payload as an updated version of the app. (The Spanish-language login page ESET found belongs to a related phishing sample, Android/Phishing.Agent.M.)
+    sources: [S1133]
+  - id: T1056
+    note: Intercepts the lockscreen PIN or password and records the pattern unlock as video; GTIG says the captured gestures can be replayed to regain access to the device. ESET maps this to ATT&CK Mobile T1417.002.
+    sources: [S1133, S447]
+  - id: T1082
+    note: Obtains device name, model and OS version (ESET maps this to ATT&CK Mobile T1426).
+    sources: [S1133]
+  - id: T1518
+    note: Uploads the list of installed apps to the C2 server (ESET maps this to ATT&CK Mobile T1418).
+    sources: [S1133]
+  - id: T1113
+    note: Takes screenshots on demand and records the screen and gestures for apps the server specifies (ESET maps this to ATT&CK Mobile T1513).
+    sources: [S1133]
+  - id: T1219
+    performed_by: human
+    note: Built-in VNC module lets operators view the screen in real time and tap, swipe and type on the device once Accessibility Services are enabled (ESET maps this to ATT&CK Mobile T1663).
+    sources: [S1133]
+  - id: T1573.001
+    note: VNC-protocol C2 traffic to 54.67.2[.]84 is AES-encrypted with a hardcoded key.
+    sources: [S1133]
+  - id: T1102.003
+    performed_by: human
+    note: GTIG says operators can use Firebase Cloud Messaging to relaunch the backdoor if the device becomes inactive.
+    sources: [S447]
+  - id: T1041
+    note: Collected data (app list, lockscreen data, recordings) goes to the C2 server over the C2 channel.
+    sources: [S1133]
 discovery_route: vendor_telemetry
 detection:
   method: Samples found on VirusTotal and analysed by ESET; ESET shared its findings with Google as an App Defense Alliance partner.

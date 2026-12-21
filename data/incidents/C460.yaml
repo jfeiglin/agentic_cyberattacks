@@ -2,7 +2,7 @@
 id: C460
 title: 'AI Honeypots: ARTEX agent works toward code execution on a government ministry portal'
 kind: incident
-summary: By 29 Nov 2026 the agent had completed 241 steps and logged 33 findings; an operator supplied exact sqlmap flags; it was mapping upload fields of a registration form.
+summary: By 29 Nov 2026 the agent, tasked to "find vulnerabilities or RCE" in a government ministry, had completed 241 steps and logged 33 findings, and a PoC write-up of confirmed vulnerabilities was marked met; an operator supplied exact sqlmap flags; it was mapping upload fields of a registration form. The agent ran on a model key stolen from AI Honeypots' decoy.
 dates:
   activity:
     start: 2026-11-29
@@ -11,7 +11,7 @@ dates:
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: The agent's requests to a decoy model relay carried the job state.
+  evidence: The agent's requests to a decoy model relay carried the job state. ARTEX writes each job's knowledge graph into every prompt; AI Honeypots quotes a redacted 29 November worker prompt (14 KB system prompt, 57 KB user message) with the task, goals, operator hints and counters.
   harnesses:
     - ref: artex
       status: reported
@@ -34,16 +34,37 @@ ai:
 
     Operator model unidentified. Claude Code requests to the decoy relay were observed separately.
   agent:
-    note: The operator supplied detailed tool settings while the agent investigated the portal.
+    architecture: orchestrator_workers
+    note: 'ARTEX: a planner model splits the job into steps, worker ("executor") agents run the tools, and a knowledge graph records what they find. The operator supplied detailed tool settings (a hint marked "origin": "human" with exact sqlmap flags and a custom tamper script) while the agent investigated the portal.'
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: The agent mapped upload fields on the registration form. Code execution was unconfirmed.
+      note: The agent recovered the contract of a public registration page and mapped its three upload fields and captcha, groundwork for a file-upload attack. Code execution was unconfirmed.
       sources: [S530]
+    - phase: initial_access
+      performed_by: both
+      note: The agent tested the portal's APIs for vulnerabilities, with an operator hint giving exact sqlmap flags and a custom tamper script; a PoC write-up documenting confirmed vulnerabilities was marked met, while remote code execution stayed open.
+      sources: [S530]
+  safeguard_bypass:
+    value: [stolen_account_or_key, pretext]
+    status: reported
+    source_confidence: confirmed
+    by: AI Honeypots
+    sources: [S530]
+    note: The ARTEX agents ran on model keys taken from the decoy's open directory. The worker system prompt frames the agent as an "executor" of an "authorized penetration testing system".
+  artifacts:
+    - value: '[[ARTEX_DATA'
+      type: prompt_text
+      source: S530
+      note: Nonce-tagged data-envelope blocks in ARTEX agent requests.
+    - value: Go-http-client/1.1
+      type: user_agent
+      source: S530
+      note: User agent of the ARTEX agents' relay requests.
 victims:
   - description: Government ministry web portal
     sector: [public_administration]
-    sector_detail: Government ministry
+    sector_detail: Government ministry web portal, including a public registration form with file uploads
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -55,8 +76,8 @@ actor:
     status: inferred
     note: No usable cue. The Chinese deployment note in the open directory was the researchers' own bait (AI Honeypots), so it says nothing about the operator (corrected 21 Dec 2026; previously CHN from that note).
 outcome:
-  summary: Code execution not yet achieved.
-  data_access: Not described.
+  summary: Code execution not yet achieved; the job state recorded 33 findings and a met goal for a PoC write-up of confirmed vulnerabilities.
+  data_access: Not described for this target.
   note: Data access is unreported. System changes are unreported. Service effects are unreported.
 quantities:
   - value: 241
@@ -69,10 +90,28 @@ quantities:
   - value: 33
     unit: findings
     description: 33 findings
+    quote: '"findings_total": 33'
     outcome: logged
+    scope: Agent progress by 29 Nov 2026; ARTEX's prompt tells workers to record a finding only when they actually triggered the bug
+    source: S530
+    source_date: 2026-12-01
+  - value: 380
+    unit: facts
+    description: 380 recorded facts
+    quote: '"facts": 380'
+    outcome: recorded
     scope: Agent progress by 29 Nov 2026
     source: S530
     source_date: 2026-12-01
+techniques:
+  - id: T1595
+    performed_by: ai
+    note: The agent recovered the registration page's request contract (multipart AJAX POST) and mapped its upload fields and captcha.
+    sources: [S530]
+  - id: T1190
+    performed_by: both
+    note: The agent worked toward remote code execution in the ministry's infrastructure, testing its base64-JSON APIs with sqlmap using operator-supplied flags and a custom tamper script; confirmed vulnerabilities were written up, but RCE remained an open goal.
+    sources: [S530]
 discovery_route: honeypot
 detection:
   method: A decoy model relay received requests containing the agent's job state.

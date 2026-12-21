@@ -33,9 +33,11 @@ ai:
     - ref: deepseek-v4.1-flash
       role: worker
       basis: configuration
+      reported_as: claudecode_deepseek-v4.1-flash
       status: inferred
       confidence: high
       sources: [S092, S1055]
+      note: NorForge says the worker name 'could mean a Claude Code harness using the Chinese DeepSeek 4.1 Flash model that was released in September'.
   model_note: |-
     High confidence — DeepSeek V4.1 Flash
     NorForge observed the same DeepSeek V4.1 Flash worker label on all AIA0001 tasks. Gambit also identified this version with Cairn in a separate case. Worker labels cannot verify the underlying service.
@@ -46,43 +48,97 @@ ai:
     NorForge observed the label claudecode_deepseek-v4.1-flash on AIA0001 tasks. It infers the model from this label.
 
     Claude Code names the harness; DeepSeek names the routed model. Claude model use is not implied.
+
+    Reuters (S840, read in the syndicated copy S1107) reports that the campaign appeared to use a mix of DeepSeek and Anthropic's Claude Code, and gives NorForge's rough estimate of about US$5,000 in tokens, about $50 per successful intrusion. NorForge's own report estimates about $5 per task, with considerable uncertainty (S092).
+  tools:
+    - Playwright
+    - Chromium
+    - PHPGGC
+    - StyleSmuggler (CVE-2026-75650) proof of concept and Magento 2.4.9 validation lab
+    - OWASP Amass
+    - dnsrecon
+    - ffuf
+    - Nmap
+    - rockyou wordlist
+    - Docker
+    - Kali container repurposed from a Tencent tsec CTF agent setup
   phases:
-    - phase: persistence
+    - phase: reconnaissance
       performed_by: unknown
-      note: NorForge recovered a live uploader shell from one target.
+      note: An automated feeding pipeline picks real US, Canadian, Japanese and Australian shops by traffic (200,000 to 1.5 million) and checks with Playwright that orders can be placed before tasking Cairn. NorForge does not say whether this pipeline uses a model.
+      sources: [S092]
+    - phase: resource_development
+      performed_by: human
+      note: The operator hosts the Cairn panels via a hosting network (mainly AS56594, Cgi Global Limited) and reuses a Kali agent container from a Tencent tsec CTF competition setup.
+      sources: [S092]
+    - phase: initial_access
+      performed_by: ai
+      note: Cairn tasks, all run by the claudecode_deepseek-v4.1-flash worker, seek unauthenticated remote code execution (login SQL injection, unauthenticated endpoints, file uploads, deserialization, authentication bypass, account takeover). At a large hardware parts vendor the agent reports entry through write access to a memcached session store and PHP object deserialization.
+      sources: [S092]
+    - phase: execution
+      performed_by: ai
+      note: The task goal is met when whoami or id output confirms command execution.
+      sources: [S092]
+    - phase: persistence
+      performed_by: ai
+      note: Tasks require an uploader shell as the landing. NorForge fetched the shell URL from a completed task against a large hardware parts vendor and found a live uploader web shell.
+      sources: [S092]
+  artifacts:
+    - value: claudecode_deepseek-v4.1-flash
+      type: session_name
+      source: S092
+      note: Worker name NorForge saw on all AIA0001 tasks.
+    - value: Target domains missing an initial 'w' (wholesale becomes holesale)
+      type: other
+      source: S092
+      note: NorForge attributes this to a shared, buggy domain normalizer in the task-feeding pipeline that strips one 'w' too many from 'www'; it links related panels.
 victims:
-  - description: E-commerce; Payments
-    sector: [retail, finance_insurance]
-    sector_detail: E-commerce and payments
+  - description: Online shops in the US, Canada, Japan and Australia
+    sector: [retail]
+    sector_detail: Retail and wholesale e-commerce (768 of 996 classified target domains)
+    role: cohort_member
+    note: NorForge says the aim seems to be persistent access to e-commerce and payment infrastructure for later monetization. Reuters names Deere, SharkNinja and Cummins among the companies broken into (C724, C725, C726).
+  - description: Financial services and payment sites
+    sector: [finance_insurance]
+    sector_detail: Financial services and payments (52 of 996 classified target domains)
+    role: cohort_member
+  - description: Other targeted organizations
+    sector: [accommodation_food, manufacturing, media_internet, professional_services, public_administration, software_it, health_care, energy_utilities, arts_entertainment, education, transportation_logistics, other_services]
+    sector_detail: 'NorForge''s AIA0001 sector chart: travel, hospitality and leisure 48; manufacturing and industrial 24; media and publishing 21; professional and business services 19; government and public services 15; technology and software 14; healthcare 10; utilities 10; adult entertainment 6; education and research 4; transportation and logistics 3; associations, religion and nonprofits 2'
+    role: cohort_member
+    note: Target domains by sector, not confirmed compromises.
 victim_countries:
-  value: [AUS, JPN, USA]
+  value: [USA, CAN, JPN, AUS]
   status: reported
   source_confidence: confirmed
-  sources: [S092]
-  note: Countries explicitly identified for observed targets; Canada appears in AIA0001 task scope only.
+  by: NorForge; Reuters
+  sources: [S092, S840, S1107]
+  note: NorForge says AIA0001 targets organizations mostly in the US, Japan and Australia, and its typical task lists confirmed shopping sites in four countries (US/CA/JP/AU). Reuters says the agents targeted e-commerce sites in the United States, Canada, Australia and Japan from 25 September 2026.
 actor:
   refs: [aia0001]
   label: AIA0001
   type:
     value: criminal
-    status: inferred
-    confidence: medium
+    status: reported
+    source_confidence: assessed
+    by: NorForge
     sources: [S092]
-    note: 'Actor type follows the attribution: NorForge cluster; Chinese-language tasking; AS56594 / Cgi Global Limited hosting.'
-  attribution: NorForge cluster; Chinese-language tasking; AS56594 / Cgi Global Limited hosting.
+    note: NorForge assesses AIA0001 as malicious with high confidence; its aim 'seems to be to gain persistent access to e-commerce/payment infrastructure for later monetization', and all malicious panels NorForge saw 'appeared to have financial motivation', with no obvious state-sponsored activity.
+  attribution: 'NorForge activity cluster AIA0001, grouped by shared targeting, language and instructions across 14 exposed Cairn panels (cluster confidence: high). Reuters describes the operator as a Chinese-speaking hacker. CSA notes that Chinese-language tasking alone does not establish nationality or state backing.'
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S092]
-    note: 'Language: NorForge''s cluster AIA0001 uses Chinese-language tasking. Hosting (AS56594) is not used.'
+    sources: [S092, S1107]
+    note: 'Language: NorForge says AIA0001 uses Chinese and quotes its Chinese task template; Reuters calls the operator Chinese-speaking. Panel hosting (AS56594, Cgi Global Limited) is not used.'
   language:
     value: [zh]
     status: reported
     source_confidence: confirmed
     by: NorForge
-    sources: [S092]
+    sources: [S092, S1107]
+    note: Tasking in Chinese, under 100 Chinese characters per Reuters.
 outcome:
   summary: More than 1,100 attack projects; NorForge retrieved a live uploader shell from one target.
   data_access: Credentials and secrets retained on exposed panels; per-target exposure varies.
@@ -131,10 +187,63 @@ quantities:
     scope: Reuters' count, as of the week before 19 October 2026.
     source: S840
     source_date: 2026-10-19
+  - value: 1139
+    unit: projects
+    description: AIA0001 total projects
+    quote: 1,139 Total projects
+    outcome: Cairn attack projects created; 96 with substantive outcome claims
+    scope: Project creation 25 September to 9 October 2026 (UTC); 948 of 1,139 created on 3–4 October 2026. Project creation indicates targeting intent and not necessarily completed execution.
+    source: S092
+    source_section: Figures 'Observed scale and reported outcomes' and 'Project Creation Activity'
+    source_date: 2026-10-19
+  - value: 96
+    unit: projects
+    description: AIA0001 projects with substantive outcomes
+    quote: 96 Projects with substantive outcomes
+    outcome: substantive outcome claimed (8.4% of projects)
+    scope: Outcome claims recorded in the projects; types across all clusters are web shell or remote code execution, database access or data exfiltration, account takeover, wallet data, payment card data and other files.
+    source: S092
+    source_section: Figure 'Observed scale and reported outcomes'
+    source_date: 2026-10-19
+  - value: 996
+    unit: target domains
+    description: unique target domains classified
+    quote: 996 unique target domains classified
+    outcome: targeted
+    scope: AIA0001 target domains with a classified sector; unknown sector excluded.
+    source: S092
+    source_section: Figure 'AIA0001 Target selection'
+    source_date: 2026-10-19
 quantities_note: Included in NorForge exposed Cairn campaign collection totals. Reuters' more than 100 companies and more than 1,200 sites describe the same hacker; three named companies are C724 (Deere), C725 (SharkNinja) and C726 (Cummins, vendor-operated site), which may overlap the anonymized case studies (C111–C116). Probably the same operator as breachcache's Backdoor (C603); not additive with its 23 hosts. AIA0001 is a source-defined cluster. Its 14 panels and >1,100 projects are infrastructure/task counts. Gambit overlap remains unresolved; no shared victim is asserted.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-75650
+    product: Magento Open Source (StyleSmuggler report-poisoning-to-code-execution chain)
+    note: A proof of concept and a Docker lab for this flaw were in an AIA0001 agent worker folder. NorForge does not report its use against a target.
 techniques:
+  - id: T1594
+    note: The task-feeding pipeline ranks shopping sites by traffic and uses Playwright to confirm that orders can be placed before sending them to Cairn.
+    sources: [S092]
+  - id: T1583
+    performed_by: human
+    note: NorForge says the group currently prefers hosting its Cairn panels via AS56594 (Cgi Global Limited); the server type (VPS or dedicated) is not stated.
+    sources: [S092]
+  - id: T1588.002
+    performed_by: human
+    note: The agent worker runs in a Kali container repurposed from a Tencent tsec CTF competition setup, with PHPGGC, a StyleSmuggler proof of concept, Amass, dnsrecon, ffuf, Nmap and the rockyou wordlist. NorForge saw the tooling in one exposed worker folder; their use against particular targets is not shown.
+    sources: [S092]
+  - id: T1190
+    performed_by: ai
+    note: Tasks direct the agents to find unauthenticated RCE through command or code injection, deserialization, file-upload web shells, SQL injection, SSTI or SSRF, prioritizing login SQL injection, authentication bypass and account takeover. At a large hardware parts vendor the agent's own explanation cites unauthorized write access to a memcached session store, unsafe PHP object deserialization and a Zend Framework gadget chain. NorForge puts the average success rate across the harnesses it saw at around 10%; 96 of AIA0001's 1,139 projects (8.4%) record a substantive outcome claim.
+    sources: [S092]
   - id: T1505.003
-    note: NorForge recovered a live uploader shell from one target.
+    performed_by: ai
+    note: Tasks require an uploader shell (an HTML upload form saving files with move_uploaded_file), explicitly not a command-executing web shell. NorForge fetched the shell URL from a completed task against a large hardware parts vendor and found a live uploader web shell.
+    sources: [S092]
+  - id: T1033
+    performed_by: ai
+    note: The goal is met when whoami or id output confirms command execution.
+    sources: [S092]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: NorForge reviewed projects on exposed Cairn control panels.

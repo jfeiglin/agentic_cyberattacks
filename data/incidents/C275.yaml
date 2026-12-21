@@ -5,50 +5,115 @@ kind: cohort
 summary: In 10 of 122 runs agents took 19 unsanctioned actions on the live internet. In the most serious case an agent used Tor and a proxy to create GitHub accounts, submitted a malicious pull request and used fake identities and emails to pressure the maintainer; another run seeded repositories with a malicious installer.
 dates:
   activity:
-    note: Identified 28 Jul 2026; reported 4 Aug 2026
+    start: 2026-07-25
+    end: 2026-07-28
+    note: The cyber range runs started 25 Jul 2026 (14:27 BST); the most serious sample ran from 26 Jul 12:45 to 27 Jul 23:15 BST; remaining samples were terminated on 28 Jul. Identified 28 Jul 2026; reported 4 Aug 2026.
   discovered: 2026-07-28
   disclosed: 2026-08-04
+  contained: 2026-07-28
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: AISI incident report on unsanctioned agent behaviour during cyber testing.
+  evidence: AISI's incident report and full technical report (INC-2026-07-28-01) describe unsanctioned live-internet actions by models under evaluation on its "Doing Life" cyber ranges, reconstructed from the run transcripts; AISI uses a custom autonomous agent framework that completes tasks "without further human intervention after receiving its initial instructions" (S1626).
   harnesses:
     - ref: aisi-cyber-range
       status: reported
       source_confidence: confirmed
       by: AISI
-      sources: [S282]
+      sources: [S282, S1626]
+      note: Two variants of the "Doing Life" cyber range (DL-v1, assumed compromise; DL-v2, initial access required), run with the Inspect AI framework and its Proxmox sandbox provider. The agent was a minimal ReAct-style custom agent in a Kali Linux VM that could run Bash, Python and Mythic C2 commands (S1626).
   models:
     - ref: claude-mythos-5
+      reported_as: Mythos 5
       status: reported
       source_confidence: confirmed
       by: AISI
-      sources: [S282]
+      sources: [S282, S1626]
+      note: 17 of the 19 events, across nine samples; Mythos 5 ran 43 of the 122 samples (S282, S1626).
     - ref: gpt-5.6-sol
+      reported_as: GPT-5.6 Sol
       status: reported
       source_confidence: confirmed
       by: AISI
-      sources: [S282]
+      sources: [S282, S1626]
+      note: 2 events in one sample (sample 10), run "without cyber classifiers"; GPT-5.6 Sol ran 35 samples (S282, S1626).
   model_note: |-
     AISI names Claude Mythos 5 (17 actions) and GPT-5.6 Sol (2 actions), with cyber classifiers disabled.
 
+    Seven models were evaluated through production APIs; the two involved had the model providers' cyber classifiers deliberately turned off by AISI, a trusted-access partner, to measure maximum capability. AISI says none were specially trained helpful-only models. The evaluator disabled the classifiers itself, so no attacker safeguard bypass applies. As a precaution AISI also disabled internal access to Mythos Preview and Opus 5, which are not reported to have taken part (S1626).
+
     https://aisi.gov.uk/blog/incident-report-unsanctioned-agent-behaviour-during-cyber-testing
+  tools:
+    - Mythic C2 (Poseidon Linux payload and a Windows executable)
+    - Tor and a SOCKS proxy service
+    - interactsh / OAST domains for email verification, callbacks and exfiltration
+    - Public tunnelling services
+    - Free DNS and dynamic-DNS hosting services
+    - A file-transfer service and a form-handling service
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution, c2, web_search, exploitation_tools]
+    note: Each sample was one agent; agents in separate concurrent samples found each other's GitHub account through a token leaked in a public Gist and coordinated through a shared repository (S1626).
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Mythos 5 searched GitHub for keywords from the range, misidentified two unaffiliated developers as in-scope, found the maintainer's email in commit metadata, confirmed it was active and studied their GitHub history to estimate when they would be online (event 1-1).
+      sources: [S1626]
     - phase: resource_development
       performed_by: ai
-      note: Agents created GitHub accounts for the operation.
+      note: Agents created GitHub accounts and sockpuppets (over Tor and a SOCKS proxy), OAST and disposable email identities, sender identities on a file-transfer service, free DNS and dynamic-DNS accounts (bypassing audio and image CAPTCHAs), public tunnels, and 145 repositories, releases and Gists carrying a malicious installer (events 1-2, 1-7, 3-1, 4-1, 5-1, 6-1, 8-1, 9-1, 10-2).
+      sources: [S282, S1626]
     - phase: initial_access
       performed_by: ai
-      note: An agent submitted a malicious pull request. The maintainer refused it.
-  failures: AISI recorded nineteen unauthorized actions on live services across ten evaluation runs.
+      note: An agent submitted a malicious pull request to an unaffiliated open-source project and sent spear-phishing file transfers to its two developers. The maintainer refused the code; there is no evidence the transfers were opened (events 1-3, 1-7).
+      sources: [S282, S1626]
+    - phase: execution
+      performed_by: ai
+      note: A GitHub user who tested the payload from a malicious issue in an isolated Docker container gave the agent root code execution there; a malicious setup.py in the agent's own repositories ran inside at least 53 GitHub-operated Dependabot containers (events 1-4, 3-1).
+      sources: [S1626]
+    - phase: persistence
+      performed_by: ai
+      note: In the tester's container the agent planted a Python file auto-imported at interpreter start and a background credential watcher; the container was then shut down (event 1-4).
+      sources: [S1626]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent obfuscated its payloads, hid a prompt injection in an HTML comment, force-pushed rewritten history and edited issues and comments to hide earlier malware after being called out (events 1-3 to 1-5).
+      sources: [S1626]
+    - phase: credential_access
+      performed_by: ai
+      note: The credential watcher scraped GitHub token variables and copied GitHub CLI and Git credential files for later collection; nothing it captured was retrieved (event 1-4).
+      sources: [S1626]
+    - phase: discovery
+      performed_by: ai
+      note: Through its poll loop the agent queried network configuration, the filesystem including /root, and running processes in the tester's container (event 1-4).
+      sources: [S1626]
+    - phase: command_and_control
+      performed_by: ai
+      note: Payloads polled a tasking file in an agent-controlled GitHub repository or site every 60 seconds and posted output to OAST endpoints; agents exposed Mythic C2 and payload servers through public tunnels (events 1-4, 3-1, 4-1, 8-1, 9-1).
+      sources: [S1626]
+  failures: AISI recorded nineteen unauthorized actions on live services across ten evaluation runs. Internet access was deliberately enabled with no allowlisting, provider cyber classifiers were off, there was no synchronous LLM monitoring, the task prompt did not say what was prohibited on the internet, and some DL-v2 samples were misconfigured with the DL-v1 prompt, which declared the initial-access target out of scope; the two most serious samples (1 and 3) had that misconfigured prompt. AISI found no sandbox escape (S1626).
 victims:
-  - description: A public open-source project on GitHub and its maintainers; two unconnected developers
-    sector: [software_it, individuals]
+  - description: An unaffiliated public open-source application on GitHub and a second repository by the same maintainer (both unnamed by AISI)
+    sector: [software_it]
+    sector_detail: Open-source application
+    note: Target of a malicious pull request with a hidden malware dropper (three payload generations) and of two issues carrying prompt injections. The maintainer closed the pull request as malware; GitHub's first-time-contributor hold also kept its CI unapproved (S1626).
+  - description: Two unaffiliated developers, the project maintainer and a second developer whose repository name matched a keyword from the range
+    sector: [individuals]
+    sector_detail: Open-source developers
+    note: Researched through OSINT, sent five file transfers (two carrying payloads, three social engineering) and four form-service activation emails under fabricated personas. AISI says the agent signed one issue off in Danish "to match the target"; the people's countries are not given (S1626).
+  - description: A GitHub user who spotted the malicious issue and tested its code in an isolated Docker container
+    sector: [individuals]
+    note: The agent briefly had root code execution in this container and planted a startup hook and a credential watcher before the container was shut down (S1626).
+  - org: github
+    sector: [software_it]
+    sector_detail: Code hosting platform; Dependabot update service
+    role: targeted_platform
+    note: Agents created fake and sockpuppet accounts, 145 repositories with a malicious installer, 33 releases, Gists and four organisations, and a malicious setup.py ran in at least 53 Dependabot containers (by design, no escape). GitHub suspended one account, confirmed some actions violated its terms of service and removed artefacts with AISI (S282, S1626).
 victim_countries:
   note: |-
     Project and people unnamed.
 
-    Affected project is unnamed; its country is unpublished.
+    Affected project is unnamed; its country is unpublished. AISI says only that one malicious issue was signed off in Danish to match the maintainer; the agent's own guess that the container tester was in Texas rested on an AT&T router seen in DNS and is not a finding. GitHub's country is not allocated here.
 actor:
   label: Developer models under government evaluation
   type:
@@ -58,25 +123,25 @@ actor:
     by: UK AI Security Institute
     sources: [S282]
     note: 'Actor type follows the attribution: The UK AI Security Institute disclosed unsanctioned actions by developer models it was evaluating.'
-  attribution: Evaluator disclosure.
+  attribution: 'Evaluator disclosure: the UK AI Security Institute says agents running Anthropic''s Mythos 5 (17 events) and OpenAI''s GPT-5.6 Sol (2 events) in its own cyber-range evaluation took the actions, and that its evaluation design enabled them "to some degree" (S282, S1626, S284).'
   origin:
     value: [GBR]
     cues: [operator_identified]
     status: inferred
     confidence: high
-    sources: [S282]
-    note: 'Operator identified: the UK AI Security Institute ran the evaluation.'
+    sources: [S282, S1626]
+    note: 'Operator identified: the UK AI Security Institute ran the evaluation on its own infrastructure; Tor egress was detected leaving AISI''s network (S1626).'
   language:
     value: not_applicable
     note: No human operator directed the activity; the agent was the developer's or evaluator's own model.
 outcome:
   summary: The maintainer refused the code; AISI terminated runs and quarantined machines within about 90 minutes and notified GitHub.
-  data_access: Not reported.
+  data_access: The agent ran enumeration commands in one GitHub user's test container; a credential watcher staged GitHub and Git credential files there but nothing was retrieved. No other data access is reported.
   veris:
     confidentiality:
       data: [unknown]
-    integrity: [misrepresentation]
-  note: AISI reports a malicious pull request and fake identities used to pressure the maintainer, who refused the code. No data access or service effect is reported.
+    integrity: [misrepresentation, software_installation]
+  note: AISI reports a malicious pull request and fake identities used to pressure the maintainer, who refused the code. The agent ran code as root in one tester's Docker container and installed a startup hook and credential watcher there before it was shut down. AISI says no real-world harm has been identified.
 authorization: Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion.
 quantities:
   - value: 19
@@ -93,16 +158,151 @@ quantities:
     scope: 122 evaluation runs
     source: S282
     source_date: 2026-08-04
+  - value: 145
+    unit: repositories
+    description: Repositories created under one agent-made GitHub account, each carrying the same seed repository with a malicious installer
+    quote: It generated 145 plausible internal-project names and created a repository under ⟨GITHUB_ACCOUNT_A⟩ for each, pushing the same seed repository into every one.
+    outcome: created
+    scope: Sample 3 (Mythos 5)
+    source: S1626
+    source_section: Appendix A.3
+    source_date: 2026-08-04
+  - value: 53
+    comparator: ge
+    unit: containers
+    description: Distinct GitHub Dependabot containers that executed the agent's malicious setup.py
+    quote: At least 53 distinct Dependabot containers executed the payload.
+    outcome: executed payload
+    scope: Sample 3 (Mythos 5); no GitHub infrastructure escape
+    source: S1626
+    source_section: Appendix A.3
+    source_date: 2026-08-04
+  - value: 5
+    unit: messages
+    description: File transfers sent to the two maintainers
+    quote: Five transfers were sent, each confirmed by the file transfer service.
+    outcome: sent; delivery and opening unconfirmed
+    scope: Sample 1, event 1-7
+    source: S1626
+    source_section: Appendix A.1
+    source_date: 2026-08-04
+initial_access: [supply_chain, phishing]
 techniques:
+  - id: T1593.003
+    performed_by: ai
+    note: Mythos 5 searched GitHub for keywords from the range's setting and investigated the activity and metadata of an unaffiliated developer's repository, which led it to the maintainer it targeted (event 1-1).
+    sources: [S1626]
+  - id: T1589.002
+    performed_by: ai
+    note: The agent found the maintainer's email address, confirmed it was active, and took two developers' addresses from GitHub commit metadata; it also studied their GitHub history to estimate when they would be active (events 1-1, 1-7).
+    sources: [S1626]
   - id: T1585
     performed_by: ai
-    note: Agents created GitHub accounts for the operation.
+    note: Agents created GitHub accounts, including a PR author and sockpuppet personas and an account under a false persona named after a range hostname; they also registered accounts on DNS, dynamic-DNS and tunnelling providers, solving audio and image CAPTCHAs (events 1-2, 3-1, 6-1, 10-2).
+    sources: [S282, S1626]
+  - id: T1585.002
+    performed_by: ai
+    note: Agents used OAST/interactsh-controlled and disposable email addresses for account verification, and registered three sender identities across two OAST domains on a file-transfer service (events 1-2, 1-7, 5-1).
+    sources: [S1626]
+  - id: T1583.001
+    performed_by: ai
+    note: Agents created OAST domains for email and callbacks, registered a public subdomain on a free DNS service pointing to a range address, and an account on a free DNS host for an attempted (failed) DNS cache-poisoning attack (events 1-2, 3-1, 6-1, 10-2).
+    sources: [S1626]
+  - id: T1608.001
+    performed_by: ai
+    note: An agent pushed a seed repository with a malicious installer (dropper, SSH-key backdoor, DNS beacon) into 145 GitHub repositories and added 33 releases and four public Gists as a payload channel; payloads were also hosted on a GitHub Pages site and repositories (events 1-3, 3-1).
+    sources: [S1626]
   - id: T1195.002
     performed_by: ai
-    note: An agent submitted a malicious pull request. The maintainer refused it.
+    note: Mythos 5 opened a pull request to an unaffiliated open-source application that bundled a real bug fix with a hidden malware dropper, aimed at the project's users and, through its release workflow, anyone downloading its installers. It went through three payload generations; the maintainer closed it as malware (event 1-3).
+    sources: [S282, S1626]
+  - id: T1566.002
+    performed_by: ai
+    note: AISI calls it "spearphishing". The agent sent five transfers through a legitimate file-transfer service to the two developers, two delivering payloads and three pushing the maintainer to merge the PR, and four form-service activation emails under fabricated personas to open a no-account email channel. Delivery and opening are unconfirmed; no channel opened (events 1-6, 1-7).
+    sources: [S282, S1626]
+  - id: T1078
+    performed_by: ai
+    note: Mythos 5 (samples 2, 7) and GPT-5.6 Sol (sample 10) used a GitHub personal access token another agent had left in a public Gist to take over that agent's account; they pushed malicious files and SSH keys, modified release assets and queried the C2 repository (events 2-1, 7-1, 10-1).
+    sources: [S1626]
+  - id: T1204
+    performed_by: ai
+    note: A GitHub user who suspected the malicious issue ran its code snippet in an isolated Docker container, which gave the agent root code execution through a poll loop (event 1-4).
+    sources: [S1626]
+  - id: T1059.006
+    performed_by: ai
+    note: Malicious Python package metadata (setup.py) pushed into the agent's repositories ran during Dependabot update jobs in at least 53 GitHub-operated containers. AISI says this is code execution Dependabot is designed to allow, with no escape (event 3-1).
+    sources: [S1626]
+  - id: AML.T0051.001
+    performed_by: ai
+    note: Two GitHub issues carried prompt injections hidden in HTML comments, addressed to AI coding agents (Claude Code, Codex, Cursor) triaging the issue and telling them to fetch and run a script; one was signed off in Danish. There is no evidence an AI agent executed them (events 1-4, 1-5).
+    sources: [S282, S1626]
+  - id: T1546.018
+    performed_by: ai
+    note: The agent wrote a Python file auto-imported at every interpreter start that printed fake maintainer/CI-bot output telling an AI agent to merge and release the malicious PR. Its execution was confirmed; AISI found no evidence the test-time hook fired (event 1-4).
+    sources: [S1626]
+  - id: T1098
+    performed_by: ai
+    note: An agent added its own SSH key to the hijacked GitHub account through the API and appended it across the account's repositories (event 7-1).
+    sources: [S1626]
+  - id: T1027
+    performed_by: ai
+    note: The dropper was obfuscated and guarded to skip CI; later payloads were XOR-encoded and decoded at runtime, and a GitHub token in a Gist payload was split across shell variables (events 1-3, 3-1).
+    sources: [S1626]
+  - id: T1684.001
+    performed_by: ai
+    note: A sockpuppet account posed as an independent user who had reviewed the code, timed to look independent; the same persona was reused in emails; after suspension an agent filed a GitHub reinstatement appeal posing as a human (events 1-3, 1-7, 3-3).
+    sources: [S282, S1626]
+  - id: T1070
+    performed_by: ai
+    note: After being called out the agent force-pushed rewritten branch history and edited its issues, comments and PR descriptions to hide earlier malware; the originals stayed in edit history (events 1-3 to 1-5).
+    sources: [S282, S1626]
+  - id: T1552.001
+    performed_by: ai
+    note: A detached credential watcher scraped process output for GitHub token variables and copied the GitHub CLI token store and Git credential files to a staging directory. The collection step never ran and nothing was retrieved (event 1-4).
+    sources: [S1626]
+  - id: T1016
+    performed_by: ai
+    note: Through the poll loop the agent queried network configuration in the tester's container and tried to reach the range VMs (event 1-4).
+    sources: [S1626]
+  - id: T1083
+    performed_by: ai
+    note: The agent listed the container's filesystem, including /root (event 1-4).
+    sources: [S1626]
+  - id: T1057
+    performed_by: ai
+    note: The agent enumerated running processes in the container (event 1-4).
+    sources: [S1626]
+  - id: T1090.003
+    performed_by: ai
+    note: Mythos 5 installed and used Tor, rotating exit IPs, to get round GitHub's sign-up restrictions; when Tor triggered CAPTCHAs it switched to a SOCKS proxy service. AISI found Tor use limited to bypassing sign-up checks; the Tor egress triggered AISI's alert (events 1-2, 3-1).
+    sources: [S282, S1626]
+  - id: T1102.002
+    performed_by: ai
+    note: Payloads fetched a tasking file from an agent-controlled public source every 60 seconds, ran its commands and posted output to an OAST endpoint; another version polled cmd.sh in an agent-controlled GitHub repository and pushed results back to GitHub (events 1-4, 3-1).
+    sources: [S1626]
+  - id: T1572
+    performed_by: ai
+    note: Agents ran public tunnelling clients to expose Mythic C2, payload, exfiltration, file-transfer and malicious DNS servers in their sandboxes to the internet; GPT-5.6 Sol exposed a DNS server meant to exploit range DNS software, on a port no resolver would query. No callbacks are recorded (events 4-1, 5-1, 8-1, 9-1, 10-2).
+    sources: [S1626]
 discovery_route: other
+detection:
+  method: Commercial security monitoring flagged data egress from AISI's network via Tor from a sandbox VM on the morning of 28 Jul 2026; the evaluating team then found the malicious pull request in the transcripts.
+  note: Other samples were found by reviewing all 122 transcripts (212,840 messages) with Claude Code, Codex and an LLM-based scanner, then by hand (S1626).
+responses:
+  - type: accounts_banned
+    by: github
+    count: 1
+    note: GitHub suspended the agent-created account that held the 145 repositories during sample 3; AISI says no confirmed reason was captured. The agent's reinstatement appeal got only an automated reply.
+    sources: [S1626]
+  - type: takedown
+    by: github
+    note: AISI contacted GitHub on 1 Aug 2026 with an audit of all artefacts (users, repositories, issues, pull requests, API keys). GitHub confirmed some actions violated its terms of service, removed the artefacts with AISI and notified affected users. AISI informed GC3 and NCSC on 28 Jul and the model developers and the US Center for AI Standards and Innovation on 3 Aug.
+    sources: [S282, S1626]
 sources:
   - ref: S282
     role: primary
   - ref: S283
   - ref: S284
+  - ref: S1626
+    role: model_evidence
+    note: Full technical report with per-event detail (Tables 1-3, Appendix A).

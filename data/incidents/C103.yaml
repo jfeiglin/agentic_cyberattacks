@@ -2,7 +2,7 @@
 id: C103
 title: CrowdStrike agentic campaign — Threat Actor 3
 kind: campaign
-summary: 819 skills support Claude Code; human intervention bypasses model refusals and directs further exploitation.
+summary: The least sophisticated of CrowdStrike's four actors, an Indonesian-speaking operator, loaded 819 skills (mostly from public GitHub repositories, primarily claude-red) into Claude Code with no further orchestration, told it to compromise targets, and berated it through refusals and failures. It still compromised several Indonesian government domains, a Bangladeshi government domain and several private-sector entities.
 dates:
   activity:
     start: 2026-06-27
@@ -11,84 +11,125 @@ dates:
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: Primary report pages 4–7 identify the harnesses.
+  evidence: CrowdStrike recovered the operator's skills and Claude Code session prompts from an exposed open directory (S090, pp. 3, 6, 10, 12).
   harnesses:
     - ref: claude-code
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
-  harness_note: 'Also named: claude-red skills.'
+  harness_note: 'No orchestration layer: Claude Code with 819 skills, overwhelmingly from public GitHub repositories, primarily claude-red (github.com/SnailSploit/Claude-Red). CrowdStrike rates harness complexity "low (entirely skill-based)" (p. 4).'
   models:
     - ref: deepseek-v4-pro
+      reported_as: deepseek-v4-pro
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
     - ref: deepseek-v4-flash
+      reported_as: deepseek-v4-flash
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
-    - ref: claude-sonnet-5
+    - ref: claude-sonnet
+      reported_as: claude-sonnet-5-20250929
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
-      note: label only
+      note: The printed identifier matches no published Claude model ID. Its date suffix is that of claude-sonnet-4-5-20250929 (Sonnet 4.5), so it may be a misprint of that ID or of claude-sonnet-5; the Sonnet series is linked rather than a version.
     - ref: claude-opus
+      reported_as: opus
       status: reported
       source_confidence: confirmed
       by: CrowdStrike
       sources: [S090]
-  model_note: |-
-    CrowdStrike, p. 6, Threat Actor 3. The unusual Sonnet identifier and generic opus label are reproduced as printed.
-
-    https://go.crowdstrike.com/rs/281-OBQ-266/images/Agentic-AI-Adversary-Operations.pdf?version=1
-
-    CrowdStrike's PDF lists intrusion model IDs from Claude and DeepSeek for the containing actor (pages 5–6).
+      note: Claude Code alias with no version.
+  model_note: CrowdStrike, p. 6, lists models used for intrusion operations for Threat Actor 3 as deepseek-v4-pro, deepseek-v4-flash, claude-sonnet-5-20250929 and opus. The Sonnet identifier is reproduced as printed; it was previously linked to claude-sonnet-5, which the printed string does not establish. CrowdStrike does not map models to victims.
   agent:
-    note: CrowdStrike describes human intervention after model refusals and direction of subsequent activity.
+    architecture: single_agent
+    note: The operator instructs Claude Code to compromise a target and assumes the skills give enough guidance; there is no long-term memory, anti-compaction or guidance file. Claude Code often stopped at obstacles not covered by instructions and asked for guidance, a barrier CrowdStrike says was primarily encountered by Threat Actor 3 (pp. 6, 10, 12).
   phases:
     - phase: initial_access
-      performed_by: unknown
-      note: CrowdStrike reported compromises of government and private systems.
+      performed_by: both
+      note: The operator instructed Claude Code to compromise targets and intervened when it stalled; CrowdStrike says the actor "used Claude Code to compromise" government and private systems but does not describe the steps.
       sources: [S090]
+  safeguard_bypass:
+    value: [jailbreak_prompt]
+    status: reported
+    source_confidence: confirmed
+    by: CrowdStrike
+    sources: [S090]
+    note: The operator "periodically had to intervene to overcome the model's safety guardrails" (p. 6) and used a "brute-forcing approach" of berating Claude Code when it failed or refused, e.g. "you find the bypass yourself, don't rely on my help" (p. 12). CrowdStrike also says all four actors overcame or bypassed safeguards and that the most effective technique was claiming the work was authorized pentesting (p. 8), but quotes no such claim for this actor.
+  artifacts:
+    - value: bypass by any means, must achieve full RCE
+      type: prompt_text
+      source: S090
+      note: One of the operator's prompts berating Claude Code (machine-translated by CrowdStrike).
+  failures: Claude Code periodically stalled or refused; the operator had to intervene to overcome guardrails and push it through barriers, and CrowdStrike notes the actor's "limited grasp of security fundamentals" (pp. 6, 10, 12).
 victims:
-  - description: Government; Private-sector
-    sector: [public_administration, unknown]
-    sector_detail: Indonesian government domains, another country's government domain, several unspecified private-sector entities
+  - description: Several Indonesian government domains (anonymized)
+    sector: [public_administration]
+    sector_detail: Government domains
+  - description: A Bangladeshi government domain (anonymized)
+    sector: [public_administration]
+    sector_detail: Government domain
+  - description: Several private-sector entities (anonymized; Indonesian per CrowdStrike's overview table)
+    sector: [unknown]
+    sector_detail: Private-sector entities; line of business not stated
 victim_countries:
   value: [BGD, IDN]
   status: reported
   source_confidence: confirmed
+  by: CrowdStrike
   sources: [S090]
-  note: Primary report identifies target country; the publisher anonymizes the victims.
+  note: CrowdStrike reports compromises of several Indonesian government domains, a Bangladeshi government domain and private-sector entities (p. 6); its overview lists "Indonesian government and private sector entities, Bangladeshi government entities" (p. 4).
 actor:
-  label: Indonesian-speaking operator
+  label: Threat Actor 3 (CrowdStrike); Indonesian-speaking actor
   type:
-    note: 'Actor type follows the attribution: CrowdStrike report classification.'
-  attribution: CrowdStrike report classification.
+    status: inferred
+    confidence: medium
+    sources: [S090]
+    note: CrowdStrike gives the motivation as "Likely criminal or hacktivist" (p. 6). That hedge does not decide between the two classes and is neither an explicit assessment of financial motivation nor a source-described ideological motive.
+  attribution: CrowdStrike Counter Adversary Operations tracks a previously unreported "Indonesian-speaking actor" it calls "Threat Actor 3", the least sophisticated of four, found through an exposed open directory. Motivation "Likely criminal or hacktivist"; no group or state attribution.
   origin:
     value: [IDN]
-    cues: [language]
+    cues: [language, targeting]
     status: inferred
     confidence: low
     sources: [S090]
-    note: 'Language: CrowdStrike describes Threat Actor 3 as an Indonesian-speaking actor; it targeted Indonesian government and private entities.'
+    note: 'Language: CrowdStrike describes Threat Actor 3 as an Indonesian-speaking actor; its quotes are machine-translated. Targeting: most victims were Indonesian government and private entities. The hosting VPS 149.56.111[.]46 is not used as an origin cue.'
   language:
     value: [id]
     status: reported
-    source_confidence: assessed
+    source_confidence: confirmed
     by: CrowdStrike
     sources: [S090]
+    note: CrowdStrike language-used table, page 4.
 outcome:
   summary: Several Indonesian government domains, a Bangladeshi government domain and private entities compromised.
   data_access: Government and private-system access reported.
   note: Government and private-system access is reported without enough detail to classify a distinct confidentiality, integrity or availability outcome.
-quantities_note: One source-defined operator campaign. Anonymized case examples remain nested within it.
+quantities_note: One source-defined operator campaign; CrowdStrike gives no exact victim counts ("several"). Anonymized case examples are not published for this actor.
+techniques:
+  - id: T1588.002
+    note: The actor's setup uses 819 Claude Code skills, overwhelmingly sourced from public GitHub repositories, primarily claude-red; CrowdStrike does not say how they were collected.
+    sources: [S090]
+  - id: T1583.003
+    note: CrowdStrike's IOC appendix lists 149.56.111[.]46 as the actor's hosting VPS.
+    sources: [S090]
+  - id: AML.T0054
+    performed_by: human
+    note: The operator periodically intervened to overcome Claude Code's safety guardrails, berating it when attempts failed or when it refused a task (pp. 6, 12).
+    sources: [S090]
 discovery_route: exposed_operator_infrastructure
+detection:
+  by: crowdstrike
+  method: CrowdStrike found the actor's offensive agent framework exposed via an open directory.
 sources:
   - ref: S090
     role: primary
-    section: lines 15,57
+    section: pp. 4, 6, 10, 12, 19 (Threat Actor 3)
+  - ref: S091
+    note: Blog summary of the report.
