@@ -267,7 +267,7 @@ class Step(Strict):
     @property
     def requires_evidence(self) -> bool:
         """Preserve legacy mappings with incomplete citations until the evidence review."""
-        return bool(self.outcome or self.performer_status or self.model_refs or self.harness_refs
+        return bool(self.checked or self.outcome or self.performer_status or self.model_refs or self.harness_refs
                     or self.same_as or self.aggregate or self.tactic or not self.techniques)
 
     @model_validator(mode="after")
@@ -286,6 +286,8 @@ class Step(Strict):
             raise ValueError("outcome and outcome_status must be given together")
         if self.performer_status and self.performed_by == "unknown":
             raise ValueError("performer_status requires a known performer")
+        if self.checked and self.performed_by != "unknown" and not self.performer_status:
+            raise ValueError("a checked step with a known performer requires performer_status")
         for claim in ("performer", "outcome"):
             status = getattr(self, f"{claim}_status")
             confidence = getattr(self, f"{claim}_confidence")
@@ -374,7 +376,7 @@ class Incident(Strict):
         for q in self.quantities:
             if q.step_id and q.step_id not in ids:
                 raise ValueError(f"quantity refers to unknown step {q.step_id}")
-        models = {m.ref for m in self.ai.models if m.basis != "tool_prevalence"}
+        models = {m.ref for m in self.ai.models if not m.alternative and m.basis != "tool_prevalence"}
         harnesses = {h.ref for h in self.ai.harnesses}
         for step in self.steps:
             if set(step.model_refs) - models:

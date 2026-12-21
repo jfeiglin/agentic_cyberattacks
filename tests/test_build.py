@@ -77,7 +77,8 @@ def test_steps_export_once_even_with_several_or_no_mappings(tmp_path):
     ds = load(make_dataset(tmp_path))
     inc = ds.objects["incident"]["C999"]
     inc.steps = [
-        Step(id="step-004", techniques=["T1190", "AML.T0051"], performed_by="ai", sources=["S001"],
+        Step(id="step-004", techniques=["T1190", "AML.T0051"], performed_by="ai", performer_status="reported",
+             sources=["S001"],
              note="One action with two mappings.", outcome="blocked", outcome_status="reported",
              outcome_source_confidence="confirmed", outcome_by="Responder", checked="2026-12-21"),
         Step(id="step-001", note="Observed action with no mapping.", sources=["S001"]),

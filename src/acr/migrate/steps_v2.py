@@ -13,6 +13,7 @@ import yaml
 from .. import io
 from ..models import Incident
 from ..paths import DATA_DIR
+from ..validate import step_errors
 
 
 def upgrade(raw: dict) -> dict:
@@ -90,6 +91,9 @@ def migrate(data_dir: Path = DATA_DIR, ids: Iterable[str] = (), *, write: bool =
             incident = Incident.model_validate(upgraded)
             if incident.id != path.stem or incident.id in seen:
                 raise ValueError(f"duplicate or mismatched incident id {incident.id}")
+            errors = step_errors(incident)
+            if errors:
+                raise ValueError("\n".join(errors))
             seen.add(incident.id)
             counts.records += 1
             if upgraded != raw:

@@ -9,7 +9,7 @@ import pydantic
 import yaml
 
 from . import io
-from .models import KINDS
+from .models import KINDS, Incident
 from .paths import DATA_DIR
 from .taxonomy import get_catalog
 
@@ -145,27 +145,34 @@ def reference_errors(ds: Dataset) -> list[str]:
         for where, kind, ref, field_name in iter_references(ds)
         if ref and ref not in ds.objects[kind]
     ]
-    catalog = get_catalog()
     for inc in ds.objects["incident"].values():
-        linked = {s.ref for s in inc.sources}
-        evidence = {s.ref for s in inc.sources if s.role != "comparison_only"}
-        for step in inc.steps:
-            where = f"{inc.id}/{step.id}"
-            for ref in sorted(set(step.sources) - linked):
-                errors.append(f"{where}: source {ref} is missing from the incident sources")
-            if step.requires_evidence and set(step.sources) - evidence:
-                errors.append(f"{where}: step findings require sources linked as incident evidence")
-            allowed = set()
-            for tid in step.techniques:
-                technique = catalog.techniques.get(tid)
-                if technique is None:
-                    errors.append(f"{where}: {tid} is not an active technique in the pinned releases")
-                else:
-                    allowed.update(technique.tactics)
-            if step.tactic and step.tactic not in catalog.tactics:
-                errors.append(f"{where}: unknown tactic {step.tactic}")
-            elif step.tactic and step.techniques and step.tactic not in allowed:
-                errors.append(f"{where}: tactic {step.tactic} does not match any mapped technique")
+        errors.extend(step_errors(inc))
+    return errors
+
+
+def step_errors(inc: Incident) -> list[str]:
+    """Check local citation links and pinned mappings before a migration or a build."""
+    errors = []
+    catalog = get_catalog()
+    linked = {s.ref for s in inc.sources}
+    evidence = {s.ref for s in inc.sources if s.role != "comparison_only"}
+    for step in inc.steps:
+        where = f"{inc.id}/{step.id}"
+        for ref in sorted(set(step.sources) - linked):
+            errors.append(f"{where}: source {ref} is missing from the incident sources")
+        if step.requires_evidence and set(step.sources) - evidence:
+            errors.append(f"{where}: step findings require sources linked as incident evidence")
+        allowed = set()
+        for tid in step.techniques:
+            technique = catalog.techniques.get(tid)
+            if technique is None:
+                errors.append(f"{where}: {tid} is not an active technique in the pinned releases")
+            else:
+                allowed.update(technique.tactics)
+        if step.tactic and step.tactic not in catalog.tactics:
+            errors.append(f"{where}: unknown tactic {step.tactic}")
+        elif step.tactic and step.techniques and step.tactic not in allowed:
+            errors.append(f"{where}: tactic {step.tactic} does not match any mapped technique")
     return errors
 
 

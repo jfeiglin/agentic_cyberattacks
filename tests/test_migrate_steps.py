@@ -96,7 +96,11 @@ def test_unchanged_records_and_existing_step_ids(tmp_path):
     assert (folder / "C003.yaml").read_text() == current
 
 
-def test_entire_batch_checked_before_writing(tmp_path):
+@pytest.mark.parametrize(("old", "bad"), [
+    ("T1190", "bad-id"), ("T1190", "T1562"), ("AML.T0054", "AML.T0056"),
+    ("[S002, S001]", "[S003, S001]"),
+])
+def test_entire_batch_checked_before_writing(tmp_path, old, bad):
     folder = tmp_path / "incidents"
     folder.mkdir()
     first = folder / "C001.yaml"
@@ -104,7 +108,7 @@ def test_entire_batch_checked_before_writing(tmp_path):
     args = ["--data-dir", str(tmp_path), "--write"]
     assert steps_v2.main([*args, "C001", "C002"]) == 2
     assert first.read_text() == V1
-    (folder / "C002.yaml").write_text(V1.replace("C001", "C002").replace("T1190", "bad-id"))
+    (folder / "C002.yaml").write_text(V1.replace("C001", "C002").replace(old, bad))
     assert steps_v2.main(args) == 2
     assert first.read_text() == V1
 
