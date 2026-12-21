@@ -611,7 +611,7 @@ What a record describes, and so how it counts towards totals.
 
 ### language
 
-Operator languages (ISO 639-1 codes).
+Operator and source languages (ISO 639-1 codes).
 
 | Value | Label | Description |
 |---|---|---|
@@ -630,6 +630,19 @@ Operator languages (ISO 639-1 codes).
 | `fa` | Persian |  |
 | `de` | German |  |
 | `vi` | Vietnamese |  |
+| `cs` | Czech |  |
+| `az` | Azerbaijani |  |
+| `bg` | Bulgarian |  |
+| `da` | Danish |  |
+| `fi` | Finnish |  |
+| `he` | Hebrew |  |
+| `is` | Icelandic |  |
+| `it` | Italian |  |
+| `ms` | Malay |  |
+| `nl` | Dutch |  |
+| `pl` | Polish |  |
+| `ro` | Romanian |  |
+| `th` | Thai |  |
 
 ### lead_verdict
 
