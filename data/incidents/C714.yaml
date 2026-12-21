@@ -140,6 +140,7 @@ quantities:
     source: S1026
     source_section: Incident report and relevant case sections
     source_date: 2026-11-02
+    step_id: step-012
   - value: 49
     unit: secrets
     description: Secrets read over the campaign
@@ -148,6 +149,7 @@ quantities:
     source: S1026
     source_section: Attached document, section 8, step 5
     source_date: 2026-11-02
+    step_id: step-012
   - value: 1
     qualifier: as stated
     unit: organizations
@@ -163,6 +165,7 @@ quantities:
     scope: 255 Run Command requests sent
     source: S1026
     source_date: 2026-11-02
+    step_id: step-003
   - value: 440000
     comparator: gt
     unit: card records
@@ -180,125 +183,272 @@ quantities:
     source: S1026
     source_section: Attached document, sections 1 and 8, step 13
     source_date: 2026-11-02
+    step_id: step-024
 initial_access: [valid_accounts]
 steps:
   - id: step-001
     techniques: [T1595.002]
+    tactic: TA0043
     note: Five and a half hours of web scanning of the company's public services from the operator address on 16 Oct. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-002
     techniques: [T1078.004]
-    note: The attacker signed in with the deployment service identity's client secret (118 sessions from the operator address and 10 from the C2 address). Mapping supplied by the investigator.
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Investigators counted 118 and ten successful sign-ins from two addresses using the same identity.
     sources: [S1026]
+    checked: 2026-12-21
+  - id: step-025
+    techniques: [T1078.004]
+    tactic: TA0001
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: On 22 October the identity provider rejected another sign-in with that identity.
+    sources: [S1026]
+    checked: 2026-12-21
   - id: step-003
     techniques: [T1651]
+    tactic: TA0002
     performed_by: ai
-    note: 255 Azure Arc Run Command requests from the operator address, 214 executed as SYSTEM on Windows (root on Linux). Mapping supplied by the investigator.
+    performer_status: reported
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: Of 255 remote execution requests, the platform ran 214 and rejected 41.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-004
     techniques: [T1059.001]
+    tactic: TA0002
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: One generated PowerShell script per step, in a shared template (try/catch, $ErrorActionPreference, section headers, file clean-up). Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-005
     techniques: [T1059.004]
+    tactic: TA0002
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Unix shell commands run through the beacon and Run Command on the Linux build agent. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-006
     techniques: [T1505]
-    performed_by: both
+    tactic: TA0003
+    performed_by: ai
+    performer_status: reported
+    aggregate: true
     note: RawCapture, an ASP.NET Core hosting-startup assembly that copies POST, PUT and PATCH request bodies to a file, written to both payment API servers; no record shows the payment API loaded it. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-007
     techniques: [T1027.004]
+    tactic: TA0005
     performed_by: ai
+    performer_status: reported
+    aggregate: true
     note: Ten recovered scripts compiled C# probe programs on the servers (CodeDOM or Add-Type), e.g. mongoprobe4_26623.exe. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-008
     techniques: [T1140]
+    tactic: TA0005
     performed_by: ai
+    performer_status: reported
+    aggregate: true
     note: Base64-encoded payloads decoded on the hosts (17 of 162 scripts), including a Python script written to the workspace to test a SQL login. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-009
     techniques: [T1070.004]
+    tactic: TA0005
     performed_by: ai
-    note: Scripts deleted 30 of their own staging and probe files, and 56 Run Command resources were removed on 19 and 20 Oct; no log deletion was found. Mapping supplied by the investigator.
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The investigator reports thirty temporary files removed by scripts used by the agent. Log removal was unconfirmed.
     sources: [S1026]
+    checked: 2026-12-21
+  - id: step-026
+    techniques: [T1070.004]
+    tactic: TA0005
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On 19 and 20 October the attacker deleted 56 command resources. The investigator suspects this addressed a quota.
+    sources: [S1026]
+    checked: 2026-12-21
   - id: step-010
     techniques: [T1686.001]
+    tactic: TA0112
     performed_by: ai
-    note: Added its own /32 to the Key Vault firewall and deleted the rule 57 seconds later. Mapping supplied by the investigator.
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: reported
+    note: Added its own /32 to the Key Vault firewall and deleted the rule 57 seconds later. Mapping supplied by the investigator. The timeline links temporary relaxation and successful access to the agent’s tools.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-011
     techniques: [T1110.003]
+    tactic: TA0006
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
     note: Password spray against 11 Entra accounts on 16 Oct; it failed. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-012
     techniques: [T1555.006]
+    tactic: TA0006
     performed_by: ai
-    note: Read 24 secrets in the 57-second window (22 within 15.5 seconds, all with curl/7.88.1), 49 over the campaign, plus five key unwrap operations. Mapping supplied by the investigator.
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Read 24 secrets in the 57-second window (22 within 15.5 seconds, all with curl/7.88.1), 49 over the campaign, plus five key unwrap operations. Mapping supplied by the investigator. Tool activity includes 49 confirmed reads and five completed operations.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-013
     techniques: [T1552.001]
+    tactic: TA0006
     performed_by: ai
+    performer_status: reported
     note: Through the beacon, hunted cloud CLI configuration, AWS, Kubernetes and container-registry credentials and searched for application keys and configuration files on the build agent. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-014
     techniques: [T1528]
+    tactic: TA0006
     performed_by: ai
-    note: Read the cloud CLI token cache on the build agent. Mapping supplied by the investigator.
+    performer_status: reported
+    note: The agent searched a local token cache. The investigator does not specify whether tokens were recovered.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-015
     techniques: [T1552.004]
+    tactic: TA0006
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Exported 26 RSA key pairs. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-016
     techniques: [T1580]
+    tactic: TA0007
     performed_by: ai
-    note: Listed keys for nine storage accounts and two API Management subscriptions in the control plane; also created and deleted a resource group and a web app. Mapping supplied by the investigator.
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Listed keys for nine storage accounts and two API Management subscriptions in the control plane; also created and deleted a resource group and a web app. Mapping supplied by the investigator. Tool activity returned records for nine storage accounts and two subscriptions.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-017
     techniques: [T1613]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Listed secrets across all Kubernetes namespaces from the build agent and saved one to a file. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-018
     techniques: [T1046]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Probed internal API endpoints and payment databases with named probe-program families. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-019
     techniques: [T1550.001]
+    tactic: TA0008
     performed_by: ai
-    note: Signed in as two application identities with the secrets it had read and requested tokens for a second deployment identity. Mapping supplied by the investigator.
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Investigators report successful sign-ins under two additional application identities.
     sources: [S1026]
+    checked: 2026-12-21
+  - id: step-027
+    techniques: [T1550.001]
+    tactic: TA0008
+    note: The attacker subsequently requested a token for a separate deployment identity. The narrative does not confirm access under this identity.
+    sources: [S1026]
+    checked: 2026-12-21
   - id: step-020
     techniques: [T1005]
+    tactic: TA0009
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Exported the card tables on APP-01 to disk in chunks. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-021
     techniques: [T1560.001]
+    tactic: TA0009
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Split archives built before upload. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-022
     techniques: [T1105]
+    tactic: TA0011
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: A Run Command downloaded the 6.1 MB CyberStrikeAI beacon from temp.sh to /tmp on the build agent and started it as root. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-023
     techniques: [T1571]
+    tactic: TA0011
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Beacon C2 on TCP 8443 at 157.254.194.117. Mapping supplied by the investigator.
     sources: [S1026]
+    checked: 2026-12-21
   - id: step-024
     techniques: [T1567]
+    tactic: TA0010
     performed_by: ai
-    note: 109 upload attempts to temp.sh from six Windows servers; at least 50 accepted. Whether anyone downloaded them is not visible. Mapping supplied by the investigator.
+    performer_status: reported
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: Of 109 upload attempts, 50 received acceptance confirmations, two returned errors and 57 lacked recorded responses. Subsequent downloads are unknown.
     sources: [S1026]
+    checked: 2026-12-21
 discovery_route: incident_response
 detection:
   note: The investigator reconstructed the attack from Entra ID, Azure Activity, Key Vault and EDR records, disk images of four servers and 162 recovered Run Command scripts; he left out the victim's own alerts and response steps.

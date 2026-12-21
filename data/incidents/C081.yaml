@@ -160,6 +160,7 @@ quantities:
     source: S085
     source_section: Victim report impact tables and detailed UTC timeline.
     source_date: 2026-10-19
+    step_id: step-005
   - value: 101
     qualifier: Victim-reported scope
     unit: GCP Dedicated Servers
@@ -193,76 +194,171 @@ initial_access: [exposed_credentials]
 steps:
   - id: step-001
     techniques: [T1595]
+    tactic: TA0043
+    aggregate: true
     note: 'Hypothesis (Zeabur): 23.106.46.239 made many unauthenticated attempts against the Zeabur API from 12:52 UTC on 12 October, and 103.237.102.191 browsed Zeabur on 10 October. Zeabur cautions that the addresses may be shared proxies.'
     sources: [S085]
+    checked: 2026-12-21
   - id: step-002
     techniques: [T1078]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: From 01:40 UTC on 14 October the intruder used non-expiring shared-cluster admin tokens, stored in plaintext in a private configuration repository, to access the shared cluster's internet-exposed admin interface in 9 regions. How the tokens were obtained is unconfirmed; Zeabur hypothesizes the GitHub App private key leaked in its August incident.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-003
     techniques: [T1078.004]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: From 01:36 UTC on 14 October the intruder used internal AWS keys, plus an old GCP service-account key and later a production GCP key taken from the secrets manager. Boto3 user agent.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-004
     techniques: [T1133]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
     note: At 15:30 UTC on 15 October, on a compromised GCP server, the attacker used internal-network admin credentials to add a node to Zeabur's Tailscale network, whose rules allowed connections to the platform database.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-005
     techniques: [T1609]
+    tactic: TA0002
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
     note: From 13:40 to 17:04 UTC on 14 October the intruder ran read commands inside 865 user database containers (n8n at scale from 15:41, PostgreSQL table by table from 16:50); not every command succeeded.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-006
     techniques: [T1098.004]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: From 14:26 UTC on 15 October the intruder used the old GCP key to modify server settings and add its own SSH public key (comment *@zeabur-pentest) on 50 servers. After that key was disabled at 17:17, it re-added the SSH key at 17:28 with a production GCP key.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-007
     techniques: [T1578.002]
+    outcome: succeeded
+    outcome_status: reported
     note: The attacker created 5 virtual machines in Zeabur's GCP project.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-008
     techniques: [T1578.001]
+    outcome: succeeded
+    outcome_status: reported
     note: The attacker attached 16 copies of customer server disks to the virtual machines it created.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-009
     techniques: [T1552.007]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: From 01:51 UTC on 14 October the intruder read system secrets on the shared cluster, widening from 12:39 to the settings and secrets of all services, including environment variables (confirmed where read logs exist).
     sources: [S085]
+    checked: 2026-12-21
   - id: step-010
     techniques: [T1552]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
     note: Zeabur assesses that the attacker used an old GCP key to read root passwords stored in plaintext in the GCP Dedicated Servers' initialization settings.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-011
     techniques: [T1555.006]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
     note: From 14:52 to 16:51 UTC on 15 October the attacker read about 53 production secrets (confirmed). They included the internal network's admin credentials, a platform database account, the GitHub App private key and a production GCP key.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-012
     techniques: [T1552.001]
+    tactic: TA0006
     note: From 16:06 to 18:13 UTC on 15 October the attacker searched environment variables and config files in the obtained data for API keys and private keys, especially keys for AI services.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-013
     techniques: [T1606]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
     note: Zeabur assesses that the attacker used the stolen login-signing key to forge login credentials. From 16:12 to 17:19 on 15 October it called the Zeabur API as two accounts, one belonging to an employee, and read account and project lists without modifying resources.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-014
     techniques: [T1619]
-    note: Using several AWS keys (most requests denied), the attacker listed user database backups in two regions and the contents of source-code uploads.
+    tactic: TA0007
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The intruder listed backups in two regions and the contents of uploaded source material. Most other cloud requests were denied.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-015
     techniques: [T1021.004]
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: From 13:40 UTC on 14 October the attacker signed in as root over SSH to 101 Zeabur-managed GCP Dedicated Servers, with a second wave from 19:50 to 20:36 on 15 October.
     sources: [S085]
+    checked: 2026-12-21
   - id: step-016
     techniques: [T1530]
-    note: An over-privileged key read an old cluster backup containing a secrets-manager key (assessed). The backup access key was read at 15:04 UTC on 15 October and a replacement key captured by a later backup was used at 20:30. A customer database backup was obtained through a presigned download URL at 15:42 (confirmed on a compromised host).
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: On 15 October at 15:42 UTC investigators confirmed retrieval of one customer database backup.
     sources: [S085]
+    checked: 2026-12-21
+  - id: step-019
+    techniques: [T1530]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    note: Investigators assess that the intruder read an older cluster backup containing a credential for managed secrets.
+    sources: [S085]
+    checked: 2026-12-21
+  - id: step-020
+    techniques: [T1530]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    note: A replacement credential captured in the 16:00 cluster backup was used at 20:30 UTC. Investigators assess that this backup was downloaded.
+    sources: [S085]
+    checked: 2026-12-21
   - id: step-017
     techniques: [T1213.006]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
     note: 'From 16:10 to 16:47 UTC on 15 October the attacker read the platform database through an internal read-only account (confirmed: 29 connections, 8,903 operation records). The data included 3,218,965 environment-variable records and 321,810 accounts.'
     sources: [S085]
+    checked: 2026-12-21
   - id: step-018
     techniques: [T1496.004]
-    note: The attacker tried to call Amazon Bedrock with Zeabur's AWS keys; every attempt failed (attempt). Separately, Zeabur hypothesizes that a user's OpenAI key leaked in this incident was used for about 1,107 image-generation requests on 16 October.
+    tactic: TA0040
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: Every attempt to use the cloud model service failed. The provider did not establish a link to later activity at another service.
     sources: [S085]
+    checked: 2026-12-21
 discovery_route: victim_disclosure
 detection:
   by: zeabur

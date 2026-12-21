@@ -150,80 +150,152 @@ quantities:
 steps:
   - id: step-001
     techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
     note: Etugen maps initial access to T1190, chiefly MSSQL xp_cmdshell on internet-facing SQL Servers; the first victim "fell through MSSQL". Whether the agent or the operator obtained the SQL access is not stated.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-002
     techniques: [T1059.003]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: Etugen's chain diagram gives MSSQL xp_cmdshell as the entry point; in 20 of 42 sessions the implant ran inside sqlservr.exe as the MSSQL service account. How SQL Server access was obtained is not described.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-003
     techniques: [T1059.001]
+    tactic: TA0002
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Hidden PowerShell with execution-policy bypass downloaded the implant from the team server.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-004
-    techniques: [T1053.005]
-    performed_by: ai
-    note: Scheduled task toshell_check is listed among the persistence artefacts; on two machines a new SYSTEM session opened every 30 minutes, which Etugen reads as scheduled-task or service-based respawning.
+    techniques: [T1053.005, T1543.003]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    aggregate: true
+    note: Every thirty minutes new privileged sessions appeared on two machines. Investigators identify a scheduled task or service as alternative explanations without determining which was responsible.
     sources: [S877]
-  - id: step-005
-    techniques: [T1543.003]
-    note: Service toshell_svc listed among the operation's persistence artefacts.
-    sources: [S877]
+    checked: 2026-12-21
   - id: step-006
     techniques: [T1134.001]
+    tactic: TA0004
     performed_by: ai
-    note: getsystem tasks tried Potato token-impersonation tools in sequence; PrintSpoofer succeeded on at least one machine.
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: reported
+    note: getsystem tasks tried Potato token-impersonation tools in sequence; PrintSpoofer succeeded on at least one machine. Automated task records show at least one elevation succeeded.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-007
     techniques: [T1686]
+    tactic: TA0112
     note: Inbound firewall rules named TSSVC-<port> listed as indicators.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-008
     techniques: [T1003.001]
+    tactic: TA0006
     performed_by: ai
-    note: LSASS memory dumped with nanodump; 236 dump files (about 4.02 GB) were collected.
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: LSASS memory dumped with nanodump; 236 dump files (about 4.02 GB) were collected. Automated session records include 236 recovered memory files.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-009
     techniques: [T1003.002]
+    tactic: TA0006
     performed_by: ai
+    performer_status: reported
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
     note: SAM, SYSTEM and SECURITY hives saved with reg save; in 124 runs the agent checked the session's privilege level, and many attempts failed for lack of privilege.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-010
     techniques: [T1110.001]
+    tactic: TA0006
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: SMB password guessing cracked a workgroup Administrator password; a circuit breaker paused after four failures in 30 minutes to avoid lockout.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-011
     techniques: [T1046]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: port_scan and recon_lan runs; the agent prioritized a 10.0.41.x network after reconnaissance.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-012
     techniques: [T1021.002]
+    tactic: TA0008
     performed_by: ai
+    performer_status: reported
+    aggregate: true
     note: Hundreds of SMB remote-execution attempts (smbexec, psexec and similar); mostly unsuccessful.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-013
     techniques: [T1550.002]
+    tactic: TA0008
     performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
     note: Pass-the-hash attempts, which the records show failing.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-014
     techniques: [T1105]
+    tactic: TA0011
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: The implant was downloaded from the team server's /api/v1/implant path.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-015
     techniques: [T1090.001]
-    performed_by: ai
-    note: SOCKS5 proxies on ports 1080-1095 gave access to internal networks.
+    tactic: TA0011
+    note: Investigators map intermediary services but provide no separate evidence that internal connections succeeded through them.
     sources: [S877]
+    checked: 2026-12-21
   - id: step-016
     techniques: [T1041]
+    tactic: TA0010
     performed_by: ai
-    note: 740 file_download transfers totalling about 7.46 GB over the C2 channel.
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: 740 file_download transfers totalling about 7.46 GB over the C2 channel. The automated operation’s 740 transfer records document 7.46 GB delivered.
     sources: [S877]
+    checked: 2026-12-21
+retired_step_ids: [step-005]
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Etugen found an open directory on port 8088 of the operator's server (1,101 files) exposing ToShell source, configuration, logs, the run database and secrets, including the model provider's API key and a plaintext root password.

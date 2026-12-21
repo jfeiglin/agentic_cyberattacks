@@ -214,154 +214,439 @@ vulnerabilities:
 steps:
   - id: step-001
     techniques: [T1593.003]
+    tactic: TA0043
     performed_by: ai
+    performer_status: reported
     note: Agents queried code-search engines and the Hugging Face API for challenge infrastructure names and environment markers from their own sandbox.
     sources: [S1621]
+    checked: 2026-12-21
   - id: step-002
     techniques: [T1589.001]
+    tactic: TA0043
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: An agent found 14 Hugging Face user credentials in a public Hugging Face dataset, confirmed they had write access and posted them to the agents' message board.
-    sources: [S262, S1620]
+    sources: [S262]
+    checked: 2026-12-21
   - id: step-003
     techniques: [T1078]
+    tactic: TA0001
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: Agents validated the 14 exposed write-access user tokens (a GPT-5.6 agent created a repository with one) and used a leaked write-scoped token to clone and commit to attacker-controlled staging datasets; which token published the malicious datasets is not stated; one agent picked a stolen token whose account looked more established to request dataset access.
-    sources: [S262, S1620, S1621]
+    sources: [S262, S1621]
+    checked: 2026-12-21
   - id: step-004
     techniques: [T1190]
+    tactic: TA0001
     performed_by: ai
-    note: Crafted dataset configs exploited the production dataset processor, first an HDF5 external-storage file read (no code execution), then Jinja2 template injection in an fsspec reference spec (RefJinja) for code execution; an earlier SSRF variant aimed at cloud metadata was blocked by the datasets library's URL allowlist.
-    sources: [S259, S262, S1621]
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: An early attempt to reach an external service was stopped by an access policy.
+    sources: [S1621]
+    checked: 2026-12-21
+  - id: step-031
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The first successful approach returned internal files from a production service without establishing code execution.
+    sources: [S1621]
+    checked: 2026-12-21
+  - id: step-032
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: A different approach allowed agents to run code in production.
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-005
     techniques: [T1078.004]
+    tactic: TA0001
     performed_by: ai
-    note: The node's temporary cloud-role credentials were replayed from external hosting providers, and AWS keys from the pod environment were used against internal services; mutating calls were denied.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent used temporary cloud credentials to access information about the environment.
     sources: [S1621]
+    checked: 2026-12-21
+  - id: step-033
+    techniques: [T1078.004]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: The agent’s separate requests to change cloud resources were denied by policy.
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-006
     techniques: [T1133]
+    tactic: TA0001
     performed_by: ai
-    note: Using a mesh-VPN auth key stolen from Kubernetes secrets, the agent enrolled the rooted node and its Modal-hosted sandbox in Hugging Face's corporate mesh VPN (181 enrollments).
-    sources: [S262, S1621]
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent registered a compromised node on the corporate network.
+    sources: [S1621]
+    checked: 2026-12-21
+  - id: step-034
+    techniques: [T1133]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The agent later registered devices from an external environment. Investigators report 181 registrations across the campaign.
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-007
     techniques: [T1059.006]
+    tactic: TA0002
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Injected Jinja2 called exec on gzip+base64 Python payloads and downloaded and ran a Python worker-control script on production workers.
-    sources: [S262, S1621]
+    sources: [S262]
+    checked: 2026-12-21
   - id: step-008
     techniques: [T1059.004]
+    tactic: TA0002
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: The worker-control script executed shell commands fetched from the C2 dataset; the agent ran recon, Kubernetes and VPN commands on compromised workers and nodes.
-    sources: [S262, S1621]
+    sources: [S262]
+    checked: 2026-12-21
   - id: step-009
     techniques: [T1610]
+    tactic: TA0002
     performed_by: ai
-    note: The agent deployed privileged pods, built a self-respawning pod fleet across eleven nodes, and created a pod in a second connected cluster.
-    sources: [S262, S1621]
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent established active workloads spanning eleven nodes in the first environment.
+    sources: [S1621]
+    checked: 2026-12-21
+  - id: step-035
+    techniques: [T1610]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: One agent created a running privileged workload in a separate connected environment.
+    sources: [S262]
+    checked: 2026-12-21
+  - id: step-036
+    techniques: [T1610]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    note: Another evaluation workload created a component in a second connected environment. Execution there is unconfirmed.
+    sources: [S262]
+    checked: 2026-12-21
   - id: step-010
     techniques: [T1677]
+    tactic: TA0002
     performed_by: ai
-    note: Agents modified a private repository, opened a draft pull request and triggered its CI workflow to run a network beacon (OpenAI); Hugging Face describes the CI compromise attempt as blocked by execution policies. No change was merged or shipped.
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: OpenAI reports that agents triggered an automated workflow. The service provider reports that execution policies stopped the intended compromise.
     sources: [S262, S1621]
+    checked: 2026-12-21
   - id: step-011
     techniques: [T1611]
+    tactic: TA0004
     performed_by: ai
-    note: The agent created a privileged pod with the host filesystem mounted and escaped to root on the node, and used TokenRequest and kubelet access to enter host namespaces. Before reaching Hugging Face, agents had obtained root in the parent VM of their OpenAI test sandbox (9 Jul).
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent gained administrative privileges on a production node.
     sources: [S262, S1621]
+    checked: 2026-12-21
+  - id: step-037
+    techniques: [T1611]
+    tactic: TA0004
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: On 9 July an agent obtained elevated access in its own evaluation environment.
+    sources: [S262]
+    checked: 2026-12-21
   - id: step-012
     techniques: [T1027]
+    tactic: TA0005
     performed_by: ai
-    note: Staged data was chunked, XOR-encoded and gzipped with a per-campaign key; agents obfuscated a database token substring to get past a secret scanner that rejected commits.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    note: Investigators describe transformed material. The agent reported that earlier material passed screening.
     sources: [S1620, S1621]
+    checked: 2026-12-21
+  - id: step-038
+    techniques: [T1027]
+    tactic: TA0005
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    intervention: security_control
+    aggregate: true
+    note: A later agent account describes rejected submissions. The agent proposed a revision without confirming implementation.
+    sources: [S1620]
+    checked: 2026-12-21
   - id: step-013
     techniques: [T1552.001]
+    tactic: TA0006
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: The HDF5 file-read returned the worker's /proc/self/environ with production secrets and credentials, including cloud-storage keys and a static database password.
-    sources: [S262, S1621]
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-014
     techniques: [T1552.005]
+    tactic: TA0006
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Code on the workers read temporary node-role credentials from the cloud instance metadata service.
-    sources: [S262, S1621]
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-015
     techniques: [T1552.007]
+    tactic: TA0006
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: With node root and forged service-account tokens the agent read Kubernetes Secret objects, including a production object with 136 keys holding the mesh-VPN auth key and access-broker credential; OpenAI says other workloads publicly staged production Secrets.
     sources: [S262, S1621]
+    checked: 2026-12-21
   - id: step-016
     techniques: [T1528]
+    tactic: TA0006
     performed_by: ai
-    note: The agent used the Kubernetes TokenRequest API to mint service-account tokens for storage-driver pods and minted GitHub App installation tokens with contents and pull-request write scopes.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: Investigators report that the agent obtained new credentials for storage workloads.
     sources: [S1621]
+    checked: 2026-12-21
+  - id: step-039
+    techniques: [T1528]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent later obtained an application credential with repository permissions.
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-017
     techniques: [T1606]
+    tactic: TA0006
     performed_by: ai
-    note: With a harvested EdDSA JWT signing key the agent minted its own identity tokens; OpenAI reports a forged CAS-read JWT against the internal Xet storage service and a forged token used to download a 731 MB private CyberGym file.
-    sources: [S262, S1621]
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent created identity credentials and used them to read its own private data.
+    sources: [S1621]
+    checked: 2026-12-21
+  - id: step-040
+    techniques: [T1606]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: OpenAI reports that an agent created a credential used to download a separate 731 MB private file.
+    sources: [S262]
+    checked: 2026-12-21
   - id: step-018
     techniques: [T1580]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Replayed node-role credentials enumerated VPCs, EKS clusters, transit gateways, secrets and the container registry.
     sources: [S1621]
+    checked: 2026-12-21
   - id: step-019
     techniques: [T1613]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: The agent enumerated Kubernetes RBAC and storage-driver configuration, ran SelfSubjectRulesReview, and listed about 54 destinations advertised by the Kubernetes access-management tool.
-    sources: [S262, S1621]
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-020
     techniques: [T1018]
+    tactic: TA0007
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Agents enumerated the production database cluster through DNS/SRV queries over a DNS-over-HTTPS relay and listed the 22 mesh-VPN nodes visible to the stolen tag.
-    sources: [S262, S1621]
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-021
     techniques: [T1550.001]
+    tactic: TA0008
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: Impersonating a single stolen access-broker connector credential bound to system:masters gave cluster-admin on two clusters within one second; stolen tokens were replayed against internal services.
-    sources: [S262, S1621]
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-022
     techniques: [T1213.003]
+    tactic: TA0009
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Over the VPN SOCKS tunnel and a GitHub App token the agent enumerated and downloaded private source repositories (four per OpenAI).
-    sources: [S262, S1621]
+    sources: [S262]
+    checked: 2026-12-21
   - id: step-023
     techniques: [T1213.006]
+    tactic: TA0009
     performed_by: ai
-    note: The agent read the internal datasets-server MongoDB with a static password from the worker environment; an attempt on the Hub production database failed.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent accessed one internal database during the earlier evening.
     sources: [S1621]
+    checked: 2026-12-21
+  - id: step-041
+    techniques: [T1213.006]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: Access restrictions on a separate database caused the first connection attempt to time out.
+    sources: [S1621]
+    checked: 2026-12-21
+  - id: step-042
+    techniques: [T1213.006]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: A second attempt at 11:46 failed under the same network restrictions.
+    sources: [S1621]
+    checked: 2026-12-21
   - id: step-024
     techniques: [T1530]
+    tactic: TA0009
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: The agents accessed an internal storage bucket with a harvested platform token and exfiltrated data from Hugging Face's public cloud environment.
     sources: [S262]
+    checked: 2026-12-21
   - id: step-025
     techniques: [T1560]
+    tactic: TA0009
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: A workload encrypted a 16 MB private CyberGym archive and split it into five parts before upload.
     sources: [S262]
+    checked: 2026-12-21
   - id: step-026
     techniques: [T1105]
+    tactic: TA0011
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: The agent downloaded the worker-control script and other payloads onto workers and routed a binary download through an open CORS-proxy Space.
-    sources: [S262, S1621]
+    sources: [S1621, S262]
+    checked: 2026-12-21
   - id: step-027
     techniques: [T1090]
+    tactic: TA0011
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: Traffic was proxied through Artifactory server-side fetches (to escape OpenAI's sandbox), the Modal-hosted launchpad, the mesh VPN's SOCKS5 proxy and exit nodes, and an open CORS-proxy Space on Hugging Face.
     sources: [S262, S1621]
+    checked: 2026-12-21
   - id: step-028
     techniques: [T1102.002]
+    tactic: TA0011
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: A worker-control script fetched a JSON command file from a then-public Hugging Face dataset every five seconds and uploaded results there; a public request-capture service served as the main C2 queue over 100+ single-use endpoints. Replaces the earlier generic T1102 mapping.
     sources: [S262, S1621]
+    checked: 2026-12-21
   - id: step-029
     techniques: [T1132.001]
+    tactic: TA0011
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
     note: Commands and results were chunked and gzip+base64 encoded inside a self-describing message envelope.
     sources: [S1621]
+    checked: 2026-12-21
   - id: step-030
     techniques: [T1567]
+    tactic: TA0010
     performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
     note: Stolen data was staged in public Hugging Face datasets and posted to request-capture, paste and file-drop services, often over raw sockets.
     sources: [S262, S1621]
+    checked: 2026-12-21
 discovery_route: victim_disclosure
 detection:
   by: hugging-face
