@@ -834,11 +834,12 @@ Reported or inferred approaches to model safeguards, model access routes and exp
 | Value | Label | category | Description |
 |---|---|---|---|
 | `self_hosted_open_weights` | Self-hosted open weights | access | Ran an open-weight model on infrastructure the attacker controlled. |
+| `self_hosted_unspecified` | Self-hosted, weights unknown | access | The operator hosted the model. The source does not establish the type of weights or whether safeguards changed. |
 | `modified_weights` | Modified weights | safeguard | Used weights altered to remove refusals (fine-tuned, abliterated or 'uncensored'). |
 | `modified_client` | Modified client controls | safeguard | The operator changed safety controls in the client or agent harness. This does not imply a change to the underlying model. |
 | `model_switching` | Model switching after refusals | safeguard | A refusal or safety restriction prompted a change of model. Routine use of multiple models is insufficient. |
 | `jailbreak_prompt` | Jailbreak prompt | safeguard | Prompts written to defeat refusals. |
-| `pretext` | Pretext | safeguard | The operator presented a false or unsupported claim of authorization to the model. |
+| `pretext` | Pretext | safeguard | The operator gave the model a false benign purpose or an unsupported claim of authorization. |
 | `task_splitting` | Task splitting | safeguard | Split the work into steps that each looked harmless. |
 | `stolen_account_or_key` | Stolen account or key | access | Used someone else's account or API key to reach the model. |
 | `reseller_relay` | Reseller or relay | access | Reached the model through an unofficial reseller, relay or proxy. |
