@@ -5,7 +5,7 @@ A public register of cyberattacks in which an AI agent or model carried out intr
 | | |
 |---|---|
 | Records | 1,012, in 694 operations |
-| Sources | 1,736 |
+| Sources | 1,737 |
 | Leads checked | 1,201 |
 | Coverage | 2024 to December 2026, ongoing |
 
@@ -64,7 +64,7 @@ uvx datasette build/register.sqlite
 
 ### Main tables
 
-The register accepts incident schema v2 only. Each incident declares `schema_version: 2`. The [mapping audit](docs/mapping-audit/README.md) reports coverage and remaining evidence gaps. The [step review](docs/step-review/README.md) explains how to count actions across records.
+The register accepts incident schema v2 only. Each incident declares `schema_version: 2`. The [mapping audit](docs/mapping-audit/README.md) reports coverage at the audit date. The [follow-up review](docs/evidence-recovery/README.md) accounts for its 45 open observations. All 7,358 current steps have a review date. Outcomes remain unknown for 1,808 of them. The [step review](docs/step-review/README.md) explains how to count actions across records.
 
 | Table | One row per |
 |---|---|
@@ -82,7 +82,7 @@ The register accepts incident schema v2 only. Each incident declares `schema_ver
 
 ## Reading the data correctly
 
-- **Count actions in `incident_steps`.** A step can have zero, one or several mappings. Join the two step tables on `(incident, step_id)` and use `step_index` for order. Both tables are in CSV, Excel and SQLite. A result of `unknown` means the YAML omits the outcome. A blank `checked` means the step remains unverified. The [evidence ledger](docs/mapping-audit/evidence.csv) explains any gaps in the review. For operation summaries, count each directly linked `same_as` group once. Keep aggregates separate.
+- **Count actions in `incident_steps`.** A step can have zero, one or several mappings. Join the two step tables on `(incident, step_id)` and use `step_index` for order. Both tables are in CSV, Excel and SQLite. A result of `unknown` means the YAML omits the outcome. A blank `checked` means the step remains unverified. The [follow-up ledger](docs/evidence-recovery/evidence.csv) links each previously unchecked observation to the evidence and current step ID. For operation summaries, count each directly linked `same_as` group once. Keep aggregates separate.
 - **Records nest.** A campaign record holds the source's aggregate findings, and its case studies are child records (`parent`). Count operations, not records, when you want distinct attacks. Campaign totals already include their children, so don't add them up.
 - **Victim counts overlap.** Reports from different investigators can describe the same victims. A global unique-victim total cannot be calculated from these records. `quantities[].additive` marks the few counts that may be summed.
 - **Reported vs. inferred.** Each judgement (harness, model, actor type, attacker origin, victim country) says whether a source states it (`status: reported`) or we inferred it (`status: inferred`, with a `confidence` and `basis`). Filter on `status` when you measure use by model.

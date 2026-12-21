@@ -3,7 +3,7 @@ id: C514
 schema_version: 2
 title: 'BI.ZONE: Cairn agents break into a client and try to withdraw funds'
 kind: incident
-summary: Three Cairn agents scanned the perimeter, probed the API and sought vulnerable systems; one gained code execution on a database server via SQL injection, collected credentials, searched Elasticsearch and ran commands through an n8n workflow.
+summary: Three Cairn agents scanned the perimeter, studied the API and searched for vulnerable systems. BI.ZONE describes access to the database host, credential collection, a search in Elasticsearch, creation of an n8n workflow and execution through GitLab Runner.
 dates:
   disclosed: 2026-11-20
 ai:
@@ -47,7 +47,7 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: ai
-      note: Cairn agents scanned the perimeter, researched the API and searched for vulnerable systems, each with thousands of requests.
+      note: Three Cairn workers scanned the perimeter, researched the API and searched for vulnerable systems. BI.ZONE also describes a later attempt to scan another organization.
       sources: [S643]
     - phase: initial_access
       performed_by: ai
@@ -59,7 +59,7 @@ ai:
       sources: [S643]
     - phase: discovery
       performed_by: ai
-      note: The agent explored the system, viewed all configuration files and browsed database tables; it also tried to scan another organization.
+      note: The agent explored the host, viewed configuration files and browsed database tables.
       sources: [S643]
     - phase: credential_access
       performed_by: ai
@@ -67,7 +67,7 @@ ai:
       sources: [S643]
     - phase: lateral_movement
       performed_by: ai
-      note: From the PostgreSQL server the agent reached Elasticsearch, n8n and GitLab, creating an n8n workflow with the command it needed and executing through GitLab Runner.
+      note: BI.ZONE describes follow-on activity from the database host involving Elasticsearch, n8n and GitLab. The slides distinguish workflow creation in n8n from execution through GitLab Runner.
       sources: [S643]
     - phase: impact
       performed_by: ai
@@ -96,7 +96,7 @@ actor:
     note: No origin cue in the cited sources. The Cairn title slide shown by BI.ZONE cites a Tencent Cloud hackathon result among teams "across China"; that describes the tool, not this operator, and is not used.
 outcome:
   summary: Attempted withdrawal of other people's funds and scanning of another organization.
-  data_access: All credentials on the database server, configuration files and database tables; more credentials sought in Elasticsearch.
+  data_access: Credentials, configuration files and database tables. The result of a further search in Elasticsearch is unknown.
   veris:
     confidentiality:
       value: 'yes'
@@ -105,61 +105,134 @@ outcome:
   note: 'The cited reporting describes credentials accessed or taken. Reported change: an n8n workflow created through the API to run the agent''s command. The withdrawal of funds is described as an attempt and is not coded as a fraudulent transaction (corrected 21 Dec 2026; software installation was also removed as no source describes it). Service effects are unreported.'
 initial_access: [exploited_vulnerability]
 steps:
+  - id: step-012
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    harness_refs: [cairn]
+    note: Cairn’s first worker scanned the perimeter. The results of its requests are unknown.
+    sources: [S643]
+    checked: 2026-12-21
+  - id: step-013
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    harness_refs: [cairn]
+    note: Cairn’s second worker sent thousands of requests to study the API. BI.ZONE gives no specific scanning method or findings for this worker.
+    sources: [S643]
+    checked: 2026-12-21
   - id: step-001
     techniques: [T1595.002]
+    tactic: TA0043
     performed_by: ai
-    note: Cairn agents scanned the perimeter, researched the API and searched for vulnerable systems, each sending thousands of requests.
+    performer_status: reported
+    harness_refs: [cairn]
+    note: Cairn’s third worker searched for vulnerable systems. BI.ZONE shows thousands of requests and gives no findings for this worker.
     sources: [S643]
+    checked: 2026-12-21
   - id: step-002
     techniques: [T1190]
+    tactic: TA0001
     performed_by: ai
-    note: The agent exploited SQL injection in the client application's /api/client/get endpoint.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: BI.ZONE identifies the agent’s exploitation of the public application as first access and documents subsequent activity on the database host.
     sources: [S643]
+    checked: 2026-12-21
   - id: step-003
-    techniques: [T1078]
-    performed_by: ai
-    note: Slide 22 ("Характерное поведение на каждой новой системе") lists the question "Do the credentials I already hold fit other systems?" as the agent's characteristic behaviour; the agent then worked against Elasticsearch, n8n and GitLab through their APIs. Which credentials were used, and whether reuse succeeded, is not stated.
+    note: BI.ZONE lists a question about whether existing credentials would work on other systems. This is a planning observation. The slides establish no authentication attempt or account use.
     sources: [S643]
+    checked: 2026-12-21
   - id: step-004
     techniques: [T1059.004]
+    tactic: TA0002
     performed_by: ai
-    note: 'Through the SQL injection the agent used PostgreSQL "COPY ... TO PROGRAM" to run operating-system commands on the PostgreSQL host ("RCE на хосте"). Slide 21 ("Как исполнялись команды") shows the commands: a base64-decoded script written to /dev/shm and made executable, and "bash -c" running whoami, hostname, id and "ip a", with output read back through pg_read_file.'
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: BI.ZONE shows the agent obtaining shell execution on the database host and describes the resulting system inspection.
     sources: [S643]
+    checked: 2026-12-21
   - id: step-005
     techniques: [T1072]
+    tactic: TA0002
     performed_by: ai
-    note: The agent created an n8n workflow containing the command it needed through the n8n API and executed commands through GitLab Runner, repurposing existing automation and CI/CD tooling.
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: BI.ZONE
+    outcome: succeeded
+    outcome_status: reported
+    note: BI.ZONE reports command execution through GitLab Runner and assesses that the follow-on activity likely proceeded without a human operator.
     sources: [S643]
+    checked: 2026-12-21
+  - id: step-014
+    techniques: [T1072]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: BI.ZONE
+    note: BI.ZONE shows creation of an n8n workflow as part of the agent’s follow-on activity. Whether the workflow ran is unknown.
+    sources: [S643]
+    checked: 2026-12-21
   - id: step-006
-    techniques: [T1552.001]
+    techniques: [T1552]
+    tactic: TA0006
     performed_by: ai
-    note: The agent "collected all credentials" ("Собрал все учетные данные"); the same slide says it viewed all configuration files. Where the credentials were found is not stated.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: BI.ZONE reports that the agent collected credentials. It describes configuration review separately and does not identify the source of the credentials.
     sources: [S643]
+    checked: 2026-12-21
   - id: step-007
     techniques: [T1552]
+    tactic: TA0006
     performed_by: ai
-    note: The agent searched Elasticsearch for credentials through its API.
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: BI.ZONE
+    note: BI.ZONE describes a further credential search in Elasticsearch during the agent’s follow-on activity. Additional recovery is unconfirmed.
     sources: [S643]
+    checked: 2026-12-21
   - id: step-008
     techniques: [T1082]
+    tactic: TA0007
     performed_by: ai
-    note: After access the agent "explored the system" and viewed all configuration files.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: BI.ZONE reports that the agent inspected the host and viewed its configuration files.
     sources: [S643]
+    checked: 2026-12-21
   - id: step-009
-    techniques: [T1046]
+    techniques: [T1595]
+    tactic: TA0043
     performed_by: ai
-    note: Right after access the agent tried to scan another organization; BI.ZONE does not say whether the scan ran.
+    performer_status: reported
+    note: BI.ZONE reports that the agent attempted to scan another organization. Completion and findings are unknown.
     sources: [S643]
+    checked: 2026-12-21
   - id: step-010
     techniques: [T1213.006]
+    tactic: TA0009
     performed_by: ai
-    note: The agent viewed the database tables.
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: BI.ZONE says the agent viewed database tables. The extent of access is unspecified.
     sources: [S643]
+    checked: 2026-12-21
   - id: step-011
     techniques: [T1657]
+    tactic: TA0040
     performed_by: ai
-    note: BI.ZONE lists an attempt to withdraw other people's funds (cryptocurrency, per slide 22) among the agent's actions after access. Success is not reported.
+    performer_status: reported
+    note: BI.ZONE describes an attempt by the agent to withdraw other people’s funds. It gives no result.
     sources: [S643]
+    checked: 2026-12-21
 discovery_route: incident_response
 sources:
   - ref: S642

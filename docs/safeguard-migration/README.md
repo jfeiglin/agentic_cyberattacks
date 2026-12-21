@@ -1,8 +1,10 @@
 # Safeguards, client controls and model access
 
+This report and its ledgers describe [the safeguard merge](https://github.com/jfeiglin/agentic_cyberattacks/tree/ab939b1cec620c531731e948c40c304e4534898a). The [subsequent evidence review](../evidence-recovery/README.md) adds a finding for C546, bringing the register to 309 assessments and 39 established client control findings.
+
 The [original review](../safeguard-review-2026-12-21.md) contained 300 assessments on [the mapping merge](https://github.com/jfeiglin/agentic_cyberattacks/tree/9b2bba0c8115b4749c5b2e58f423dd202d192f6d). The [structural split](https://github.com/jfeiglin/agentic_cyberattacks/commit/c394c55) preserved every classification, attempted-only finding, note, attribution, confidence, citation and review date. It split 195 records with an established classification and preserved all 105 without one, including four with attempts only. A fifth record documented both use and an attempt involving different methods.
 
-The next pass checked step links for all 300 and screened the remaining 712 records. The [refinements](refinements.csv) describe every field changed after the structural split, including eight new reviews. Two existing reviews now have source check dates. C322's workflow diagram confirms the authorization story and S561's archived report supports C479's inference. The current build has **308 dated assessments**. Of these, 195 have an established finding, 15 have attempts only and 98 retain evidence without a classification. The remaining 704 records have no assessment. Silence about a safeguard does not tell us whether it worked.
+The next pass checked step links for all 300 and screened the remaining 712 records. The [refinements](refinements.csv) describe every field changed after the structural split, including eight new reviews. Two existing reviews now have source check dates. C322's workflow diagram confirms the authorization story and S561's archived report supports C479's inference. The migration build had **308 dated assessments**. Of these, 195 have an established finding, 15 have attempts only and 98 retain evidence without a classification. The remaining 704 records have no assessment. Silence about a safeguard does not tell us whether it worked.
 
 | Finding category | Established | Attempted only |
 |---|---:|---:|

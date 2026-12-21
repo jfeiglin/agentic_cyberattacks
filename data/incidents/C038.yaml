@@ -9,7 +9,7 @@ dates:
   activity:
     start: 2026-10-15
     end: 2026-10-15
-    note: 15 October 2026 at 18:19 Brisbane time (08:19 UTC)
+    note: GCIT’s timeline on 15 October runs from the Partner Portal activity at 06:09 to the Cloud Backup sign-in at 18:19 Brisbane time.
   disclosed: 2026-10-20
 ai:
   role: attacker_operated_agent
@@ -39,7 +39,7 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: 'On 15 October (Brisbane time): three Cloud Services Partner Portal authentications at 06:09, each followed by one request for basic organisation details, all rejected; failed attempts as the Teams, Exchange and SharePoint management apps (not installed) from 11:28 to 12:05; then at 18:19 one successful authentication with the Cloud Backup app''s certificate from 144.172.64.128 with a Python script user agent.'
+      note: GCIT logged three Partner Portal authentications followed by rejected requests, three failed management-app sign-ins and a successful Cloud Backup authentication with no subsequent requests using that token.
       sources: [S044]
 victims:
   - org: gcit
@@ -72,44 +72,72 @@ actor:
     sources: [S040]
     note: 'Attribution: Microsoft assigns the activity to Storm-0940, a China-state-aligned actor; Google GTIG tracks overlapping UNC7228 activity.'
 outcome:
-  summary: Successful application authentication with zero subsequent Graph requests.
-  data_access: GCIT records zero subsequent Graph requests. Its twelve managed customer environments had no attacker sign-ins or follow-on activity in GCIT’s checks.
+  summary: Successful Cloud Backup authentication with zero subsequent Graph requests using that token.
+  data_access: GCIT observed no subsequent Graph requests with the Cloud Backup token. Its 12 managed customer environments had no Cloud Backup sign-ins in its checks.
   veris:
     confidentiality:
       value: 'no'
     integrity: [none_observed]
     availability: [none_observed]
-  note: GCIT records successful application authentication followed by zero Graph requests. Its checks found no follow-on activity; authentication alone is not a data-disclosure or modification event.
+  note: Microsoft rejected all three earlier Partner Portal requests. GCIT found no evidence that the intruder read or changed tenant data.
 quantities:
   - value: 1
     unit: own tenant with successful application authentication
     description: 1 own tenant with successful application authentication
-    outcome: Successful application authentication with zero subsequent Graph requests.
+    outcome: Successful Cloud Backup authentication with zero subsequent Graph requests using that token.
     scope: Named Australian entity within the campaign and Huntress visibility; add no global tenant count.
     geography: Australia
-    source: S040
-    source_section: Incident report and relevant case sections
-    source_date: 2026-10-21
+    source: S044
+    source_section: What reached our tenant, and what didn’t
+    source_date: 2026-10-20
   - value: 0
-    unit: subsequent Graph requests
-    description: 0 subsequent Graph requests
-    outcome: Successful application authentication with zero subsequent Graph requests.
+    unit: subsequent Graph requests with the Cloud Backup token
+    description: 0 subsequent Graph requests with the Cloud Backup token
+    outcome: Successful Cloud Backup authentication with zero subsequent Graph requests using that token.
     scope: Named Australian entity within the campaign and Huntress visibility; add no global tenant count.
     geography: Australia
-    source: S040
-    source_section: Incident report and relevant case sections
-    source_date: 2026-10-21
+    source: S044
+    source_section: What reached our tenant, and what didn’t
+    source_date: 2026-10-20
 quantities_note: Included in Storm-0940 / ConnectWise totals. Named Australian entity within the campaign and Huntress visibility; add no global tenant count.
 initial_access: [supply_chain, valid_accounts]
 steps:
-  - id: step-001
+  - id: step-003
+    techniques: [T1078.004, T1199]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: At 06:09 GCIT logged three Partner Portal app authentications. Each was followed by a separate request.
+    sources: [S044]
+    checked: 2026-12-21
+  - id: step-004
+    tactic: TA0007
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: Microsoft rejected all three requests for basic organization details that followed the Partner Portal authentications.
+    sources: [S044]
+    checked: 2026-12-21
+  - id: step-005
     techniques: [T1078.004]
-    note: One successful app-only authentication with the ConnectWise Cloud Backup application's certificate from 144.172.64.128 at 18:19 Brisbane time on 15 October; "Not one request was made with that token". Earlier attempts as the Partner Portal and Cloud Management apps failed. (Corrected from T1078, as the identity used was a cloud application identity.)
+    tactic: TA0001
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: Between 11:28 and 12:05 all three attempts to authenticate as management applications failed. GCIT says those applications were absent from the tenant.
     sources: [S044]
-  - id: step-002
-    techniques: [T1199]
-    note: The access relied on the permissions GCIT had granted to the vendor's backup application in 2019.
+    checked: 2026-12-21
+  - id: step-001
+    techniques: [T1078.004, T1199]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: GCIT logged a single successful certificate sign-in by the vendor’s Cloud Backup identity at 18:19 Brisbane time on 15 October. The app held 14 permissions granted in 2019. GCIT saw zero subsequent Graph requests with that token.
     sources: [S044]
+    checked: 2026-12-21
+retired_step_ids: [step-002]
 discovery_route: victim_disclosure
 sources:
   - ref: S040

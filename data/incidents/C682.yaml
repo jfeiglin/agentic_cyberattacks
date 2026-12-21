@@ -4,7 +4,7 @@ schema_version: 2
 title: 'CERT-UA: LAMEHUG emails to Ukrainian executive authorities (UAC-0001)'
 kind: cohort
 parent: C681
-summary: Emails sent from a compromised account in the name of a ministry representative carried a ZIP with a PyInstaller-built .pif; the malware had the model generate commands that wrote computer, process, service and network information to %PROGRAMDATA%\info\info.txt and copied Office, PDF and TXT documents from Documents, Downloads and Desktop; command and control ran on compromised legitimate infrastructure.
+summary: Phishing distributed LAMEHUG, which requested model-generated instructions for system discovery and document collection. The malware ran the returned commands locally. CERT-UA reports an attachment sent from a compromised account and the use of compromised infrastructure. Results for individual queries and file transfers are unknown.
 dates:
   activity:
     note: Emails reported to CERT-UA on 10 Jul 2025; GTIG first identified the malware against Ukraine in June 2025
@@ -36,27 +36,27 @@ ai:
   phases:
     - phase: resource_development
       performed_by: unknown
-      note: The emails were sent from a compromised email account (boroda70@meta[.]ua) via a LeVPN address, and command and control ran on legitimate but compromised resources.
+      note: CERT-UA reports use of a compromised mailbox and compromised infrastructure in Ukraine.
       sources: [S1007]
     - phase: initial_access
       performed_by: unknown
       note: Emails purporting to come from a ministry representative carried "Додаток.pdf.zip" containing a PyInstaller-built "Додаток.pif".
       sources: [S1007]
     - phase: execution
-      performed_by: ai
-      note: LAMEHUG sent statically defined text descriptions to Qwen 2.5-Coder-32B-Instruct through the huggingface.co API and executed the commands it returned.
+      performed_by: unknown
+      note: Qwen supplied instructions in response to predefined requests. The malware executed them locally.
       sources: [S1007, S391]
     - phase: discovery
-      performed_by: ai
-      note: The model-generated cmd.exe line ran systeminfo, wmic, tasklist, net start, ipconfig, whoami and dsquery to collect hardware, process, service, network and Active Directory information.
+      performed_by: unknown
+      note: The model supplied instructions for system, user and network discovery. The Ukrainian indicators do not show which queries returned data.
       sources: [S1007, S391]
     - phase: collection
-      performed_by: ai
-      note: Model-generated commands recursively searched Documents, Downloads and Desktop for Office, PDF and TXT files and copied them to %PROGRAMDATA%\info.
+      performed_by: unknown
+      note: The malware requested instructions to locate and copy documents. The available evidence does not confirm a particular file was copied.
       sources: [S1007, S391]
     - phase: exfiltration
       performed_by: unknown
-      note: Depending on the version, data was exfiltrated over SFTP (144.126.202[.]227:22) or HTTP POST to a compromised website.
+      note: CERT-UA describes external transfer mechanisms without confirming receipt of data from a specific Ukrainian target.
       sources: [S1007]
   safeguards:
     status: inferred
@@ -109,20 +109,33 @@ initial_access: [phishing]
 steps:
   - id: step-001
     techniques: [T1586.002]
-    note: CERT-UA says a compromised email account was used to send the emails.
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    note: CERT-UA reports that a compromised mailbox was used to send the Ukrainian campaign’s messages.
     sources: [S1007]
+    checked: 2026-12-21
   - id: step-002
     techniques: [T1584]
-    note: Command-and-control infrastructure ran on legitimate but compromised resources (a website used for HTTP POST uploads and a probably compromised server at 144.126.202[.]227).
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    note: CERT-UA identified a compromised website in use as campaign infrastructure. It considered a second resource only probably compromised.
     sources: [S1007]
+    checked: 2026-12-21
   - id: step-003
     techniques: [T1566.001]
-    note: A phishing email purporting to come from a ministry representative delivered the executable in a ZIP attachment.
+    tactic: TA0001
+    aggregate: true
+    note: CERT-UA received reports of messages posing as a ministry representative with an archive attached. Initial access through the messages is unconfirmed.
     sources: [S1007]
+    checked: 2026-12-21
   - id: step-004
     techniques: [T1204.002]
-    note: The recipient had to run the .pif executable.
+    tactic: TA0002
+    note: The archive contained an executable intended for the recipient to open. CERT-UA does not identify a recipient who ran it.
     sources: [S1007]
+    checked: 2026-12-21
   - id: step-005
     techniques: [T1059.003]
     tactic: TA0002
@@ -133,8 +146,10 @@ steps:
     checked: 2026-12-21
   - id: step-006
     techniques: [T1036.007]
-    note: The attachment "Додаток.pdf.zip" contained a .pif executable named like the document, with a decoy "Додаток.pdf" written to %PROGRAMDATA%.
+    tactic: TA0005
+    note: The outer archive used the double extension in “Додаток.pdf.zip”. The executable inside had a single extension. The effect on recipients is unknown.
     sources: [S1007]
+    checked: 2026-12-21
   - id: step-007
     techniques: [T1082]
     tactic: TA0007
@@ -161,9 +176,10 @@ steps:
     checked: 2026-12-21
   - id: step-011
     techniques: [T1033]
-    performed_by: ai
-    note: Model-generated whoami /user and whoami /groups commands identified the user.
+    tactic: TA0007
+    note: CERT-UA lists user identity queries among the host indicators. The advisory gives neither returned identities nor the performer of these queries.
     sources: [S1007]
+    checked: 2026-12-21
   - id: step-012
     techniques: [T1087.002]
     tactic: TA0007
