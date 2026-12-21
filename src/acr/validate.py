@@ -90,9 +90,11 @@ def iter_references(ds: Dataset):
         for q in inc.quantities:
             yield w, "source", q.source, "quantities.source"
         for assessed in (inc.victim_countries, inc.actor.type, inc.actor.origin, inc.actor.language,
-                         inc.ai.safeguard_bypass, *inc.ai.harnesses, *inc.ai.models):
+                         *inc.ai.harnesses, *inc.ai.models):
             for s in assessed.sources:
                 yield w, "source", s, "sources (in an assessment)"
+        for s in inc.ai.safeguards.sources:
+            yield w, "source", s, "ai.safeguards.sources"
         for p in inc.ai.phases:
             for s in p.sources:
                 yield w, "source", s, "ai.phases.sources"
@@ -147,6 +149,10 @@ def reference_errors(ds: Dataset) -> list[str]:
     ]
     for inc in ds.objects["incident"].values():
         errors.extend(step_errors(inc))
+        evidence = {s.ref for s in inc.sources if s.role != "comparison_only"}
+        for ref in inc.ai.safeguards.sources:
+            if ref not in evidence:
+                errors.append(f"{inc.id}: ai.safeguards.sources cites {ref} outside this record's incident evidence")
     return errors
 
 

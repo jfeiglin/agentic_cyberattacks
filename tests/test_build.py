@@ -8,6 +8,7 @@ from acr.build.export import build
 from acr.build.tables import JOIN_COLUMNS, all_tables
 from acr.lint import lint
 from acr.models import Incident, Source
+from acr.models.incident import Safeguards, Step
 from acr.validate import load
 
 from test_validate import make_dataset
@@ -77,8 +78,6 @@ def test_export_keeps_link_evidence_and_versions(tmp_path):
 
 
 def test_steps_export_once_even_with_several_or_no_mappings(tmp_path):
-    from acr.models.incident import Step
-
     ds = load(make_dataset(tmp_path))
     inc = ds.objects["incident"]["C999"]
     inc.steps = [
@@ -154,49 +153,145 @@ def test_steps_export_once_even_with_several_or_no_mappings(tmp_path):
     workbook.close()
 
 
-def test_empty_step_tables_keep_headers(tmp_path):
+def test_empty_step_and_safeguard_tables_keep_headers(tmp_path):
     ds = load(make_dataset(tmp_path))
-    ds.objects["incident"]["C999"].steps = []
+    inc = ds.objects["incident"]["C999"]
+    inc.steps = []
+    inc.ai.safeguards = Safeguards()
     out = tmp_path / "build"
     tables = build(ds, out)
     assert "techniques" not in tables["incidents"][0]
-    for name in ("incident_steps", "incident_techniques"):
+    assert tables["incidents"][0]["safeguard_none_needed"] is None
+    con = sqlite3.connect(out / "register.sqlite")
+    workbook = load_workbook(out / "register.xlsx", read_only=True)
+    for name in ("incident_steps", "incident_techniques", "incident_safeguards", "step_safeguards"):
+        assert tables[name] == []
         with (out / f"csv/{name}.csv").open() as f:
             assert list(csv.reader(f)) == [JOIN_COLUMNS[name]]
+        assert [r[1] for r in con.execute(f"PRAGMA table_info({name})")] == JOIN_COLUMNS[name]
+        assert list(workbook[name].values) == [tuple(JOIN_COLUMNS[name])]
+    con.close()
+    workbook.close()
 
 
-def test_safeguard_evidence_survives_export_without_a_method(tmp_path):
+def test_safeguard_evidence_survives_export_without_a_finding(tmp_path):
+    ds = load(make_dataset(tmp_path))
+    inc = ds.objects["incident"]["C999"]
+    inc.steps = []
+    inc.ai.safeguards = Safeguards(
+        status="reported", source_confidence="assessed", by="Incident responder", sources=["S001"],
+        note="The service refused the request.", checked="2026-12-21",
+    )
+    tables = all_tables(ds)
+    row = tables["incidents"][0]
+    assert row["safeguard_methods"] == row["client_controls"] == row["model_access_routes"] == ""
+    assert row["safeguard_attempted_only"] == ""
+    assert row["safeguard_none_needed"] is None
+    assert row["safeguard_status"] == "reported"
+    assert row["safeguard_by"] == "Incident responder"
+    assert row["safeguard_source_confidence"] == "assessed"
+    assert row["safeguard_sources"] == "S001"
+    assert row["safeguard_note"] == "The service refused the request."
+    assert row["safeguard_checked"] == "2026-12-21"
+    assert tables["incident_safeguards"] == tables["step_safeguards"] == []
+
+
+def test_safeguard_findings_and_explicit_step_links_across_exports(tmp_path):
+    data = make_dataset(tmp_path)
+    add_child(data, "C1000", "C999", ["USA"], "unknown")
+    add_child(data, "C1001", "C999", ["FRA"], "unknown")
+    ds = load(data)
+    incidents = ds.objects["incident"]
+    evidence = {"sources": ["S001"], "checked": "2026-12-21"}
+    incidents["C999"].ai.safeguards = Safeguards(
+        methods=["pretext", "jailbreak_prompt"], client_controls=["modified_client"], access_routes=["reseller_relay"],
+        status="inferred", confidence="medium", note="Two prompt methods and separate client and access findings.", **evidence,
+    )
+    incidents["C999"].steps = [
+        Step(id="step-001", safeguard_refs=["pretext", "jailbreak_prompt"], note="One prompt with both methods.", **evidence),
+        Step(id="step-002", note="Unrelated observation.", **evidence),
+    ]
+    incidents["C1000"].ai.safeguards = Safeguards(
+        attempted_only=["pretext", "stolen_account_or_key"], status="reported",
+        note="Both requests reached a decoy.", **evidence,
+    )
+    incidents["C1000"].steps = [
+        Step(id="step-001", safeguard_refs=["pretext"], note="The decoy recorded the pretext.", **evidence),
+    ]
+    incidents["C1001"].ai.safeguards = Safeguards(
+        none_needed=True, client_controls=["reduced_approvals"], status="reported",
+        note="The model complied without circumvention. Local approvals were disabled.", **evidence,
+    )
+    incidents["C1001"].steps = [
+        Step(id="step-001", safeguard_refs=["none_needed"], note="Unrestricted response.", **evidence),
+    ]
+    out = tmp_path / "build"
+    tables = build(ds, out)
+    parent, attempted, explicit = tables["incidents"]
+    assert parent["safeguard_methods"] == "jailbreak_prompt; pretext"
+    assert parent["client_controls"] == "modified_client"
+    assert parent["model_access_routes"] == "reseller_relay"
+    assert parent["safeguard_confidence"] == "medium"
+    assert parent["safeguard_source_confidence"] is None
+    assert attempted["safeguard_methods"] == attempted["model_access_routes"] == ""
+    assert attempted["safeguard_attempted_only"] == "pretext; stolen_account_or_key"
+    assert parent["safeguard_none_needed"] is attempted["safeguard_none_needed"] is None
+    assert explicit["safeguard_none_needed"] is True
+    assert [r["safeguard_refs"] for r in tables["incident_steps"]] == [
+        "pretext; jailbreak_prompt", "", "pretext", "none_needed",
+    ]
+
+    findings = [
+        ("C999", "jailbreak_prompt", "safeguard", False),
+        ("C999", "modified_client", "client", False),
+        ("C999", "pretext", "safeguard", False),
+        ("C999", "reseller_relay", "access", False),
+        ("C1000", "pretext", "safeguard", True),
+        ("C1000", "stolen_account_or_key", "access", True),
+        ("C1001", "none_needed", "no_bypass", False),
+        ("C1001", "reduced_approvals", "client", False),
+    ]
+    links = [
+        ("C999", "step-001", "pretext"),
+        ("C999", "step-001", "jailbreak_prompt"),
+        ("C1000", "step-001", "pretext"),
+        ("C1001", "step-001", "none_needed"),
+    ]
+    assert JOIN_COLUMNS["incident_safeguards"] == ["incident", "finding", "category", "attempted_only"]
+    assert JOIN_COLUMNS["step_safeguards"] == ["incident", "step_id", "finding"]
+    with (out / "csv/incidents.csv").open() as f:
+        assert [r["safeguard_none_needed"] for r in csv.DictReader(f)] == ["", "", "True"]
+    con = sqlite3.connect(out / "register.sqlite")
+    workbook = load_workbook(out / "register.xlsx", read_only=True)
+    header, *rows = workbook["incidents"].values
+    assert [r[header.index("safeguard_none_needed")] for r in rows] == [None, None, True]
+    for name, expected in (("incident_safeguards", findings), ("step_safeguards", links)):
+        with (out / f"csv/{name}.csv").open() as f:
+            header, *rows = csv.reader(f)
+            assert header == JOIN_COLUMNS[name]
+            assert rows == [list(map(str, r)) for r in expected]
+        header, *rows = workbook[name].values
+        assert list(header) == JOIN_COLUMNS[name]
+        assert rows == expected
+        assert con.execute(f"SELECT * FROM {name} ORDER BY rowid").fetchall() == expected
+    assert con.execute(
+        "SELECT s.incident, s.step_id, f.finding FROM step_safeguards s"
+        " JOIN incident_safeguards f USING (incident, finding)"
+        " JOIN incident_steps USING (incident, step_id) WHERE f.attempted_only"
+    ).fetchall() == [("C1000", "step-001", "pretext")]
+    assert con.execute("SELECT safeguard_none_needed FROM incidents ORDER BY rowid").fetchall() == [(None,), (None,), (1,)]
+    con.close()
+    workbook.close()
+
+
+def test_invalid_attempts_are_rejected_before_export():
     import pytest
 
-    from acr.models.incident import SafeguardBypass
-
-    ds = load(make_dataset(tmp_path))
-    ai = ds.objects["incident"]["C999"].ai
-    ai.safeguard_bypass = SafeguardBypass(
-        status="reported", source_confidence="assessed", by="Incident responder", sources=["S001"],
-        note="The service refused the request.", checked="2026-12-21", attempted_only=["pretext"],
-    )
-    row = all_tables(ds)["incidents"][0]
-    assert row["safeguard_bypass"] == ""
-    assert row["safeguard_bypass_attempted_only"] == "pretext"
-    assert row["safeguard_bypass_status"] == "reported"
-    assert row["safeguard_bypass_by"] == "Incident responder"
-    assert row["safeguard_bypass_source_confidence"] == "assessed"
-    assert row["safeguard_bypass_sources"] == "S001"
-    assert row["safeguard_bypass_note"] == "The service refused the request."
-    assert row["safeguard_bypass_checked"] == "2026-12-21"
-    ai.safeguard_bypass = SafeguardBypass(
-        value=["model_switching", "modified_client"], status="inferred", confidence="medium", sources=["S001"]
-    )
-    row = all_tables(ds)["incidents"][0]
-    assert row["safeguard_bypass"] == "model_switching; modified_client"
-    assert row["safeguard_bypass_confidence"] == "medium"
-    assert row["safeguard_bypass_source_confidence"] is None
-    for invalid in ({"value": ["pretext"], "attempted_only": ["pretext"]}, {"attempted_only": ["none_needed"]}):
+    for invalid in ({"methods": ["pretext"], "attempted_only": ["pretext"]}, {"attempted_only": ["none_needed"]}):
         with pytest.raises(ValueError, match="attempted_only"):
-            SafeguardBypass(**invalid, note="Refusal.", sources=["S001"])
+            Safeguards(**invalid, note="Refusal.", sources=["S001"])
     with pytest.raises(ValueError, match="sources and a note"):
-        SafeguardBypass(attempted_only=["pretext"])
+        Safeguards(attempted_only=["pretext"])
 
 
 def test_lint_flags_soft_problems(tmp_path):

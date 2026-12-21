@@ -79,19 +79,45 @@ class PhaseRole(Strict):
     sources: list[SourceId] = []
 
 
-class SafeguardBypass(Assessed):
-    value: list[term("safeguard_bypass")] = Field(
-        [], description="Methods or access routes linked to this record. Empty means no method established. See the note for outcomes."
+class Safeguards(Assessed):
+    """Evidence about model safeguards, client controls and model access. A review can record evidence without a finding."""
+
+    methods: list[term("safeguard", categories=("safeguard",))] = Field(
+        [], description="Methods used to address model restrictions. See the note for outcomes."
     )
-    attempted_only: list[term("safeguard_bypass")] = Field(
-        [], description="Methods documented only in attempts that were blocked, reached a decoy or had no evidence of delivery."
+    client_controls: list[term("safeguard", categories=("client",))] = Field(
+        [], description="Changes to controls in the client or agent harness."
+    )
+    access_routes: list[term("safeguard", categories=("access",))] = Field(
+        [], description="How the operator accessed the model."
+    )
+    attempted_only: list[term("safeguard", categories=("safeguard", "client", "access"))] = Field(
+        [], description="Methods, client changes or access routes documented only in attempts. Explain the outcome in the note."
+    )
+    none_needed: bool = Field(
+        False, strict=True, description="True only when evidence establishes that the model complied without circumvention."
     )
 
+    @property
+    def established(self) -> list[str]:
+        findings = self.methods + self.client_controls + self.access_routes
+        if self.none_needed:
+            findings.append("none_needed")
+        return findings
+
     @model_validator(mode="after")
-    def _check_attempts(self):
-        if "none_needed" in self.attempted_only or set(self.value).intersection(self.attempted_only):
-            raise ValueError("attempted_only cannot include none_needed or repeat an established method")
-        if self.attempted_only and not (self.sources and self.note):
+    def _check(self):
+        for field in ("methods", "client_controls", "access_routes", "attempted_only", "sources"):
+            values = getattr(self, field)
+            if len(set(values)) != len(values):
+                raise ValueError(f"duplicate {field} in safeguards")
+        if self.none_needed and self.methods:
+            raise ValueError("none_needed is incompatible with model safeguard methods")
+        if self.none_needed and not self.sources:
+            raise ValueError("none_needed requires source evidence")
+        if set(self.established).intersection(self.attempted_only):
+            raise ValueError("attempted_only cannot repeat an established finding")
+        if self.attempted_only and not (self.sources and self.note and self.note.strip()):
             raise ValueError("attempted_only requires sources and a note explaining the outcome")
         return self
 
@@ -124,7 +150,7 @@ class AI(Strict):
     )
     agent: Agent | None = None
     phases: list[PhaseRole] = Field([], description="Attack phases described in the case and who carried them out (unknown when not established).")
-    safeguard_bypass: SafeguardBypass = SafeguardBypass()
+    safeguards: Safeguards = Safeguards()
     artifacts: list[Artifact] = []
     failures: str | None = Field(
         None, description="Where the agent went wrong: false claims of success, loops, noise that led to detection."
@@ -258,6 +284,9 @@ class Step(Strict):
     intervention: term("intervention") | None = None
     model_refs: list[Slug] = Field([], description="Models linked directly to this action.")
     harness_refs: list[Slug] = Field([], description="Harnesses linked directly to this action.")
+    safeguard_refs: list[term("safeguard")] = Field(
+        [], description="Findings in ai.safeguards supported directly by this step. Both reviews must cite a common source."
+    )
     aggregate: bool = Field(False, description="The source combines attempts that cannot be separated.")
     same_as: StepRef | None = Field(None, description="Canonical action in another record of this operation, e.g. C001/step-001.")
     note: str = Field(min_length=1, pattern=r"\S", description="What the cited evidence establishes about this action.")
@@ -266,10 +295,12 @@ class Step(Strict):
 
     @model_validator(mode="after")
     def _check(self):
-        for field in ("techniques", "model_refs", "harness_refs", "sources"):
+        for field in ("techniques", "model_refs", "harness_refs", "safeguard_refs", "sources"):
             values = getattr(self, field)
             if len(set(values)) != len(values):
                 raise ValueError(f"duplicate {field} on {self.id}")
+        if self.safeguard_refs and not self.checked:
+            raise ValueError("safeguard_refs require a checked step")
         if self.intervention and self.outcome != "blocked":
             raise ValueError("intervention requires a blocked outcome")
         if self.outcome == "mixed" and not self.aggregate:
@@ -378,11 +409,20 @@ class Incident(Strict):
                 raise ValueError(f"quantity refers to unknown step {q.step_id}")
         models = {m.ref for m in self.ai.models if not m.alternative and m.basis != "tool_prevalence"}
         harnesses = {h.ref for h in self.ai.harnesses}
+        safeguards = self.ai.safeguards
+        findings = set(safeguards.established + safeguards.attempted_only)
         for step in self.steps:
             if set(step.model_refs) - models:
                 raise ValueError(f"{step.id} requires case-specific model links")
             if set(step.harness_refs) - harnesses:
                 raise ValueError(f"{step.id} requires harness links on this record")
+            if step.safeguard_refs:
+                if set(step.safeguard_refs) - findings:
+                    raise ValueError(f"{step.id} safeguard_refs must be findings in this record's ai.safeguards")
+                if not safeguards.checked:
+                    raise ValueError(f"{step.id} safeguard_refs require a checked safeguard assessment")
+                if set(step.sources).isdisjoint(safeguards.sources):
+                    raise ValueError(f"{step.id} safeguard_refs require a source shared with ai.safeguards")
         primaries = [s for s in self.sources if s.role == "primary"]
         if self.status == "published" and len(primaries) != 1:
             raise ValueError(f"expected exactly one primary source, found {len(primaries)}")

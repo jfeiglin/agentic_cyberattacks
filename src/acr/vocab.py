@@ -76,17 +76,18 @@ def all_vocabularies() -> dict[str, Vocabulary]:
     return {p.stem: load(p.stem) for p in sorted(VOCAB_DIR.glob("*.yaml"))}
 
 
-def term(name: str):
-    """A str field restricted to the ids of vocabulary ``name``.
+def term(name: str, *, categories: tuple[str, ...] = ()):
+    """A str field restricted to vocabulary ids, optionally within named categories.
 
-    Validation happens at model-validation time; the JSON Schema gets an enum.
+    The model validator and the JSON Schema enum use the same allowed ids.
     """
     vocab = load(name)
+    ids = [e.id for e in vocab.entries if not categories or e.extra.get("category") in categories]
 
     def check(value: str) -> str:
-        if value not in vocab.ids:
-            raise ValueError(f"{value!r} is not a valid {name} (allowed: {', '.join(vocab.ids)})")
+        if value not in ids:
+            raise ValueError(f"{value!r} is not a valid {name} (allowed: {', '.join(ids)})")
         return value
 
-    schema = {"type": "string", "enum": vocab.ids, "description": f"Vocabulary: {name}"}
+    schema = {"type": "string", "enum": ids, "description": f"Vocabulary: {name}"}
     return Annotated[str, AfterValidator(check), WithJsonSchema(schema)]

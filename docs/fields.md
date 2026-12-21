@@ -77,16 +77,19 @@ One file per incident: `data/incidents/C123.yaml`.
 | `ai.phases[].performed_by` (required) | [performer](#performer) |  |
 | `ai.phases[].note` | text |  |
 | `ai.phases[].sources` | list of source id |  |
-| `ai.safeguard_bypass` | object |  |
-| `ai.safeguard_bypass.status` | [assessment_status](#assessment_status) | reported: a source states it; inferred: we concluded it. |
-| `ai.safeguard_bypass.source_confidence` | [source_confidence](#source_confidence) | For reported values: how firmly the source states it. |
-| `ai.safeguard_bypass.confidence` | [confidence](#confidence) | For inferred values: how sure we are. |
-| `ai.safeguard_bypass.by` | text | Who asserts it, e.g. victim, investigator, government, police. |
-| `ai.safeguard_bypass.sources` | list of source id |  |
-| `ai.safeguard_bypass.note` | text |  |
-| `ai.safeguard_bypass.checked` | date | Last date the sources were re-read for this claim. |
-| `ai.safeguard_bypass.value` | list of [safeguard_bypass](#safeguard_bypass) | Methods or access routes linked to this record. Empty means no method established. See the note for outcomes. |
-| `ai.safeguard_bypass.attempted_only` | list of [safeguard_bypass](#safeguard_bypass) | Methods documented only in attempts that were blocked, reached a decoy or had no evidence of delivery. |
+| `ai.safeguards` | object | Evidence about model safeguards, client controls and model access. A review can record evidence without a finding. |
+| `ai.safeguards.status` | [assessment_status](#assessment_status) | reported: a source states it; inferred: we concluded it. |
+| `ai.safeguards.source_confidence` | [source_confidence](#source_confidence) | For reported values: how firmly the source states it. |
+| `ai.safeguards.confidence` | [confidence](#confidence) | For inferred values: how sure we are. |
+| `ai.safeguards.by` | text | Who asserts it, e.g. victim, investigator, government, police. |
+| `ai.safeguards.sources` | list of source id |  |
+| `ai.safeguards.note` | text |  |
+| `ai.safeguards.checked` | date | Last date the sources were re-read for this claim. |
+| `ai.safeguards.methods` | list of [safeguard](#safeguard) | Methods used to address model restrictions. See the note for outcomes. |
+| `ai.safeguards.client_controls` | list of [safeguard](#safeguard) | Changes to controls in the client or agent harness. |
+| `ai.safeguards.access_routes` | list of [safeguard](#safeguard) | How the operator accessed the model. |
+| `ai.safeguards.attempted_only` | list of [safeguard](#safeguard) | Methods, client changes or access routes documented only in attempts. Explain the outcome in the note. |
+| `ai.safeguards.none_needed` | true/false | True only when evidence establishes that the model complied without circumvention. |
 | `ai.artifacts` | list of object | A fingerprint of the agent that defenders can look for. |
 | `ai.artifacts[].type` (required) | [artifact_type](#artifact_type) |  |
 | `ai.artifacts[].value` (required) | text |  |
@@ -194,6 +197,7 @@ One file per incident: `data/incidents/C123.yaml`.
 | `steps[].intervention` | [intervention](#intervention) |  |
 | `steps[].model_refs` | list of slug | Models linked directly to this action. |
 | `steps[].harness_refs` | list of slug | Harnesses linked directly to this action. |
+| `steps[].safeguard_refs` | list of [safeguard](#safeguard) | Findings in ai.safeguards supported directly by this step. Both reviews must cite a common source. |
 | `steps[].aggregate` | true/false | The source combines attempts that cannot be separated. |
 | `steps[].same_as` | text matching `^C[0-9]{3,}/step-[0-9]{3,}$` | Canonical action in another record of this operation, e.g. C001/step-001. |
 | `steps[].note` (required) | text matching `\S` | What the cited evidence establishes about this action. |
@@ -859,9 +863,9 @@ Actions taken after the activity by AI providers, police or regulators.
 | `regulatory_notice` | Regulatory notice | regulatory | A regulator was notified or opened an inquiry. |
 | `regulatory_action` | Regulatory action | regulatory | A regulator fined, ordered or otherwise acted. |
 
-### safeguard_bypass
+### safeguard
 
-Reported or inferred approaches to model safeguards, model access routes and explicit findings that no bypass was necessary. A method alone does not establish success.
+Reported or inferred findings about model safeguards, client controls and model access routes. A method alone does not establish success.
 
 | Value | Label | category | Description |
 |---|---|---|---|
