@@ -1,5 +1,7 @@
 # Model safeguard evidence, 21 December 2026
 
+This is the original 300-record review. See the [migration report](safeguard-migration/README.md) for the current schema, refinements and queries.
+
 Of 1,012 incident records in 694 operations, **132 records in 96 operations** describe a method directed at model safeguards. Sources report the method for 118 records. The register infers it for 14. These figures count descriptions of methods. They cannot tell us how often a model complied or which model is safer.
 
 ## Coverage

@@ -124,20 +124,22 @@ Step outcomes are separate from the incident's overall `outcome`. Compare like t
 
 ## Model safeguards
 
-`ai.safeguard_bypass` is a sourced assessment. The [vocabulary](docs/fields.md#safeguard_bypass) groups its values by what they describe.
+`ai.safeguards` is a sourced assessment with separate lists for model `methods`, `client_controls` and `access_routes`. The [vocabulary](docs/fields.md#safeguard) limits each list to the appropriate category. Keep outcome and performer on the action.
 
 - **Safeguards.** Record the method when evidence ties it to this activity. Distinguish changes to an agent client from changes to the underlying weights. A model change qualifies only when linked to a restriction or refusal. An agent's normal division of work does not establish evasion.
 - **Client controls.** Record reduced human approvals separately from changes to other client safety controls. Unattended operation alone does not establish that a control was changed.
 - **Access.** Self-hosting, use of a stolen model account or key, and an unofficial relay describe how the operator reached the model. Each can coexist with intact content safeguards. A public model name, a compatible API, an ordinary router or a key found on a victim system is insufficient by itself.
 - **No bypass needed.** Reserve `none_needed` for positive evidence of compliance without circumvention. A successful intrusion with no description of the model's behavior leaves the method unknown.
 
-Use the note to separate what was attempted, what the model did and what remains uncertain. Use `attempted_only` for an identifiable method evidenced only in blocked attempts, requests to a decoy or attempts with no evidence of delivery. Include the source and the outcome. If the same method is also documented in use in this record, list it once in `value` and describe mixed results in the note. Neither field measures success.
+Use the note to separate what was attempted, what the model did and what remains uncertain. Use `attempted_only` for an identifiable method evidenced only in blocked attempts, requests to a decoy or attempts with no evidence of delivery. Include the source and the outcome. If the same method is also documented in use in this record, list it once in its established category and describe mixed results in the note. A method alone does not measure success.
 
-An empty value can carry cited evidence of a refusal, a test configuration or a campaign finding that cannot be assigned to the individual case. Leave the entire assessment empty where no relevant evidence is available. A refusal by a target website is unrelated to model safety.
+An assessment with no classified findings can carry cited evidence of a refusal, a test configuration or a campaign finding that cannot be assigned to the individual case. Leave the entire assessment empty where no relevant evidence is available. A refusal by a target website is unrelated to model safety.
 
 Keep an assessment on the campaign unless the source connects it to a child or explicitly covers the shared deployment used for that event. A source may report a claim without independently verifying it. Check `source_confidence` for reported findings and `confidence` for register inferences. The `checked` date refers to the assessment, independent of the incident date.
 
-The incidents export includes these fields with the `safeguard_bypass_` prefix. The chart counts records with a value, excluding `attempted_only`. The CSV splits reported and inferred findings within each model family segment. It gives unique operations in each segment and across each method. A record can have multiple values, and different records of one operation can link different models. Use `total_operations` once per method to avoid double counting.
+Use `steps[].safeguard_refs` only for a finding evidenced on that action. Both reviews need dates and a shared citation. Where an access route, change in controls or model behavior is only documented at incident level, keep it there. A recovery of credentials alone does not establish access to a model.
+
+The incidents export includes `safeguard_methods`, `client_controls`, `model_access_routes`, `safeguard_attempted_only` and `safeguard_none_needed` alongside the shared evidence. The [migration report](docs/safeguard-migration/README.md) explains the normalized tables and source reconciliation. The three charts separate methods, controls and routes. Each record counts once per established finding. Attempts without documented use are counted separately. Only the model chart breaks results down by model family. Use `total_operations` once per finding.
 
 ## Actors
 

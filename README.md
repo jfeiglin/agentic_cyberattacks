@@ -13,11 +13,11 @@ These figures are as of 21 December 2026. The [charts site](https://jfeiglin.git
 
 The [December discovery review](docs/discovery-2026-12-21.md) explains the additions, possible overlaps and outstanding leads.
 
-The [model safeguard review](docs/safeguard-review-2026-12-21.md) separates evidence about model behavior, agent controls, access routes and blocked attempts.
+The [safeguard migration](docs/safeguard-migration/README.md) separates evidence about model behavior, agent controls, access routes and blocked attempts.
 
 ## Charts and maps
 
-CI redraws 30 charts and maps from the records whenever the data changes and publishes them, with hover details and the data behind each one, at **[jfeiglin.github.io/agentic_cyberattacks](https://jfeiglin.github.io/agentic_cyberattacks/)**.
+CI redraws 32 charts and maps from the records whenever the data changes and publishes them, with hover details and the data behind each one, at **[jfeiglin.github.io/agentic_cyberattacks](https://jfeiglin.github.io/agentic_cyberattacks/)**.
 
 ![Where the victims were](https://jfeiglin.github.io/agentic_cyberattacks/victim-map.svg)
 
@@ -72,6 +72,8 @@ The register accepts incident schema v2 only. Each incident declares `schema_ver
 | `incident_victims`, `incident_countries`, `incident_actors`, `incident_sources` | link from a record to a victim, country, actor or source |
 | `quantities` | reported count: victims, requests, records, money |
 | `incident_steps` | recorded action, with its performer, evidence and any known result |
+| `incident_safeguards` | finding in one assessment, including its category and whether it was attempted only |
+| `step_safeguards` | direct link between a step and a finding in that same record |
 | `incident_techniques` | mapping with three columns, `incident`, `step_id` and `technique` |
 | `incident_phases`, `incident_vulnerabilities`, `incident_responses`, `incident_artifacts` | agent-specific detail, where reported |
 | `organizations`, `actors`, `harnesses`, `models`, `sources`, `leads` | entity |
