@@ -327,6 +327,13 @@ def draw_sector_by_harness(ch: Chart, t: T.Table, footer: str) -> Page:
                          col_label="harness_name", value_key="operations", unit="operation")
 
 
+def draw_safeguard_bypass(ch: Chart, t: T.Table, footer: str) -> Page:
+    colours = {"open": SLOTS[0], "closed": SLOTS[1], "both": SLOTS[2], "unknown": MUTED, "none": EMPTY}
+    parts = [(k, name, colours[k]) for k, name in T.MODEL_TYPES]
+    return stacked_bar_chart(ch, t, footer, key="method", label_key="label", part_key="model_type", parts=parts,
+                             value_key="records", unit="record")
+
+
 PERFORMER_PARTS = [("ai", "AI", SLOTS[0]), ("both", "AI and human", SLOTS[1]), ("human", "Human", SLOTS[2])]
 
 
@@ -534,8 +541,12 @@ CHARTS: list[Chart] = [
           "Counts by phase and performer across {records_n} records. The chart excludes {unknown_n} phase entries "
           "where the performer is unknown.", [NOT_AI]),
     Chart("safeguard-bypass", "AI and tooling", "How model safeguards were got around",
-          T.safeguard_bypass, simple("label", "records", "record"),
-          "Records by the method a source describes. Only {records_n} records say; most sources don't.", [NOT_AI]),
+          T.safeguard_bypass, draw_safeguard_bypass,
+          "Records by the method a source describes, split by the weights of the models linked to each record. "
+          "Only {records_n} records say; most sources don't. {with_model_n} of them link a model.",
+          [NOT_AI, "Open and closed means a record links models, or candidate models, of both kinds. A modified "
+           "model takes the weights of the model it was derived from. Links resting only on what a tool usually "
+           "runs on (tool prevalence) are left out. A record with more than one method counts under each."]),
     Chart("techniques", "AI and tooling", "MITRE ATT&CK and ATLAS techniques",
           T.techniques, draw_techniques,
           "Records by technique, coloured by who performed it. Top 15 of {techniques_n} techniques, from "

@@ -68,6 +68,15 @@ VERDICT_GROUPS = [
 
 PERFORMERS = ["ai", "both", "human"]
 
+# How a record's linked models are grouped by weight availability (model_weights vocabulary).
+MODEL_TYPES = [
+    ("open", "Open weights"),
+    ("closed", "Closed or internal"),
+    ("both", "Open and closed"),
+    ("unknown", "Weights unknown"),
+    ("none", "No model linked"),
+]
+
 
 @dataclass
 class Table:
@@ -143,6 +152,7 @@ class Data:
             self.links[name] = idx
         self.harness_names = {h["id"]: h["name"] for h in tables.get("harnesses", [])}
         self.model_names = {m["id"]: m["name"] for m in tables.get("models", [])}
+        self.model_nodes = {m["id"]: m for m in tables.get("models", [])}
 
     @staticmethod
     def in_scope(r: dict, scope: str) -> bool:
@@ -211,6 +221,32 @@ class Data:
 
     def model_name(self, fid: str) -> str:
         return self.model_names.get(fid, fid)
+
+    def model_weights(self, mid: str) -> str:
+        """A node's own weights, else those of the model it derives from or sits under, up to its family."""
+        seen = set()
+        while mid and mid not in seen:
+            seen.add(mid)
+            node = self.model_nodes.get(mid, {})
+            if node.get("weights") in ("open", "closed", "internal"):
+                return node["weights"]
+            mid = node.get("derived_from") or node.get("parent") or (
+                node.get("family") if node.get("family") != mid else None)
+        return "unknown"
+
+    def model_type(self, r) -> str:
+        """Open, closed (or internal), both, unknown or none, over the record's case-level model links.
+
+        Tool-prevalence links are comparisons, not evidence about the case (METHODOLOGY), so they are left out.
+        """
+        links = [m for m in self.links["incident_models"][r["id"]] if m.get("basis") != "tool_prevalence"]
+        if not links:
+            return "none"
+        ws = {self.model_weights(m["model"]) for m in links}
+        has_open, has_closed = "open" in ws, bool(ws & {"closed", "internal"})
+        if has_open and has_closed:
+            return "both"
+        return "open" if has_open else "closed" if has_closed else "unknown"
 
 
 def _fold(ranking: list[tuple[str, int]], top: int) -> tuple[list[str], list[str]]:
@@ -435,11 +471,21 @@ def ai_phases(d: Data) -> Table:
 
 
 def safeguard_bypass(d: Data) -> Table:
-    recs = d.records("ai")
+    """Records by bypass method, split by the weights of the models linked to each record."""
+    recs = [r for r in d.records("ai") if r["safeguard_bypass"]]
     c = count_values(recs, "safeguard_bypass")
-    rows = [{"method": k, "label": label("safeguard_bypass", k), "records": n}
-            for k, n in ranked(c, {k: label("safeguard_bypass", k) for k in c})]
-    return Table(rows, {**d.scope_meta("ai"), "records_n": sum(1 for r in recs if r["safeguard_bypass"])})
+    split: dict[str, Counter] = defaultdict(Counter)
+    types = Counter()
+    for r in recs:
+        mt = d.model_type(r)
+        types[mt] += 1
+        for method in split_cell(r["safeguard_bypass"]):
+            split[method][mt] += 1
+    rows = [{"method": k, "label": label("safeguard_bypass", k), "model_type": mt, "model_type_label": name,
+             "records": split[k].get(mt, 0), "total": n}
+            for k, n in ranked(c, {k: label("safeguard_bypass", k) for k in c}) for mt, name in MODEL_TYPES]
+    return Table(rows, {**d.scope_meta("ai"), "records_n": len(recs), "with_model_n": len(recs) - types["none"],
+                        "no_model_n": types["none"]})
 
 
 @lru_cache(maxsize=1)
