@@ -17,7 +17,9 @@ The [safeguard migration](docs/safeguard-migration/README.md) separates evidence
 
 ## Charts and maps
 
-CI redraws 32 charts and maps from the records whenever the data changes and publishes them, with hover details and the data behind each one, at **[jfeiglin.github.io/agentic_cyberattacks](https://jfeiglin.github.io/agentic_cyberattacks/)**.
+[Step outcomes](docs/step-charts/README.md) are shown by tactic, separately for [individual actions](https://jfeiglin.github.io/agentic_cyberattacks/step-outcomes.svg) and [grouped attempts](https://jfeiglin.github.io/agentic_cyberattacks/aggregate-outcomes.svg). [Interventions](https://jfeiglin.github.io/agentic_cyberattacks/step-interventions.svg) show what stopped blocked attempts. The charts report unknowns alongside known counts.
+
+CI redraws 35 charts and maps from the records whenever the data changes and publishes them, with hover details and the data behind each one, at **[jfeiglin.github.io/agentic_cyberattacks](https://jfeiglin.github.io/agentic_cyberattacks/)**.
 
 ![Where the victims were](https://jfeiglin.github.io/agentic_cyberattacks/victim-map.svg)
 

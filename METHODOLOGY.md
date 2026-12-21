@@ -89,7 +89,7 @@ An action has one entry in `steps`, with its own evidence, performer and result.
 - **Aggregates.** Separate attempts when the evidence allows. If a report combines inseparable attempts, mark `aggregate: true`. Use `mixed` for a documented combination of successful and unsuccessful attempts. Retain reported counts and denominators in `quantities` with the local `step_id` and original scope.
 - **Counting.** Count each step once regardless of its mappings. If the same action appears in another record of the same operation, link the duplicate directly to the canonical occurrence with `same_as`, such as `C001/step-001`. Count that occurrence once in an operation summary. An aggregate covering several targets is distinct from a single target's step. Do not sum overlapping populations.
 
-Step outcomes are separate from the incident's overall `outcome`. Compare like tactics and show unknowns and sample sizes. Disclosure patterns vary. Victims may report completed actions more often, while vendors and honeypots may observe more blocked attempts.
+Step outcomes are separate from the incident's overall `outcome`. Compare like tactics and show unknowns and sample sizes. Disclosure patterns vary. Victims may report completed actions more often, while vendors and honeypots may observe more blocked attempts. The [outcome charts](docs/step-charts/README.md) use the primary tactic of each checked canonical step in the attacker view, with separate panels for ATT&CK and ATLAS. Each percentage uses known outcomes in that row. Display counts alone below ten known outcomes. The data tables retain unknowns and the denominator.
 
 ### Harnesses
 
