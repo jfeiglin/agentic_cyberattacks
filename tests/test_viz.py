@@ -179,13 +179,15 @@ def test_safeguards_distinguish_access_and_inference_and_count_operations_once()
     table = T.safeguard_bypass(T.Data(tables))
     assert table.meta["records_n"] == 2
     assert table.meta["with_label"] == 1
-    by = rows_by(table, "method")
-    assert set(by) == {("pretext",), ("reseller_relay",)}
-    pretext = by[("pretext",)]
+    by = rows_by(table, "method", "family")
+    assert {k for k, _ in by} == {"pretext", "reseller_relay"}
+    pretext = by[("pretext", "deepseek")]
     assert pretext["category"] == "safeguard"
-    assert pretext["records"] == 2 and pretext["operations"] == 1
-    assert pretext["reported"] == pretext["inferred"] == 1
-    assert by[("reseller_relay",)]["category"] == "access"
+    assert pretext["total"] == 2 and pretext["total_operations"] == 1
+    assert pretext["reported"] == 1 and pretext["inferred"] == 0
+    assert by[("pretext", T.NO_MODEL)]["inferred"] == 1
+    assert by[("reseller_relay", "deepseek")]["category"] == "access"
+    assert all(r["records"] == r["reported"] + r["inferred"] + r["unspecified"] for r in table.rows)
     coverage = next(r for r in T.field_coverage(T.Data(tables)).rows if r["field"].startswith("Safeguard"))
     assert coverage["known"] == 2 and coverage["records"] == 3
 
@@ -265,3 +267,25 @@ def test_sector_crosses_use_real_sectors_only():
     h = rows_by(T.sector_by_harness(d), "sector", "harness")
     assert h[("software_it", "artex")]["operations"] == 1
     assert not any(k[1] == "claude-code" for k in h)  # unsanctioned agent left out
+
+
+def test_safeguard_bypass_splits_records_by_linked_model_family():
+    tables = synthetic()
+    tables["incidents"][0]["safeguard_bypass"] = "modified_weights; pretext"   # C1: DeepSeek
+    tables["incidents"][1]["safeguard_bypass"] = "pretext"                     # C2: only a tool-prevalence link
+    tables["incidents"][2]["safeguard_bypass"] = "pretext"                     # C3: Claude and DeepSeek
+    tables["incidents"][3]["safeguard_bypass"] = "pretext"                     # C4: unconfirmed, left out
+    tables["incident_models"] += [
+        {"incident": "C2", "model": "gpt", "family": "gpt", "status": "inferred", "basis": "tool_prevalence"},
+        {"incident": "C3", "model": "deepseek", "family": "deepseek", "status": "inferred", "alternative": True},
+    ]
+    t = T.safeguard_bypass(T.Data(tables))
+    by = rows_by(t, "method", "family")
+    assert by[("pretext", "deepseek")]["records"] == 1
+    assert by[("pretext", T.SEVERAL)]["records"] == 1
+    assert by[("pretext", T.NO_MODEL)]["records"] == 1   # the tool-prevalence link does not count
+    assert by[("pretext", "deepseek")]["total"] == 3
+    assert by[("modified_weights", "deepseek")]["records"] == 1
+    assert ("pretext", "claude") not in by              # Claude never appears alone
+    assert t.rows[0]["method"] == "pretext"
+    assert t.meta["several_n"] == 1 and t.meta["top_mixes"] == "Claude and DeepSeek (1)"

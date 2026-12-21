@@ -67,6 +67,8 @@ VERDICT_GROUPS = [
 ]
 
 PERFORMERS = ["ai", "both", "human"]
+SEVERAL = "_several"
+NO_MODEL = "_none"
 
 
 @dataclass
@@ -211,6 +213,11 @@ class Data:
 
     def model_name(self, fid: str) -> str:
         return self.model_names.get(fid, fid)
+
+    def case_model_families(self, r) -> set[str]:
+        """Families of the record's model links, leaving out tool-prevalence links: those are comparisons, not
+        evidence about the case (METHODOLOGY)."""
+        return {m["family"] for m in self.links["incident_models"][r["id"]] if m.get("basis") != "tool_prevalence"}
 
 
 def _fold(ranking: list[tuple[str, int]], top: int) -> tuple[list[str], list[str]]:
@@ -434,19 +441,54 @@ def ai_phases(d: Data) -> Table:
     return Table(rows, {**d.scope_meta("ai"), "records_n": len(records), "unknown_n": unknown_n})
 
 
-def safeguard_bypass(d: Data) -> Table:
+def safeguard_bypass(d: Data, top: int = 6) -> Table:
+    """Records by bypass method, split by the model family each record links.
+
+    Each record counts in one segment: its family, several families (more than one, including candidates the
+    evidence can't separate) or no model linked. Families beyond the top few fold into Other.
+    """
     recs = [r for r in d.records("ai") if r["safeguard_bypass"]]
+    c = count_values(recs, "safeguard_bypass")
+    group, combos = {}, Counter()
+    for r in recs:
+        fams = d.case_model_families(r)
+        group[r["id"]] = next(iter(fams)) if len(fams) == 1 else SEVERAL if fams else NO_MODEL
+        if len(fams) > 1:
+            combos[tuple(sorted(fams, key=lambda f: d.model_name(f).lower()))] += 1
+    singles = Counter(g for g in group.values() if g not in (SEVERAL, NO_MODEL))
+    shown, folded = _fold(ranked(singles, {k: d.model_name(k) for k in singles}), top)
+    parts = [(f, d.model_name(f)) for f in shown] + [(SEVERAL, "Several families")]
+    if folded:
+        parts.append((OTHER, f"Other ({len(folded)} families)"))
+    parts.append((NO_MODEL, "No model linked"))
     methods = vocab.load("safeguard_bypass")
-    counts = count_values(recs, "safeguard_bypass")
-    ops = d.op_count("ai", lambda r: split_cell(r["safeguard_bypass"]))
-    by_status = Counter((m, r.get("safeguard_bypass_status")) for r in recs for m in split_cell(r["safeguard_bypass"]))
+    evidence: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    operations: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for r in recs:
+        g = OTHER if group[r["id"]] in folded else group[r["id"]]
+        for method in split_cell(r["safeguard_bypass"]):
+            evidence[method, g][r.get("safeguard_bypass_status") or "unspecified"] += 1
+            operations[method, g].add(r["operation"])
+    # A parent and child can link different models but belong to the same operation.
+    totals = d.op_count("ai", lambda r: split_cell(r["safeguard_bypass"]))
     rows = []
-    for k, n in ranked(counts, {k: methods.get(k).label for k in counts}):
+    for k, n in ranked(c, {k: methods.get(k).label for k in c}):
         method = methods.get(k)
-        reported, inferred = by_status[k, "reported"], by_status[k, "inferred"]
-        rows.append({"method": k, "label": method.label, "records": n, "category": method.extra["category"],
-                     "operations": ops[k], "reported": reported, "inferred": inferred, "unspecified": n - reported - inferred})
-    return Table(rows, {**d.scope_meta("ai"), "records_n": len(recs), "with_label": len({r["operation"] for r in recs})})
+        for f, name in parts:
+            counts = evidence[k, f]
+            rows.append({"method": k, "label": method.label, "family": f, "family_name": name,
+                         "records": sum(counts.values()), "total": n, "category": method.extra["category"],
+                         "reported": counts["reported"], "inferred": counts["inferred"], "unspecified": counts["unspecified"],
+                         "operations": len(operations[k, f]), "total_operations": totals[k]})
+
+    def mix(fams):
+        names = [d.model_name(f) for f in fams]
+        return ", ".join(names[:-1]) + " and " + names[-1]
+    top_mixes = "; ".join(f"{mix(fs)} ({n})" for fs, n in ranked(combos, {k: mix(k) for k in combos})[:2])
+    no_model = sum(1 for g in group.values() if g == NO_MODEL)
+    return Table(rows, {**d.scope_meta("ai"), "records_n": len(recs), "with_model_n": len(recs) - no_model,
+                        "no_model_n": no_model, "several_n": sum(combos.values()), "top_mixes": top_mixes or "none",
+                        "with_label": len({r["operation"] for r in recs}), "folded": len(folded), "parts": parts})
 
 
 @lru_cache(maxsize=1)
