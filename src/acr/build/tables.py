@@ -89,6 +89,13 @@ def incidents(ds: Dataset) -> list[dict]:
                 "summary": inc.summary,
                 "primary_source": primary,
                 "primary_source_url": ds.objects["source"][primary].url if primary in ds.objects["source"] else None,
+                "contained": inc.dates.contained,
+                "detection_method": inc.detection.method if inc.detection else None,
+                "detection_by": inc.detection.by if inc.detection else None,
+                "detection_note": inc.detection.note if inc.detection else None,
+                "victim_countries_status": inc.victim_countries.status,
+                "actor_type_status": inc.actor.type.status,
+                "attacker_origin_status": inc.actor.origin.status,
             }
         )
     return rows
@@ -118,12 +125,16 @@ def join_tables(ds: Dataset) -> dict[str, list[dict]]:
     for inc in ds.objects["incident"].values():
         for h in inc.ai.harnesses:
             out["incident_harnesses"].append({"incident": inc.id, "harness": h.ref, "family": harness_root(ds, h.ref),
-                                              "status": h.status, "source_confidence": h.source_confidence})
+                                              "status": h.status, "source_confidence": h.source_confidence,
+                                              "version": h.version, "reported_as": h.reported_as, "confidence": h.confidence,
+                                              "by": h.by, "sources": _j(h.sources), "note": h.note})
         for m in inc.ai.models:
             out["incident_models"].append({"incident": inc.id, "model": m.ref, "family": ds.model_family(m.ref),
                                            "status": m.status, "source_confidence": m.source_confidence,
                                            "confidence": m.confidence, "basis": m.basis, "role": m.role,
-                                           "access_route": m.access_route, "alternative": m.alternative})
+                                           "access_route": m.access_route, "alternative": m.alternative,
+                                           "provider": m.provider, "reported_as": m.reported_as, "by": m.by,
+                                           "sources": _j(m.sources), "note": m.note})
         for v in inc.victims:
             sectors, origin = victim_sectors(ds, v)
             out["incident_victims"].append({"incident": inc.id, "org": v.org, "description": v.description,
@@ -142,7 +153,8 @@ def join_tables(ds: Dataset) -> dict[str, list[dict]]:
         for q in inc.quantities:
             out["quantities"].append({"incident": inc.id, **q.model_dump(mode="json")})
         for p in inc.ai.phases:
-            out["incident_phases"].append({"incident": inc.id, "phase": p.phase, "performed_by": p.performed_by, "note": p.note})
+            out["incident_phases"].append({"incident": inc.id, "phase": p.phase, "performed_by": p.performed_by,
+                                           "note": p.note, "sources": _j(p.sources)})
         for t in inc.techniques:
             out["incident_techniques"].append({"incident": inc.id, "technique": t.id, "performed_by": t.performed_by, "note": t.note})
         for v in inc.vulnerabilities:
@@ -166,7 +178,8 @@ def entities(ds: Dataset) -> dict[str, list[dict]]:
     ]
     out["actors"] = [
         {"id": a.id, "name": a.name, "aliases": _j(x.name for x in a.aliases), "actor_type": a.actor_type,
-         "state_nexus": a.state_nexus.value if a.state_nexus else None, "note": a.note}
+         "state_nexus": a.state_nexus.value if a.state_nexus else None, "note": a.note,
+         "mitre_attack_group": a.external_ids.mitre_attack_group, "misp_galaxy": a.external_ids.misp_galaxy}
         for a in ds.objects["actor"].values()
     ]
     out["harnesses"] = [
@@ -176,12 +189,13 @@ def entities(ds: Dataset) -> dict[str, list[dict]]:
     ]
     out["models"] = [
         {"id": m.id, "name": m.name, "level": m.level, "family": ds.model_family(m.id), "parent": m.parent,
-         "derived_from": m.derived_from, "modification": m.modification, "developer": m.developer, "weights": m.weights}
+         "derived_from": m.derived_from, "modification": m.modification, "developer": m.developer, "weights": m.weights,
+         "identifiers": _j(m.identifiers), "note": m.note}
         for m in ds.objects["model"].values()
     ]
     out["sources"] = [
         {"id": s.id, "url": s.url, "title": s.title, "author_type": s.author_type, "published": s.published,
-         "access": s.access, "note": s.note}
+         "access": s.access, "note": s.note, "publisher": s.publisher, "language": s.language, "retrieved": s.retrieved}
         for s in sorted(ds.objects["source"].values(), key=lambda s: int(s.id[1:]))
     ]
     out["leads"] = [
@@ -241,16 +255,17 @@ def operations(ds: Dataset, incident_rows: list[dict] | None = None) -> list[dic
 
 # Columns of the tables that can be empty, so an empty table still has a header.
 JOIN_COLUMNS = {
-    "incident_harnesses": ["incident", "harness", "family", "status", "source_confidence"],
+    "incident_harnesses": ["incident", "harness", "family", "status", "source_confidence", "version", "reported_as",
+                           "confidence", "by", "sources", "note"],
     "incident_models": ["incident", "model", "family", "status", "source_confidence", "confidence", "basis", "role",
-                        "access_route", "alternative"],
+                        "access_route", "alternative", "provider", "reported_as", "by", "sources", "note"],
     "incident_victims": ["incident", "org", "description", "sector", "sector_from", "sector_detail", "role"],
     "incident_sectors": ["incident", "sector"],
     "incident_countries": ["incident", "country"],
     "incident_actors": ["incident", "actor"],
     "incident_sources": ["incident", "source", "role", "section"],
     "quantities": ["incident", *Quantity.model_fields],
-    "incident_phases": ["incident", "phase", "performed_by", "note"],
+    "incident_phases": ["incident", "phase", "performed_by", "note", "sources"],
     "incident_techniques": ["incident", "technique", "performed_by", "note"],
     "incident_vulnerabilities": ["incident", *Vulnerability.model_fields],
     "incident_artifacts": ["incident", *Artifact.model_fields],
