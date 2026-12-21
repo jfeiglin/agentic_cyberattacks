@@ -1,53 +1,83 @@
-# Step review • Batch 01
+# Step outcomes and performers
 
-This review covers **625 of the 5,814 original observations** on [`fa42427`](https://github.com/jfeiglin/agentic_cyberattacks/commit/fa42427665ba75e430b3dacc4994fc0a59f62cc5). The other 5,189 await review. The batch includes 22 whole operations and all 84 records under them. Of those, 81 have steps. The three records with no steps remain empty.
+The 21 December 2026 review accounts for all **5,814 original observations** in 1,012 records across 694 operations. Reviewers could check **5,753 (99.0%)** against the cited evidence. For the other **61**, the source was unavailable or did not establish the specific action. Those observations retain their original descriptions and attributions with no review date. The 140 records without steps remain in the [register](register.csv).
 
-The selection combines [calibration cases](decisions.md#calibration-before-batch-01), their operation families and the three missing citations from the structural migration. It deliberately includes difficult and overlapping observations. The results cannot estimate a register-wide success rate.
+Each batch keeps entire operations together. An initial reader assessed the objective, immediate result and performer for each observation. A second reviewer checked the decisions and identified distinct attempts and repeated actions. The [decision table](decisions.md) covers evidence by tactic, model refusals, aggregates and attribution. See [batch 01](batch-01.md) for the calibration cases.
 
-## From observations to steps
+## Reconciliation
 
-| Reconciliation | Count |
-|---|---:|
-| Original observations | 625 |
-| Additional observations from splitting 91 combined entries | +115 |
-| Observations carrying a second mapping for the same action | −6 |
-| Reviewed steps across records | 734 |
-| Direct cross-record repeats within an operation | −68 |
-| Steps after removing those repeats | **666** |
-| Single observations | 511 |
-| Inseparable aggregates | 155 |
+The [structural migration](../migrations/steps-v2/README.md) assigned the original IDs. Each row in a batch ledger follows an original mapping through the review.
 
-The [review ledger](batch-01.csv) has one row per reviewed **mapping**. `original_step` locates the observation before review. `review_step` identifies each part after splitting. `step` is the current ID after combining equivalent actions. Six retired IDs remain in their incident's `retired_step_ids`. `canonical_step` is populated for a direct repeat of another record's action. The two reductions above apply to different kinds of overlap.
+| Batch | Originals | Added by splitting | Retired by joining | Current steps | Cross-record repeats | Unchecked |
+|---|---:|---:|---:|---:|---:|---:|
+| [01](batch-01.csv) | 625 | 115 | 6 | 734 | 68 | 0 |
+| [02](batch-02.csv) | 428 | 28 | 7 | 449 | 0 | 1 |
+| [03](batch-03.csv) | 441 | 30 | 4 | 467 | 9 | 3 |
+| [04](batch-04.csv) | 428 | 32 | 9 | 451 | 4 | 0 |
+| [05](batch-05.csv) | 427 | 44 | 8 | 463 | 12 | 2 |
+| [06](batch-06.csv) | 432 | 40 | 9 | 463 | 21 | 0 |
+| [07](batch-07.csv) | 433 | 41 | 2 | 472 | 11 | 2 |
+| [08](batch-08.csv) | 441 | 52 | 8 | 485 | 13 | 9 |
+| [09](batch-09.csv) | 433 | 54 | 5 | 482 | 24 | 19 |
+| [10](batch-10.csv) | 442 | 83 | 4 | 521 | 41 | 12 |
+| [11](batch-11.csv) | 444 | 55 | 5 | 494 | 5 | 12 |
+| [12](batch-12.csv) | 444 | 80 | 13 | 511 | 13 | 0 |
+| [13](batch-13.csv) | 396 | 45 | 6 | 435 | 17 | 1 |
+| **Total** | **5,814** | **699** | **86** | **6,427** | **238** | **61** |
 
-Read `basis` with the cited source and the step note. Each group received a separate evidence check. The ledger cites 62 sources. S703, S865 and S1139 resolve the three missing step citations in C538, C616 and C753. The two C669 steps that also listed comparison material now cite only the relevant evidence. Where a source establishes activity without its result, the step has a review date and no outcome.
+- `original_step` identifies the original observation. `review_step` distinguishes the parts after a split. Separate attempts can have different results, even if both use the same technique.
+- `step` is the current action. A single action with several mappings has one step ID. After a join, the unused ID is recorded in `retired_step_ids`.
+- `canonical_step` is the direct `same_as` target of a second account of the same occurrence. Exclude those repeats when counting across records. An aggregate and an individual case within it can still overlap.
+- `basis` states the evidence or the limitation. A date in `checked` with an omitted outcome means the action was reviewed and the result is unknown. In the export, this appears as `unknown`. A blank date signals an unverified observation.
 
-## Findings that affect counting
+The 6,427 current steps include 6,366 checked steps. Removing 238 direct repeats from the checked set leaves 6,128 observations.
 
-- C158 separates the failed first attempt from the subsequent success. Substantial evidence of AI use at the incident level still leaves the individual performers unknown.
-- C190 separates human and agent observations. Each parent occurrence links directly to C191 or C192. The first survey reached a finding. The second survey had both findings and unanswered requests. No exact failure count is inferred.
-- C753 distinguishes the two customers with confirmed access from the other 13 whose outcomes remain unresolved. The 27 servers in the report use a different unit.
-- C642 separates a documented refusal from the later accepted revision. A later success cannot change the earlier refusal.
-- C779's task ledger does not establish that intended losses occurred. The step results remain unassigned where the stated objective cannot be verified.
+| Reviewed observations after removing repeats | Total | Known outcome | Unknown outcome |
+|---|---:|---:|---:|
+| Individual actions | 4,609 | 3,417 | 1,192 |
+| Inseparable aggregates | 1,519 | 1,148 | 371 |
 
-For the original ID in each of 217 entries that lacked a performer, 205 remain unknown, six have evidence for AI and six for human activity. These counts track original IDs only. Newly separated actions carry their own assessments.
+For the 2,964 original IDs without a known performer, 2,720 remain unknown. Step-specific evidence supports AI for 190, a human for 49 and joint performance for 5. These counts follow the original part through joins and exclude additional parts created by splitting. A model or harness named elsewhere in an incident cannot establish who acted on a particular step.
 
-## Reproduce the coverage
+## Gaps in source coverage
 
-The following query runs on the v2 SQLite export. It groups by the reported objective and scope, counts a step once across mappings and leaves unknown outcomes visible. On this batch the 511 individual observations include 347 known results, and the 155 aggregates include 110 known results. Aggregate rows do not represent individual trials.
+Filter each ledger for an empty `checked` value to see the exact IDs, citations and reason. Each count below refers to an original observation. Partial or inaccessible reporting can leave only some of an incident's steps unchecked.
+
+| Batch | Records with gaps | Unchecked |
+|---|---|---:|
+| [02](batch-02.csv) | [C704](../../data/incidents/C704.yaml) (1) | 1 |
+| [03](batch-03.csv) | [C461](../../data/incidents/C461.yaml) (1), [C550](../../data/incidents/C550.yaml) (1), [C621](../../data/incidents/C621.yaml) (1) | 3 |
+| [05](batch-05.csv) | [C038](../../data/incidents/C038.yaml) (2) | 2 |
+| [07](batch-07.csv) | [C821](../../data/incidents/C821.yaml) (2) | 2 |
+| [08](batch-08.csv) | [C546](../../data/incidents/C546.yaml) (2), [C820](../../data/incidents/C820.yaml) (7) | 9 |
+| [09](batch-09.csv) | [C346](../../data/incidents/C346.yaml) (1), [C514](../../data/incidents/C514.yaml) (11), [C515](../../data/incidents/C515.yaml) (6), [C843](../../data/incidents/C843.yaml) (1) | 19 |
+| [10](batch-10.csv) | [C345](../../data/incidents/C345.yaml) (2), [C628](../../data/incidents/C628.yaml) (2), [C681](../../data/incidents/C681.yaml) (2), [C682](../../data/incidents/C682.yaml) (6) | 12 |
+| [11](batch-11.csv) | [C479](../../data/incidents/C479.yaml) (6), [C845](../../data/incidents/C845.yaml) (6) | 12 |
+| [13](batch-13.csv) | [C010](../../data/incidents/C010.yaml) (1) | 1 |
+
+## Reproduce the counts
+
+Use `acr build` followed by `python docs/step-review/reconcile.py` from the repository root on this review revision. The check compares the migration and batch registers with the exported incidents, steps and technique links. The ledgers are historical snapshots. Later changes to the register can legitimately differ from them.
+
+Group results by tactic and keep aggregates separate. In each group, use known outcomes as the denominator and show unknowns alongside them. An aggregate counts once regardless of how many attempts it describes. Where two records classify the same action differently, the canonical record supplies the tactic for the operation count.
 
 ```sql
-SELECT COALESCE(tactic, 'unknown') AS objective,
-       aggregate,
+SELECT COALESCE(tactic, 'unknown') AS objective, aggregate,
        COUNT(*) AS reviewed,
        SUM(outcome <> 'unknown') AS known,
-       SUM(outcome = 'unknown') AS unknown
+       SUM(outcome = 'unknown') AS unknown,
+       SUM(outcome = 'succeeded') AS succeeded,
+       SUM(outcome = 'partially_succeeded') AS partial,
+       SUM(outcome = 'blocked') AS blocked,
+       SUM(outcome = 'failed') AS failed,
+       SUM(outcome = 'mixed') AS mixed
 FROM incident_steps
 WHERE checked IS NOT NULL AND same_as IS NULL
 GROUP BY tactic, aggregate
 ORDER BY objective, aggregate;
 ```
 
-The query covers all reviewed steps in a build. To reproduce these counts after further batches, run it on this review's revision.
+Victim disclosures tend to describe successful intrusions. Vendor telemetry and honeypots often include failed or blocked attempts. Differences in reporting and in the objectives themselves limit comparisons between tactics. The register cannot estimate a general probability of success.
 
 ## Reading v2 data
 
