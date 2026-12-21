@@ -533,10 +533,10 @@ CHARTS: list[Chart] = [
     Chart("safeguard-bypass", "AI and tooling", "How model safeguards were got around",
           T.safeguard_bypass, simple("label", "records", "record"),
           "Records by the method a source describes. Only {records_n} records say; most sources don't.", [NOT_AI]),
-    Chart("techniques", "AI and tooling", "MITRE ATT&CK techniques",
+    Chart("techniques", "AI and tooling", "MITRE ATT&CK and ATLAS techniques",
           T.techniques, draw_techniques,
           "Records by technique, coloured by who performed it. Top 15 of {techniques_n} techniques, from "
-          "{records_n} records that map their steps to ATT&CK.", [NOT_AI]),
+          "{records_n} records with mapped techniques.", [NOT_AI]),
     # Actors, access and outcomes
     Chart("actor-types", "Actors, access and outcomes", "Who was behind the attacks",
           T.actor_types, simple("label", "operations", "operation", muted=lambda r: r["muted"]),

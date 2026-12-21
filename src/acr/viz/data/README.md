@@ -18,12 +18,14 @@ The world basemap for the maps: one feature per country with `iso3`, `name` and 
 
 ## attack_names.csv
 
-Names of the MITRE ATT&CK Enterprise techniques the register uses (sub-techniques are prefixed with
+Names of the MITRE ATT&CK Enterprise and ATLAS techniques the register uses (sub-techniques are prefixed with
 their parent's name).
 
 - Source: MITRE ATT&CK, `enterprise-attack/enterprise-attack.json` from
   https://github.com/mitre-attack/attack-stix-data.
 - Licence: ATT&CK is © The MITRE Corporation, reproduced under its terms of use
   (https://attack.mitre.org/resources/legal-and-branding/terms-of-use/).
-- Refresh with `acr viz --refresh-attack-names <enterprise-attack.json>` when records add techniques;
+- Add new `AML.` labels from [MITRE ATLAS](https://github.com/mitre-atlas/atlas-data/blob/main/dist/v6/ATLAS-2026.11.yaml).
+  The Enterprise refresh retains ATLAS labels in use.
+- Run `acr viz --refresh-attack-names <enterprise-attack.json>` for Enterprise updates.
   `tests/test_viz.py` fails if a technique in use has no name.

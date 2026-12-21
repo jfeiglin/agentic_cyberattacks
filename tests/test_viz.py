@@ -143,7 +143,26 @@ def test_every_country_is_on_the_basemap(live):
 def test_every_technique_has_a_name(live):
     names = T.attack_names()
     used = {t["technique"] for rows in live.links["incident_techniques"].values() for t in rows}
-    assert not sorted(used - set(names)), "run acr viz --refresh-attack-names"
+    assert not sorted(used - set(names)), "refresh Enterprise names or add missing ATLAS labels"
+
+
+def test_enterprise_refresh_retains_only_used_atlas_labels(tmp_path):
+    from acr.viz.attack import refresh_attack_names
+
+    bundle = tmp_path / "enterprise.json"
+    bundle.write_text('{"objects": []}')
+    out = tmp_path / "names.csv"
+    out.write_text("id,name\nAML.T0054,LLM Jailbreak\nAML.T0053,AI Agent Tool Invocation\nT1003,Old label\n")
+    assert refresh_attack_names(bundle, {"AML.T0054", "T1003"}, out) == 1
+    assert out.read_text() == "id,name\nAML.T0054,LLM Jailbreak\n"
+
+
+def test_phase_coverage_requires_a_known_performer():
+    tables = synthetic()
+    tables["incidents"][0]["ai_phases"] = "discovery:unknown"
+    tables["incidents"][1]["ai_phases"] = "discovery:unknown; collection:ai"
+    row = next(r for r in T.field_coverage(T.Data(tables)).rows if r["field"] == "Attack phase and performer")
+    assert row["known"] == 1
 
 
 @pytest.mark.parametrize("source", ["synthetic", "fixture"])

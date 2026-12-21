@@ -75,7 +75,9 @@ A lead is matched against existing records by source URL, victim, date and actor
   - `unconfirmed`: listed in a source's account of a wider AI-driven campaign, with no source tying AI to this intrusion;
   - `none`: manual activity recorded within a campaign.
 - `ai.evidence` states the observed artifacts or the investigator's assessment, and who makes it.
-- `ai.autonomy` records how much a human directed the agent. `ai.phases` records which attack phases the AI carried out and which a human did, using the MITRE ATT&CK tactics.
+- `ai.autonomy` records how much a human directed the agent. `ai.phases` records the phases described in the case and who carried them out. The phase chart and performer coverage count only phases with an identified performer.
+- The register maps described actions to MITRE ATT&CK or ATLAS techniques. These are editorial classifications unless a source explicitly supplies the mapping. The notes explain the action and flag attempts where success is unclear. A technique can occur in a test or an unsuccessful attempt.
+- `performed_by: unknown` means the account describes the action without establishing who performed it. A model or harness named elsewhere in a case does not establish that it performed an individual step.
 - Harnesses or platforms examined as targets go in `ai.targeted_platforms`, separate from the attacker's own harnesses.
 
 ### Harnesses

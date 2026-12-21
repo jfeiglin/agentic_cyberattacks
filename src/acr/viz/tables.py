@@ -595,7 +595,7 @@ COVERAGE_FIELDS = [
     ("Operator language", lambda r: r["operator_language"] not in (None, "", "unknown")),
     ("Availability outcome", lambda r: bool([v for v in split_cell(r["availability"]) if v != "unknown"])),
     ("Initial access", lambda r: bool(r["initial_access"])),
-    ("AI attack phases", lambda r: bool(r["ai_phases"])),
+    ("Attack phase and performer", lambda r: any(p.rsplit(":", 1)[-1] in PERFORMERS for p in split_cell(r["ai_phases"]))),
     ("Autonomy", lambda r: r["autonomy"] not in (None, "unknown")),
 ]
 

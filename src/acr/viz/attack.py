@@ -1,4 +1,4 @@
-"""Names of the MITRE ATT&CK techniques the register uses, cached as a small CSV.
+"""Names of the MITRE ATT&CK and ATLAS techniques the register uses, cached as a small CSV.
 
 Refresh with ``acr viz --refresh-attack-names <enterprise-attack.json>``, using MITRE's
 STIX bundle (github.com/mitre-attack/attack-stix-data, enterprise-attack/enterprise-attack.json).
@@ -16,9 +16,13 @@ SOURCE = "MITRE ATT&CK Enterprise (attack-stix-data)"
 
 
 def refresh_attack_names(bundle: Path, ids: set[str], out: Path = ATTACK_NAMES) -> int:
-    """Write id,name for every technique in ``ids`` found in the STIX bundle; return the count."""
+    """Refresh Enterprise names and retain the ATLAS labels still in use."""
     doc = json.loads(Path(bundle).read_text(encoding="utf-8"))
     names: dict[str, str] = {}
+    # MITRE publishes ATLAS separately from the Enterprise STIX bundle.
+    if out.exists():
+        with out.open(encoding="utf-8") as f:
+            names.update((r["id"], r["name"]) for r in csv.DictReader(f) if r["id"].startswith("AML."))
     for obj in doc.get("objects", []):
         if obj.get("type") != "attack-pattern" or obj.get("revoked") or obj.get("x_mitre_deprecated"):
             continue
