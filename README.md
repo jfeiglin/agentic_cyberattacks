@@ -5,7 +5,7 @@ A public register of cyberattacks in which an AI agent or model carried out intr
 | | |
 |---|---|
 | Records | 894, in 610 operations |
-| Sources | 1,362 |
+| Sources | 1,376 |
 | Leads checked | 1,047 |
 | Coverage | 2024 to December 2026, ongoing |
 
