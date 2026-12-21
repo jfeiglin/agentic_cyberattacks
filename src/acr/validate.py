@@ -11,6 +11,7 @@ import yaml
 from . import io
 from .models import KINDS
 from .paths import DATA_DIR
+from .taxonomy import get_catalog
 
 
 @dataclass
@@ -95,9 +96,11 @@ def iter_references(ds: Dataset):
         for p in inc.ai.phases:
             for s in p.sources:
                 yield w, "source", s, "ai.phases.sources"
-        for t in inc.techniques:
-            for s in t.sources:
-                yield w, "source", s, "techniques.sources"
+        for step in inc.steps:
+            for s in step.sources:
+                yield w, "source", s, "steps.sources"
+            if step.same_as:
+                yield w, "incident", step.same_as.split("/")[0], "steps.same_as"
         for a in inc.ai.artifacts:
             yield w, "source", a.source, "ai.artifacts.source"
         if inc.detection:
@@ -137,24 +140,67 @@ def iter_references(ds: Dataset):
 
 
 def reference_errors(ds: Dataset) -> list[str]:
-    return [
+    errors = [
         f"{where}: {field_name} refers to unknown {kind} {ref!r}"
         for where, kind, ref, field_name in iter_references(ds)
         if ref and ref not in ds.objects[kind]
     ]
+    catalog = get_catalog()
+    for inc in ds.objects["incident"].values():
+        linked = {s.ref for s in inc.sources}
+        evidence = {s.ref for s in inc.sources if s.role != "comparison_only"}
+        for step in inc.steps:
+            where = f"{inc.id}/{step.id}"
+            for ref in sorted(set(step.sources) - linked):
+                errors.append(f"{where}: source {ref} is missing from the incident sources")
+            if step.requires_evidence and set(step.sources) - evidence:
+                errors.append(f"{where}: step findings require sources linked as incident evidence")
+            allowed = set()
+            for tid in step.techniques:
+                technique = catalog.techniques.get(tid)
+                if technique is None:
+                    errors.append(f"{where}: {tid} is not an active technique in the pinned releases")
+                else:
+                    allowed.update(technique.tactics)
+            if step.tactic and step.tactic not in catalog.tactics:
+                errors.append(f"{where}: unknown tactic {step.tactic}")
+            elif step.tactic and step.techniques and step.tactic not in allowed:
+                errors.append(f"{where}: tactic {step.tactic} does not match any mapped technique")
+    return errors
 
 
 def structure_errors(ds: Dataset) -> list[str]:
     errors = []
     incidents = ds.objects["incident"]
+    roots = {}
     for inc in incidents.values():
-        seen, cur = {inc.id}, inc.parent
+        seen, cur = set(), inc.id
         while cur and cur in incidents:
             if cur in seen:
                 errors.append(f"{inc.id}: parent chain loops through {cur}")
                 break
             seen.add(cur)
-            cur = incidents[cur].parent
+            parent = incidents[cur].parent
+            if not parent:
+                roots[inc.id] = cur
+            cur = parent
+    # References go directly to the canonical occurrence. Chains would make it
+    # ambiguous which step should be counted when an operation is rolled up.
+    for inc in incidents.values():
+        for step in inc.steps:
+            if not step.same_as:
+                continue
+            other, step_id = step.same_as.split("/")
+            if other not in incidents:
+                continue  # Reported by reference_errors.
+            where = f"{inc.id}/{step.id}"
+            target = next((s for s in incidents[other].steps if s.id == step_id), None)
+            if other == inc.id or roots.get(inc.id) != roots.get(other):
+                errors.append(f"{where}: same_as must refer to another record in the same operation")
+            elif target is None:
+                errors.append(f"{where}: same_as refers to unknown step {step.same_as}")
+            elif target.same_as:
+                errors.append(f"{where}: same_as must point directly to a canonical step")
     models = ds.objects["model"]
     for m in models.values():
         family = ds.model_family(m.id)

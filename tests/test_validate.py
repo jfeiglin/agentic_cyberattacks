@@ -25,17 +25,17 @@ def test_clean_dataset(tmp_path):
     assert len(ds.objects["incident"]) == 1
 
 
-def test_techniques_and_entity_assessments_resolve_their_sources(tmp_path):
+def test_steps_and_entity_assessments_resolve_their_sources(tmp_path):
     data = make_dataset(tmp_path)
     case = Incident.model_validate(io.loads((data / "incidents/C999.yaml").read_text()))
-    case.techniques[0].sources = ["S401"]
+    case.steps[0].sources = ["S401"]
     io.write(case, "incident", data)
     io.write(Organization(id="company", name="Company", country={"value": "USA", "sources": ["S402"]}),
              "organization", data)
     io.write(Actor(id="group", name="Group", state_nexus={"value": "USA", "sources": ["S403"]},
                    operating_origin={"value": "USA", "sources": ["S404"]}), "actor", data)
     _, errors = validate(data)
-    for field, sid in (("techniques", "S401"), ("country", "S402"),
+    for field, sid in (("steps", "S401"), ("country", "S402"),
                        ("state_nexus", "S403"), ("operating_origin", "S404")):
         assert any(f"{field}.sources refers to unknown source '{sid}'" in e for e in errors)
 

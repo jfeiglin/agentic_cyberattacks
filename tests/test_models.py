@@ -56,7 +56,7 @@ def test_date_objects_accepted(incident):
             {"ai": {"role": "attacker_operated_agent", "models": [{"ref": "x", "status": "reported", "basis": "timeline"}]}},
             "inferred links only",
         ),
-        ({"techniques": [{"id": "T19"}]}, "should match pattern"),
+        ({"steps": [{"id": "step-001", "techniques": ["T19"]}]}, "should match pattern"),
         ({"vulnerabilities": [{"zero_day": True}]}, "needs a cve or a product"),
         ({"responses": [{"type": "arrest", "count": -1}]}, "greater than or equal to 0"),
         ({"ai": {"role": "attacker_operated_agent", "unnamed_harnesses": True}}, "also list a harness"),

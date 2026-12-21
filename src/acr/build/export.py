@@ -17,7 +17,7 @@ from .tables import all_tables, columns, count_values
 
 # Sheets in the XLSX, in order. Other tables are in CSV and SQLite only.
 XLSX_SHEETS = ["incidents", "operations", "incident_models", "incident_harnesses", "quantities", "sources", "leads",
-               "organizations", "actors", "harnesses", "models"]
+               "organizations", "actors", "harnesses", "models", "incident_steps", "incident_techniques"]
 
 
 def write_csv(tables: dict[str, list[dict]], out: Path) -> None:

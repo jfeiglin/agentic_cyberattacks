@@ -10,7 +10,7 @@ One file per incident: `data/incidents/C123.yaml`.
 | Field | Type | Description |
 |---|---|---|
 | `id` (required) | record id |  |
-| `schema_version` | `1` |  |
+| `schema_version` | `2` |  |
 | `status` | [record_status](#record_status) |  |
 | `merged_into` | record id |  |
 | `title` (required) | text |  |
@@ -169,6 +169,7 @@ One file per incident: `data/incidents/C123.yaml`.
 | `quantities[].source_section` | text |  |
 | `quantities[].source_date` | date |  |
 | `quantities[].as_of` | date |  |
+| `quantities[].step_id` | text matching `^step-[0-9]{3,}$` | Step in this record measured by the quantity. |
 | `quantities_note` | text | How the counts relate: populations, overlaps, what they leave out. |
 | `initial_access` | list of [initial_access](#initial_access) |  |
 | `vulnerabilities` | list of object |  |
@@ -176,11 +177,29 @@ One file per incident: `data/incidents/C123.yaml`.
 | `vulnerabilities[].product` | text |  |
 | `vulnerabilities[].zero_day` | true/false | Unknown to the vendor when exploited. |
 | `vulnerabilities[].note` | text |  |
-| `techniques` | list of object |  |
-| `techniques[].id` (required) | text matching `^(T\d{4}(\.\d{3})?|AML\.T\d{4}(\.\d{3})?)$` | MITRE ATT&CK (T1190) or ATLAS (AML.T0051) technique id. |
-| `techniques[].performed_by` | [performer](#performer) |  |
-| `techniques[].note` | text |  |
-| `techniques[].sources` | list of source id | Sources for the observed action and its performer, where established. |
+| `steps` | list of object | One action, or an explicitly identified aggregate of inseparable actions. |
+| `steps[].id` (required) | text matching `^step-[0-9]{3,}$` | Permanent within the record. Keep this ID when reordering steps. |
+| `steps[].techniques` | list of text matching `^(AML\.)?T[0-9]{4}(\.[0-9]{3})?$` | Applicable ATT&CK and ATLAS IDs. May be empty. |
+| `steps[].tactic` | text matching `^(AML\.)?TA[0-9]{4}$` | Primary tactic supported by the evidence, when known. |
+| `steps[].performed_by` | [performer](#performer) |  |
+| `steps[].performer_status` | [assessment_status](#assessment_status) |  |
+| `steps[].performer_source_confidence` | [source_confidence](#source_confidence) |  |
+| `steps[].performer_confidence` | [confidence](#confidence) |  |
+| `steps[].performer_by` | text |  |
+| `steps[].outcome` | [step_outcome](#step_outcome) |  |
+| `steps[].outcome_status` | [assessment_status](#assessment_status) |  |
+| `steps[].outcome_source_confidence` | [source_confidence](#source_confidence) |  |
+| `steps[].outcome_confidence` | [confidence](#confidence) |  |
+| `steps[].outcome_by` | text |  |
+| `steps[].intervention` | [intervention](#intervention) |  |
+| `steps[].model_refs` | list of slug | Models linked directly to this action. |
+| `steps[].harness_refs` | list of slug | Harnesses linked directly to this action. |
+| `steps[].aggregate` | true/false | The source combines attempts that cannot be separated. |
+| `steps[].same_as` | text matching `^C[0-9]{3,}/step-[0-9]{3,}$` | Canonical action in another record of this operation, e.g. C001/step-001. |
+| `steps[].note` | text |  |
+| `steps[].sources` | list of source id | Citations for this action, including its result and performer where known. |
+| `steps[].checked` | date | Date this action was reviewed against its evidence. |
+| `retired_step_ids` | list of text matching `^step-[0-9]{3,}$` | Previously assigned local IDs that must not be reused. |
 | `discovery_route` | [discovery_route](#discovery_route) |  |
 | `detection` | object |  |
 | `detection.by` | slug | Organization that detected the activity. |
@@ -599,6 +618,18 @@ How the attacker first got in.
 | `prompt_injection` | Prompt injection | Instructions planted where the victim's own AI agent would read them. |
 | `other` | Other |  |
 
+### intervention
+
+What prevented a documented action from completing.
+
+| Value | Label | Description |
+|---|---|---|
+| `model_refusal` | Model refusal |  |
+| `provider_control` | Provider safeguard |  |
+| `client_control` | Client or harness control |  |
+| `security_control` | Conventional security control |  |
+| `human` | Human intervention |  |
+
 ### kind
 
 What a record describes, and so how it counts towards totals.
@@ -912,6 +943,18 @@ How a record uses a source.
 | `attribution` | Attribution | Supports actor attribution. |
 | `model_evidence` | Model evidence | Evidence for the model identification or estimate, which may come from another case used for comparison. The model note says how it applies. |
 | `comparison_only` | Comparison only | Supports a comparison or estimate, not facts of this case. |
+
+### step_outcome
+
+Result of the specific action. Omit if the evidence does not establish a result.
+
+| Value | Label | Description |
+|---|---|---|
+| `succeeded` | Succeeded | The action achieved its immediate objective. |
+| `partially_succeeded` | Partially succeeded | A single attempt achieved part of its objective. |
+| `failed` | Failed | The attempt failed without an established defensive intervention. |
+| `blocked` | Blocked | A defensive intervention prevented completion, including a documented refusal. |
+| `mixed` | Mixed | An inseparable aggregate includes successes and failures. |
 
 ### veris_availability
 

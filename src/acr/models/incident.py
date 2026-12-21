@@ -20,6 +20,7 @@ from .common import (
     Slug,
     SourceId,
     SourceRef,
+    StepId,
     Strict,
 )
 
@@ -233,13 +234,68 @@ class Vulnerability(Strict):
         return self
 
 
-class Technique(Strict):
-    id: Annotated[str, StringConstraints(pattern=r"^(T\d{4}(\.\d{3})?|AML\.T\d{4}(\.\d{3})?)$")] = Field(
-        description="MITRE ATT&CK (T1190) or ATLAS (AML.T0051) technique id."
-    )
+TechniqueId = Annotated[str, StringConstraints(pattern=r"^(AML\.)?T[0-9]{4}(\.[0-9]{3})?$")]
+TacticId = Annotated[str, StringConstraints(pattern=r"^(AML\.)?TA[0-9]{4}$")]
+StepRef = Annotated[str, StringConstraints(pattern=r"^C[0-9]{3,}/step-[0-9]{3,}$")]
+
+
+class Step(Strict):
+    """One action, or an explicitly identified aggregate of inseparable actions."""
+
+    id: StepId = Field(description="Permanent within the record. Keep this ID when reordering steps.")
+    techniques: list[TechniqueId] = Field([], description="Applicable ATT&CK and ATLAS IDs. May be empty.")
+    tactic: TacticId | None = Field(None, description="Primary tactic supported by the evidence, when known.")
     performed_by: term("performer") = "unknown"
+    performer_status: term("assessment_status") | None = None
+    performer_source_confidence: term("source_confidence") | None = None
+    performer_confidence: term("confidence") | None = None
+    performer_by: str | None = None
+    outcome: term("step_outcome") | None = None
+    outcome_status: term("assessment_status") | None = None
+    outcome_source_confidence: term("source_confidence") | None = None
+    outcome_confidence: term("confidence") | None = None
+    outcome_by: str | None = None
+    intervention: term("intervention") | None = None
+    model_refs: list[Slug] = Field([], description="Models linked directly to this action.")
+    harness_refs: list[Slug] = Field([], description="Harnesses linked directly to this action.")
+    aggregate: bool = Field(False, description="The source combines attempts that cannot be separated.")
+    same_as: StepRef | None = Field(None, description="Canonical action in another record of this operation, e.g. C001/step-001.")
     note: str | None = None
-    sources: list[SourceId] = Field([], description="Sources for the observed action and its performer, where established.")
+    sources: list[SourceId] = Field([], description="Citations for this action, including its result and performer where known.")
+    checked: PartialDate | None = Field(None, description="Date this action was reviewed against its evidence.")
+
+    @property
+    def requires_evidence(self) -> bool:
+        """Preserve legacy mappings with incomplete citations until the evidence review."""
+        return bool(self.outcome or self.performer_status or self.model_refs or self.harness_refs
+                    or self.same_as or self.aggregate or self.tactic or not self.techniques)
+
+    @model_validator(mode="after")
+    def _check(self):
+        for field in ("techniques", "model_refs", "harness_refs", "sources"):
+            values = getattr(self, field)
+            if len(set(values)) != len(values):
+                raise ValueError(f"duplicate {field} on {self.id}")
+        if self.intervention and self.outcome != "blocked":
+            raise ValueError("intervention requires a blocked outcome")
+        if self.outcome == "mixed" and not self.aggregate:
+            raise ValueError("mixed requires an aggregate")
+        if self.aggregate and self.outcome == "partially_succeeded":
+            raise ValueError("partially_succeeded describes a single attempt")
+        if bool(self.outcome) != bool(self.outcome_status):
+            raise ValueError("outcome and outcome_status must be given together")
+        if self.performer_status and self.performed_by == "unknown":
+            raise ValueError("performer_status requires a known performer")
+        for claim in ("performer", "outcome"):
+            status = getattr(self, f"{claim}_status")
+            confidence = getattr(self, f"{claim}_confidence")
+            if (status == "inferred") != bool(confidence):
+                raise ValueError(f"{claim}_confidence is required for inferences only")
+            if status != "reported" and (getattr(self, f"{claim}_source_confidence") or getattr(self, f"{claim}_by")):
+                raise ValueError(f"{claim}_source_confidence and {claim}_by require reported status")
+        if self.requires_evidence and (not self.sources or not (self.note and self.note.strip())):
+            raise ValueError("step findings require sources and a note")
+        return self
 
 
 class Detection(Strict):
@@ -272,7 +328,7 @@ class Provenance(Strict):
 
 class Incident(Strict):
     id: IncidentId
-    schema_version: Literal[1] = 1
+    schema_version: Literal[2] = 2
     status: term("record_status") = "published"
     merged_into: IncidentId | None = None
     title: str
@@ -292,7 +348,8 @@ class Incident(Strict):
     quantities_note: str | None = Field(None, description="How the counts relate: populations, overlaps, what they leave out.")
     initial_access: list[term("initial_access")] = []
     vulnerabilities: list[Vulnerability] = []
-    techniques: list[Technique] = []
+    steps: list[Step] = []
+    retired_step_ids: list[StepId] = Field([], description="Previously assigned local IDs that must not be reused.")
     discovery_route: term("discovery_route") | None = None
     detection: Detection | None = None
     responses: list[Response] = []
@@ -309,6 +366,21 @@ class Incident(Strict):
             raise ValueError("merged_into is only allowed with status 'merged'")
         if self.parent == self.id:
             raise ValueError("a record cannot be its own parent")
+        ids = {step.id for step in self.steps}
+        if len(ids) != len(self.steps):
+            raise ValueError("duplicate step id within record")
+        if len(set(self.retired_step_ids)) != len(self.retired_step_ids) or ids.intersection(self.retired_step_ids):
+            raise ValueError("retired step IDs cannot be repeated or reused")
+        for q in self.quantities:
+            if q.step_id and q.step_id not in ids:
+                raise ValueError(f"quantity refers to unknown step {q.step_id}")
+        models = {m.ref for m in self.ai.models if m.basis != "tool_prevalence"}
+        harnesses = {h.ref for h in self.ai.harnesses}
+        for step in self.steps:
+            if set(step.model_refs) - models:
+                raise ValueError(f"{step.id} requires case-specific model links")
+            if set(step.harness_refs) - harnesses:
+                raise ValueError(f"{step.id} requires harness links on this record")
         primaries = [s for s in self.sources if s.role == "primary"]
         if self.status == "published" and len(primaries) != 1:
             raise ValueError(f"expected exactly one primary source, found {len(primaries)}")

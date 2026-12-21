@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 
 from ..models.common import Quantity
-from ..models.incident import Artifact, Response, Vulnerability
+from ..models.incident import Artifact, Response, Step, Vulnerability
 from ..validate import Dataset
 
 CONFIDENTIALITY_ORDER = ["yes", "potentially", "no", "unknown"]
@@ -71,7 +71,7 @@ def incidents(ds: Dataset) -> list[dict]:
                 "safeguard_bypass": _j(safeguards.value),
                 "initial_access": _j(inc.initial_access),
                 "cves": _j(v.cve for v in inc.vulnerabilities),
-                "techniques": _j(t.id for t in inc.techniques),
+                "techniques": _j(tid for step in inc.steps for tid in step.techniques),
                 "victim_orgs": _j(v.org for v in inc.victims),
                 "victim_sectors": _j(incident_sectors(ds, inc)),
                 "victim_countries": _j(inc.victim_countries.value),
@@ -164,9 +164,17 @@ def join_tables(ds: Dataset) -> dict[str, list[dict]]:
         for p in inc.ai.phases:
             out["incident_phases"].append({"incident": inc.id, "phase": p.phase, "performed_by": p.performed_by,
                                            "note": p.note, "sources": _j(p.sources)})
-        for t in inc.techniques:
-            out["incident_techniques"].append({"incident": inc.id, "technique": t.id, "performed_by": t.performed_by,
-                                               "note": t.note, "sources": _j(t.sources)})
+        for index, step in enumerate(inc.steps, start=1):
+            # IDs survive reordering. Retain the author's sequence independently of those IDs.
+            row = {"incident": inc.id, "step_id": step.id, "step_index": index}
+            for key, value in step.model_dump(mode="json", exclude={"id"}).items():
+                row[key] = "; ".join(value) if isinstance(value, list) else value
+            row["outcome"] = step.outcome or "unknown"
+            out["incident_steps"].append(row)
+            for tid in step.techniques:
+                out["incident_techniques"].append({"incident": inc.id, "technique": tid,
+                                                   "performed_by": step.performed_by, "note": step.note,
+                                                   "sources": _j(step.sources), "step_id": step.id})
         for v in inc.vulnerabilities:
             out["incident_vulnerabilities"].append({"incident": inc.id, **v.model_dump(mode="json")})
         for a in inc.ai.artifacts:
@@ -174,8 +182,11 @@ def join_tables(ds: Dataset) -> dict[str, list[dict]]:
         for r in inc.responses:
             out["incident_responses"].append({"incident": inc.id, **r.model_dump(mode="json", exclude={"sources"}),
                                               "sources": _j(r.sources)})
-    for rows in out.values():
-        rows.sort(key=lambda r: (int(r["incident"][1:]), str(list(r.values())[1])))
+    for name, rows in out.items():
+        if name == "incident_steps":
+            rows.sort(key=lambda r: (int(r["incident"][1:]), r["step_index"]))
+        else:
+            rows.sort(key=lambda r: (int(r["incident"][1:]), str(list(r.values())[1])))
     return dict(out)
 
 
@@ -276,7 +287,8 @@ JOIN_COLUMNS = {
     "incident_sources": ["incident", "source", "role", "section"],
     "quantities": ["incident", *Quantity.model_fields],
     "incident_phases": ["incident", "phase", "performed_by", "note", "sources"],
-    "incident_techniques": ["incident", "technique", "performed_by", "note", "sources"],
+    "incident_steps": ["incident", "step_id", "step_index", *(k for k in Step.model_fields if k != "id")],
+    "incident_techniques": ["incident", "technique", "performed_by", "note", "sources", "step_id"],
     "incident_vulnerabilities": ["incident", *Vulnerability.model_fields],
     "incident_artifacts": ["incident", *Artifact.model_fields],
     "incident_responses": ["incident", *Response.model_fields],
