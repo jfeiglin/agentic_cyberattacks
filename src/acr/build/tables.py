@@ -46,6 +46,7 @@ def incidents(ds: Dataset) -> list[dict]:
     rows = []
     for inc in sorted(ds.objects["incident"].values(), key=lambda i: int(i.id[1:])):
         act = inc.dates.activity
+        safeguards = inc.ai.safeguard_bypass
         primary = next((s.ref for s in inc.sources if s.role == "primary"), None)
         rows.append(
             {
@@ -67,7 +68,7 @@ def incidents(ds: Dataset) -> list[dict]:
                 "model_families": _j(ds.model_family(m.ref) for m in inc.ai.models),
                 "model_families_reported": _j(ds.model_family(m.ref) for m in inc.ai.models if m.status == "reported"),
                 "ai_phases": "; ".join(f"{p.phase}:{p.performed_by}" for p in inc.ai.phases),
-                "safeguard_bypass": _j(inc.ai.safeguard_bypass.value),
+                "safeguard_bypass": _j(safeguards.value),
                 "initial_access": _j(inc.initial_access),
                 "cves": _j(v.cve for v in inc.vulnerabilities),
                 "techniques": _j(t.id for t in inc.techniques),
@@ -96,6 +97,13 @@ def incidents(ds: Dataset) -> list[dict]:
                 "victim_countries_status": inc.victim_countries.status,
                 "actor_type_status": inc.actor.type.status,
                 "attacker_origin_status": inc.actor.origin.status,
+                "safeguard_bypass_status": safeguards.status,
+                "safeguard_bypass_source_confidence": safeguards.source_confidence,
+                "safeguard_bypass_confidence": safeguards.confidence,
+                "safeguard_bypass_by": safeguards.by,
+                "safeguard_bypass_sources": _j(safeguards.sources),
+                "safeguard_bypass_note": safeguards.note,
+                "safeguard_bypass_checked": safeguards.checked,
             }
         )
     return rows

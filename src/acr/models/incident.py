@@ -79,7 +79,9 @@ class PhaseRole(Strict):
 
 
 class SafeguardBypass(Assessed):
-    value: list[term("safeguard_bypass")] = Field([], description="How model safeguards were got round; empty means unknown.")
+    value: list[term("safeguard_bypass")] = Field(
+        [], description="Methods or access routes linked to this record. Empty means no method established. See the note for outcomes."
+    )
 
 
 class Artifact(Strict):

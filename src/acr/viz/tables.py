@@ -435,11 +435,18 @@ def ai_phases(d: Data) -> Table:
 
 
 def safeguard_bypass(d: Data) -> Table:
-    recs = d.records("ai")
-    c = count_values(recs, "safeguard_bypass")
-    rows = [{"method": k, "label": label("safeguard_bypass", k), "records": n}
-            for k, n in ranked(c, {k: label("safeguard_bypass", k) for k in c})]
-    return Table(rows, {**d.scope_meta("ai"), "records_n": sum(1 for r in recs if r["safeguard_bypass"])})
+    recs = [r for r in d.records("ai") if r["safeguard_bypass"]]
+    methods = vocab.load("safeguard_bypass")
+    counts = count_values(recs, "safeguard_bypass")
+    ops = d.op_count("ai", lambda r: split_cell(r["safeguard_bypass"]))
+    by_status = Counter((m, r.get("safeguard_bypass_status")) for r in recs for m in split_cell(r["safeguard_bypass"]))
+    rows = []
+    for k, n in ranked(counts, {k: methods.get(k).label for k in counts}):
+        method = methods.get(k)
+        reported, inferred = by_status[k, "reported"], by_status[k, "inferred"]
+        rows.append({"method": k, "label": method.label, "records": n, "category": method.extra["category"],
+                     "operations": ops[k], "reported": reported, "inferred": inferred, "unspecified": n - reported - inferred})
+    return Table(rows, {**d.scope_meta("ai"), "records_n": len(recs), "with_label": len({r["operation"] for r in recs})})
 
 
 @lru_cache(maxsize=1)
@@ -592,6 +599,7 @@ COVERAGE_FIELDS = [
     ("Discovery route", lambda r: r["discovery_route"] not in (None, "other")),
     ("Harness", lambda r: bool(r["harnesses"])),
     ("Model", lambda r: bool(r["models"])),
+    ("Safeguard method or access route", lambda r: bool(r["safeguard_bypass"])),
     ("Integrity outcome", lambda r: bool([v for v in split_cell(r["integrity"]) if v != "unknown"])),
     ("Actor type", lambda r: r["actor_type"] not in (None, "unattributed")),
     ("Attacker origin", lambda r: bool(r["attacker_origin"])),

@@ -110,7 +110,20 @@ A lead is matched against existing records by source URL, victim, date and actor
 - Candidates the evidence cannot separate are all linked with `alternative: true`.
 - `ai.model_note` keeps the evidence as a whole: alternatives, tests, configured fallbacks and conflicting accounts. Model-evidence sources are linked with role `model_evidence`.
 - A named service, test, target or client alone does not establish model use. Counts of model profiles or entries in a tool measure neither model calls nor victims.
-- `ai.safeguard_bypass` records how the attacker got the model to do the work: self-hosted open weights, modified weights, a jailbreak or pretext, stolen keys, a reseller relay, or none needed.
+
+## Model safeguards
+
+`ai.safeguard_bypass` is a sourced assessment. The [vocabulary](docs/fields.md#safeguard_bypass) groups its values by what they describe.
+
+- **Safeguards.** Record the method when evidence ties it to this activity. Distinguish changes to an agent client from changes to the underlying weights. A model change qualifies only when linked to a restriction or refusal. An agent's normal division of work does not establish evasion.
+- **Access.** Self-hosting, use of a stolen model account or key, and an unofficial relay describe how the operator reached the model. Each can coexist with intact content safeguards. A public model name, a compatible API, an ordinary router or a key found on a victim system is insufficient by itself.
+- **No bypass needed.** Reserve `none_needed` for positive evidence of compliance without circumvention. A successful intrusion with no description of the model's behavior leaves the method unknown.
+
+Use the note to separate what was attempted, what the model did and what remains uncertain. An empty value can carry cited evidence of a refusal, a test configuration or a campaign finding that cannot be assigned to the individual case. Leave the entire assessment empty where no relevant evidence is available. A refusal by a target website is unrelated to model safety.
+
+Keep an assessment on the campaign unless the source connects it to a child or explicitly covers the shared deployment used for that event. A source may report a claim without independently verifying it. Check `source_confidence` for reported findings and `confidence` for register inferences. The `checked` date refers to the assessment, independent of the incident date.
+
+The incidents export includes these fields with the `safeguard_bypass_` prefix. The chart counts records with a value, including reported and inferred findings. Its CSV also gives unique operations per value. One record can have multiple values and several records can belong to one operation. These figures cannot measure bypass success rates.
 
 ## Actors
 

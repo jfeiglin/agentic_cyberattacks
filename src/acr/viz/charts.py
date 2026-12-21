@@ -330,6 +330,15 @@ def draw_sector_by_harness(ch: Chart, t: T.Table, footer: str) -> Page:
 PERFORMER_PARTS = [("ai", "AI", SLOTS[0]), ("both", "AI and human", SLOTS[1]), ("human", "Human", SLOTS[2])]
 
 
+def draw_safeguards(ch: Chart, t: T.Table, footer: str) -> Page:
+    # Preserve one CSV row per method, even when both sources and register estimates contribute.
+    parts = [("reported", "Reported by a source", SLOTS[0]), ("inferred", "Inferred by the register", SLOTS[1]),
+             ("unspecified", "Unspecified", MUTED)]
+    rows = [{**r, "status": key, "count": r[key]} for r in t.rows for key, _, _ in parts]
+    return stacked_bar_chart(ch, T.Table(rows, t.meta), footer, key="method", label_key="label", part_key="status",
+                             parts=parts, value_key="count", unit="record")
+
+
 def draw_ai_phases(ch: Chart, t: T.Table, footer: str) -> Page:
     return stacked_bar_chart(ch, t, footer, key="phase", label_key="label", part_key="performed_by",
                              parts=PERFORMER_PARTS, value_key="records", unit="record")
@@ -533,9 +542,10 @@ CHARTS: list[Chart] = [
           T.ai_phases, draw_ai_phases,
           "Counts by phase and performer across {records_n} records. The chart excludes {unknown_n} phase entries "
           "where the performer is unknown.", [NOT_AI]),
-    Chart("safeguard-bypass", "AI and tooling", "How model safeguards were got around",
-          T.safeguard_bypass, simple("label", "records", "record"),
-          "Records by the method a source describes. Only {records_n} records say; most sources don't.", [NOT_AI]),
+    Chart("safeguard-bypass", "AI and tooling", "Model safeguards and access routes",
+          T.safeguard_bypass, draw_safeguards,
+          "{records_n} records across {with_label} operations have a classification. A record can appear in several rows.",
+          ["Model access and attempted evasion alone do not establish a successful bypass.", NOT_AI]),
     Chart("techniques", "AI and tooling", "MITRE ATT&CK and ATLAS techniques",
           T.techniques, draw_techniques,
           "Records by technique, coloured by who performed it. Top 15 of {techniques_n} techniques, from "

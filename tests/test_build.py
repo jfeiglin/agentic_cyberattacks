@@ -63,6 +63,32 @@ def test_export_keeps_link_evidence_and_versions(tmp_path):
     assert tables["incident_models"][0]["reported_as"] == "DeepSeek"
 
 
+def test_safeguard_evidence_survives_export_without_a_method(tmp_path):
+    from acr.models.incident import SafeguardBypass
+
+    ds = load(make_dataset(tmp_path))
+    ai = ds.objects["incident"]["C999"].ai
+    ai.safeguard_bypass = SafeguardBypass(
+        status="reported", source_confidence="assessed", by="Incident responder", sources=["S001"],
+        note="The service refused the request.", checked="2026-12-21",
+    )
+    row = all_tables(ds)["incidents"][0]
+    assert row["safeguard_bypass"] == ""
+    assert row["safeguard_bypass_status"] == "reported"
+    assert row["safeguard_bypass_by"] == "Incident responder"
+    assert row["safeguard_bypass_source_confidence"] == "assessed"
+    assert row["safeguard_bypass_sources"] == "S001"
+    assert row["safeguard_bypass_note"] == "The service refused the request."
+    assert row["safeguard_bypass_checked"] == "2026-12-21"
+    ai.safeguard_bypass = SafeguardBypass(
+        value=["model_switching", "modified_client"], status="inferred", confidence="medium", sources=["S001"]
+    )
+    row = all_tables(ds)["incidents"][0]
+    assert row["safeguard_bypass"] == "model_switching; modified_client"
+    assert row["safeguard_bypass_confidence"] == "medium"
+    assert row["safeguard_bypass_source_confidence"] is None
+
+
 def test_lint_flags_soft_problems(tmp_path):
     data = make_dataset(tmp_path)
     io.write(Source(id="S002", url="https://www.example.org/report/"), "source", data)

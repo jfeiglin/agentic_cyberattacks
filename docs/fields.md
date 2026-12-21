@@ -85,7 +85,7 @@ One file per incident: `data/incidents/C123.yaml`.
 | `ai.safeguard_bypass.sources` | list of source id |  |
 | `ai.safeguard_bypass.note` | text |  |
 | `ai.safeguard_bypass.checked` | date | Last date the sources were re-read for this claim. |
-| `ai.safeguard_bypass.value` | list of [safeguard_bypass](#safeguard_bypass) | How model safeguards were got round; empty means unknown. |
+| `ai.safeguard_bypass.value` | list of [safeguard_bypass](#safeguard_bypass) | Methods or access routes linked to this record. Empty means no method established. See the note for outcomes. |
 | `ai.artifacts` | list of object | A fingerprint of the agent that defenders can look for. |
 | `ai.artifacts[].type` (required) | [artifact_type](#artifact_type) |  |
 | `ai.artifacts[].value` (required) | text |  |
@@ -829,18 +829,20 @@ Actions taken after the activity by AI providers, police or regulators.
 
 ### safeguard_bypass
 
-How the attacker got a model to do the work despite provider safeguards.
+Reported or inferred approaches to model safeguards, model access routes and explicit findings that no bypass was necessary. A method alone does not establish success.
 
-| Value | Label | Description |
-|---|---|---|
-| `self_hosted_open_weights` | Self-hosted open weights | Ran an open-weight model on infrastructure the attacker controlled. |
-| `modified_weights` | Modified weights | Used weights altered to remove refusals (fine-tuned, abliterated or 'uncensored'). |
-| `jailbreak_prompt` | Jailbreak prompt | Prompts written to defeat refusals. |
-| `pretext` | Pretext | Told the model the work was authorized, e.g. a penetration test or CTF. |
-| `task_splitting` | Task splitting | Split the work into steps that each looked harmless. |
-| `stolen_account_or_key` | Stolen account or key | Used someone else's account or API key. |
-| `reseller_relay` | Reseller or relay | Reached the model through an unofficial reseller, relay or proxy. |
-| `none_needed` | None needed | The model complied without any bypass. |
+| Value | Label | category | Description |
+|---|---|---|---|
+| `self_hosted_open_weights` | Self-hosted open weights | access | Ran an open-weight model on infrastructure the attacker controlled. |
+| `modified_weights` | Modified weights | safeguard | Used weights altered to remove refusals (fine-tuned, abliterated or 'uncensored'). |
+| `modified_client` | Modified client controls | safeguard | The operator changed safety controls in the client or agent harness. This does not imply a change to the underlying model. |
+| `model_switching` | Model switching after refusals | safeguard | A refusal or safety restriction prompted a change of model. Routine use of multiple models is insufficient. |
+| `jailbreak_prompt` | Jailbreak prompt | safeguard | Prompts written to defeat refusals. |
+| `pretext` | Pretext | safeguard | The operator presented a false or unsupported claim of authorization to the model. |
+| `task_splitting` | Task splitting | safeguard | Split the work into steps that each looked harmless. |
+| `stolen_account_or_key` | Stolen account or key | access | Used someone else's account or API key to reach the model. |
+| `reseller_relay` | Reseller or relay | access | Reached the model through an unofficial reseller, relay or proxy. |
+| `none_needed` | None needed | no_bypass | Evidence establishes that the model complied without circumvention. Missing evidence does not qualify. |
 
 ### sector
 
