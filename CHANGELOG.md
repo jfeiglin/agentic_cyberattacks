@@ -4,6 +4,8 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- The [public disclosure supplement](docs/discovery-supplement-2026-12-21.md) adds 23 records, 46 sources and 50 leads. It updates 15 existing records and adds Croatian and Estonian to the source language vocabulary.
+
 - The [evidence review](docs/evidence-recovery/README.md) accounts for the 45 steps left open by the mapping audit. Seven additional steps separate distinct actions, two IDs were joined and reserved, and two parent steps now point to the corresponding child. All 7,358 steps have review dates. The exports contain 7,430 ATT&CK and 1,362 ATLAS links. C546 adds a client approval control.
 
 - Added [tactic-level outcomes and intervention charts](docs/step-charts/README.md) with downloadable counts, known denominators, unknowns and distinct operation totals. Individual actions and inseparable groups are separate populations.

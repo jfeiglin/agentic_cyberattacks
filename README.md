@@ -4,12 +4,14 @@ A public register of cyberattacks in which an AI agent or model carried out intr
 
 | | |
 |---|---|
-| Records | 1,012, in 694 operations |
-| Sources | 1,737 |
-| Leads checked | 1,201 |
+| Records | 1,035, in 713 operations |
+| Sources | 1,783 |
+| Leads checked | 1,251 |
 | Coverage | 2024 to December 2026, ongoing |
 
 These figures are as of 21 December 2026. The [charts site](https://jfeiglin.github.io/agentic_cyberattacks/) is rebuilt from the data on every change.
+
+The [public disclosure supplement](docs/discovery-supplement-2026-12-21.md) covers 23 additional records and corrections to 15 earlier records.
 
 The [December discovery review](docs/discovery-2026-12-21.md) explains the additions, possible overlaps and outstanding leads.
 
