@@ -4,8 +4,10 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- The [December discovery review](docs/discovery-2026-12-21.md) added 84 operations and 34 child records, updated 21 existing records and revisited all 67 outstanding leads. It added 124 sources and 154 leads.
+- Added Greek (`el`) and Slovenian (`sl`) to the language vocabulary and refreshed the technique labels.
 - Reviewed existing cases, corrected attributions and dates, and added victim and actor assessments, model and harness citations, attack phases, detection, responses and publication metadata.
-- Added 14 supporting sources for existing records. Incident and lead IDs are unchanged.
+- The earlier review added 14 supporting sources for existing records and preserved their IDs.
 - The technique chart now includes ATLAS alongside ATT&CK. The phase chart counts records with a known performer and reports how many phase entries it excludes. The coverage chart also requires an identified performer.
 - Added optional `techniques[].sources` and validated citations on techniques, organization countries and actor assessments.
 - Added ISO 639-1 codes `az`, `bg`, `cs`, `da`, `fi`, `he`, `is`, `it`, `lt`, `ms`, `nl`, `pl`, `ro`, `sv` and `th` to the source and operator language vocabulary.

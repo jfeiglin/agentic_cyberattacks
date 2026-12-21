@@ -4,10 +4,14 @@ title: 'Symantec: AI-generated commands revive a stalled intrusion at a US retai
 kind: incident
 parent: C668
 relationships:
+  - type: distinct_from
+    record: C939
+    note: Symantec explicitly separates this July–October intrusion from its later case study about another US retailer in September.
+    sources: [S1436, S987]
   - type: possible_overlap
     record: C085
     note: Symantec says the intrusion and Gambit Security's AI-driven campaign against online retailers "may be linked". The attackers tested egress from the victim's servers on 18 Sep 2026 to 155.254.22[.]215, which Gambit lists as the campaign's "Staging and command server, AI console"; Symantec also cites the shared focus on retailers and the search for point-of-sale credentials. Symantec notes that Gambit does not mention the loaders seen here, and it saw no destructive activity. No shared victim is reported.
-    sources: [S987, S1718, S089]
+    sources: [S987, S1436, S089]
 summary: From 18 Sep 2026 attackers issued commands through SQL Server; after hand-typed attempts on the web server were blocked, on 23 Sep they ran about 50 long AI-generated scripts in two hours and, about 10 minutes after querying SolarWinds Orion, used a bundled message broker's shared secret to run commands on a second server.
 dates:
   activity:
@@ -20,10 +24,10 @@ ai:
   evidence: |-
     Symantec assesses AI assistance with high confidence. After 110 hand-typed actions on 22 Sep (three typing errors, about 45 characters on average), on 23 Sep the attackers ran long PowerShell scripts with no typing errors (median over 500 characters), labelled output banners, uniform error handling and capped output; several opened with comments that stated a hypothesis, cited earlier results and revised a previous conclusion. Similar labelled scripts appeared on three SQL Server hosts on 18 Sep (S987).
 
-    Symantec's two accounts differ on who ran the scripts. The 12 Nov blog says the timing (no gap under seven seconds, longer pauses before changes of strategy) fits "an operator copying output into an AI tool" and rates that operator-in-the-loop model at moderate confidence (S987). The 15 Dec whitepaper counts about 95 commands, 44 of them long scripts, over 56 minutes with no gap under five seconds and a typical gap of about 20 seconds, and says this "does not fit an operator copying each script into an AI tool" and "points to an agent with direct access to the web shell"; it describes the operator taking back over for about 25 minutes of short, partly mistyped commands and then possibly handing cleanup back to the agent (S1718).
-  harness_note: Operator harness is unreported. The whitepaper's reading points to an agent with direct access to the web shell but names none (S1718).
+    Symantec's two accounts differ on who ran the scripts. The 12 Nov blog says the timing (no gap under seven seconds, longer pauses before changes of strategy) fits "an operator copying output into an AI tool" and rates that operator-in-the-loop model at moderate confidence (S987). The 15 Dec whitepaper counts about 95 commands, 44 of them long scripts, over 56 minutes with no gap under five seconds and a typical gap of about 20 seconds, and says this "does not fit an operator copying each script into an AI tool" and "points to an agent with direct access to the web shell"; it describes the operator taking back over for about 25 minutes of short, partly mistyped commands and then possibly handing cleanup back to the agent (S1436).
+  harness_note: Operator harness is unreported. The whitepaper's reading points to an agent with direct access to the web shell but names none (S1436).
   model_note: |-
-    Symantec says "The model or service involved could not be identified" (S987), and the whitepaper says of these cases "We found no instances where a vendor or model could be identified from the available data" (S1718). Comments disappeared between 19 and 22 Sep and returned in a different style, which Symantec says "may mean that more than one AI model was in use" (S987).
+    Symantec says "The model or service involved could not be identified" (S987), and the whitepaper says of these cases "We found no instances where a vendor or model could be identified from the available data" (S1436). Comments disappeared between 19 and 22 Sep and returned in a different style, which Symantec says "may mean that more than one AI model was in use" (S987).
 
     Symantec suggests a possible link to Gambit Security's retailer campaign (C085), whose Hermes console ran Claude Opus 4.6 and whose workers ran GLM 5.2, DeepSeek V4 Pro and DeepSeek V4.1 Flash (S089). The link rests on one shared address and target focus, and no harness is shared, so no model is carried over to this case.
 
@@ -46,7 +50,7 @@ ai:
     - phase: discovery
       performed_by: both
       note: On 18 Sep multi-part PowerShell scripts with quoted section labels, which Symantec says resemble LLM output, ran whoami /priv, cmdkey /list and a service query; on 23 Sep the AI-generated scripts began with a port scan and service banner checks, located SolarWinds Orion and read its table of monitored nodes. On 25 Sep the attackers scanned more than a dozen internal hosts for SQL Server, SMB, RDP and WinRM ports.
-      sources: [S987, S1718]
+      sources: [S987, S1436]
     - phase: persistence
       performed_by: human
       note: On 22 Sep, during the hand-typed phase, the attackers wrote two ASP web shells into the web application's images folder.
@@ -62,11 +66,11 @@ ai:
     - phase: credential_access
       performed_by: both
       note: The AI-generated scripts collected connection strings, the FileZilla Server user database, FileZilla, WinSCP and PuTTY settings, saved RDP files, IIS configuration and Windows logon registry values, and read the Zabbix agent's pre-shared key and RabbitMQ's Erlang cookie. Registry hives were saved on SQL Server hosts, the domain controller was searched for NTDS.dit, GPP cpassword values and LAPS passwords, sa passwords were guessed and credential pairs were sprayed.
-      sources: [S987, S1718]
+      sources: [S987, S1436]
     - phase: lateral_movement
       performed_by: both
       note: About 10 minutes after first querying Orion, the attackers ran Orion's bundled erl.exe with the stolen Erlang cookie to call the RabbitMQ node on a second web server and run OS commands there; they also connected to two remote SQL Servers with logins they held.
-      sources: [S987, S1718]
+      sources: [S987, S1436]
     - phase: command_and_control
       performed_by: unknown
       note: An AES-encrypted PowerShell reverse shell connected back to 166.0.25[.]106 on port 443; script comments refer to a SOCKS channel into the internal network, and a Chisel tunnelling tool was detected on 25 Sep.
@@ -97,7 +101,7 @@ actor:
     status: reported
     source_confidence: assessed
     by: Symantec
-    sources: [S987, S1718]
+    sources: [S987, S1436]
     note: 'Symantec: "The attackers were most likely financially motivated", because they searched point-of-sale scripts for passwords and contacted an address linked to an operation that stole card data from online retailers; the later theft of domain credentials "could also be consistent with preparation for ransomware deployment".'
   attribution: Symantec names no attacker. The bdreinit.exe/log.dll pairing is documented as a ShadowPad loader but "has also been used by several threat actors", and Yuze, seen with the same staging server in an August intrusion elsewhere, is public, so "its presence is not enough on its own to tie this activity to Warlock or Longlegs". Symantec says the operation "may be linked" to the financially motivated operator in Gambit Security's retailer report.
   origin:
@@ -105,7 +109,7 @@ actor:
     cues: [tooling, context]
     status: inferred
     confidence: low
-    sources: [S987, S1718, S089]
+    sources: [S987, S1436, S089]
     note: 'Tooling: ShadowPad-style side-loading sets ("closely associated with China-based APT groups") and a staging server shared with a Yuze deployment (a tool Trend Micro ties to Warlock, developed by the China-nexus Longlegs); Symantec says neither identifies the actor. Context: the possible link to Gambit''s retailer campaign, whose operator gave short instructions in Chinese and loaded a Chinese system persona (S089). Weak.'
 outcome:
   summary: No data theft or encryption observed; Symantec sees possible preparation for ransomware.
@@ -131,7 +135,7 @@ quantities:
     quote: On September 23, the attackers executed around 95 commands, 44 of them long scripts, over a period of 56 minutes.
     outcome: executed
     scope: 23 Sep 2026; the whitepaper's count differs from the blog's "around 50 long scripts over roughly two hours"
-    source: S1718
+    source: S1436
     source_date: 2026-12-15
   - value: 7
     comparator: ge
@@ -142,7 +146,7 @@ quantities:
     scope: One internet-facing web server and at least six other servers at the same retailer.
     source: S987
     source_date: 2026-11-12
-quantities_note: One of the AI-assisted intrusions in Symantec's 12 Nov 2026 report (C668). The whitepaper (S1718) gives a different count of the 23 Sep scripts from the blog (S987); both are kept.
+quantities_note: One of the AI-assisted intrusions in Symantec's 12 Nov 2026 report (C668). The whitepaper (S1436) gives a different count of the 23 Sep scripts from the blog (S987); both are kept. This retailer might be included in the C085 population.
 techniques:
   - id: T1078
     performed_by: both
@@ -151,7 +155,7 @@ techniques:
   - id: T1059.001
     performed_by: both
     note: Multi-part PowerShell scripts with labelled sections, which Symantec reads as AI-generated, ran on SQL Server hosts on 18 Sep and through the web shell on 23 Sep. Separately, server.ps1 was an AES-encrypted PowerShell reverse shell connecting back to 166.0.25[.]106 on port 443.
-    sources: [S987, S1718]
+    sources: [S987, S1436]
   - id: T1574.001
     note: Legitimate bdreinit.exe (Bitdefender) and ask.exe (G DATA) were paired with malicious log.dll and ask.dll; security software terminated the launches each time, and the attackers retried about five times in 20 minutes.
     sources: [S987]
@@ -233,7 +237,7 @@ techniques:
   - id: T1021
     performed_by: both
     note: With the stolen Erlang cookie, Orion's bundled erl.exe called the RabbitMQ node on a second web server (rpc:call to os:cmd) to run OS commands there, about 10 minutes after the first Orion query.
-    sources: [S987, S1718]
+    sources: [S987, S1436]
   - id: T1105
     note: Invoke-WebRequest pulled side-loading files from 204.194.49[.]129:8080 (22 Sep, hand-typed); server.ps1 came from 166.0.25[.]106 and fallback 154.81.37[.]136; BreakChain builds were fetched on 23 Sep; a download cradle fetched sqlrun2.ps1 from 108.165.20[.]205 on 25 Sep.
     sources: [S987]
@@ -247,9 +251,12 @@ discovery_route: incident_response
 sources:
   - ref: S987
     role: primary
-  - ref: S1718
+  - ref: S1436
+    role: comparison_only
     section: 'Case Study: AI-Assisted Attack on a U.S. Retailer'
-  - ref: S1719
+  - ref: S1435
   - ref: S089
-    role: attribution
+    role: comparison_only
     note: Gambit's report listing 155.254.22[.]215, the address Symantec uses for the possible link.
+provenance:
+  last_verified: 2026-12-21

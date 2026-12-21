@@ -646,6 +646,8 @@ Operator and source languages (ISO 639-1 codes).
 | `th` | Thai |  |
 | `sv` | Swedish |  |
 | `lt` | Lithuanian |  |
+| `el` | Greek |  |
+| `sl` | Slovenian |  |
 
 ### lead_verdict
 
