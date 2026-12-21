@@ -327,13 +327,74 @@ def draw_sector_by_harness(ch: Chart, t: T.Table, footer: str) -> Page:
                          col_label="harness_name", value_key="operations", unit="operation")
 
 
-def draw_safeguard_bypass(ch: Chart, t: T.Table, footer: str) -> Page:
-    special = {T.SEVERAL: SLOTS[6], T.OTHER: MUTED, T.NO_MODEL: EMPTY}
-    families = [f for f, _ in t.meta["parts"] if f not in special]
-    colours = {**{f: SLOTS[i] for i, f in enumerate(families)}, **special}
-    parts = [(f, name, colours[f]) for f, name in t.meta["parts"]]
-    return stacked_bar_chart(ch, t, footer, key="method", label_key="label", part_key="family", parts=parts,
-                             value_key="records", unit="record")
+def draw_safeguards(ch: Chart, t: T.Table, footer: str) -> Page:
+    """Record counts by evidence, with a separate column for deduplicated operations."""
+    groups = {}
+    for r in t.rows:
+        groups.setdefault(r["finding"], []).append(r)
+    m = t.meta
+    labels = [rows[0]["label"] for rows in groups.values()]
+    lw = label_width(labels)
+    parts = m["parts"] if any(f != T.NO_MODEL for f, _ in m["parts"]) else []
+    n = len(labels)
+    bars_h = max(n, 1) * 0.36
+    cells_h = n * 0.32
+    grid_h = cells_h + 0.65 if parts else 0
+    statuses = [("reported", "Reported", SLOTS[0]), ("inferred", "Inferred", SLOTS[1])]
+    if any(r["unspecified"] for r in t.rows):
+        statuses.append(("unspecified", "Unspecified", MUTED))
+    context = [f"Findings limited to attempts are excluded ({plural(m['attempted_n'], 'record')} "
+               f"across {plural(m['attempted_ops'], 'operation')})."]
+    if m["category"] == "safeguard":
+        context.append(f"Evidence shows no bypass was needed in {plural(m['none_needed_n'], 'record')} "
+                       f"across {plural(m['none_needed_ops'], 'operation')}.")
+    if parts:
+        context.append("Several includes alternative models. Links based only on tool prevalence are excluded.")
+    page = ch.page(t, footer, bars_h + grid_h + 0.30, extra_notes=context)
+    if not groups:
+        page.empty("No established findings in this category")
+        return page
+
+    # Colour keys in the column headings also identify the corresponding bar segments.
+    columns = [*statuses, ("total_operations", "Operations", None)]
+    widths = [text_width(heading, 8, True) + (0.32 if colour else 0.16) for _, heading, colour in columns]
+    bar_w = INNER - lw - sum(widths) - 0.06
+    ax = page.axes(MARGIN + lw, grid_h + 0.03, bar_w, bars_h)
+    stacks, totals = [], []
+    for rows in groups.values():
+        segments = []
+        for key, heading, colour in statuses:
+            count = sum(r[key] for r in rows)
+            segments.append((count, colour, f"{rows[0]['label']} · {heading} · {plural(count, 'record')}"))
+        stacks.append(segments)
+        totals.append(str(rows[0]["total"]))
+    hbars(page, ax, labels, stacks, totals=totals, bar=0.55)
+    coords = ax.get_yaxis_transform()
+    ax.text(0, -0.68, "Records", size=8, weight="bold", color=INK, transform=coords)
+    left = bar_w + 0.06
+    for (key, heading, colour), width in zip(columns, widths):
+        x = (left + width / 2) / bar_w
+        if colour:
+            ax.plot([(left + 0.12) / bar_w], [-0.78], marker="s", color=colour, markersize=6,
+                    transform=coords, clip_on=False)
+        ax.text(x + (0.08 / bar_w if colour else 0), -0.68, heading, size=8, weight="bold", color=INK,
+                ha="center", transform=coords)
+        for i, rows in enumerate(groups.values()):
+            count = sum(r[key] for r in rows) if colour else rows[0][key]
+            mark = ax.text(x, i, str(count), size=9, color=INK, ha="center", va="center", transform=coords)
+            page.tip(mark, f"{labels[i]} · {heading} · {count}")
+        left += width
+
+    if parts:
+        page.fig.text(MARGIN / WIDTH, (page.footer_h + cells_h + 0.29) / page.height,
+                      "Records by linked model family", size=9, weight="bold", color=INK)
+        matrix = page.axes(MARGIN + lw, 0.03, min(INNER - lw, len(parts) * 0.86), cells_h)
+        values = [[r["records"] for r in rows] for rows in groups.values()]
+        tips = [[f"{r['label']} · {r['family_name']} · {plural(r['records'], 'record')}"
+                 for r in rows] for rows in groups.values()]
+        muted = tuple(i for i, (f, _) in enumerate(parts) if f in (T.NO_MODEL, T.SEVERAL, T.OTHER))
+        heatmap(page, matrix, labels, [name for _, name in parts], values, tips, col_rotation=0, muted_cols=muted)
+    return page
 
 
 PERFORMER_PARTS = [("ai", "AI", SLOTS[0]), ("both", "AI and human", SLOTS[1]), ("human", "Human", SLOTS[2])]
@@ -456,6 +517,14 @@ def simple(label_key: str, value_key: str, unit: str, muted=lambda r: False):
     return draw
 
 
+FINDING_COVERAGE = ("Documented in {finding_n} of {records_n} records with AI use across {finding_ops} of {ops_n} operations. "
+                    "Evidence is insufficient to classify {unknown_n} records.")
+FINDING_NOTES = [
+    "{assessed_n} records cite evidence on safeguards, controls or access. A record or operation can count in several rows.",
+    "Blue bars show source reports. Orange shows register inferences.",
+]
+
+
 CHARTS: list[Chart] = [
     # Overview
     Chart("operations-by-month", "Overview", "Agentic cyberattack operations per month",
@@ -542,13 +611,15 @@ CHARTS: list[Chart] = [
           T.ai_phases, draw_ai_phases,
           "Counts by phase and performer across {records_n} records. The chart excludes {unknown_n} phase entries "
           "where the performer is unknown.", [NOT_AI]),
-    Chart("safeguard-bypass", "AI and tooling", "Model safeguards and access routes",
-          T.safeguard_bypass, draw_safeguard_bypass,
-          "{records_n} records across {with_label} operations have a classification. {with_model_n} link a model. "
-          "The CSV separates reported findings from inferences.",
-          [NOT_AI, "{several_n} records link several families, including alternatives. The most common combinations are "
-           "{top_mixes}. Links based only on tool prevalence are excluded.",
-           "Each record counts once per method. Neither model access nor an attempted bypass proves that a safeguard failed."]),
+    Chart("safeguard-methods", "AI and tooling", "Methods aimed at model safeguards",
+          T.safeguard_methods, draw_safeguards, FINDING_COVERAGE,
+          [*FINDING_NOTES, "A method or a family link does not establish which model responded or whether it complied."]),
+    Chart("client-controls", "AI and tooling", "Changes to controls in agent software",
+          T.client_controls, draw_safeguards, FINDING_COVERAGE,
+          [*FINDING_NOTES, "Changes to local controls or human approval checks do not establish a change in model behavior."]),
+    Chart("model-access-routes", "AI and tooling", "Model access routes",
+          T.model_access_routes, draw_safeguards, FINDING_COVERAGE,
+          [*FINDING_NOTES, "Access to a model does not establish that its safeguards failed."]),
     Chart("techniques", "AI and tooling", "MITRE ATT&CK and ATLAS techniques",
           T.techniques, draw_techniques,
           "Records by technique, coloured by who performed it. Top 15 of {techniques_n} techniques, from "

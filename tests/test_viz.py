@@ -16,7 +16,9 @@ def incident(id_, operation, role, disclosed, **kw):
            "activity_end": None, "harnesses": "", "models": "", "victim_countries": "", "victim_regions": "",
            "attacker_origin": "", "origin_cues": "", "operator_language": "unknown", "actor_type": "unattributed",
            "confidentiality": "unknown", "integrity": "", "availability": "", "discovery_route": None,
-           "safeguard_bypass": "", "initial_access": "", "ai_phases": "", "autonomy": "unknown"}
+           "safeguard_methods": "", "client_controls": "", "model_access_routes": "",
+           "safeguard_status": None, "safeguard_sources": "", "safeguard_attempted_only": "",
+           "safeguard_none_needed": None, "initial_access": "", "ai_phases": "", "autonomy": "unknown"}
     row.update(kw)
     return row
 
@@ -246,27 +248,72 @@ def test_viz_refresh_uses_the_shared_taxonomy_command(monkeypatch, framework, fi
     assert calls == [[f"--{framework}", filename]]
 
 
-def test_safeguards_distinguish_access_and_inference_and_count_operations_once():
+def test_safeguards_separate_evidence_and_count_operations_once_per_finding():
     tables = synthetic()
     parent, child, other, unconfirmed = tables["incidents"]
-    parent.update(safeguard_bypass="pretext; reseller_relay", safeguard_bypass_status="reported")
-    child.update(safeguard_bypass="pretext", safeguard_bypass_status="inferred")
-    other.update(safeguard_bypass_attempted_only="pretext", safeguard_bypass_note="Refusal only.")
-    unconfirmed.update(safeguard_bypass="modified_weights", safeguard_bypass_status="reported")
-    table = T.safeguard_bypass(T.Data(tables))
-    assert table.meta["records_n"] == 2
-    assert table.meta["with_label"] == 1
-    by = rows_by(table, "method", "family")
-    assert {k for k, _ in by} == {"pretext", "reseller_relay"}
+    parent.update(safeguard_methods="pretext", model_access_routes="reseller_relay", client_controls="modified_client",
+                  safeguard_status="reported", safeguard_sources="S1")
+    child.update(safeguard_methods="pretext", client_controls="modified_client; reduced_approvals",
+                 safeguard_attempted_only="jailbreak_prompt", safeguard_status="inferred", safeguard_sources="S1")
+    other.update(safeguard_attempted_only="pretext; stolen_account_or_key", safeguard_sources="S2")
+    unconfirmed.update(safeguard_methods="modified_weights", model_access_routes="stolen_account_or_key",
+                       client_controls="reduced_approvals", safeguard_status="reported", safeguard_sources="S1")
+    d = T.Data(tables)
+    methods = T.safeguard_methods(d)
+    assert methods.meta["records_n"] == 3 and methods.meta["assessed_n"] == 3
+    assert methods.meta["finding_n"] == 2 and methods.meta["finding_ops"] == 1
+    assert methods.meta["unknown_n"] == 1
+    assert methods.meta["attempted_n"] == 2 and methods.meta["attempted_ops"] == 2
+    by = rows_by(methods, "finding", "family")
+    assert set(by) == {("pretext", "deepseek"), ("pretext", T.NO_MODEL)}
     pretext = by[("pretext", "deepseek")]
-    assert pretext["category"] == "safeguard"
     assert pretext["total"] == 2 and pretext["total_operations"] == 1
     assert pretext["reported"] == 1 and pretext["inferred"] == 0
     assert by[("pretext", T.NO_MODEL)]["inferred"] == 1
-    assert by[("reseller_relay", "deepseek")]["category"] == "access"
-    assert all(r["records"] == r["reported"] + r["inferred"] + r["unspecified"] for r in table.rows)
-    coverage = next(r for r in T.field_coverage(T.Data(tables)).rows if r["field"].startswith("Safeguard"))
-    assert coverage["known"] == 2 and coverage["records"] == 3
+
+    controls, routes = T.client_controls(d), T.model_access_routes(d)
+    assert controls.meta["attempted_n"] == 0
+    assert controls.meta["finding_n"] == 2 and controls.meta["finding_ops"] == 1
+    assert routes.meta["finding_n"] == 1 and routes.meta["attempted_n"] == 1
+    assert [r["finding"] for r in routes.rows] == ["reseller_relay"]
+    assert [r["finding"] for r in controls.rows] == ["modified_client", "reduced_approvals"]
+    assert all("family" not in r and "harness" not in r for r in controls.rows + routes.rows)
+    assert controls.rows[0]["operations"] == 1 and controls.rows[0]["records"] == 2
+    assert controls.rows[0]["inferred"] == controls.rows[0]["reported"] == 1
+    for category, table in [("safeguard", methods), ("client", controls), ("access", routes)]:
+        assert {r["category"] for r in table.rows} == {category}
+        assert all(r["records"] == r["reported"] + r["inferred"] + r["unspecified"] for r in table.rows)
+    tables["incidents"].reverse()
+    assert T.safeguard_methods(T.Data(tables)) == methods
+
+
+def test_explicit_compliance_is_separate_from_methods_and_missing_evidence():
+    tables = synthetic()
+    parent, child, other, unconfirmed = tables["incidents"]
+    parent.update(safeguard_none_needed=True, client_controls="reduced_approvals", safeguard_sources="S1")
+    child.update(safeguard_none_needed=True, model_access_routes="self_hosted_open_weights", safeguard_sources="S2")
+    other.update(safeguard_sources="S1", safeguard_note="Model response unknown.")
+    unconfirmed.update(safeguard_none_needed=True, safeguard_sources="S1")
+    d = T.Data(tables)
+    methods = T.safeguard_methods(d)
+    assert not methods.rows and methods.meta["finding_n"] == 0
+    assert methods.meta["none_needed_n"] == 2 and methods.meta["none_needed_ops"] == 1
+    assert methods.meta["unknown_n"] == 1 and methods.meta["assessed_n"] == 3
+    assert T.client_controls(d).meta["unknown_n"] == 2
+    assert T.model_access_routes(d).rows[0]["unspecified"] == 1
+    coverage = rows_by(T.field_coverage(d), "field")
+    assert coverage[("Model safeguard method or explicit compliance",)]["known"] == 2
+    assert coverage[("Client control change",)]["known"] == 1
+    assert coverage[("Model access route",)]["known"] == 1
+    blank = T.safeguard_methods(T.Data(synthetic()))
+    assert blank.meta["unknown_n"] == 3 and blank.meta["assessed_n"] == blank.meta["none_needed_n"] == 0
+
+
+def test_split_safeguard_fields_required():
+    tables = synthetic()
+    del tables["incidents"][0]["client_controls"]
+    with pytest.raises(ValueError, match="separate safeguard"):
+        T.Data(tables)
 
 
 def test_phase_chart_counts_unknown_entries_within_the_ai_scope_only():
@@ -346,23 +393,65 @@ def test_sector_crosses_use_real_sectors_only():
     assert not any(k[1] == "claude-code" for k in h)  # unsanctioned agent left out
 
 
-def test_safeguard_bypass_splits_records_by_linked_model_family():
+def test_safeguard_methods_split_records_by_linked_model_family():
     tables = synthetic()
-    tables["incidents"][0]["safeguard_bypass"] = "modified_weights; pretext"   # C1: DeepSeek
-    tables["incidents"][1]["safeguard_bypass"] = "pretext"                     # C2: only a tool-prevalence link
-    tables["incidents"][2]["safeguard_bypass"] = "pretext"                     # C3: Claude and DeepSeek
-    tables["incidents"][3]["safeguard_bypass"] = "pretext"                     # C4: unconfirmed, left out
+    tables["incidents"][0]["safeguard_methods"] = "modified_weights; pretext"   # C1: DeepSeek
+    tables["incidents"][1]["safeguard_methods"] = "pretext"                     # C2: only a tool-prevalence link
+    tables["incidents"][2]["safeguard_methods"] = "pretext"                     # C3: Claude and DeepSeek
+    tables["incidents"][3]["safeguard_methods"] = "pretext"                     # C4: unconfirmed, left out
     tables["incident_models"] += [
         {"incident": "C2", "model": "gpt", "family": "gpt", "status": "inferred", "basis": "tool_prevalence"},
         {"incident": "C3", "model": "deepseek", "family": "deepseek", "status": "inferred", "alternative": True},
     ]
-    t = T.safeguard_bypass(T.Data(tables))
-    by = rows_by(t, "method", "family")
+    t = T.safeguard_methods(T.Data(tables))
+    by = rows_by(t, "finding", "family")
     assert by[("pretext", "deepseek")]["records"] == 1
     assert by[("pretext", T.SEVERAL)]["records"] == 1
     assert by[("pretext", T.NO_MODEL)]["records"] == 1   # the tool-prevalence link does not count
     assert by[("pretext", "deepseek")]["total"] == 3
     assert by[("modified_weights", "deepseek")]["records"] == 1
     assert ("pretext", "claude") not in by              # Claude never appears alone
-    assert t.rows[0]["method"] == "pretext"
-    assert t.meta["several_n"] == 1 and t.meta["top_mixes"] == "Claude and DeepSeek (1)"
+    assert t.rows[0]["finding"] == "pretext"
+    assert t.meta["parts"] == [("deepseek", "DeepSeek"), (T.SEVERAL, "Several"), (T.NO_MODEL, "Unlinked")]
+    assert sum(r["records"] for r in t.rows if r["finding"] == "pretext") == 3
+
+
+def test_safeguard_chart_counts_match_incident_findings(live):
+    records = {r["id"]: r for r in live.records("ai")}
+    for category, fn in [("safeguard", T.safeguard_methods), ("client", T.client_controls), ("access", T.model_access_routes)]:
+        rows = [r for r in live.t["incident_safeguards"] if r["incident"] in records and r["category"] == category]
+        findings = [r for r in rows if not r["attempted_only"]]
+        chart = fn(live)
+        assert chart.meta["attempted_n"] == len({r["incident"] for r in rows if r["attempted_only"]})
+        assert chart.meta["finding_n"] == len({r["incident"] for r in findings})
+        assert chart.meta["finding_ops"] == len({records[r["incident"]]["operation"] for r in findings})
+        assert sum(r["records"] for r in chart.rows) == len(findings)
+        for name in {r["finding"] for r in findings}:
+            linked = [records[r["incident"]] for r in findings if r["finding"] == name]
+            groups = [r for r in chart.rows if r["finding"] == name]
+            assert {r["total_operations"] for r in groups} == {len({r["operation"] for r in linked})}
+            for status in ("reported", "inferred"):
+                assert sum(r[status] for r in groups) == sum(r["safeguard_status"] == status for r in linked)
+
+
+def test_safeguard_charts_show_attempts_as_context_and_split_only_methods_by_family():
+    pytest.importorskip("matplotlib")
+    from acr.viz.charts import CHARTS
+
+    tables = synthetic()
+    parent, child, other, _ = tables["incidents"]
+    parent.update(safeguard_methods="pretext", client_controls="modified_client", safeguard_status="reported",
+                  safeguard_sources="S1")
+    child.update(safeguard_methods="pretext", model_access_routes="reseller_relay", safeguard_status="inferred",
+                 safeguard_sources="S2")
+    other.update(safeguard_attempted_only="jailbreak_prompt", safeguard_sources="S1")
+    d = T.Data(tables)
+    charts = {c.slug: c for c in CHARTS}
+    for slug in ("safeguard-methods", "client-controls", "model-access-routes"):
+        ch = charts[slug]
+        page = ch.draw(ch, ch.table(d), "Test")
+        assert len(page.fig.axes) == (2 if slug == "safeguard-methods" else 1)
+        if slug == "safeguard-methods":
+            assert any("limited to attempts" in s and "1 record" in s for s in page.notes)
+            assert any("Pretext" in s and "Operations" in s and "1" in s for s in page.tips.values())
+        page.fig.clear()

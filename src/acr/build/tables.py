@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
+from .. import vocab
 from ..models.common import Quantity
 from ..models.incident import Artifact, Response, Step, Vulnerability
 from ..validate import Dataset
@@ -46,7 +47,7 @@ def incidents(ds: Dataset) -> list[dict]:
     rows = []
     for inc in sorted(ds.objects["incident"].values(), key=lambda i: int(i.id[1:])):
         act = inc.dates.activity
-        safeguards = inc.ai.safeguard_bypass
+        safeguards = inc.ai.safeguards
         primary = next((s.ref for s in inc.sources if s.role == "primary"), None)
         rows.append(
             {
@@ -69,7 +70,12 @@ def incidents(ds: Dataset) -> list[dict]:
                 "model_families": _j(ds.model_family(m.ref) for m in inc.ai.models),
                 "model_families_reported": _j(ds.model_family(m.ref) for m in inc.ai.models if m.status == "reported"),
                 "ai_phases": "; ".join(f"{p.phase}:{p.performed_by}" for p in inc.ai.phases),
-                "safeguard_bypass": _j(safeguards.value),
+                "safeguard_methods": _j(safeguards.methods),
+                "client_controls": _j(safeguards.client_controls),
+                "model_access_routes": _j(safeguards.access_routes),
+                "safeguard_attempted_only": _j(safeguards.attempted_only),
+                # Only an explicit finding answers whether circumvention was necessary.
+                "safeguard_none_needed": safeguards.none_needed or None,
                 "initial_access": _j(inc.initial_access),
                 "cves": _j(v.cve for v in inc.vulnerabilities),
                 "victim_orgs": _j(v.org for v in inc.victims),
@@ -97,14 +103,13 @@ def incidents(ds: Dataset) -> list[dict]:
                 "victim_countries_status": inc.victim_countries.status,
                 "actor_type_status": inc.actor.type.status,
                 "attacker_origin_status": inc.actor.origin.status,
-                "safeguard_bypass_status": safeguards.status,
-                "safeguard_bypass_source_confidence": safeguards.source_confidence,
-                "safeguard_bypass_confidence": safeguards.confidence,
-                "safeguard_bypass_by": safeguards.by,
-                "safeguard_bypass_sources": _j(safeguards.sources),
-                "safeguard_bypass_note": safeguards.note,
-                "safeguard_bypass_checked": safeguards.checked,
-                "safeguard_bypass_attempted_only": _j(safeguards.attempted_only),
+                "safeguard_status": safeguards.status,
+                "safeguard_source_confidence": safeguards.source_confidence,
+                "safeguard_confidence": safeguards.confidence,
+                "safeguard_by": safeguards.by,
+                "safeguard_sources": _j(safeguards.sources),
+                "safeguard_note": safeguards.note,
+                "safeguard_checked": safeguards.checked,
             }
         )
     return rows
@@ -131,6 +136,7 @@ def incident_sectors(ds: Dataset, inc) -> list[str]:
 
 def join_tables(ds: Dataset) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = defaultdict(list)
+    catalog = vocab.load("safeguard")
     for inc in ds.objects["incident"].values():
         for h in inc.ai.harnesses:
             out["incident_harnesses"].append({"incident": inc.id, "harness": h.ref, "family": harness_root(ds, h.ref),
@@ -164,6 +170,12 @@ def join_tables(ds: Dataset) -> dict[str, list[dict]]:
         for p in inc.ai.phases:
             out["incident_phases"].append({"incident": inc.id, "phase": p.phase, "performed_by": p.performed_by,
                                            "note": p.note, "sources": _j(p.sources)})
+        safeguards = inc.ai.safeguards
+        for finding in safeguards.established + safeguards.attempted_only:
+            out["incident_safeguards"].append({
+                "incident": inc.id, "finding": finding, "category": catalog.get(finding).extra["category"],
+                "attempted_only": finding in safeguards.attempted_only,
+            })
         for index, step in enumerate(inc.steps, start=1):
             # IDs survive reordering. Retain the author's sequence independently of those IDs.
             row = {"incident": inc.id, "step_id": step.id, "step_index": index}
@@ -173,6 +185,8 @@ def join_tables(ds: Dataset) -> dict[str, list[dict]]:
             out["incident_steps"].append(row)
             for tid in step.techniques:
                 out["incident_techniques"].append({"incident": inc.id, "step_id": step.id, "technique": tid})
+            for finding in step.safeguard_refs:
+                out["step_safeguards"].append({"incident": inc.id, "step_id": step.id, "finding": finding})
         for v in inc.vulnerabilities:
             out["incident_vulnerabilities"].append({"incident": inc.id, **v.model_dump(mode="json")})
         for a in inc.ai.artifacts:
@@ -285,8 +299,10 @@ JOIN_COLUMNS = {
     "incident_sources": ["incident", "source", "role", "section"],
     "quantities": ["incident", *Quantity.model_fields],
     "incident_phases": ["incident", "phase", "performed_by", "note", "sources"],
+    "incident_safeguards": ["incident", "finding", "category", "attempted_only"],
     "incident_steps": ["incident", "step_id", "step_index", *(k for k in Step.model_fields if k != "id")],
     "incident_techniques": ["incident", "step_id", "technique"],
+    "step_safeguards": ["incident", "step_id", "finding"],
     "incident_vulnerabilities": ["incident", *Vulnerability.model_fields],
     "incident_artifacts": ["incident", *Artifact.model_fields],
     "incident_responses": ["incident", *Response.model_fields],

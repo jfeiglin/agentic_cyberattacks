@@ -90,6 +90,12 @@ steps:
 
 Link each source on the incident and describe its relevance to the action. A comparison source cannot support a reviewed finding. Record `checked` only after checking the step against the evidence. A checked step with a known performer needs `performer_status`. A known outcome needs `outcome_status`. For each inference give the corresponding `*_confidence` and explain the evidence in `note`. For a reported claim use `*_by` and `*_source_confidence` when known. See the [coding rules](METHODOLOGY.md#steps-and-outcomes).
 
+## Model safeguards and access
+
+Use `ai.safeguards` for the assessment and its sources. Keep model methods, client controls and access routes in their own lists. Use `attempted_only` when the report documents only an unsuccessful or undelivered attempt. Reserve `none_needed: true` for positive evidence of compliance without circumvention. See the [classification rules](METHODOLOGY.md#model-safeguards).
+
+Add a finding to `steps[].safeguard_refs` only if the report ties it to the specific step. Give both reviews a date and a common supporting source. Do not infer a model, performer or successful bypass from a tag.
+
 ## Entities
 
 Entities have readable ids (slugs): lowercase letters, digits, `-` and `.`. An id never changes once merged. If a name changes, add the old name to `aliases` (`identifiers` for models).

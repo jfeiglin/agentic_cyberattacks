@@ -4,6 +4,8 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- The [safeguard split](docs/safeguard-migration/README.md) replaces the combined field and chart with separate model methods, client controls and access routes. Use `ai.safeguards` in YAML and `incident_safeguards` and `step_safeguards` in exports. The old field is rejected. All 300 existing assessments are accounted for, with eight additional reviews.
+
 - The [ATT&CK and ATLAS audit](docs/mapping-audit/README.md) covers all 1,012 records. It adds 927 steps, joins one duplicate, and documents 45 remaining verification gaps. The step and mapping exports reconcile to 7,353 observations and 8,795 links.
 
 - **Incident schema v2 is required.** Declare `schema_version: 2` on every incident. The [migration ledgers](docs/migrations/steps-v2/README.md) account for all 5,814 original entries. The v1 reader and one-time converter are absent from the live package. Every step requires a note and at least one incident evidence source.
