@@ -246,29 +246,23 @@ def test_sector_crosses_use_real_sectors_only():
     assert not any(k[1] == "claude-code" for k in h)  # unsanctioned agent left out
 
 
-def test_safeguard_bypass_splits_records_by_linked_model_weights():
+def test_safeguard_bypass_splits_records_by_linked_model_family():
     tables = synthetic()
-    tables["incidents"][0]["safeguard_bypass"] = "modified_weights; pretext"   # C1: derivative of an open model
-    tables["incidents"][1]["safeguard_bypass"] = "pretext"                     # C2: no model linked
-    tables["incidents"][2]["safeguard_bypass"] = "pretext"                     # C3: closed model
+    tables["incidents"][0]["safeguard_bypass"] = "modified_weights; pretext"   # C1: DeepSeek
+    tables["incidents"][1]["safeguard_bypass"] = "pretext"                     # C2: only a tool-prevalence link
+    tables["incidents"][2]["safeguard_bypass"] = "pretext"                     # C3: Claude and DeepSeek
     tables["incidents"][3]["safeguard_bypass"] = "pretext"                     # C4: unconfirmed, left out
-    tables["incident_models"][0]["model"] = "deepseek-v4-abl"
-    tables["incident_models"].append({"incident": "C2", "model": "gpt", "family": "gpt", "status": "inferred",
-                                      "basis": "tool_prevalence"})
-    tables["models"] = [
-        {"id": "deepseek", "name": "DeepSeek", "family": "deepseek", "weights": "open"},
-        {"id": "deepseek-v4-abl", "name": "DeepSeek V4 (abliterated)", "family": "deepseek",
-         "derived_from": "deepseek", "weights": "unknown"},
-        {"id": "claude", "name": "Claude", "family": "claude", "weights": "closed"},
-        {"id": "claude-x", "name": "Claude X", "family": "claude", "parent": "claude"},
-        {"id": "gpt", "name": "GPT", "family": "gpt", "weights": "closed"},
+    tables["incident_models"] += [
+        {"incident": "C2", "model": "gpt", "family": "gpt", "status": "inferred", "basis": "tool_prevalence"},
+        {"incident": "C3", "model": "deepseek", "family": "deepseek", "status": "inferred", "alternative": True},
     ]
     t = T.safeguard_bypass(T.Data(tables))
-    by = rows_by(t, "method", "model_type")
-    assert by[("pretext", "open")]["records"] == 1
-    assert by[("pretext", "closed")]["records"] == 1
-    assert by[("pretext", "none")]["records"] == 1      # the tool-prevalence link does not count
-    assert by[("pretext", "open")]["total"] == 3
-    assert by[("modified_weights", "open")]["records"] == 1
+    by = rows_by(t, "method", "family")
+    assert by[("pretext", "deepseek")]["records"] == 1
+    assert by[("pretext", T.SEVERAL)]["records"] == 1
+    assert by[("pretext", T.NO_MODEL)]["records"] == 1   # the tool-prevalence link does not count
+    assert by[("pretext", "deepseek")]["total"] == 3
+    assert by[("modified_weights", "deepseek")]["records"] == 1
+    assert ("pretext", "claude") not in by              # Claude never appears alone
     assert t.rows[0]["method"] == "pretext"
-    assert t.meta["records_n"] == 3 and t.meta["no_model_n"] == 1
+    assert t.meta["several_n"] == 1 and t.meta["top_mixes"] == "Claude and DeepSeek (1)"

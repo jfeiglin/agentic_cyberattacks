@@ -328,9 +328,11 @@ def draw_sector_by_harness(ch: Chart, t: T.Table, footer: str) -> Page:
 
 
 def draw_safeguard_bypass(ch: Chart, t: T.Table, footer: str) -> Page:
-    colours = {"open": SLOTS[0], "closed": SLOTS[1], "both": SLOTS[2], "unknown": MUTED, "none": EMPTY}
-    parts = [(k, name, colours[k]) for k, name in T.MODEL_TYPES]
-    return stacked_bar_chart(ch, t, footer, key="method", label_key="label", part_key="model_type", parts=parts,
+    special = {T.SEVERAL: SLOTS[6], T.OTHER: MUTED, T.NO_MODEL: EMPTY}
+    families = [f for f, _ in t.meta["parts"] if f not in special]
+    colours = {**{f: SLOTS[i] for i, f in enumerate(families)}, **special}
+    parts = [(f, name, colours[f]) for f, name in t.meta["parts"]]
+    return stacked_bar_chart(ch, t, footer, key="method", label_key="label", part_key="family", parts=parts,
                              value_key="records", unit="record")
 
 
@@ -542,11 +544,11 @@ CHARTS: list[Chart] = [
           "where the performer is unknown.", [NOT_AI]),
     Chart("safeguard-bypass", "AI and tooling", "How model safeguards were got around",
           T.safeguard_bypass, draw_safeguard_bypass,
-          "Records by the method a source describes, split by the weights of the models linked to each record. "
-          "Only {records_n} records say; most sources don't. {with_model_n} of them link a model.",
-          [NOT_AI, "Open and closed means a record links models, or candidate models, of both kinds. A modified "
-           "model takes the weights of the model it was derived from. Links resting only on what a tool usually "
-           "runs on (tool prevalence) are left out. A record with more than one method counts under each."]),
+          "Records by the method a source describes, split by the model family each record links. Only "
+          "{records_n} records say; most sources don't. {with_model_n} of them link a model.",
+          [NOT_AI, "{several_n} records link more than one family, sometimes as candidates the evidence can't "
+           "separate; the commonest mixes are {top_mixes}. Links resting only on what a tool usually runs on "
+           "(tool prevalence) are left out. A record with more than one method counts under each."]),
     Chart("techniques", "AI and tooling", "MITRE ATT&CK and ATLAS techniques",
           T.techniques, draw_techniques,
           "Records by technique, coloured by who performed it. Top 15 of {techniques_n} techniques, from "
