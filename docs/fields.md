@@ -643,6 +643,8 @@ Operator and source languages (ISO 639-1 codes).
 | `pl` | Polish |  |
 | `ro` | Romanian |  |
 | `th` | Thai |  |
+| `sv` | Swedish |  |
+| `lt` | Lithuanian |  |
 
 ### lead_verdict
 
