@@ -684,6 +684,8 @@ Operator and source languages (ISO 639-1 codes).
 | `lt` | Lithuanian |  |
 | `el` | Greek |  |
 | `sl` | Slovenian |  |
+| `et` | Estonian |  |
+| `hr` | Croatian |  |
 
 ### lead_verdict
 

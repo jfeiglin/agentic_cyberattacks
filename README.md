@@ -4,12 +4,14 @@ A public register of cyberattacks in which an AI agent or model carried out intr
 
 | | |
 |---|---|
-| Records | 1,012, in 694 operations |
-| Sources | 1,737 |
-| Leads checked | 1,201 |
+| Records | 1,034, in 712 operations |
+| Sources | 1,789 |
+| Leads checked | 1,254 |
 | Coverage | 2024 to December 2026, ongoing |
 
 These figures are as of 21 December 2026. The [charts site](https://jfeiglin.github.io/agentic_cyberattacks/) is rebuilt from the data on every change.
+
+The [public disclosure supplement](docs/discovery-supplement-2026-12-21.md) covers 22 additional records and updates to 20 earlier records.
 
 The [December discovery review](docs/discovery-2026-12-21.md) explains the additions, possible overlaps and outstanding leads.
 
@@ -64,7 +66,7 @@ uvx datasette build/register.sqlite
 
 ### Main tables
 
-The register accepts incident schema v2 only. Each incident declares `schema_version: 2`. The [mapping audit](docs/mapping-audit/README.md) reports coverage at the audit date. The [follow-up review](docs/evidence-recovery/README.md) accounts for its 45 open observations. All 7,358 current steps have a review date. Outcomes remain unknown for 1,808 of them. The [step review](docs/step-review/README.md) explains how to count actions across records.
+The register accepts incident schema v2 only. Each incident declares `schema_version: 2`. The [mapping audit](docs/mapping-audit/README.md) reports coverage at the audit date. The [follow-up review](docs/evidence-recovery/README.md) accounts for its 45 open observations. All 7,382 current steps have a review date. Outcomes remain unknown for 1,810 of them. The [step review](docs/step-review/README.md) explains how to count actions across records.
 
 | Table | One row per |
 |---|---|
