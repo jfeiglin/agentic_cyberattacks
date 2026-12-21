@@ -48,8 +48,12 @@ def _cmd_new(args: argparse.Namespace) -> int:
     from .new import scaffold
     from .validate import load
 
+    ds = load()
+    if ds.errors:
+        print(*ds.errors, sep="\n")
+        return 1
     try:
-        path = scaffold(load(), args.kind, url=args.url, source=args.source)
+        path = scaffold(ds, args.kind, url=args.url, source=args.source)
     except ValueError as e:
         print(e)
         return 1
@@ -117,6 +121,9 @@ def _cmd_lint(args: argparse.Namespace) -> int:
     from .validate import load
 
     ds = load()
+    if ds.errors:
+        print(*ds.errors, sep="\n")
+        return 1
     warnings = lint(ds)
     for w in warnings:
         if not args.rule or w.rule in args.rule:

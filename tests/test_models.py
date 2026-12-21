@@ -6,7 +6,7 @@ import yaml
 
 from acr.io import dumps, loads
 from acr.models import Incident, Lead, Model
-from acr.schema_gen import drift
+from acr.schema_gen import drift, schema_for
 from acr.vocab import all_vocabularies
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -26,9 +26,42 @@ def test_fixture_validates(incident):
 def test_canonical_yaml_is_stable(incident):
     out = dumps(Incident.model_validate(incident), "incident")
     assert dumps(Incident.model_validate(loads(out)), "incident") == out
+    assert "schema_version: 2\n" in out
     # Plain YAML 1.1 readers get the same values: "yes" is quoted, dates parse as dates.
     assert yaml.safe_load(out)["outcome"]["veris"]["confidentiality"]["value"] == "yes"
     assert "sources: [S001]" in out
+
+
+def test_incident_without_steps_still_requires_explicit_version(incident):
+    incident.pop("steps")
+    saved = loads(dumps(Incident.model_validate(incident), "incident"))
+    assert saved["schema_version"] == 2
+    assert "steps" not in saved
+    assert Incident.model_validate(saved).steps == []
+    saved.pop("schema_version")
+    with pytest.raises(pydantic.ValidationError, match="schema_version"):
+        Incident.model_validate(saved)
+
+
+@pytest.mark.parametrize("version", [None, 1, 3, "1", "2", True, False, 2.0, [2]])
+def test_incident_version_is_strict(incident, version):
+    with pytest.raises(pydantic.ValidationError, match="schema_version"):
+        Incident.model_validate({**incident, "schema_version": version})
+
+
+def test_incident_schema_requires_version_and_step_evidence():
+    schema = schema_for("incident")
+    assert "schema_version" in schema["required"]
+    version = schema["properties"]["schema_version"]
+    assert version["const"] == 2 and version["type"] == "integer"
+    assert "default" not in version
+    assert schema["additionalProperties"] is False
+    assert "steps" not in schema["required"]
+    step = schema["$defs"]["Step"]
+    assert {"note", "sources"} <= set(step["required"])
+    assert "checked" not in step["required"]
+    assert step["properties"]["note"]["pattern"] == r"\S"
+    assert step["properties"]["sources"]["minItems"] == 1
 
 
 def test_yaml_12_scalars():
@@ -52,11 +85,15 @@ def test_date_objects_accepted(incident):
         ({"sources": [{"ref": "S001"}]}, "exactly one primary"),
         ({"status": "merged"}, "requires merged_into"),
         ({"unexpected": 1}, "Extra inputs"),
+        ({"techniques": []}, "Extra inputs"),
+        ({"techniques": [{"id": "T1190"}], "steps": []}, "Extra inputs"),
+        ({"steps": [{"id": "T1190", "note": "Example", "sources": ["S001"]}]}, "should match pattern"),
         (
             {"ai": {"role": "attacker_operated_agent", "models": [{"ref": "x", "status": "reported", "basis": "timeline"}]}},
             "inferred links only",
         ),
-        ({"steps": [{"id": "step-001", "techniques": ["T19"]}]}, "should match pattern"),
+        ({"steps": [{"id": "step-001", "techniques": ["T19"], "note": "Example", "sources": ["S001"]}]},
+         "should match pattern"),
         ({"vulnerabilities": [{"zero_day": True}]}, "needs a cve or a product"),
         ({"responses": [{"type": "arrest", "count": -1}]}, "greater than or equal to 0"),
         ({"ai": {"role": "attacker_operated_agent", "unnamed_harnesses": True}}, "also list a harness"),

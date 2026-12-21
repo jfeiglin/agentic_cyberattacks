@@ -1,4 +1,4 @@
-"""Structural checks for new findings, inherited observations and operation links."""
+"""Structural checks for step evidence, assessed findings and operation links."""
 
 from pathlib import Path
 
@@ -33,8 +33,22 @@ def test_step_review_is_independent_of_result_and_performer():
     assert incident(steps=[mixed], quantities=[{"step_id": "step-001", "value": 2}]).steps[0].aggregate
 
 
+def test_unreviewed_mapping_retains_evidence_without_implying_an_assessment():
+    raw = action(performed_by="ai")
+    assert io.to_data(Step(**raw)) == raw
+
+
+@pytest.mark.parametrize("field", ["note", "sources"])
+def test_unreviewed_mapping_requires_both_evidence_fields(field):
+    raw = action()
+    del raw[field]
+    with pytest.raises(ValidationError, match=field):
+        Step(**raw)
+
+
 @pytest.mark.parametrize("changes", [
     {"techniques": ["T1190", "T1190"]}, {"sources": ["S001", "S001"]},
+    {"sources": []}, {"sources": None}, {"note": None}, {"note": ""}, {"note": " \t\n "},
     {"outcome": "unknown"}, {"outcome": "failed"}, {"outcome_status": "reported"},
     {"intervention": "human", "outcome": "failed", "outcome_status": "reported"},
     {"outcome": "mixed", "outcome_status": "reported"},
@@ -79,10 +93,11 @@ def test_only_case_specific_model_and_harness_references():
         incident(steps=[action(harness_refs=["another"])])
 
 
-def test_step_sources_must_be_evidence_on_this_incident():
+@pytest.mark.parametrize("checked", [None, "2026-12-21"])
+def test_step_sources_must_be_evidence_on_this_incident(checked):
     sources = [{"ref": "S001", "role": "primary"}, {"ref": "S002", "role": "comparison_only"}]
     for ref, problem in [("S002", "incident evidence"), ("S003", "missing from the incident")]:
-        case = incident(sources=sources, steps=[action(checked="2026-12-21", sources=[ref])])
+        case = incident(sources=sources, steps=[action(checked=checked, sources=["S001", ref])])
         assert any(problem in e for e in step_errors(case))
 
 

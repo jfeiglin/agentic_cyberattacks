@@ -51,6 +51,7 @@ def incidents(ds: Dataset) -> list[dict]:
         rows.append(
             {
                 "id": inc.id,
+                "schema_version": inc.schema_version,
                 "title": inc.title,
                 "status": inc.status,
                 "kind": inc.kind,
@@ -71,7 +72,6 @@ def incidents(ds: Dataset) -> list[dict]:
                 "safeguard_bypass": _j(safeguards.value),
                 "initial_access": _j(inc.initial_access),
                 "cves": _j(v.cve for v in inc.vulnerabilities),
-                "techniques": _j(tid for step in inc.steps for tid in step.techniques),
                 "victim_orgs": _j(v.org for v in inc.victims),
                 "victim_sectors": _j(incident_sectors(ds, inc)),
                 "victim_countries": _j(inc.victim_countries.value),
@@ -172,9 +172,7 @@ def join_tables(ds: Dataset) -> dict[str, list[dict]]:
             row["outcome"] = step.outcome or "unknown"
             out["incident_steps"].append(row)
             for tid in step.techniques:
-                out["incident_techniques"].append({"incident": inc.id, "technique": tid,
-                                                   "performed_by": step.performed_by, "note": step.note,
-                                                   "sources": _j(step.sources), "step_id": step.id})
+                out["incident_techniques"].append({"incident": inc.id, "step_id": step.id, "technique": tid})
         for v in inc.vulnerabilities:
             out["incident_vulnerabilities"].append({"incident": inc.id, **v.model_dump(mode="json")})
         for a in inc.ai.artifacts:
@@ -288,7 +286,7 @@ JOIN_COLUMNS = {
     "quantities": ["incident", *Quantity.model_fields],
     "incident_phases": ["incident", "phase", "performed_by", "note", "sources"],
     "incident_steps": ["incident", "step_id", "step_index", *(k for k in Step.model_fields if k != "id")],
-    "incident_techniques": ["incident", "technique", "performed_by", "note", "sources", "step_id"],
+    "incident_techniques": ["incident", "step_id", "technique"],
     "incident_vulnerabilities": ["incident", *Vulnerability.model_fields],
     "incident_artifacts": ["incident", *Artifact.model_fields],
     "incident_responses": ["incident", *Response.model_fields],

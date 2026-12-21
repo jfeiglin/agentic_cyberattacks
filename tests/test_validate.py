@@ -1,6 +1,8 @@
 import shutil
 from pathlib import Path
 
+import pytest
+
 from acr import io
 from acr.models import Actor, Incident, Model, Organization, Source
 from acr.validate import fmt, validate
@@ -23,6 +25,38 @@ def test_clean_dataset(tmp_path):
     ds, errors = validate(data)
     assert errors == []
     assert len(ds.objects["incident"]) == 1
+
+
+@pytest.mark.parametrize(("replacement", "problem"), [
+    ("", "schema_version"),
+    ("schema_version: 1\n", "schema_version"),
+    ("schema_version: 2.0\n", "schema_version"),
+    ("schema_version: 1\nschema_version: 2\n", "duplicate YAML key"),
+])
+def test_invalid_version_fails_validation_and_is_never_rewritten(tmp_path, replacement, problem):
+    data = make_dataset(tmp_path)
+    path = data / "incidents/C999.yaml"
+    invalid = path.read_text().replace("schema_version: 2\n", replacement)
+    path.write_text(invalid)
+    ds, errors = validate(data, check_format=False)
+    assert not ds.objects["incident"]
+    assert any(problem in e for e in errors)
+    changed, errors = fmt(data)
+    assert not changed and errors
+    assert path.read_text() == invalid
+
+
+def test_unreviewed_step_cannot_cite_a_comparison_even_alongside_evidence(tmp_path):
+    data = make_dataset(tmp_path)
+    path = data / "incidents/C999.yaml"
+    case = io.read_raw(path)
+    case["sources"].append({"ref": "S002", "role": "comparison_only"})
+    case["steps"][0]["sources"].append("S002")
+    io.write(Incident.model_validate(case), "incident", data)
+    io.write(Source(id="S002", url="https://example.org/comparison"), "source", data)
+    _, errors = validate(data)
+    assert len(errors) == 1
+    assert "C999/step-001" in errors[0] and "comparison-only source S002" in errors[0]
 
 
 def test_steps_and_entity_assessments_resolve_their_sources(tmp_path):

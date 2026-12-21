@@ -130,12 +130,23 @@ class Data:
         self.t = tables
         self.inc = tables["incidents"]
         self.ops = tables["operations"]
+        if "incident_steps" not in tables:
+            raise ValueError("Visualizations require the v2 incident_steps table")
+        if "incident_techniques" not in tables or any(
+            set(row) != {"incident", "step_id", "technique"} for row in tables["incident_techniques"]
+        ):
+            raise ValueError("Expected v2 incident_techniques links with only incident, step_id and technique")
+        if any(not {"incident", "step_id", "techniques", "performed_by"} <= row.keys()
+               for row in tables["incident_steps"]):
+            raise ValueError("Expected v2 incident_steps with incident, step_id, techniques and performed_by")
         self.members: dict[str, list[dict]] = defaultdict(list)
         for r in self.inc:
+            if "techniques" in r or type(r.get("schema_version")) is not int or r["schema_version"] != 2:
+                raise ValueError("Expected v2 incidents with technique mappings on incident_steps")
             self.members[r["operation"]].append(r)
         self.links: dict[str, dict[str, list[dict]]] = {}
         for name in ("incident_harnesses", "incident_models", "incident_countries", "incident_phases",
-                     "incident_techniques", "incident_responses"):
+                     "incident_steps", "incident_responses"):
             idx: dict[str, list[dict]] = defaultdict(list)
             for row in tables.get(name, []):
                 idx[row["incident"]].append(row)
@@ -494,21 +505,30 @@ def attack_names() -> dict[str, str]:
 
 
 def techniques(d: Data, top: int = 15) -> Table:
-    seen: dict[tuple[str, str], set] = defaultdict(set)
-    totals: dict[str, set] = defaultdict(set)
+    """Count a record once per technique, assigning a performer only when all mapped steps agree.
+
+    Separate actions by different performers do not establish joint performance. Keep these
+    records in the unknown segment, including disagreements between known and unknown steps.
+    """
+    counts: dict[str, Counter[str]] = defaultdict(Counter)
+    records_n = 0
     for r in d.records("ai"):
-        for t in d.links["incident_techniques"][r["id"]]:
-            pb = t["performed_by"] if t["performed_by"] in PERFORMERS else "unknown"
-            seen[(t["technique"], pb)].add(r["id"])
-            totals[t["technique"]].add(r["id"])
+        performers: dict[str, set[str]] = defaultdict(set)
+        for step in d.links["incident_steps"][r["id"]]:
+            for tid in split_cell(step["techniques"]):
+                performers[tid].add(step["performed_by"])
+        if performers:
+            records_n += 1
+        for tid, roles in performers.items():
+            role = next(iter(roles)) if len(roles) == 1 else "unknown"
+            counts[tid][role if role in PERFORMERS else "unknown"] += 1
     names = attack_names()
-    if missing := sorted(totals.keys() - names.keys()):
+    if missing := sorted(counts.keys() - names.keys()):
         raise ValueError("No pinned technique name for " + ", ".join(missing))
-    ranking = ranked(Counter({k: len(v) for k, v in totals.items()}))[:top]
-    rows = [{"technique": k, "name": names[k], "performed_by": pb, "records": len(seen[(k, pb)]),
+    ranking = ranked(Counter({k: v.total() for k, v in counts.items()}))[:top]
+    rows = [{"technique": k, "name": names[k], "performed_by": pb, "records": counts[k][pb],
              "total": n} for k, n in ranking for pb in [*PERFORMERS, "unknown"]]
-    return Table(rows, {**d.scope_meta("ai"), "records_n": len(set().union(*totals.values())) if totals else 0,
-                        "techniques_n": len(totals)})
+    return Table(rows, {**d.scope_meta("ai"), "records_n": records_n, "techniques_n": len(counts)})
 
 
 # --- Actors, access and outcomes ------------------------------------------------------------------

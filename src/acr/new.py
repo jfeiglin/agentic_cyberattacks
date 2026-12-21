@@ -15,6 +15,7 @@ PREFIX = {"incident": "C", "source": "S", "lead": "L"}
 
 TEMPLATES = {
     "incident": """id: {id}
+schema_version: 2
 title: TODO short title naming the victim or campaign
 kind: incident  # campaign, incident, cohort, aggregate or observation
 summary: TODO what happened, in a few sentences
