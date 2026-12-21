@@ -66,6 +66,7 @@ VERDICT_GROUPS = [
 PERFORMERS = ["ai", "both", "human"]
 SEVERAL = "_several"
 NO_MODEL = "_none"
+SAFEGUARD_FIELDS = {"safeguard": "safeguard_methods", "client": "client_controls", "access": "model_access_routes"}
 
 
 @dataclass
@@ -143,6 +144,9 @@ class Data:
         for r in self.inc:
             if "techniques" in r or type(r.get("schema_version")) is not int or r["schema_version"] != 2:
                 raise ValueError("Expected v2 incidents with technique mappings on incident_steps")
+            if not {*SAFEGUARD_FIELDS.values(), "safeguard_attempted_only", "safeguard_none_needed",
+                    "safeguard_status", "safeguard_sources"} <= r.keys():
+                raise ValueError("Expected v2 incidents with separate safeguard, client and access fields")
             self.members[r["operation"]].append(r)
         self.links: dict[str, dict[str, list[dict]]] = {}
         for name in ("incident_harnesses", "incident_models", "incident_countries", "incident_phases",
@@ -449,54 +453,80 @@ def ai_phases(d: Data) -> Table:
     return Table(rows, {**d.scope_meta("ai"), "records_n": len(records), "unknown_n": unknown_n})
 
 
-def safeguard_bypass(d: Data, top: int = 6) -> Table:
-    """Records by bypass method, split by the model family each record links.
-
-    Each record counts in one segment: its family, several families (more than one, including candidates the
-    evidence can't separate) or no model linked. Families beyond the top few fold into Other.
-    """
-    recs = [r for r in d.records("ai") if r["safeguard_bypass"]]
-    c = count_values(recs, "safeguard_bypass")
-    group, combos = {}, Counter()
+def _method_families(d: Data, recs: list[dict], top: int) -> tuple[dict, list[tuple[str, str]]]:
+    """Assign each record to one group, keeping multiple or alternative families together."""
+    group = {}
     for r in recs:
         fams = d.case_model_families(r)
         group[r["id"]] = next(iter(fams)) if len(fams) == 1 else SEVERAL if fams else NO_MODEL
-        if len(fams) > 1:
-            combos[tuple(sorted(fams, key=lambda f: d.model_name(f).lower()))] += 1
-    singles = Counter(g for g in group.values() if g not in (SEVERAL, NO_MODEL))
-    shown, folded = _fold(ranked(singles, {k: d.model_name(k) for k in singles}), top)
-    parts = [(f, d.model_name(f)) for f in shown] + [(SEVERAL, "Several families")]
+    singles = Counter(f for f in group.values() if f not in (SEVERAL, NO_MODEL))
+    shown, folded = _fold(ranked(singles, {f: d.model_name(f) for f in singles}), top)
+    parts = [(f, d.model_name(f)) for f in shown]
     if folded:
-        parts.append((OTHER, f"Other ({len(folded)} families)"))
-    parts.append((NO_MODEL, "No model linked"))
-    methods = vocab.load("safeguard_bypass")
-    evidence: dict[tuple[str, str], Counter] = defaultdict(Counter)
-    operations: dict[tuple[str, str], set[str]] = defaultdict(set)
-    for r in recs:
-        g = OTHER if group[r["id"]] in folded else group[r["id"]]
-        for method in split_cell(r["safeguard_bypass"]):
-            evidence[method, g][r.get("safeguard_bypass_status") or "unspecified"] += 1
-            operations[method, g].add(r["operation"])
-    # A parent and child can link different models but belong to the same operation.
-    totals = d.op_count("ai", lambda r: split_cell(r["safeguard_bypass"]))
-    rows = []
-    for k, n in ranked(c, {k: methods.get(k).label for k in c}):
-        method = methods.get(k)
-        for f, name in parts:
-            counts = evidence[k, f]
-            rows.append({"method": k, "label": method.label, "family": f, "family_name": name,
-                         "records": sum(counts.values()), "total": n, "category": method.extra["category"],
-                         "reported": counts["reported"], "inferred": counts["inferred"], "unspecified": counts["unspecified"],
-                         "operations": len(operations[k, f]), "total_operations": totals[k]})
+        group = {k: OTHER if f in folded else f for k, f in group.items()}
+        parts.append((OTHER, "Other"))
+    if SEVERAL in group.values():
+        parts.append((SEVERAL, "Several"))
+    if NO_MODEL in group.values():
+        parts.append((NO_MODEL, "Unlinked"))
+    return group, parts
 
-    def mix(fams):
-        names = [d.model_name(f) for f in fams]
-        return ", ".join(names[:-1]) + " and " + names[-1]
-    top_mixes = "; ".join(f"{mix(fs)} ({n})" for fs, n in ranked(combos, {k: mix(k) for k in combos})[:2])
-    no_model = sum(1 for g in group.values() if g == NO_MODEL)
-    return Table(rows, {**d.scope_meta("ai"), "records_n": len(recs), "with_model_n": len(recs) - no_model,
-                        "no_model_n": no_model, "several_n": sum(combos.values()), "top_mixes": top_mixes or "none",
-                        "with_label": len({r["operation"] for r in recs}), "folded": len(folded), "parts": parts})
+
+def _safeguards(d: Data, category: str, top: int = 3) -> Table:
+    """Count established findings once per record. Attempts and explicit compliance stay in context."""
+    catalog = vocab.load("safeguard")
+    field = SAFEGUARD_FIELDS[category]
+    records = d.records("ai")
+    recs = [r for r in records if r[field]]
+    counts = count_values(recs, field)
+    attempts = [r for r in records if any(catalog.get(k).extra["category"] == category
+                                          for k in split_cell(r["safeguard_attempted_only"]))]
+    explicit = [r for r in records if r["safeguard_none_needed"] is True]
+    group, parts = _method_families(d, recs, top) if category == "safeguard" else ({}, [])
+    evidence = defaultdict(Counter)
+    operations = defaultdict(set)
+    for r in recs:
+        for finding in split_cell(r[field]):
+            key = finding, group.get(r["id"])
+            evidence[key][r["safeguard_status"] or "unspecified"] += 1
+            operations[key].add(r["operation"])
+
+    # A parent and child with the same finding can fall in different model groups.
+    totals = d.op_count("ai", lambda r: split_cell(r[field]))
+    labels = {k: catalog.get(k).label for k in counts}
+    rows = []
+    for finding, n in ranked(counts, labels):
+        for family, name in parts or [(None, None)]:
+            values = evidence[finding, family]
+            row = {"finding": finding, "label": labels[finding], "category": category}
+            if family:
+                row.update(family=family, family_name=name)
+            row.update(records=values.total(), reported=values["reported"], inferred=values["inferred"],
+                       unspecified=values["unspecified"], operations=len(operations[finding, family]),
+                       total=n, total_operations=totals[finding])
+            rows.append(row)
+
+    def ops(items):
+        return len({r["operation"] for r in items})
+
+    known_n = len(recs) + (len(explicit) if category == "safeguard" else 0)
+    return Table(rows, {**d.scope_meta("ai"), "category": category, "parts": parts,
+                        "finding_n": len(recs), "finding_ops": ops(recs), "unknown_n": len(records) - known_n,
+                        "assessed_n": sum(bool(r["safeguard_sources"]) for r in records),
+                        "attempted_n": len(attempts), "attempted_ops": ops(attempts),
+                        "none_needed_n": len(explicit), "none_needed_ops": ops(explicit)})
+
+
+def safeguard_methods(d: Data, top: int = 3) -> Table:
+    return _safeguards(d, "safeguard", top)
+
+
+def client_controls(d: Data) -> Table:
+    return _safeguards(d, "client")
+
+
+def model_access_routes(d: Data) -> Table:
+    return _safeguards(d, "access")
 
 
 def attack_names() -> dict[str, str]:
@@ -657,7 +687,9 @@ COVERAGE_FIELDS = [
     ("Discovery route", lambda r: r["discovery_route"] not in (None, "other")),
     ("Harness", lambda r: bool(r["harnesses"])),
     ("Model", lambda r: bool(r["models"])),
-    ("Safeguard method or access route", lambda r: bool(r["safeguard_bypass"])),
+    ("Model safeguard method or explicit compliance", lambda r: bool(r["safeguard_methods"] or r["safeguard_none_needed"])),
+    ("Client control change", lambda r: bool(r["client_controls"])),
+    ("Model access route", lambda r: bool(r["model_access_routes"])),
     ("Integrity outcome", lambda r: bool([v for v in split_cell(r["integrity"]) if v != "unknown"])),
     ("Actor type", lambda r: r["actor_type"] not in (None, "unattributed")),
     ("Attacker origin", lambda r: bool(r["attacker_origin"])),
