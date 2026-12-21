@@ -561,6 +561,93 @@ def techniques(d: Data, top: int = 15) -> Table:
     return Table(rows, {**d.scope_meta("ai"), "records_n": records_n, "techniques_n": len(counts)})
 
 
+# --- Checked actions and inseparable aggregates ----------------------------------------------------
+
+def _outcome_sample(d: Data, aggregate: bool) -> tuple[list[tuple[str, dict]], dict]:
+    """Select observations from the incident view. Each exclusion belongs to one reason."""
+    sample = []
+    meta = {**d.scope_meta("attacker"), "excluded_scope": 0, "excluded_same_as": 0, "excluded_unchecked": 0}
+    for record in d.records():
+        for step in d.links["incident_steps"][record["id"]]:
+            # The build emits booleans in memory and True/False strings in CSV.
+            if (step.get("aggregate") in (True, "True")) != aggregate:
+                continue
+            if not d.in_scope(record, "attacker"):
+                meta["excluded_scope"] += 1
+            elif step.get("same_as"):
+                meta["excluded_same_as"] += 1
+            elif not step.get("checked"):
+                meta["excluded_unchecked"] += 1
+            else:
+                sample.append((record["operation"], step))
+    unknown = sum(not s.get("outcome") or s["outcome"] == "unknown" for _, s in sample)
+    meta.update(total=len(sample), unknown=unknown, known=len(sample) - unknown,
+                operations=len({op for op, _ in sample}))
+    return sample, meta
+
+
+def _tactic_outcomes(d: Data, aggregate: bool) -> Table:
+    """Each checked primary observation contributes to one tactic, regardless of mapping count."""
+    sample, meta = _outcome_sample(d, aggregate)
+    outcomes = vocab.load("step_outcome").ids
+    names = {**get_catalog().tactics, "unspecified": "Unspecified"}
+    counts: dict[str, Counter] = defaultdict(Counter)
+    operations: dict[str, set] = defaultdict(set)
+    for op, step in sample:
+        tactic = step.get("tactic") or "unspecified"
+        result = step.get("outcome") or "unknown"
+        if tactic not in names:
+            raise ValueError(f"No pinned tactic name for {tactic}")
+        if result != "unknown" and result not in outcomes:
+            raise ValueError(f"Unknown step outcome {result}")
+        counts[tactic][result] += 1
+        operations[tactic].add(op)
+
+    rows = []
+    for tactic in sorted(counts, key=lambda t: (t == "unspecified", -counts[t].total(), t)):
+        c = counts[tactic]
+        total = c.total()
+        known = total - c["unknown"]
+        rows.append({
+            "tactic": tactic, "label": names[tactic],
+            **{k: c[k] for k in outcomes}, "unknown": c["unknown"],
+            "known": known, "total": total, "operations": len(operations[tactic]),
+            **{f"{k}_pct": round(100 * c[k] / known, 2) if known else None for k in outcomes},
+        })
+    return Table(rows, meta)
+
+
+def step_outcomes(d: Data) -> Table:
+    """Results of individual actions by primary tactic, including those with unknown results."""
+    return _tactic_outcomes(d, aggregate=False)
+
+
+def aggregate_outcomes(d: Data) -> Table:
+    """Results of inseparable groups by primary tactic. Each group is one observation."""
+    return _tactic_outcomes(d, aggregate=True)
+
+
+def step_interventions(d: Data) -> Table:
+    """Types of intervention on blocked observations, keeping the two units separate."""
+    rows = {}
+    meta = {}
+    for group, aggregate in (("individual", False), ("aggregate", True)):
+        sample, stats = _outcome_sample(d, aggregate)
+        blocked = [(op, s.get("intervention") or "unknown") for op, s in sample if s.get("outcome") == "blocked"]
+        counts = Counter(kind for _, kind in blocked)
+        stats.update(blocked=len(blocked), blocked_operations=len({op for op, _ in blocked}),
+                     unspecified=counts["unknown"])
+        meta[f"{group}s"] = stats
+        for kind, n in counts.items():
+            name = label("intervention", kind) if kind != "unknown" else "Unspecified intervention"
+            row = rows.setdefault(kind, {"intervention": kind, "label": name, "individuals": 0, "aggregates": 0,
+                                         "individual_operations": 0, "aggregate_operations": 0})
+            row[f"{group}s"] = n
+            row[f"{group}_operations"] = len({op for op, k in blocked if k == kind})
+    return Table(sorted(rows.values(), key=lambda r: (r["intervention"] == "unknown", -r["individuals"],
+                                                       -r["aggregates"], r["intervention"])), meta)
+
+
 # --- Actors, access and outcomes ------------------------------------------------------------------
 
 def actor_types(d: Data) -> Table:
