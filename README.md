@@ -87,7 +87,7 @@ data/
   models/<family>/<id>.yaml  model families, versions and derivatives
 schema/                      JSON Schema for each file type, and the controlled vocabularies (vocab/)
 src/acr/                     the `acr` command: validate, lint, build, viz, new, fmt
-src/acr/viz/                 charts and maps; data/ holds the basemap and ATT&CK names
+src/acr/viz/                 charts and maps including the basemap and ATT&CK and ATLAS names
 docs/                        field reference and design notes
 tests/
 ```
@@ -112,6 +112,7 @@ CI runs the same checks on every pull request.
 
 - Data (`data/`, built tables): [CC BY 4.0](LICENSE-DATA).
 - Code: [MIT](LICENSE).
+- Technique names come from [MITRE ATT&CK](https://attack.mitre.org/resources/legal-and-branding/terms-of-use/) and [MITRE ATLAS](https://github.com/mitre-atlas/atlas-data). The ATLAS labels are © 2021–2026 MITRE and distributed under the [Apache License 2.0](src/acr/viz/data/LICENSE-ATLAS).
 - Candidates were found partly through Frank Ully's AI hacking incidents index (ully.com, CC BY 4.0). All register facts come from the original sources.
 
 To cite the register, use [CITATION.cff](CITATION.cff) and name the release you used.

@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import csv
 import json
+import sys
 from pathlib import Path
 
 from .tables import ATTACK_NAMES
 
-SOURCE = "MITRE ATT&CK Enterprise (attack-stix-data)"
+SOURCE = "MITRE ATT&CK Enterprise (attack-stix-data) and MITRE ATLAS (atlas-data, Apache 2.0)"
 
 
 def refresh_attack_names(bundle: Path, ids: set[str], out: Path = ATTACK_NAMES) -> int:
@@ -20,22 +21,28 @@ def refresh_attack_names(bundle: Path, ids: set[str], out: Path = ATTACK_NAMES) 
     doc = json.loads(Path(bundle).read_text(encoding="utf-8"))
     names: dict[str, str] = {}
     # MITRE publishes ATLAS separately from the Enterprise STIX bundle.
-    if out.exists():
-        with out.open(encoding="utf-8") as f:
-            names.update((r["id"], r["name"]) for r in csv.DictReader(f) if r["id"].startswith("AML."))
+    # Start with the distributed names, then honour any local additions at the destination.
+    for path in dict.fromkeys((ATTACK_NAMES, out)):
+        if path.exists():
+            with path.open(encoding="utf-8") as f:
+                names.update((r["id"], r["name"]) for r in csv.DictReader(f)
+                             if r["id"].startswith("AML.") and r["name"])
     for obj in doc.get("objects", []):
         if obj.get("type") != "attack-pattern" or obj.get("revoked") or obj.get("x_mitre_deprecated"):
             continue
         for ref in obj.get("external_references", []):
             if ref.get("source_name") == "mitre-attack" and ref.get("external_id"):
                 names[ref["external_id"]] = obj["name"]
+    missing = sorted(ids - names.keys())
+    if missing:
+        print("No technique name found for " + ", ".join(missing), file=sys.stderr)
     # Sub-techniques read better with their parent's name in front.
     rows = []
     for tid in sorted(ids):
         name = names.get(tid)
         if name is None:
             continue
-        if "." in tid and tid.split(".")[0] in names:
+        if not tid.startswith("AML.") and "." in tid and tid.split(".")[0] in names:
             name = f"{names[tid.split('.')[0]]}: {name}"
         rows.append({"id": tid, "name": name})
     out.parent.mkdir(parents=True, exist_ok=True)

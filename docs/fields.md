@@ -72,7 +72,7 @@ One file per incident: `data/incidents/C123.yaml`.
 | `ai.agent.workers` | integer | How many agents or workers ran in parallel, as reported. |
 | `ai.agent.capabilities` | list of [agent_capability](#agent_capability) |  |
 | `ai.agent.note` | text |  |
-| `ai.phases` | list of object | Which attack phases the AI carried out, and which a human did. |
+| `ai.phases` | list of object | Attack phases described in the case and who carried them out (unknown when not established). |
 | `ai.phases[].phase` (required) | [attack_phase](#attack_phase) |  |
 | `ai.phases[].performed_by` (required) | [performer](#performer) |  |
 | `ai.phases[].note` | text |  |
@@ -179,6 +179,7 @@ One file per incident: `data/incidents/C123.yaml`.
 | `techniques[].id` (required) | text matching `^(T\d{4}(\.\d{3})?|AML\.T\d{4}(\.\d{3})?)$` | MITRE ATT&CK (T1190) or ATLAS (AML.T0051) technique id. |
 | `techniques[].performed_by` | [performer](#performer) |  |
 | `techniques[].note` | text |  |
+| `techniques[].sources` | list of source id | Sources for the observed action and its performer, where established. |
 | `discovery_route` | [discovery_route](#discovery_route) |  |
 | `detection` | object |  |
 | `detection.by` | slug | Organization that detected the activity. |

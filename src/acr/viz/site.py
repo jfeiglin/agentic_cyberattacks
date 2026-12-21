@@ -111,7 +111,10 @@ def write_index(out: Path, done: list[dict], stats: dict, as_of: str) -> Path:
         f'Data: CC BY 4.0, <a href="{REPO}">agentic_cyberattacks</a>. Counting rules: operations are the default '
         "unit; records without confirmed AI use are left out of AI-use visuals; harness, model, origin and outcome "
         f'visuals leave out unsanctioned agents. See <a href="{REPO}/blob/main/METHODOLOGY.md">METHODOLOGY</a>. '
-        "Basemap: Natural Earth (public domain). Technique names: MITRE ATT&amp;CK.",
+        'The basemap comes from Natural Earth (public domain). Technique names come from '
+        '<a href="https://attack.mitre.org/resources/legal-and-branding/terms-of-use/">MITRE ATT&amp;CK</a> and '
+        '<a href="https://github.com/mitre-atlas/atlas-data">MITRE ATLAS</a> '
+        '(© 2021–2026 MITRE, <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>).',
         "</footer>", "</body>", "</html>", "",
     ]
     path = out / "index.html"

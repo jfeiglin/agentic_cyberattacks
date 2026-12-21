@@ -54,8 +54,9 @@ def test_export_keeps_link_evidence_and_versions(tmp_path):
     ai = ds.objects["incident"]["C999"].ai
     ai.harnesses = [HarnessLink(ref="artex", version="1.2", status="reported", sources=["S001"])]
     ai.models = [ModelLink(ref="deepseek", reported_as="DeepSeek", status="reported", sources=["S001"])]
+    ds.objects["incident"]["C999"].techniques[0].sources = ["S001"]
     tables = all_tables(ds)
-    for name in ("incident_models", "incident_harnesses", "incident_phases"):
+    for name in ("incident_models", "incident_harnesses", "incident_phases", "incident_techniques"):
         assert list(tables[name][0]) == JOIN_COLUMNS[name]
         assert any(row["sources"] == "S001" for row in tables[name])
     assert tables["incident_harnesses"][0]["version"] == "1.2"

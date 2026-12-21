@@ -4,8 +4,20 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
-- Expanded the evidence for existing cases, retaining their IDs, operation groupings and original measurements. The additions include victim and actor assessments, model and harness citations, attack phases, ATT&CK and ATLAS mappings, detection and response, and publication metadata.
-- Added version and source columns to the harness and model exports. The coverage chart counts phases with an identified performer. The technique chart also includes actions whose performer is unknown.
+- Reviewed existing cases, corrected attributions and dates, and added victim and actor assessments, model and harness citations, attack phases, detection, responses and publication metadata.
+- The technique chart now includes ATLAS alongside ATT&CK. The phase chart counts records with a known performer and reports how many phase entries it excludes. The coverage chart also requires an identified performer.
+- Added optional `techniques[].sources` and validated citations on techniques, organization countries and actor assessments.
+- Added ISO 639-1 codes `az`, `bg`, `cs`, `da`, `fi`, `he`, `is`, `it`, `lt`, `ms`, `nl`, `pl`, `ro`, `sv` and `th` to the source and operator language vocabulary.
+
+| Export | Added columns |
+|---|---|
+| `incidents` | `contained`, `detection_method`, `detection_by`, `detection_note`, `victim_countries_status`, `actor_type_status`, `attacker_origin_status` |
+| `incident_harnesses` | `version`, `reported_as`, `confidence`, `by`, `sources`, `note` |
+| `incident_models` | `provider`, `reported_as`, `by`, `sources`, `note` |
+| `incident_phases`, `incident_techniques` | `sources` |
+| `actors` | `mitre_attack_group`, `misp_galaxy` |
+| `models` | `identifiers`, `note` |
+| `sources` | `publisher`, `language`, `retrieved` |
 
 First public version of the register (21 Dec 2026).
 

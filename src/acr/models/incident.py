@@ -109,7 +109,7 @@ class AI(Strict):
         [], description="Harnesses or agent platforms that were the target of the activity, not used by the attacker."
     )
     agent: Agent | None = None
-    phases: list[PhaseRole] = Field([], description="Which attack phases the AI carried out, and which a human did.")
+    phases: list[PhaseRole] = Field([], description="Attack phases described in the case and who carried them out (unknown when not established).")
     safeguard_bypass: SafeguardBypass = SafeguardBypass()
     artifacts: list[Artifact] = []
     failures: str | None = Field(
@@ -226,6 +226,7 @@ class Technique(Strict):
     )
     performed_by: term("performer") = "unknown"
     note: str | None = None
+    sources: list[SourceId] = Field([], description="Sources for the observed action and its performer, where established.")
 
 
 class Detection(Strict):

@@ -146,7 +146,7 @@ def test_every_technique_has_a_name(live):
     assert not sorted(used - set(names)), "refresh Enterprise names or add missing ATLAS labels"
 
 
-def test_enterprise_refresh_retains_only_used_atlas_labels(tmp_path):
+def test_enterprise_refresh_retains_only_used_atlas_labels(tmp_path, capsys):
     from acr.viz.attack import refresh_attack_names
 
     bundle = tmp_path / "enterprise.json"
@@ -155,6 +155,35 @@ def test_enterprise_refresh_retains_only_used_atlas_labels(tmp_path):
     out.write_text("id,name\nAML.T0054,LLM Jailbreak\nAML.T0053,AI Agent Tool Invocation\nT1003,Old label\n")
     assert refresh_attack_names(bundle, {"AML.T0054", "T1003"}, out) == 1
     assert out.read_text() == "id,name\nAML.T0054,LLM Jailbreak\n"
+    assert "T1003" in capsys.readouterr().err
+
+
+def test_refresh_to_new_file_uses_distributed_atlas_names_and_reports_missing_ids(tmp_path, capsys):
+    from acr.viz.attack import refresh_attack_names
+
+    bundle = tmp_path / "enterprise.json"
+    bundle.write_text('{"objects": []}')
+    out = tmp_path / "other" / "names.csv"
+    assert refresh_attack_names(bundle, {"AML.T0054", "AML.T9999", "T9999"}, out) == 1
+    assert out.read_text() == "id,name\nAML.T0054,LLM Jailbreak\n"
+    assert "AML.T9999, T9999" in capsys.readouterr().err
+
+
+def test_phase_chart_counts_unknown_entries_within_the_ai_scope_only():
+    tables = synthetic()
+    tables["incident_phases"] = [
+        {"incident": "C1", "phase": "discovery", "performed_by": "ai"},
+        {"incident": "C1", "phase": "execution", "performed_by": "unknown"},
+        {"incident": "C2", "phase": "execution", "performed_by": "unknown"},
+        {"incident": "C2", "phase": "collection", "performed_by": "unknown"},
+        {"incident": "C3", "phase": "execution", "performed_by": "human"},
+        {"incident": "C4", "phase": "discovery", "performed_by": "unknown"},
+    ]
+    phases = T.ai_phases(T.Data(tables))
+    assert phases.meta["records_n"] == 2
+    assert phases.meta["unknown_n"] == 3
+    assert sum(r["records"] for r in phases.rows) == 2
+    assert all(r["performed_by"] != "unknown" for r in phases.rows)
 
 
 def test_phase_coverage_requires_a_known_performer():
@@ -190,6 +219,7 @@ def test_render_all_writes_every_visual_deterministically(tmp_path, source):
         for ext in ("svg", "csv"):
             assert (runs[0] / f"{ch.slug}.{ext}").read_bytes() == (runs[1] / f"{ch.slug}.{ext}").read_bytes()
     index = (runs[0] / "index.html").read_text()
+    assert "MITRE ATLAS" in index and "Apache License 2.0" in index
     assert all(f'id="{ch.slug}"' in index for ch in CHARTS)
     assert re.search(r'<g id="t-[^"]+"[^>]*><title>', index)
 

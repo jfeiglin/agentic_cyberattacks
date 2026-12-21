@@ -62,6 +62,8 @@ Corrections work the same way: open a "Correction" issue or go straight to a pul
 
   Use `status: reported` with `source_confidence` (`confirmed`, `assessed`, `suspected` or `claimed`) for what a source states. Use `status: inferred` with `confidence` (`high`, `medium` or `low`) for what we conclude, and add `basis` on inferred model links. Put the evidence in `note`.
 - **Quote attributions accurately.** "Likely", "suspected" and "assessed with moderate confidence" are different. Keep the source's wording in `actor.attribution` or the note.
+- Cite the source that describes each action in `ai.phases[].sources` and `techniques[].sources`. Use `performed_by: unknown` when a report identifies only the attacker or campaign. Use `both` when the report describes a human and an agent carrying out that step together, including approval at each step.
+- Keep detection separate from subsequent investigation and attribution. A victim's country requires evidence about that victim. Explain any inference from the organization's location, and distinguish it from the operator's language or the location of telemetry.
 - **Counts go in `quantities`**, one entry per figure, with `unit`, `comparator`, `outcome`, `scope`, `source` and the exact `quote`. Never add up counts with different units. Set `additive: true` only when the count can safely be summed into unique-victim totals.
 - **Nest, don't repeat.** A case study inside a campaign gets `parent: C…`. A separate record that overlaps another gets a `relationships` entry.
 - **Dates.** `dates.activity` is when the activity happened. A report's publication date goes on the source, and the date it first became public goes in `dates.disclosed`. Never copy the report date into the activity dates.
@@ -106,7 +108,7 @@ Each file lives in the folder of its family; `acr validate` checks this. Link a 
 
 ### Sources (`data/sources/`)
 
-One file per URL. Run `acr new source --url …`, which refuses known URLs. Set `published` from the page, `retrieved` to the day you read it, and `author_type`. Add `archive_url` where possible. Don't commit copies of articles.
+One file per URL. Run `acr new source --url …`, which refuses known URLs. Use the article headline without bylines or site suffixes. Check the language of the article body. Record the original publication date in `published`, later revisions in `updated` and the day you read it in `retrieved`. Leave dates blank when the page only gives a different kind of date. Set `author_type` and add `archive_url` where possible. Don't commit copies of articles.
 
 ## Charts and maps
 

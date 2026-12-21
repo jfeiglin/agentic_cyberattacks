@@ -529,10 +529,10 @@ CHARTS: list[Chart] = [
           "Operations per month of first disclosure for the six most common model families. Each panel has its own "
           "scale, so compare shapes here and sizes in the totals.",
           [NOT_ATTACKER]),
-    Chart("ai-phases", "AI and tooling", "Which attack steps the AI carried out",
+    Chart("ai-phases", "AI and tooling", "Who carried out each attack phase",
           T.ai_phases, draw_ai_phases,
-          "Records by attack phase and who performed it, in kill-chain order. Only {records_n} records say this "
-          "much, so treat it as a sample.", [NOT_AI]),
+          "Counts by phase and performer across {records_n} records. The chart excludes {unknown_n} phase entries "
+          "where the performer is unknown.", [NOT_AI]),
     Chart("safeguard-bypass", "AI and tooling", "How model safeguards were got around",
           T.safeguard_bypass, simple("label", "records", "record"),
           "Records by the method a source describes. Only {records_n} records say; most sources don't.", [NOT_AI]),

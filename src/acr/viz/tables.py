@@ -419,16 +419,19 @@ def model_trends(d: Data, top: int = 6) -> Table:
 def ai_phases(d: Data) -> Table:
     seen: dict[tuple[str, str], set] = defaultdict(set)
     records = set()
+    unknown_n = 0
     for r in d.records("ai"):
         for p in d.links["incident_phases"][r["id"]]:
             if p["performed_by"] in PERFORMERS:
                 seen[(p["phase"], p["performed_by"])].add(r["id"])
                 records.add(r["id"])
+            else:
+                unknown_n += 1
     order = vocab.load("attack_phase").ids
     phases = sorted({ph for ph, _ in seen}, key=lambda k: order.index(k) if k in order else 99)
     rows = [{"phase": ph, "label": label("attack_phase", ph), "performed_by": pb, "records": len(seen[(ph, pb)])}
             for ph in phases for pb in PERFORMERS]
-    return Table(rows, {**d.scope_meta("ai"), "records_n": len(records)})
+    return Table(rows, {**d.scope_meta("ai"), "records_n": len(records), "unknown_n": unknown_n})
 
 
 def safeguard_bypass(d: Data) -> Table:

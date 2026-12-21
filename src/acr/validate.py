@@ -95,6 +95,9 @@ def iter_references(ds: Dataset):
         for p in inc.ai.phases:
             for s in p.sources:
                 yield w, "source", s, "ai.phases.sources"
+        for t in inc.techniques:
+            for s in t.sources:
+                yield w, "source", s, "techniques.sources"
         for a in inc.ai.artifacts:
             yield w, "source", a.source, "ai.artifacts.source"
         if inc.detection:
@@ -115,9 +118,17 @@ def iter_references(ds: Dataset):
         yield m.id, "organization", m.developer, "developer"
     for o in ds.objects["organization"].values():
         yield o.id, "organization", o.parent_org, "parent_org"
+        if o.country:
+            for s in o.country.sources:
+                yield o.id, "source", s, "country.sources"
     for a in ds.objects["actor"].values():
         for r in a.related:
             yield a.id, "actor", r.actor, "related"
+        for field in ("state_nexus", "operating_origin"):
+            assessment = getattr(a, field)
+            if assessment:
+                for s in assessment.sources:
+                    yield a.id, "source", s, f"{field}.sources"
     for s in ds.objects["source"].values():
         yield s.id, "organization", s.publisher, "publisher"
     for lead in ds.objects["lead"].values():

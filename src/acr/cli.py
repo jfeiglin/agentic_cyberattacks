@@ -96,7 +96,7 @@ def _cmd_viz(args: argparse.Namespace) -> int:
         ids = {t.id for inc in ds.objects["incident"].values() for t in inc.techniques}
         n = refresh_attack_names(Path(args.refresh_attack_names), ids)
         print(f"Wrote {n} of {len(ids)} technique names to {ATTACK_NAMES}")
-        return 0
+        return 0 if n == len(ids) else 1
     if errors:
         for e in errors:
             print(e)
@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--only", nargs="+", metavar="SLUG", help="draw only these visuals (no index page)")
     p.add_argument("--refresh-basemap", metavar="ZIP", help="rebuild the basemap from a Natural Earth admin-0 zip")
     p.add_argument("--refresh-attack-names", metavar="JSON",
-                   help="rebuild the ATT&CK technique names from MITRE's enterprise-attack.json")
+                   help="refresh ATT&CK names from MITRE's enterprise-attack.json and keep cached ATLAS names in use")
     p.set_defaults(func=_cmd_viz)
 
     args = parser.parse_args(argv)

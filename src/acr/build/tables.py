@@ -156,7 +156,8 @@ def join_tables(ds: Dataset) -> dict[str, list[dict]]:
             out["incident_phases"].append({"incident": inc.id, "phase": p.phase, "performed_by": p.performed_by,
                                            "note": p.note, "sources": _j(p.sources)})
         for t in inc.techniques:
-            out["incident_techniques"].append({"incident": inc.id, "technique": t.id, "performed_by": t.performed_by, "note": t.note})
+            out["incident_techniques"].append({"incident": inc.id, "technique": t.id, "performed_by": t.performed_by,
+                                               "note": t.note, "sources": _j(t.sources)})
         for v in inc.vulnerabilities:
             out["incident_vulnerabilities"].append({"incident": inc.id, **v.model_dump(mode="json")})
         for a in inc.ai.artifacts:
@@ -266,7 +267,7 @@ JOIN_COLUMNS = {
     "incident_sources": ["incident", "source", "role", "section"],
     "quantities": ["incident", *Quantity.model_fields],
     "incident_phases": ["incident", "phase", "performed_by", "note", "sources"],
-    "incident_techniques": ["incident", "technique", "performed_by", "note"],
+    "incident_techniques": ["incident", "technique", "performed_by", "note", "sources"],
     "incident_vulnerabilities": ["incident", *Vulnerability.model_fields],
     "incident_artifacts": ["incident", *Artifact.model_fields],
     "incident_responses": ["incident", *Response.model_fields],
