@@ -97,7 +97,9 @@ def migrate(data_dir: Path = DATA_DIR, ids: Iterable[str] = (), *, write: bool =
             seen.add(incident.id)
             counts.records += 1
             if upgraded != raw:
-                text = io.dumps(incident, "incident", path)
+                # A snapshot must keep the register's relative schema link, even
+                # when --data-dir points outside the checkout running this tool.
+                text = io.dumps(incident, "incident", DATA_DIR / path.relative_to(data_dir))
                 _verify(raw, Incident.model_validate(io.loads(text)))
                 counts.entries += len(incident.steps)
                 pending[path] = text

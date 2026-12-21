@@ -72,6 +72,7 @@ def test_cli_subset_and_second_pass(tmp_path):
     assert steps_v2.main([*args, "--write", "C001"]) == 0
     assert second.read_text() == V1.replace("C001", "C002")
     migrated = first.read_text()
+    assert migrated.splitlines()[0] == "# yaml-language-server: $schema=../../schema/incident.schema.json"
     raw = io.loads(migrated)
     expected = steps_v2.upgrade(io.loads(V1))
     expected.pop("schema_version")  # canonical writer omits the default
