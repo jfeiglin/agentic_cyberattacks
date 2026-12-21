@@ -1,5 +1,7 @@
 # Step outcomes and performers
 
+This review is frozen at [40f0be5](https://github.com/jfeiglin/agentic_cyberattacks/tree/40f0be5a289cc4449d10c8d14f56028dc58c8f2e). Use that revision for the checks below. The [subsequent mapping audit](../mapping-audit/README.md) tracks additions and corrections.
+
 The 21 December 2026 review accounts for all **5,814 original observations** in 1,012 records across 694 operations. Reviewers could check **5,753 (99.0%)** against the cited evidence. For the other **61**, the source was unavailable or did not establish the specific action. Those observations retain their original descriptions and attributions with no review date. The 140 records without steps remain in the [register](register.csv).
 
 Each batch keeps entire operations together. An initial reader assessed the objective, immediate result and performer for each observation. A second reviewer checked the decisions and identified distinct attempts and repeated actions. The [decision table](decisions.md) covers evidence by tactic, model refusals, aggregates and attribution. See [batch 01](batch-01.md) for the calibration cases.

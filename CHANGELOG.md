@@ -4,6 +4,8 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- The [ATT&CK and ATLAS audit](docs/mapping-audit/README.md) covers all 1,012 records. It adds 927 steps, joins one duplicate, and documents 45 remaining verification gaps. The step and mapping exports reconcile to 7,353 observations and 8,795 links.
+
 - **Incident schema v2 is required.** Declare `schema_version: 2` on every incident. The [migration ledgers](docs/migrations/steps-v2/README.md) account for all 5,814 original entries. The v1 reader and one-time converter are absent from the live package. Every step requires a note and at least one incident evidence source.
 - **Breaking export change.** `incidents` gains `schema_version` and drops `techniques`. `incident_techniques` contains only `incident`, `step_id` and `technique`. Join it to `incident_steps` for the performer, note, sources and outcome. Both tables ship in CSV, SQLite and Excel. Quantities may link to a local step.
 - The [step review](docs/step-review/README.md) accounts for all 5,814 original observations in 13 batches. The ledgers identify the unverified observations and explain the gaps. The technique chart counts each record once per technique. Different step performers within one record and technique appear under “Unknown or varies”.
