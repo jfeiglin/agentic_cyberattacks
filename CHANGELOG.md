@@ -4,6 +4,9 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- The [model safeguard review](docs/safeguard-review-2026-12-21.md) covers 300 sourced assessments, including 85 newly documented records. The chart retains the model family breakdown and its CSV gives reported and inferred counts, categories and distinct operation totals.
+- Added classifications for switching models after a refusal, changing client controls, reducing approval checks and self-hosting when the weight type is unknown. Attempts recorded only against a decoy or blocked by a safeguard can now be counted separately.
+
 - The [December discovery review](docs/discovery-2026-12-21.md) added 84 operations and 34 child records, updated 21 existing records and revisited all 67 outstanding leads. It added 124 sources and 154 leads.
 - Added Greek (`el`) and Slovenian (`sl`) to the language vocabulary and refreshed the technique labels.
 - Reviewed existing cases, corrected attributions and dates, and added victim and actor assessments, model and harness citations, attack phases, detection, responses and publication metadata.
@@ -14,6 +17,7 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 | Export | Added columns |
 |---|---|
+| `incidents` | `safeguard_bypass_attempted_only`, `safeguard_bypass_status`, `safeguard_bypass_source_confidence`, `safeguard_bypass_confidence`, `safeguard_bypass_by`, `safeguard_bypass_sources`, `safeguard_bypass_note`, `safeguard_bypass_checked` |
 | `incidents` | `contained`, `detection_method`, `detection_by`, `detection_note`, `victim_countries_status`, `actor_type_status`, `attacker_origin_status` |
 | `incident_harnesses` | `version`, `reported_as`, `confidence`, `by`, `sources`, `note` |
 | `incident_models` | `provider`, `reported_as`, `by`, `sources`, `note` |

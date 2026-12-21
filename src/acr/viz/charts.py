@@ -542,13 +542,13 @@ CHARTS: list[Chart] = [
           T.ai_phases, draw_ai_phases,
           "Counts by phase and performer across {records_n} records. The chart excludes {unknown_n} phase entries "
           "where the performer is unknown.", [NOT_AI]),
-    Chart("safeguard-bypass", "AI and tooling", "How model safeguards were got around",
+    Chart("safeguard-bypass", "AI and tooling", "Model safeguards and access routes",
           T.safeguard_bypass, draw_safeguard_bypass,
-          "Records by the method a source describes, split by the model family each record links. Only "
-          "{records_n} records say; most sources don't. {with_model_n} of them link a model.",
-          [NOT_AI, "{several_n} records link more than one family, sometimes as candidates the evidence can't "
-           "separate; the commonest mixes are {top_mixes}. Links resting only on what a tool usually runs on "
-           "(tool prevalence) are left out. A record with more than one method counts under each."]),
+          "{records_n} records across {with_label} operations have a classification. {with_model_n} link a model. "
+          "The CSV separates reported findings from inferences.",
+          [NOT_AI, "{several_n} records link several families, including alternatives. The most common combinations are "
+           "{top_mixes}. Links based only on tool prevalence are excluded.",
+           "Each record counts once per method. Neither model access nor an attempted bypass proves that a safeguard failed."]),
     Chart("techniques", "AI and tooling", "MITRE ATT&CK and ATLAS techniques",
           T.techniques, draw_techniques,
           "Records by technique, coloured by who performed it. Top 15 of {techniques_n} techniques, from "

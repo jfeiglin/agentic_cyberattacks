@@ -461,14 +461,25 @@ def safeguard_bypass(d: Data, top: int = 6) -> Table:
     if folded:
         parts.append((OTHER, f"Other ({len(folded)} families)"))
     parts.append((NO_MODEL, "No model linked"))
-    split: dict[str, Counter] = defaultdict(Counter)
+    methods = vocab.load("safeguard_bypass")
+    evidence: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    operations: dict[tuple[str, str], set[str]] = defaultdict(set)
     for r in recs:
         g = OTHER if group[r["id"]] in folded else group[r["id"]]
         for method in split_cell(r["safeguard_bypass"]):
-            split[method][g] += 1
-    rows = [{"method": k, "label": label("safeguard_bypass", k), "family": f, "family_name": name,
-             "records": split[k].get(f, 0), "total": n}
-            for k, n in ranked(c, {k: label("safeguard_bypass", k) for k in c}) for f, name in parts]
+            evidence[method, g][r.get("safeguard_bypass_status") or "unspecified"] += 1
+            operations[method, g].add(r["operation"])
+    # A parent and child can link different models but belong to the same operation.
+    totals = d.op_count("ai", lambda r: split_cell(r["safeguard_bypass"]))
+    rows = []
+    for k, n in ranked(c, {k: methods.get(k).label for k in c}):
+        method = methods.get(k)
+        for f, name in parts:
+            counts = evidence[k, f]
+            rows.append({"method": k, "label": method.label, "family": f, "family_name": name,
+                         "records": sum(counts.values()), "total": n, "category": method.extra["category"],
+                         "reported": counts["reported"], "inferred": counts["inferred"], "unspecified": counts["unspecified"],
+                         "operations": len(operations[k, f]), "total_operations": totals[k]})
 
     def mix(fams):
         names = [d.model_name(f) for f in fams]
@@ -477,7 +488,7 @@ def safeguard_bypass(d: Data, top: int = 6) -> Table:
     no_model = sum(1 for g in group.values() if g == NO_MODEL)
     return Table(rows, {**d.scope_meta("ai"), "records_n": len(recs), "with_model_n": len(recs) - no_model,
                         "no_model_n": no_model, "several_n": sum(combos.values()), "top_mixes": top_mixes or "none",
-                        "folded": len(folded), "parts": parts})
+                        "with_label": len({r["operation"] for r in recs}), "folded": len(folded), "parts": parts})
 
 
 @lru_cache(maxsize=1)
@@ -630,6 +641,7 @@ COVERAGE_FIELDS = [
     ("Discovery route", lambda r: r["discovery_route"] not in (None, "other")),
     ("Harness", lambda r: bool(r["harnesses"])),
     ("Model", lambda r: bool(r["models"])),
+    ("Safeguard method or access route", lambda r: bool(r["safeguard_bypass"])),
     ("Integrity outcome", lambda r: bool([v for v in split_cell(r["integrity"]) if v != "unknown"])),
     ("Actor type", lambda r: r["actor_type"] not in (None, "unattributed")),
     ("Attacker origin", lambda r: bool(r["attacker_origin"])),
