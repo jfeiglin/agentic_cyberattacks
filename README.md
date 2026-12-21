@@ -62,6 +62,8 @@ uvx datasette build/register.sqlite
 
 ### Main tables
 
+The register accepts incident schema v2 only. Each incident declares `schema_version: 2`. The [first step review](docs/step-review/README.md) explains coverage and how to count actions across records.
+
 | Table | One row per |
 |---|---|
 | `incidents` | record, with multi-valued fields joined by `; ` |
@@ -70,13 +72,13 @@ uvx datasette build/register.sqlite
 | `incident_victims`, `incident_countries`, `incident_actors`, `incident_sources` | link from a record to a victim, country, actor or source |
 | `quantities` | reported count: victims, requests, records, money |
 | `incident_steps` | recorded action, with its performer, evidence and any known result |
-| `incident_techniques` | mapping from a step to an ATT&CK or ATLAS technique |
+| `incident_techniques` | mapping with three columns, `incident`, `step_id` and `technique` |
 | `incident_phases`, `incident_vulnerabilities`, `incident_responses`, `incident_artifacts` | agent-specific detail, where reported |
 | `organizations`, `actors`, `harnesses`, `models`, `sources`, `leads` | entity |
 
 ## Reading the data correctly
 
-- **Count actions in `incident_steps`.** A step can have zero, one or several mappings. Join the two step tables on `(incident, step_id)` and use `step_index` for order. Both tables are in CSV, Excel and SQLite. A result of `unknown` means the YAML omits the outcome. A blank `checked` means a step review has yet to be recorded. See the [schema v2 migration](docs/migrations/steps-v2/README.md) for coverage and limitations.
+- **Count actions in `incident_steps`.** A step can have zero, one or several mappings. Join the two step tables on `(incident, step_id)` and use `step_index` for order. Both tables are in CSV, Excel and SQLite. A result of `unknown` means the YAML omits the outcome. A blank `checked` means a step review has yet to be recorded. For operation summaries, count each directly linked `same_as` group once. Keep aggregates separate.
 - **Records nest.** A campaign record holds the source's aggregate findings, and its case studies are child records (`parent`). Count operations, not records, when you want distinct attacks. Campaign totals already include their children, so don't add them up.
 - **Victim counts overlap.** Reports from different investigators can describe the same victims. A global unique-victim total cannot be calculated from these records. `quantities[].additive` marks the few counts that may be summed.
 - **Reported vs. inferred.** Each judgement (harness, model, actor type, attacker origin, victim country) says whether a source states it (`status: reported`) or we inferred it (`status: inferred`, with a `confidence` and `basis`). Filter on `status` when you measure use by model.

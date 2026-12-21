@@ -71,6 +71,8 @@ Corrections work the same way: open a "Correction" issue or go straight to a pul
 
 ## Recording steps
 
+Declare `schema_version: 2` immediately after the incident ID, including when no steps have been identified. The register rejects missing versions, v1 records, duplicate YAML keys and top-level `techniques`. Every step needs a nonblank note and at least one incident evidence source. This also applies to steps awaiting outcome review.
+
 Give each action one entry in `steps`. Add all supported mappings to that entry. Omit `techniques` if none fits. Give a new step the next unused number above all current and retired IDs in this incident. Keep its ID when editing or reordering. Move a removed ID to `retired_step_ids` and check any references to it.
 
 This synthetic example shows a reviewed action whose performer is unknown.

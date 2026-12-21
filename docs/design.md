@@ -108,7 +108,7 @@ Model links add `basis`, saying what an inference rests on, and `alternative`, f
 - **Record, source and lead ids** (`C`, `S`, `L` plus at least three digits) are permanent, because they are cited publicly. They sort numerically, and `acr new` hands out the next one.
 - **Entity ids** are readable slugs. An id is never reused or deleted. A merged record keeps its file with `status: merged` and `merged_into`, and a retracted one keeps it with `status: retracted`. Exports skip both.
 - **Dataset releases** are dated tags (`v2026.12.21`) with the built files attached, so anyone can cite "the register as of date X".
-- **`schema_version`** changes only for breaking changes, which ship with a script that upgrades every file in the same pull request. New optional fields don't need a version change.
+- **`schema_version`** is mandatory for incidents. The only accepted value is the integer `2`. The historical migration is available at its original commit. The live reader has no conversion path. New optional fields don't need a version change.
 
 ## Not captured yet
 
