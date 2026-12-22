@@ -28,6 +28,57 @@ test('the two country layers agree with the downloadable chart tables', async ({
   await expect(page.locator('.geo-world > g')).toHaveAttribute('transform', /scale\(1\)/)
 })
 
+test('every arc runs from attacker to defender with a permanent arrow', async ({ page }) => {
+  await page.goto('./?layer=flows')
+  await expect(page.locator('.geo-arrow')).toHaveCount(16)
+  await expect(page.locator('.geo-trace').first()).toBeHidden()
+  await page.getByRole('button', { name: 'All flows' }).click()
+  await expect(page.locator('.geo-arrow')).toHaveCount(await page.locator('.geo-ranking').count())
+  const invalid = await page.locator('.geo-route').evaluateAll((routes) =>
+    routes.flatMap((route) => {
+      const id = route.getAttribute('data-flow')!
+      const [from, to] = id.split('-')
+      const path = route.querySelector<SVGPathElement>('.geo-arc')!
+      const start = path.getPointAtLength(0)
+      const end = path.getPointAtLength(path.getTotalLength())
+      const arrow = route.querySelector<SVGPathElement>('.geo-arrow')!.getCTM()!
+      const tip = end.matrixTransform(path.getCTM()!)
+      const forward = (tip.x - arrow.e) * arrow.a + (tip.y - arrow.f) * arrow.b
+      const matches = (point: DOMPoint, code: string, role: string) => {
+        const marker = document.querySelector<SVGCircleElement>(`[data-endpoint="${code}"] .geo-${role}`)!
+        const center = marker.getCTM()!
+        const pos = point.matrixTransform(path.getCTM()!)
+        return Math.hypot(pos.x - center.e, pos.y - center.f) < 0.01
+      }
+      return matches(start, from, 'attacker') && matches(end, to, 'defender') && forward > 0 ? [] : [id]
+    }),
+  )
+  expect(invalid).toEqual([])
+  await expect(page.locator('[data-flow="CHN-CHN"] .geo-arrow')).toBeVisible()
+})
+
+test('phone flows support pause, zoom and route selection', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./?layer=flows')
+  const route = page.locator('[data-flow="CHN-USA"]')
+  const pulse = route.locator('.geo-trace')
+  await expect(pulse).toHaveCSS('animation-play-state', 'running')
+  await page.getByRole('button', { name: 'Pause flows' }).click()
+  await expect(pulse).toHaveCSS('animation-play-state', 'paused')
+  const arrow = route.locator('.geo-arrow')
+  const box = await arrow.boundingBox()
+  await page.getByRole('button', { name: 'Zoom in' }).click()
+  await expect(page.locator('.geo-world > g')).toHaveAttribute('transform', /scale\(1.6\)/)
+  expect((await arrow.boundingBox())!.width).toBeCloseTo(box!.width, 1)
+  await page.getByRole('button', { name: 'Play flows' }).click()
+  await expect(pulse).toHaveCSS('animation-play-state', 'running')
+  await page.getByText('China → United States', { exact: true }).click()
+  await expect(page.locator('[data-endpoint="CHN"] .geo-attacker')).toBeVisible()
+  await expect(page.locator('[data-endpoint="CHN"] .geo-defender')).toHaveCount(0)
+  await expect(page.locator('[data-endpoint="USA"] .geo-defender')).toBeVisible()
+})
+
 test('flow selections persist in Search and stay within country filters', async ({ page }) => {
   await page.goto('./?layer=flows&origin=CHN&country=USA')
   await expect(page.locator('.geo-ranking')).toHaveCount(1)
@@ -108,7 +159,7 @@ test('previous chart bookmarks and assets remain reachable', async ({ page, requ
   for (const ext of ['svg', 'csv', 'png']) expect((await request.get('victim-map.' + ext)).ok()).toBe(true)
 })
 
-test('review the three views at the project URL', async ({ page }) => {
+test('review atlas views at the project URL', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => {
@@ -116,10 +167,11 @@ test('review the three views at the project URL', async ({ page }) => {
   })
   for (const [view, selector] of [
     ['map', '.geo-world path'],
+    ['flows', '.geo-arrow'],
     ['search', '.search-title'],
     ['network', '.network-canvas canvas'],
   ]) {
-    await page.goto('./?view=' + view)
+    await page.goto(view === 'flows' ? './?layer=flows' : './?view=' + view)
     await expect(page.locator(selector).first()).toBeAttached()
     await page.evaluate(() => document.fonts.ready)
     await page.waitForLoadState('networkidle')
