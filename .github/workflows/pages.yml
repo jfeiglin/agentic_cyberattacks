@@ -1,6 +1,6 @@
-name: Publish charts
+name: Publish atlas
 
-# Redraws the charts and maps from data/ and publishes them, with the index page, to GitHub Pages.
+# The atlas and the chart library share the same validated register.
 # Pages must be switched on once: Settings > Pages > Source: GitHub Actions.
 
 on:
@@ -10,6 +10,7 @@ on:
       - "data/**"
       - "schema/**"
       - "src/acr/**"
+      - "web/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/pages.yml"
@@ -29,18 +30,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
       - run: uv sync --locked --extra viz
       - name: Validate records
         run: uv run acr validate --no-format
-      - name: Draw charts and maps
-        run: uv run acr viz --out site
+      - name: Export atlas and chart library
+        run: uv run acr viz --site-data --out build/visuals
+      - run: npm --prefix web run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: build/site
 
   deploy:
     needs: build

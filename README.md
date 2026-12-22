@@ -9,7 +9,7 @@ A public register of cyberattacks in which an AI agent or model carried out intr
 | Leads checked | 1,254 |
 | Coverage | 2024 to December 2026, ongoing |
 
-These figures are as of 21 December 2026. The [charts site](https://jfeiglin.github.io/agentic_cyberattacks/) is rebuilt from the data on every change.
+These figures are as of 21 December 2026. The [AI Cyberattack Atlas](https://jfeiglin.github.io/agentic_cyberattacks/) is rebuilt from the data on every change.
 
 The [public disclosure supplement](docs/discovery-supplement-2026-12-21.md) covers 22 additional records and updates to 20 earlier records.
 
@@ -17,11 +17,17 @@ The [December discovery review](docs/discovery-2026-12-21.md) explains the addit
 
 The [safeguard migration](docs/safeguard-migration/README.md) separates evidence about model behavior, agent controls, access routes and blocked attempts.
 
+## Interactive atlas
+
+[Map](https://jfeiglin.github.io/agentic_cyberattacks/) · [Search](https://jfeiglin.github.io/agentic_cyberattacks/?view=search) · [Network](https://jfeiglin.github.io/agentic_cyberattacks/?view=network)
+
+Select a country or flow to explore its records. Filters follow you between tabs. Copy the link to share a view or export the matching records as CSV.
+
 ## Charts and maps
 
 [Step outcomes](docs/step-charts/README.md) are shown by tactic, separately for [individual actions](https://jfeiglin.github.io/agentic_cyberattacks/step-outcomes.svg) and [grouped attempts](https://jfeiglin.github.io/agentic_cyberattacks/aggregate-outcomes.svg). [Interventions](https://jfeiglin.github.io/agentic_cyberattacks/step-interventions.svg) show what stopped blocked attempts. The charts report unknowns alongside known counts.
 
-CI redraws 35 charts and maps from the records whenever the data changes and publishes them, with hover details and the data behind each one, at **[jfeiglin.github.io/agentic_cyberattacks](https://jfeiglin.github.io/agentic_cyberattacks/)**.
+The [Chart Library](https://jfeiglin.github.io/agentic_cyberattacks/charts.html) includes 35 visuals and their data tables.
 
 ![Where the victims were](https://jfeiglin.github.io/agentic_cyberattacks/victim-map.svg)
 
@@ -64,6 +70,19 @@ This writes an SVG, a PNG and a CSV for each visual, plus `index.html`, to `buil
 uvx datasette build/register.sqlite
 ```
 
+### Run the atlas locally
+
+Use Node 24 and npm alongside uv. From the repository root, run
+
+```bash
+uv run --extra viz acr viz --site-data
+npm ci --prefix web
+npm --prefix web run build
+npm --prefix web run preview
+```
+
+The production site is in `build/site/`. For live frontend edits use `npm --prefix web run dev`. Rerun the export after data changes and restart the server. The standalone `acr viz` command and chart archive still work with Python alone.
+
 ### Main tables
 
 The register accepts incident schema v2 only. Each incident declares `schema_version: 2`. The [mapping audit](docs/mapping-audit/README.md) reports coverage at the audit date. The [follow-up review](docs/evidence-recovery/README.md) accounts for its 45 open observations. All 7,382 current steps have a review date. Outcomes remain unknown for 1,810 of them. The [step review](docs/step-review/README.md) explains how to count actions across records.
@@ -104,6 +123,7 @@ schema/                      JSON Schema for each file type, and the controlled 
 schema/mitre/                pinned ATT&CK and ATLAS IDs, tactics, relationships and names
 src/acr/                     the `acr` command: validate, lint, build, viz, new, fmt
 src/acr/viz/                 charts and maps including the basemap
+web/                         interactive atlas and browser tests
 docs/                        field reference and design notes
 tests/
 ```
