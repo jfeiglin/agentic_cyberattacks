@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomTransform } from 'd3-zoom'
 import { scaleThreshold } from 'd3-scale'
@@ -12,6 +12,8 @@ import {
   Earth,
   LocateFixed,
   Minus,
+  Pause,
+  Play,
   Plus,
   Search,
   Spline,
@@ -21,6 +23,7 @@ import {
 import type { Atlas, Incident, Shape, ViewProps, World } from './types'
 import { geographicRows, human, number, operations, placeName, rankPlaces, type Layer, type Ranking } from './data'
 import { navigate, openNetwork, openRecord, useRoute } from './store'
+import { FlowRoutes, topFlows } from './FlowRoutes'
 import './map.css'
 
 const layers = { victims: Earth, origins: Crosshair, flows: Spline }
@@ -31,16 +34,6 @@ const types = { victims: 'Countries', origins: 'Origins', flows: 'Flows' }
 function Flag({ code, atlas }: { code: string; atlas: Atlas }) {
   const flag = atlas.iso2[code]
   return flag ? <img className="geo-flag" src={'./flags/' + flag.toLowerCase() + '.svg'} alt="" /> : null
-}
-
-function curve(a: Shape, b: Shape) {
-  const dx = b.x - a.x,
-    dy = b.y - a.y
-  const start = 'M' + a.x + ',' + a.y
-  if (!dx && !dy) return start + 'c-26,-30 26,-30 0,0'
-  const bend = Math.min(0.23, 140 / Math.hypot(dx, dy))
-  const y = Math.min(520, Math.max(-30, (a.y + b.y) / 2 - dx * bend))
-  return start + 'Q' + ((a.x + b.x) / 2 + dy * bend) + ',' + y + ' ' + b.x + ',' + b.y
 }
 
 function MapCanvas({
@@ -59,6 +52,8 @@ function MapCanvas({
   choose: (id: string) => void
 }) {
   const { layer, place } = useRoute()
+  const flows = layer === 'flows'
+  const [paused, setPaused] = useState(false)
   const svg = useRef<SVGSVGElement>(null)
   const content = useRef<SVGGElement>(null)
   const [pointer, setPointer] = useState<{ id: string; x: number; y: number }>()
@@ -67,7 +62,7 @@ function MapCanvas({
       zoom<SVGSVGElement, unknown>()
         .scaleExtent([1, 14])
         .translateExtent([
-          [-25, -25],
+          [-25, flows ? -82 : -25],
           [world.width + 25, world.height + 25],
         ])
         .on('zoom', ({ transform }: { transform: ZoomTransform }) => {
@@ -75,7 +70,7 @@ function MapCanvas({
           content.current?.style.setProperty('--inverse-zoom', String(1 / transform.k))
           setPointer(undefined)
         }),
-    [world],
+    [world, flows],
   )
   useEffect(() => {
     const selection = select(svg.current!)
@@ -92,39 +87,44 @@ function MapCanvas({
     else transition.call(mapZoom.transform, zoomIdentity)
   }
   const shapes = useMemo(() => new Map(world.shapes.map((c) => [c.id, c])), [world])
-  const counts = new Map(ranked.map((r) => [r.id, r.count]))
-  const flows = layer === 'flows'
+  const counts = useMemo(() => new Map(ranked.map((r) => [r.id, r.count])), [ranked])
   const [more, setMore] = useState(false)
   const focus = hover || place
   const selected = focus.split('-')
-  const routes = flows ? ranked.filter((r, i) => more || i < 16 || r.id === focus || r.id === place) : []
+  const routes = useMemo(() => {
+    if (!flows) return []
+    if (more) return ranked
+    return ranked.filter((r, i) => i < topFlows || r.id === focus || r.id === place)
+  }, [ranked, flows, more, focus, place])
   const points = new Set(routes.flatMap((r) => r.id.split('-')))
-  const bindings = (id: string) => ({
-    onMouseMove(e: React.MouseEvent) {
-      const bounds = svg.current!.getBoundingClientRect()
-      setPointer({ id, x: e.clientX - bounds.left, y: e.clientY - bounds.top })
-      setHover(id)
-    },
-    onMouseLeave() {
-      setPointer(undefined)
-      setHover('')
-    },
-    onClick() {
-      if (counts.has(id)) {
+  const bindings = useCallback(
+    (id: string) => ({
+      onMouseMove(e: React.MouseEvent) {
+        const bounds = svg.current!.getBoundingClientRect()
+        setPointer({ id, x: e.clientX - bounds.left, y: e.clientY - bounds.top })
+        setHover(id)
+      },
+      onMouseLeave() {
         setPointer(undefined)
         setHover('')
-        choose(id)
-      }
-    },
-  })
+      },
+      onClick() {
+        if (counts.has(id)) {
+          setPointer(undefined)
+          setHover('')
+          choose(id)
+        }
+      },
+    }),
+    [counts, choose, setHover],
+  )
   function region(c: Shape, dot = false) {
-    const fill = selected.includes(c.id)
-      ? '#0c9386'
-      : flows
-        ? points.has(c.id)
-          ? '#a4c4f8'
-          : ramp[0]
-        : color(counts.get(c.id) ?? 0)
+    let fill = selected.includes(c.id) ? '#0c9386' : color(counts.get(c.id) ?? 0)
+    if (flows) {
+      fill = points.has(c.id) ? '#ceddf4' : ramp[0]
+      if (selected[1] === c.id) fill = '#83c8c7'
+      if (selected[0] === c.id) fill = '#ffc7a9'
+    }
     const attrs = {
       'data-country': c.id,
       fill,
@@ -141,10 +141,11 @@ function MapCanvas({
     <>
       <svg
         ref={svg}
-        className="geo-world"
-        viewBox={[-16, -14, world.width + 32, world.height + 28].join(' ')}
+        className={'geo-world' + (flows ? ' geo-flights' : '')}
+        data-paused={paused}
+        viewBox={[-16, flows ? -75 : -14, world.width + 32, world.height + (flows ? 89 : 28)].join(' ')}
         role="img"
-        aria-label={human(layer) + ' by operation'}
+        aria-label={flows ? 'Attacker to defender' : human(layer) + ' by operation'}
         onMouseLeave={() => {
           setHover('')
           setPointer(undefined)
@@ -153,29 +154,7 @@ function MapCanvas({
         <g ref={content}>
           {world.shapes.map((c) => region(c))}
           {world.shapes.filter((c) => c.small && counts.has(c.id)).map((c) => region(c, true))}
-          {routes
-            .slice()
-            .reverse()
-            .map((r) => {
-              const [from, to] = r.id.split('-').map((id) => shapes.get(id))
-              if (!from || !to) return null
-              const path = curve(from, to)
-              const highlight = r.id === focus
-              return (
-                <g key={r.id} className="geo-route" fill="none" data-flow={r.id} {...bindings(r.id)}>
-                  <path d={path} stroke="transparent" strokeWidth={10} vectorEffect="non-scaling-stroke" />
-                  <path
-                    d={path}
-                    stroke={highlight ? '#04695f' : '#1a55d8'}
-                    strokeWidth={1 + Math.sqrt(r.count) * 0.58}
-                    opacity={highlight ? 1 : focus ? 0.16 : 0.62}
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <circle cx={from.x} cy={from.y} className="geo-from" fill="#123881" />
-                  <circle cx={to.x} cy={to.y} className="geo-to" fill="#089687" />
-                </g>
-              )
-            })}
+          {flows && <FlowRoutes {...{ routes, shapes, focus, bindings }} />}
         </g>
       </svg>
       {pointer && (
@@ -199,6 +178,16 @@ function MapCanvas({
         </div>
       )}
       <div className="geo-zoom">
+        {flows && routes.length > 0 && (
+          <button
+            className="geo-motion"
+            aria-label={paused ? 'Play flows' : 'Pause flows'}
+            title={paused ? 'Play flows' : 'Pause flows'}
+            onClick={() => setPaused(!paused)}
+          >
+            {paused ? <Play /> : <Pause />}
+          </button>
+        )}
         <button aria-label="Zoom in" title="Zoom in" onClick={() => adjust(1.6)}>
           <Plus />
         </button>
@@ -212,15 +201,14 @@ function MapCanvas({
       <div className="geo-legend">
         {flows ? (
           <>
-            <span>
+            <span className="geo-key">
               <i />
-              Origin
+              Attacker <ArrowRight size={15} /> <i />
+              Defender
             </span>
-            <span>
-              <i />
-              Victim
-            </span>
-            {ranked.length > 16 && <button onClick={() => setMore(!more)}>{more ? 'Top 16' : 'All flows'}</button>}
+            {ranked.length > topFlows && (
+              <button onClick={() => setMore(!more)}>{more ? 'Top ' + topFlows : 'All flows'}</button>
+            )}
           </>
         ) : (
           <>
@@ -348,7 +336,7 @@ function RankingPanel({
         />
       </label>
       <div className="geo-thead">
-        <span>{layer === 'flows' ? 'Origin → Victim' : 'Country'}</span>
+        <span>{layer === 'flows' ? 'Attacker → Defender' : 'Country'}</span>
         <button onClick={() => setAsc(!asc)}>Operations {asc ? <ArrowUp /> : <ArrowDown />}</button>
       </div>
       <div className="geo-ranks">
@@ -398,10 +386,13 @@ export default function MapPage({ atlas, rows }: ViewProps) {
     [mapped, layer, atlas, filters],
   )
   const container = useRef<HTMLDivElement>(null)
-  const choose = (id: string) => {
-    navigate({ place: id === place ? '' : id })
-    container.current?.scrollTo({ top: 0 })
-  }
+  const choose = useCallback(
+    (id: string) => {
+      navigate({ place: id === place ? '' : id })
+      container.current?.scrollTo({ top: 0 })
+    },
+    [place],
+  )
   return (
     <div className="geo-page" ref={container}>
       <section className="geo-stage" aria-label="World map">
