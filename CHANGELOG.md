@@ -4,6 +4,8 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- Added the [interactive atlas](https://jfeiglin.github.io/agentic_cyberattacks/) with geographic layers, searchable records, CSV downloads and a relationship graph. Existing charts and downloads remain in the [Chart Library](https://jfeiglin.github.io/agentic_cyberattacks/charts.html).
+
 - The [public disclosure supplement](docs/discovery-supplement-2026-12-21.md) adds 22 records, 52 sources and 53 leads. It updates 20 existing records and adds Croatian and Estonian to the source language vocabulary.
 
 - The [evidence review](docs/evidence-recovery/README.md) accounts for the 45 steps left open by the mapping audit. Seven additional steps separate distinct actions, two IDs were joined and reserved, and two parent steps now point to the corresponding child. At the close of that review, all 7,358 steps had review dates. The exports contained 7,430 ATT&CK and 1,362 ATLAS links. C546 adds a client approval control.

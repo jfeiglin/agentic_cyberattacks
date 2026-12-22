@@ -100,7 +100,15 @@ Model links add `basis`, saying what an inference rests on, and `alternative`, f
 - **Counting rules** are applied in one place: operations are the default unit; a value counts once per operation; multi-valued counts are never summed; records whose AI role is `unconfirmed` or `none` are left out of AI-use visuals; harness, model, origin and outcome visuals also leave out unsanctioned agents. Each subtitle or note states the unit and what was left out.
 - **Output** is an SVG, a 2× PNG and a CSV per visual, plus `index.html`, which inlines the SVGs so each bar, cell, point and country shows its value on hover. Files are deterministic: the footer quotes the commit and its date, not the clock.
 - **Maps** use a committed, trimmed Natural Earth 1:50m basemap (`src/acr/viz/data/`) in the Equal Earth projection; countries too small to see are also drawn as dots.
-- **Publishing**: `.github/workflows/pages.yml` redraws and deploys to GitHub Pages on every push to `main` that touches data or code. Pull request runs attach the visuals as an artifact; releases attach a zip.
+- **Publishing** uses `.github/workflows/pages.yml` to rebuild the atlas and gallery from changes on `main`. Pull requests attach a test build. Releases still attach the standalone chart archive.
+
+### Interactive atlas
+
+`acr viz --site-data` adds two local data files to the gallery. The versioned `atlas.json` includes public records, citations and linked entities. `world.json` holds projected outlines and label points. The web build keeps the existing image and CSV paths, serves the gallery at `charts.html` and routes previous chart anchors there. All application assets, fonts and flags ship with the site.
+
+Search indexes records in the browser. Filters combine values within a field with OR and different fields with AND, before grouping by operation. Month filters accept dates with at least month precision. Map counts follow the chart scopes. A flow pairs countries on the same record and counts the operation once per pair. The evidence filter applies to the active layer. Flows with an inferred endpoint count as inferred.
+
+Network edges come from entity references, parent links and explicit record relationships. Model prevalence estimates stay out of the graph. Expansion starts at 25 neighbors per node. Filter selections, map layer, search terms, record IDs and network focus are stored in the URL.
 
 ## IDs and versions
 

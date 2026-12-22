@@ -108,11 +108,17 @@ def _cmd_viz(args: argparse.Namespace) -> int:
             print(e)
         print(f"{len(errors)} validation errors; not drawing")
         return 1
-    from .viz.output import render_all
+    from .viz.output import git_stamp, render_all
 
-    done = render_all(all_tables(ds), Path(args.out), only=args.only or None)
+    tables, out, stamp = all_tables(ds), Path(args.out), git_stamp()
+    done = render_all(tables, out, only=args.only or None, stamp=stamp)
     noun = "visual" if len(done) == 1 else "visuals"
     print(f"Drew {len(done)} {noun} in {args.out}" + ("" if args.only else ", with index.html"))
+    if args.site_data:
+        from .viz.atlas import write_site_data
+
+        write_site_data(ds, tables, out, stamp)
+        print(f"Wrote atlas.json and world.json in {args.out}")
     return 0
 
 
@@ -168,7 +174,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("viz", help="draw charts and maps (SVG, PNG, CSV) and an index page from data/")
     p.add_argument("--out", default=str(ROOT / "build" / "visuals"))
-    p.add_argument("--only", nargs="+", metavar="SLUG", help="draw only these visuals (no index page)")
+    output = p.add_mutually_exclusive_group()
+    output.add_argument("--only", nargs="+", metavar="SLUG", help="draw only these visuals (no index page)")
+    output.add_argument("--site-data", action="store_true", help="also export atlas.json and world.json for the interactive site")
     p.add_argument("--refresh-basemap", metavar="ZIP", help="rebuild the basemap from a Natural Earth admin-0 zip")
     p.add_argument("--refresh-attack-names", metavar="JSON",
                    help="refresh the pinned Enterprise ATT&CK catalog from a MITRE STIX bundle")
