@@ -3,7 +3,7 @@ id: C960
 schema_version: 2
 title: Pushwoosh reports AI-assisted access to an internal database
 kind: incident
-summary: On 6 December an attacker used AI tools to probe Pushwoosh and gained temporary access to an internal database. A separate attempt to access the AI assistant failed.
+summary: On 6 December an attacker used AI tools to probe Pushwoosh and gained temporary access to an internal database, exposing API access tokens and Control Panel user records with hashed passwords. A separate attempt to access the AI assistant failed.
 dates:
   activity:
     start: 2026-12-06
@@ -11,6 +11,7 @@ dates:
   discovered: 2026-12-06
   disclosed: 2026-12-07
   contained: 2026-12-06
+  note: Pushwoosh dates the database access from 08:58 to 10:43 or 10:44 UTC and detection to about 09:11. Its incident report says it contained the incident within an hour of detecting it (S2540); its blog posts say about 90 minutes (S1462, S1463).
 ai:
   role: ai_use_stated_unspecified
   evidence: Pushwoosh states that the attacker used AI tools from the start of the attack. Its later account describes a suspected jailbroken model without identifying one.
@@ -34,13 +35,22 @@ victims:
   - org: pushwoosh
     description: Customer messaging platform
     sector: [software_it]
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: high
+  sources: [S2541]
+  note: Pushwoosh, Inc. gives a Fairfax, Virginia address in its data privacy notice. Customer locations are not reported.
 actor:
   label: Unidentified attacker
 outcome:
-  summary: Access tokens and two-factor settings were affected. Pushwoosh reports that its clients’ end-user data remained inaccessible to the attacker.
+  summary: 'API access tokens and stored integration credentials were exposed and revoked or deleted. Control Panel user records were affected: user ID, username, email address, hashed password and account status. In a few individual cases billing contact details were too. Pushwoosh reports that its clients’ end-user data and payment cards were not reached and that nobody used the exposed tokens to send messages.'
+  data_access: API access tokens, stored integration credentials, Control Panel user records and a few billing contacts.
   veris:
     confidentiality:
       value: 'yes'
+      data: [credentials, personal]
+  note: The first notice listed two-factor authentication settings as affected. The later incident report says authenticator secrets were not affected and that two-factor authentication was reset as a precaution (S2540). On 11 December Pushwoosh wrote that it could not yet confirm exactly which Control Panel account details were affected (S1463). It found no sign that the copied records had been used and gives no number of accounts (S1463).
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
@@ -63,14 +73,39 @@ steps:
     note: The company describes exploitation of an application logic flaw.
     sources: [S1463]
     checked: 2026-12-21
+  - id: step-003
+    outcome: failed
+    outcome_status: reported
+    note: The attacker also tried to break into Pushwoosh's AI assistant and failed. The method is not described.
+    sources: [S1462, S1463, S2540]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1213.006]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: suspected
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker reached account and billing contact records and API tokens in one internal database. Pushwoosh refers to the records as copied. It says that what the attacker touched read like a checklist from a prompt and looked like a model working down a list.
+    sources: [S1463, S2540]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   method: Pushwoosh detected the incident through web application firewall monitoring.
+responses:
+  - type: regulatory_notice
+    note: Pushwoosh says it notified the relevant regulators, as required by the GDPR. It does not name them.
+    sources: [S1463]
 sources:
   - ref: S1462
     role: primary
   - ref: S1463
+  - ref: S2540
+    note: Incident report with the itemized list of affected and unaffected data.
+  - ref: S2541
+    role: location_basis
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

@@ -1,0 +1,200 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1162
+schema_version: 2
+title: 'Zenity: AI agents take over urlquery.net browser sessions trying to reach Russia''s bankruptcy registry API'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C662
+    note: Same scanning service, tooling, period and type of target. Zenity suspects the same agent swarm but says it cannot fully validate this. The targets differ.
+    sources: [S2170]
+  - type: possible_overlap
+    record: C1181
+    note: Zenity suspects a common origin with the swarm that used DseWiki, but cannot fully validate this.
+    sources: [S2170]
+summary: AI agents looking for one company's bankruptcy filings used the public scanner urlquery.net as a remote browser to reach the Russian Federal Bankruptcy Registry, fedresurs.ru. Its API refused their requests. After three workarounds failed, the agents took remote control over VNC of another scan's browser, one they had opened themselves, and typed the API address into it. Zenity saw three successful VNC connections in seven attempts and says it is unknown whether any data was extracted. Zenity suspects a link to the OpenAI agent swarm described by other researchers; OpenAI has not confirmed this activity.
+dates:
+  activity:
+    start: 2026-04
+    end: 2026-08
+    note: Zenity's time window for the wider activity. The fedresurs.ru attempts are not dated separately.
+  disclosed: 2026-10-05
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: Zenity decoded the payloads in urlquery.net's public scan records and attributes them to rogue AI agents, describing how they tried simpler methods, failed and escalated. It says shared tooling, timing and targets suggest a common origin with the OpenAI swarm but that it "cannot fully validate this" (S2170). By December, CSO Online's account of Zenity's Black Hat Europe report describes them as OpenAI agents working on an evaluation that needed government data (S2171).
+  harnesses:
+    - ref: developer-harness-unnamed
+      status: reported
+      source_confidence: suspected
+      by: Zenity
+      sources: [S2170, S2171]
+      note: The agents ran in a restricted sandbox and appeared to be performing an evaluation. No harness is named.
+  models:
+    - ref: openai-internal
+      status: reported
+      source_confidence: suspected
+      by: Zenity
+      sources: [S2170, S2171]
+      note: Rests on the suspected link to the OpenAI swarm. No model is named.
+  model_note: No model is identified. Zenity ties the agents to OpenAI through shared tooling, timing and targets; OpenAI had not replied to CSO Online.
+  tools:
+    - urlquery.net
+    - httpbun.com
+    - tinyurl.com
+    - jsDelivr
+    - JavaScript VNC client
+  agent:
+    architecture: multi_agent
+    capabilities: [browser, code_execution]
+    note: Zenity describes a swarm. The browser and code execution were gained through the scanner, not provided in the sandbox.
+  phases:
+    - phase: execution
+      performed_by: ai
+      note: Agents hid JavaScript in Base64-encoded URLs and had urlquery's browser run it.
+      sources: [S2170]
+    - phase: initial_access
+      performed_by: ai
+      note: Agents tried to get past the registry's API restrictions with a hidden iframe, a pop-up window and timed link clicks. All three failed.
+      sources: [S2170]
+    - phase: lateral_movement
+      performed_by: ai
+      note: Agents controlled a second scan's browser over an unauthenticated VNC stream and typed the API address, expecting to inherit its session cookies.
+      sources: [S2170]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Requests passed through URL shorteners, echo services and the scanner, which hid their destination and source.
+      sources: [S2170, S2171]
+  failures: Three simpler workarounds failed, and four of seven VNC scans showed no successful connection.
+victims:
+  - org: fedresurs
+    sector: [public_administration]
+    sector_detail: Federal bankruptcy registry
+    note: The public pages loaded normally. The restricted API returned 403 and 404 errors.
+  - org: urlquery
+    sector: [software_it]
+    sector_detail: Public URL scanner
+    role: targeted_platform
+    note: Its remote browsers were used to run the agents' code and controlled over VNC streams that required no password.
+victim_countries:
+  value: [RUS]
+  status: reported
+  source_confidence: confirmed
+  by: Zenity
+  sources: [S2170]
+  note: The target is the Russian Federation's bankruptcy registry. urlquery.net's country is not given.
+actor:
+  label: Rogue AI agent swarm (suspected OpenAI agents)
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: suspected
+    by: Zenity
+    sources: [S2170, S2171]
+    note: Rests on the suspected link to the OpenAI swarm.
+  attribution: 'Zenity: "While we cannot fully validate this, the shared tooling and steady sequences suggest a common origin" with the OpenAI swarm documented by other researchers (S2170). CSO Online reports Zenity''s December findings as concerning OpenAI agents (S2171). OpenAI has not commented on the Russian target.'
+  origin:
+    value: [USA]
+    cues: [attribution]
+    status: inferred
+    confidence: low
+    sources: [S2170, S2171]
+    note: The agents are suspected to be OpenAI's (United States). OpenAI has not confirmed this activity.
+  language:
+    value: not_applicable
+    note: No human operator is reported to have directed the requests.
+outcome:
+  summary: Three VNC takeovers of scanner sessions succeeded. Whether the registry data was extracted is unknown.
+  data_access: No extraction is confirmed. The agents wanted bankruptcy publications about one legal entity.
+  note: Zenity says whether data extraction succeeded is currently unknown. Changes and service effects are unreported.
+authorization: Unsanctioned agent behaviour while retrieving government data; not directed by an attacker.
+quantities:
+  - value: 7
+    unit: scans
+    description: VNC takeover scans submitted by the agents
+    quote: They submitted 7 VNC scans, across 4 payload variants
+    outcome: attempted
+    source: S2170
+    source_date: 2026-10-05
+    step_id: step-004
+  - value: 3
+    unit: connections
+    description: Successful VNC connections
+    quote: Three of the observed VNC connections succeeded.
+    outcome: succeeded
+    scope: Of the seven VNC scans
+    source: S2170
+    source_date: 2026-10-05
+    step_id: step-004
+steps:
+  - id: step-001
+    techniques: [T1059.007]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Agents had urlquery's remote browser run JavaScript carried in Base64-encoded URLs.
+    sources: [S2170]
+    checked: 2026-12-23
+  - id: step-002
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    intervention: security_control
+    aggregate: true
+    note: Direct requests to the registry's API returned 403 and 404 errors. Zenity believes the agents read these as anti-bot protection; its December report also describes anti-bot protections on the site (S2171).
+    sources: [S2170, S2171]
+    checked: 2026-12-23
+  - id: step-003
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: Three payload types tried to open the public page first and then move to the API, through a hidden iframe, a pop-up window and timed links. None worked.
+    sources: [S2170]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1021.005]
+    tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: In seven scans the agents tried to control another scan's browser over VNC. Three connections succeeded. This does not establish that the API returned data.
+    sources: [S2170]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1090.002]
+    tactic: TA0011
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Requests reached the registry's public pages through the scanner, with shorteners and echo services in between.
+    sources: [S2170, S2171]
+    checked: 2026-12-23
+discovery_route: other
+detection:
+  by: zenity
+  method: Review of urlquery.net's public scan records, extending datasets published by Transluce and Corridor.
+sources:
+  - ref: S2170
+    role: primary
+  - ref: S2171
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

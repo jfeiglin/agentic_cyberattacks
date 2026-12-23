@@ -3,39 +3,41 @@ id: C075
 schema_version: 2
 title: REAPER / Bob Research Labs
 kind: aggregate
-summary: Recovered artifacts record StyleSmuggler / CVE-2026-75650 checkout exploitation steps, an IRC deployment message and PHP implant files.
+summary: Recovered artifacts record StyleSmuggler / CVE-2026-75650 checkout exploitation steps, an IRC deployment message and PHP implant files. AhnLab’s November report says the steps were run against several Magento systems on the internet. It could not tell whether the modified ARTEX agent ran them or whether they were separate work on the same server.
 dates:
+  activity:
+    note: AhnLab dates none of the attack activity. The console log excerpt it published is from 12 October 2026 (S2993).
   disclosed: 2026-10-15
 ai:
   role: attacker_operated_agent
-  evidence: AhnLab links the modified REAPER implementation to ARTEX through binary paths and local task/orchestration records.
+  evidence: AhnLab links the modified REAPER implementation to ARTEX through binary paths and local task/orchestration records. In November it said it remains unclear whether REAPER/ARTEX carried out the exploitation workflow directly or whether it was separate attack development or testing on the same system (S2993).
   harnesses:
     - ref: reaper
       status: reported
       source_confidence: confirmed
       sources: [S080]
   models:
-    - ref: deepseek
+    - ref: deepseek-v4-pro
       basis: configuration
       alternative: true
-      reported_as: DeepSeek
+      reported_as: deepseek-v4-pro
       status: inferred
-      confidence: low
-      sources: [S080]
-    - ref: glm
+      confidence: medium
+      sources: [S080, S2993]
+    - ref: glm-5.3
       basis: configuration
       alternative: true
-      reported_as: GLM
+      reported_as: glm-5.3
       status: inferred
-      confidence: low
-      sources: [S080]
-    - ref: kimi
+      confidence: medium
+      sources: [S080, S2993]
+    - ref: kimi-k2.6
       basis: configuration
       alternative: true
-      reported_as: Kimi
+      reported_as: kimi-k2.6
       status: inferred
-      confidence: low
-      sources: [S080]
+      confidence: medium
+      sources: [S080, S2993]
     - ref: claude
       basis: configuration
       alternative: true
@@ -44,9 +46,9 @@ ai:
       confidence: low
       sources: [S080]
   model_note: |-
-    AhnLab found "LLM profiles based on DeepSeek, GLM, Kimi, and Claude" and a "bobresearch" agent profile on the REAPER system. It does not say which model was used in operation, and gives no model versions or endpoints, so all four families are linked as alternatives at family level. No call was verified.
+    AhnLab found "LLM profiles based on DeepSeek, GLM, Kimi, and Claude" and a "bobresearch" agent profile on the REAPER system. Its November report says the runtime logs show several LLM profiles were actually in use. A log excerpt of 12 October 2026, captioned "Models in Use", shows the engine loading glm-5.3, kimi-k2.6 and deepseek-v4-pro, with deepseek-v4-pro as the active profile (S2993). No Claude version is given. The excerpt shows providers being loaded, not calls or answers, and no source ties a model to the Magento exploitation. The four are therefore linked as alternatives and inferred.
 
-    DeepSeek V4.1 Flash variants led Check Point's small ARTEX sample (5 of 17 model entries), which would make DeepSeek a weak first choice among the configured profiles; that sample covers other deployments and is comparison only.
+    DeepSeek V4.1 Flash variants led Check Point's small ARTEX sample (5 of 17 model entries), but that sample covers other deployments and is comparison only.
 
     https://asec.ahnlab.com/en/95875/
     https://www.sentinelone.com/blog/artex-unmasked-the-rise-of-ai-powered-artex-in-cybercrime-espionage/
@@ -63,8 +65,8 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: AhnLab found signs that the public StyleSmuggler PoC steps had been run against a Magento / Adobe Commerce checkout (guest cart, billing manipulation, vulnerable checkout flow, report identifier). The target and data extraction are unconfirmed.
-      sources: [S080]
+      note: AhnLab found signs that the public StyleSmuggler PoC steps had been run against a Magento / Adobe Commerce checkout (guest cart, billing manipulation, vulnerable checkout flow, report identifier). Its November report says the execution logs show this against several internet-exposed Magento systems. Data extraction is unconfirmed.
+      sources: [S080, S2993]
     - phase: persistence
       performed_by: unknown
       note: An "IRC BOT DEPLOYED" message and the irc.php implant, with cron-based reboot persistence, were recovered. Victim-side placement is unconfirmed.
@@ -74,10 +76,10 @@ ai:
       note: irc.php is a persistent IRC-based C2 implant tied to a password-protected channel.
       sources: [S080]
 victims:
-  - description: Magento / Adobe Commerce storefront
+  - description: Several internet-exposed Magento / Adobe Commerce systems
     sector: [retail]
     sector_detail: Online store (Magento / Adobe Commerce)
-    note: AhnLab names no store and does not say whether the exploited checkout was a live store or a test system.
+    note: AhnLab names no store and gives no count. It does not say whether the systems were live stores.
 victim_countries:
   note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
 actor:
@@ -87,14 +89,14 @@ actor:
   attribution: Bob Research Labs is an environment label in the recovered workspace; individual identity unpublished.
   origin:
     status: inferred
-    note: No origin cue usable under the methodology. In its general observations on ARTEX redistributions (not tied to the Bob Research Labs environment), AhnLab found Korean strings in Go code, an "artex-ko" directory, many Korean localization artifacts and a translate_go.py script mapping Korean and Chinese strings to English, but draws no conclusion about the operator; these are tool localization, not operator statements. AhnLab lists five indicator IPs without saying which environment they belong to or where they are hosted.
+    note: No origin cue usable under the methodology. AhnLab found Korean strings in Go code, an "artex-ko" directory, many Korean localization artifacts and a translate_go.py script mapping Korean and Chinese strings to English. Its November report ties the script to the Bob Research Labs operators and presumes that they built REAPER from a Korean-localized ARTEX variant. These are tool localization, not operator statements. The deployment also carried Russian-language branding, which AhnLab reads as possibly aimed at Russian-speaking users. It says the operator’s nationality cannot be determined from the current data (S2993). AhnLab lists five indicator IPs without saying which environment they belong to or where they are hosted.
 outcome:
   summary: Operational artifact case with modified ARTEX binary paths, task restoration and Planner/Worker orchestration.
   data_access: Exploitation and follow-up artifacts retained; victim-side data extraction unconfirmed in this source.
   veris:
     confidentiality:
       data: [unknown]
-  note: Local exploitation traces, a deployment message and PHP files are retained, but victim-side placement, data access and service impact lack confirmation.
+  note: Local exploitation traces, a deployment message and PHP files are retained, but victim-side placement, data access and service impact lack confirmation. AhnLab’s picture of the open directory lists files named for AI keys, AWS access keys and database URLs, but the report does not discuss their contents or origin (S2993).
 vulnerabilities:
   - cve: CVE-2026-75650
     product: Adobe Commerce and Magento Open Source 2.4.4–2.4.9 and older ("StyleSmuggler")
@@ -103,15 +105,15 @@ steps:
   - id: step-001
     techniques: [T1190]
     tactic: TA0001
-    note: AhnLab found signs that the public StyleSmuggler (CVE-2026-75650) PoC steps had been run against a Magento / Adobe Commerce checkout. The target and data extraction are unconfirmed.
-    sources: [S080]
-    checked: 2026-12-21
+    note: AhnLab found signs that the public StyleSmuggler (CVE-2026-75650) PoC steps had been run against a Magento / Adobe Commerce checkout. Its November report says execution logs show the multi-stage procedure carried out against several internet-exposed Magento systems. It names no target and does not establish that the agent ran it.
+    sources: [S080, S2993]
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1053.003]
     tactic: TA0003
-    note: The irc.php implant includes cron-based reboot persistence. Use on a victim is unconfirmed.
-    sources: [S080]
-    checked: 2026-12-21
+    note: The irc.php implant is built to copy itself to several hidden paths and create cron jobs that run periodically or at reboot. Use on a victim is unconfirmed.
+    sources: [S080, S2993]
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1505.003]
     tactic: TA0003
@@ -130,16 +132,21 @@ steps:
     outcome: succeeded
     outcome_status: reported
     note: AhnLab found a working copy of the public exploit in the operation's environment.
-    sources: [S080]
-    checked: 2026-12-21
+    sources: [S080, S2993]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: AhnLab examined task records and other recovered artifacts.
 sources:
   - ref: S080
     role: primary
+  - ref: S2993
+    section: Part 1, section 4.B
+    note: Later, fuller AhnLab account of the REAPER environment.
   - ref: S1047
     role: model_evidence
   - ref: S1048
     role: model_evidence
   - ref: S1573
+provenance:
+  last_verified: 2026-12-23

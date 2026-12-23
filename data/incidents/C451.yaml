@@ -8,12 +8,16 @@ relationships:
     record: C008
     note: A financial regulatory official said the Mirae Asset Global Investments, Daishin Securities and Bithumb breaches were all AI-agent hacks using the same method as the earlier attacks on banks and other financial firms, and that "it is not known whether it is the same culprit" (S514). No investigator links this breach to TAG-217 or ARTEX.
     sources: [S514]
-summary: In late October 2026 the firm confirmed unusual outside access to business web systems and blocked it.
+summary: From 22 to 24 Oct 2026 an intruder using overseas IP addresses broke into two web systems of the South Korean asset manager, a website for the government pension-fund investment pool and the internal work system MGIS. According to the firm's report to the regulator, the intruder logged in to 307 member accounts with stolen password hashes, made itself top administrator of MGIS, downloaded about 960 MB and 280 MB of attachments from them and took personal data on 331 pool users and 2,281 staff. The firm noticed on 26 Oct. A financial regulatory official called the breach a hack using AI agents; no source says which actions AI performed, and later reporting said AI use was not confirmed.
 dates:
-  discovered: 2026-10
+  activity:
+    start: 2026-10-22
+    end: 2026-10-24
+    note: Access to the pension-fund pool website began at about 19:11 on 22 Oct; downloads there ran until about 02:23 on 24 Oct and from MGIS until about 02:00 that day (S2337).
+  discovered: 2026-10-26
   disclosed: 2026-10-28
   contained: 2026-10
-  note: The firm confirmed and blocked the access in late October. The start of the intrusion is unknown.
+  note: The firm noticed the pool website attack at 12:00 and the MGIS intrusion at 14:00 on 26 Oct, about four days after the first access (S2337). It says it fixed the flaws immediately afterwards (S2359).
 ai:
   role: ai_use_stated_unspecified
   evidence: Korean press quote a financial regulatory official on 28 Oct 2026 saying the Mirae Asset Global Investments, Daishin Securities and Bithumb breaches were "all hacks using AI agents" (S513) and used "the same method" as the earlier bank attacks (S514). TV Chosun reports the same official as saying the method and targets differ and are under investigation, and that the attacks are presumed to use AI agents (S515). On 4 Nov 2026 Korea Economic TV reported that whether AI was actually used in the individual securities-firm and asset-manager incidents had not yet been confirmed (S516).
@@ -25,14 +29,31 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The firm confirmed abnormal access from an outside IP address to some of its business web systems; the access route is not described.
-      sources: [S513]
+      note: The intruder reached the pension-fund pool website through its base address, bypassing controls, and bypassed sign-up verification on the internal work system MGIS.
+      sources: [S513, S2337]
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Subdomain administration and configuration paths were probed with repeated requests, and an exposed web-server status page yielded internal URLs and parameters.
+      sources: [S2337]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: The intruder set its own MGIS account to top administrator through an API.
+      sources: [S2337]
+    - phase: collection
+      performed_by: unknown
+      note: Member numbers and attachment numbers were queried in sequence, and attachments were downloaded from both systems, from the pool website by several overseas IPs in parallel.
+      sources: [S2337]
 victims:
   - org: mirae-asset-global-investments
     description: Mirae Asset Global Investments (asset manager)
     sector: [finance_insurance]
     sector_detail: Asset management
-    note: Information leaked from some business web systems; the firm says general investor customer data was not included (S516).
+    note: Information leaked from some business web systems; the firm says general investor customer data was not included (S516). It is a lead manager of the government's pension-fund investment pool (S2337).
+  - description: Users of the pension-fund investment pool website
+    sector: [public_administration]
+    sector_detail: Mostly civil servants and public-institution staff in charge of government funds
+    role: downstream
+    note: 331 users; the Ministry of Planning and Budget oversees the pool (S2360).
 victim_countries:
   value: [KOR]
   status: reported
@@ -51,18 +72,187 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Access from the outside IP blocked.
-  data_access: Information leaked from some business web systems; no general customer, personal credit or unique identification data, per the firm (S513, S516).
+  summary: Data stolen from two web systems; access blocked after discovery on 26 Oct. The firm disabled vulnerable functions and the accounts created from outside, and limited download and login requests (S2361). The police National Office of Investigation is looking into the breach and the firm says it is cooperating (S2360).
+  data_access: 'Pool website: IDs, names, emails and encrypted passwords of 331 users and about 960 MB of attachments, including 2025 daily returns of fully entrusted funds. MGIS: personal data of 2,281 staff in Korea and at 31 overseas entities and about 280 MB of attachments (S2337). The firm says no general customer, personal credit or unique identification data leaked (S513, S516) and that the leaked information does not affect fund management (S2359).'
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal]
-  note: The cited reporting describes internal data accessed or taken. System changes are unreported. Service effects are unreported.
+      data: [personal, internal, credentials]
+    integrity: [created_account, modify_privileges]
+  note: 'The cited reporting describes personal data, internal data and password hashes taken. Reported changes: 17 accounts created, an account raised to top administrator and one administrator password changed. The firm reported no service interruption, malware infection or financial loss (S2361).'
 authorization: Owner reports unauthorized access.
+quantities:
+  - value: 2281
+    unit: employees
+    description: Staff whose personal data was taken from the internal work system MGIS
+    quote: 31개 해외법인 임직원 1715명 및 본사 임직원 566명 등 총 2281명의 임직원 개인정보가 탈취됐다
+    outcome: Personal data stolen
+    scope: Per the firm's intrusion report to the Financial Supervisory Service; 1,715 staff of 31 overseas entities and 566 head-office staff
+    geography: South Korea and overseas entities
+    source: S2337
+    source_date: 2026-11-10
+    as_of: 2026-11-10
+  - value: 331
+    unit: users
+    description: Users of the pension-fund investment pool website whose ID, name, email and encrypted password were taken
+    quote: 임직원 331명의 아이디(ID)와 이름, 이메일, 암호화된 비밀번호가 탈취 됐다
+    outcome: Personal data and credentials stolen
+    scope: Per the firm's intrusion report to the Financial Supervisory Service
+    geography: South Korea
+    source: S2337
+    source_date: 2026-11-10
+    as_of: 2026-11-10
+  - value: 307
+    unit: accounts
+    description: Real member accounts the intruder logged in to with password hashes
+    quote: 해시값으로 실회원 계정 307개에 로그인한 정황이 확인됐다
+    outcome: Accessed
+    scope: Pool website, over 11 minutes from 00:43 on 24 October 2026
+    geography: South Korea
+    source: S2337
+    source_date: 2026-11-10
+    as_of: 2026-11-10
+  - value: 17
+    unit: accounts
+    description: Outside-domain accounts created on MGIS by bypassing sign-up verification
+    quote: 회원가입 절차의 인증을 우회해 외부 도메인 계정 17개를 생성했다
+    outcome: Created by the intruder
+    scope: MGIS, from about 14:30 on 23 October 2026
+    geography: South Korea
+    source: S2337
+    source_date: 2026-11-10
+    as_of: 2026-11-10
+  - value: 960
+    comparator: approx
+    unit: MB
+    description: Attachments downloaded from the pool website
+    quote: 다수의 해외 IP가 병렬로 약 960MB 용량의 첨부파일을 다운로드 한 것으로도 확인됐다
+    outcome: Downloaded
+    scope: Pool website; included 2025 daily returns of fully entrusted funds and market information
+    geography: South Korea
+    source: S2337
+    source_date: 2026-11-10
+    as_of: 2026-11-10
+  - value: 280
+    comparator: approx
+    unit: MB
+    description: Attachments downloaded from MGIS
+    quote: 다음날 새벽 2시까지 첨부파일 약 280MB를 내려받았다
+    outcome: Downloaded
+    scope: MGIS internal work system, until 02:00 on 24 October 2026
+    geography: South Korea
+    source: S2337
+    source_date: 2026-11-10
+    as_of: 2026-11-10
+quantities_note: The 331 pool users and 2,281 staff are different groups; Nocut News adds them to 2,612 people (S2337). The 307 accounts belong to pool members and must not be added to the 331 users.
+initial_access: [exploited_vulnerability]
+steps:
+  - id: step-001
+    techniques: [T1595.003]
+    tactic: TA0043
+    note: The intruder searched subdomain administration and configuration paths of the pension-fund pool website with repeated requests, after first reaching it at about 19:11 on 22 Oct. What this search itself turned up is not stated.
+    sources: [S2337]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1594]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    note: An exposed web-server status page gave the intruder internal URLs and parameters.
+    sources: [S2337, S2359]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: On the pool website the intruder went straight to the server's base address, bypassing access controls. Member lookup did not check the caller's authorization, so member numbers could be queried in sequence.
+    sources: [S2337, S2359]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1119]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: Querying member numbers in sequence collected personal data and password hashes; IDs, names, emails and encrypted passwords of 331 users were taken.
+    sources: [S2337]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1078]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: From 00:43 on 24 Oct the intruder logged in to 307 real member accounts within 11 minutes using the collected hashes; the firm admitted the site accepted a password hash alone.
+    sources: [S2337, S2359]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1119]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: Between 23:36 on 23 Oct and 02:23 the next day attachment numbers 1 to 2592 were tried in sequence, and several overseas IPs downloaded about 960 MB in parallel. Downloads had no permission check or request limit.
+    sources: [S2337, S2359]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1136]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: From about 14:30 on 23 Oct the intruder bypassed sign-up verification on the internal work system MGIS and created 17 accounts with outside domains.
+    sources: [S2337]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1098]
+    tactic: TA0004
+    outcome: succeeded
+    outcome_status: reported
+    note: The intruder edited its own account data and set itself to top administrator through the MGIS API.
+    sources: [S2337]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1098]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: At about 14:57 on 23 Oct the intruder changed the password of one real MGIS administrator account.
+    sources: [S2337]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1213]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: With administrator rights the intruder downloaded about 280 MB of MGIS attachments until 02:00 on 24 Oct; personal data of 2,281 staff was taken.
+    sources: [S2337]
+    checked: 2026-12-23
 discovery_route: other
+detection:
+  by: mirae-asset-global-investments
+  method: The firm noticed the attack on the pool website at 12:00 and the MGIS intrusion at 14:00 on 26 Oct.
+  note: In its report the firm said real-time detection and blocking of bulk, sequential requests was inadequate. Its self-check of 8 Oct had rated all 12 security items as adequate (S2359).
+responses:
+  - type: regulatory_notice
+    country: KOR
+    date: 2026-11-13
+    note: The policy committee of the government pension-fund pool planned to question the firm on 13 Nov about the cause and its measures; the budget ministry said it would seek accountability through the financial authorities if poor management was found. The result is not reported in the sources read.
+    sources: [S2360]
+  - type: regulatory_notice
+    country: KOR
+    date: 2026-11-18
+    note: The Financial Supervisory Service had finished its on-site checks at Mirae Asset Global Investments and Mirae Asset Life and reportedly found some violations of laws including the Electronic Financial Transactions Act and the Credit Information Act. No sanction is reported.
+    sources: [S2363]
 sources:
   - ref: S513
     role: primary
   - ref: S514
   - ref: S515
   - ref: S516
+  - ref: S2337
+    note: Intrusion timeline, methods and counts from the firm's report to the regulator.
+  - ref: S2359
+  - ref: S2360
+  - ref: S2361
+  - ref: S2363
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,203 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1153
+schema_version: 2
+title: 'Censys: pentestcode agent swaps downloads on ROM, game-mod and software sites for malware'
+kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C1235
+    note: The backdoor that JFrog found in one LeaderboardCoup repository on 22 December uses the same mutex, install path and TCP ports as this bot and the same four server domains. Neither report mentions the other campaign, so a shared operator is not established.
+    sources: [S2151, S2667]
+summary: Between 20 and 22 December 2026 a Russian-language operator directed the open-source agent pentestcode against 36 target domains, most of them software and download sites. Files on the operator's exposed server record that downloads were swapped for Windows malware on Vimm's Lair, MyRealGames, Ziperto, Windows10Download and ETS2World. They also record account data copied from MemuPlay and from a SoftDeluxe employee application. Censys says the agent found a different way into each site. The number of people who ran the malware is not known.
+dates:
+  activity:
+    start: 2026-12-20
+    end: 2026-12-22
+    note: The files record attacks from 20 December 20:38 UTC to 22 December 10:53 UTC. One bot server was already answering on the same ports on 23 October.
+  disclosed: 2026-12-21
+  note: Complaints about Vimm's Lair downloads appeared publicly on 21 December (S2152). Censys published its report on 22 December.
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Censys recovered 3,062 files from an open directory on the operator's server, including the agent's activity log, task records, attack scripts and payloads. It says the operator directed the agent with short Russian instructions and that the agent found a different way into each site.
+  harnesses:
+    - ref: pentestcode
+      reported_as: PentestCode
+      status: reported
+      source_confidence: confirmed
+      by: Censys
+      sources: [S2151]
+  model_note: Censys names no model.
+  agent:
+    capabilities: [shell, code_execution, network_scanning, exploitation_tools, credential_tools]
+    note: The agent kept a goal record covering the target domains, records on 604 hosts and a store of credentials.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent scanned the targeted sites.
+      sources: [S2151]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent used SQL injection, an authorization bypass, unrestricted file upload, a listing form open without sign-in and a WP Rocket flaw.
+      sources: [S2151]
+    - phase: persistence
+      performed_by: unknown
+      note: The operator’s files record a database login, account takeovers and restore triggers at Vimm’s Lair. Censys attributes these steps to the operator.
+      sources: [S2151]
+    - phase: impact
+      performed_by: ai
+      note: On MyRealGames, Ziperto and the Vimm’s Lair download servers the agent placed webshells, then changed records, pages or files so that download buttons returned the payload.
+      sources: [S2151]
+  artifacts:
+    - value: главное все сделать чтобы админ не увидел
+      type: prompt_text
+      source: S2151
+      note: Operator instruction to the agent. Censys translates it as "The main thing is to do everything so the admin does not see."
+victims:
+  - description: Other targeted software and download sites, including at least six where the agent registered ordinary user accounts
+    sector: [media_internet]
+    sector_detail: Software and download sites
+    role: cohort_member
+    note: Part of the 36 targeted domains. Censys does not name them or report a compromise.
+  - description: People who downloaded files from the altered sites
+    sector: [individuals]
+    role: downstream
+    note: Censys does not report how many people ran the malware.
+victim_countries:
+  value: [CHN]
+  status: inferred
+  confidence: medium
+  sources: [S2156]
+  note: MemuPlay only. A trademark record names a Shanghai company as owner of the MEMU mark. The cited sources give no country for the other sites. Frank Ully's index also lists the United States.
+actor:
+  label: Russian-language operator
+  attribution: Censys names no actor. It describes a Russian-language operator from the instructions left on the server.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2151]
+    note: 'Language only: the operator directed the agent in Russian. The server was rented in Stockholm and is not read as a location.'
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: Censys
+    sources: [S2151]
+  infrastructure_countries: [DEU, NLD, SWE]
+outcome:
+  summary: Download links on five sites returned the operator's Windows executables. The operator copied account data from two more organizations.
+  data_access: User tables and password hashes from MemuPlay and a SoftDeluxe employee application. The agent's store held 49 credential records.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, personal, internal]
+    integrity: [modify_data, software_installation, created_account, modify_privileges]
+    availability: [interruption]
+  note: The main payload is a loader that adds Microsoft Defender exclusions and installs a bot built to run commands from remote servers. The counts of altered pages come from the operator's files. Vimm's Lair and Ziperto turned downloads off (S2152). A volunteer moderator of the Vimm's Lair Discord believed the malware to be a variant of the information stealer MopsStealer. Dexerto says that is unconfirmed, and Censys does not name a malware family. The mutex, install path, ports and two server domains that Censys lists match those that StepSecurity gives for Mops Stealer (S2877).
+quantities:
+  - value: 36
+    unit: domains
+    description: Target domains in the agent’s goal record
+    quote: The agent’s goal record covers 36 target domains, most of them software and download sites.
+    outcome: targeted
+    scope: Agent goal record
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+  - value: 5
+    unit: sites
+    description: Sites with swapped downloads
+    quote: The files record swapped downloads on five sites.
+    outcome: downloads replaced with malware
+    scope: Vimm’s Lair, MyRealGames, Ziperto, Windows10Download and ETS2World
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+  - value: 604
+    unit: hosts
+    description: Hosts in the agent’s records
+    quote: The agent’s records cover 604 hosts.
+    outcome: recorded by the agent
+    scope: All targets. The report does not say how many were attacked.
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+  - value: 6
+    comparator: ge
+    unit: sites
+    description: Sites where the agent registered accounts
+    quote: registered ordinary user accounts on at least six of them
+    outcome: accounts registered
+    scope: Other targeted sites
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-002
+  - value: 49
+    unit: credential records
+    description: Credentials saved by the agent
+    quote: 'It held 49 credential records the agent saved: 20 passwords, 13 API keys, 5 password-hash records, 4 access tokens, and 7 other records.'
+    outcome: saved by the agent and exposed in the open directory
+    scope: Operator server
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+  - value: 525
+    unit: submissions
+    description: VirusTotal submissions of the loader
+    quote: By 2026-12-22 22:34 UTC it had 525 submissions from 453 sources.
+    outcome: submitted to VirusTotal
+    scope: Loader setup-instaler.exe, 21 to 22 December
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+  - value: 453
+    unit: sources
+    description: VirusTotal submitters of the loader
+    quote: By 2026-12-22 22:34 UTC it had 525 submissions from 453 sources.
+    outcome: submitted the loader
+    scope: Same submissions as the previous entry
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+quantities_note: Censys says every site count comes from the operator's files. Page, post and listing counts are in the child records and cannot be added. VirusTotal submissions do not measure infected computers.
+steps:
+  - id: step-001
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    aggregate: true
+    note: The agent scanned the targeted sites for ways in.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-002
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The agent registered ordinary user accounts on at least six of the other targeted sites.
+    sources: [S2151]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: censys
+  method: Open directory on the operator's server
+sources:
+  - ref: S2151
+    role: primary
+  - ref: S2152
+    note: Complaints on 21 December and the shutdown of downloads at two sites.
+  - ref: S2156
+    role: location_basis
+  - ref: S2877
+    note: Lists the indicators of Mops Stealer. It does not mention this campaign.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

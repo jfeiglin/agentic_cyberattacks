@@ -9,7 +9,10 @@ dates:
     start: 2026-10-25
     end: 2026-11-18
     note: 'Bitrise counts 25 days from the first probe (25 Oct, 01:43 UTC) to the last request (18 Nov, 21:19:55 UTC): scanning and probing 25–27 Oct, possibly related sign-ups 30 Oct and 4 Nov, return as a customer 10–12 Nov, stolen-credential use 13 Nov, continued probing 14 Nov and a refused replay on 18 Nov (S243). Corrected 21 Dec 2026: the end date was previously 4 Nov, which cut off the intrusion itself.'
-  disclosed: 2026-11
+  discovered: 2026-11-13
+  disclosed: 2026-11-13
+  contained: 2026-11-13
+  note: Bitrise detected suspicious activity at 16:50 UTC and posted the incident on its status page at 20:44 UTC. The last successful cloud call with a stolen key was at 21:57:50 UTC and the last attacker command ended at 22:08 UTC.
 ai:
   role: attacker_operated_agent
   evidence: 'Bitrise''s incident report states that an operator pointed ARTEX, an open-source AI penetration-testing platform, at Bitrise, and that "its agents" mapped the public surface, came back as a customer and, after the bot sign-in, used cloud keys within eleven minutes (S243). Bitrise names ARTEX from three fingerprints that match ARTEX''s public source code: the norma/0.4 client string of the norma agent SDK on all three main source addresses, i<number> intent counters leaking into user agents, canary paths, CI apps, workflows and accounts (i5938, i6084, i871-probe, i1170certs, i1655nodeopt, i3694canary), and user agents announcing an "authorized pentest", which match ARTEX''s default system prompt. It reads the counter as advancing about one row every 2.2 minutes through the night. Bitrise''s earlier advisory (17 Nov) said that whether an AI model drove the activity could not be determined from the logs (S244); the later report treats ARTEX-derived traffic as established and the model as not established.'
@@ -135,6 +138,42 @@ quantities:
     source: S243
     source_section: Named victim incident report. One identified organization.
     source_date: 2026-11
+  - value: 15
+    unit: customer workspaces
+    quote: Files in 15 customer workspaces were accessed without authorization
+    outcome: accessed
+    scope: Bitrise customer workspaces
+    source: S243
+    source_date: 2026-12-04
+    as_of: 2026-12-04
+  - value: 150
+    unit: contact entries
+    quote: It has 150 entries, each with a customer name and account ID, one contact email address, a trial or renewal date
+    outcome: accessed
+    scope: Customer contact list on an internal dashboard
+    source: S243
+    source_date: 2026-12-04
+    as_of: 2026-12-04
+    step_id: step-023
+  - value: 28
+    unit: repositories
+    quote: 28 private repositories cloned all day
+    outcome: cloned
+    scope: Private Bitrise repositories on 13 November 2026
+    source: S243
+    source_date: 2026-12-04
+    as_of: 2026-12-04
+    step_id: step-022
+  - value: 36698
+    unit: requests
+    quote: 36,698 requests across 20+ Bitrise hostnames
+    outcome: observed
+    scope: Scanning from one address, 25 to 27 October 2026
+    source: S243
+    source_date: 2026-12-04
+    as_of: 2026-12-04
+    step_id: step-001
+quantities_note: The counts use different units and must not be added. They come from version 1.7 of Bitrise's report, dated 4 December 2026.
 initial_access: [valid_accounts]
 steps:
   - id: step-001
@@ -384,9 +423,11 @@ steps:
   - id: step-015
     techniques: [T1580]
     tactic: TA0007
-    note: Cloud infrastructure discovery with stolen keys, including instances.aggregatedList and cluster listing by the engineer's cloud login. Bitrise maps T1580, T1526 and T1619 to the listing of projects, secrets, IAM policies and buckets.
+    outcome: succeeded
+    outcome_status: reported
+    note: Cloud infrastructure discovery with stolen keys, including instances.aggregatedList and cluster listing by the engineer's cloud login. Bitrise says all 294 recorded calls by that login succeeded. Bitrise maps T1580, T1526 and T1619 to the listing of projects, secrets, IAM policies and buckets.
     sources: [S243, S244]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-016
     techniques: [T1526]
     tactic: TA0007
@@ -517,15 +558,29 @@ steps:
     sources: [S243]
     checked: 2026-12-21
 discovery_route: victim_disclosure
+detection:
+  by: bitrise
+  method: Review of cloud logs
+  note: At 16:50 UTC on 13 November an engineer identified requests from an unknown address that used a Bitrise AWS access key. The security team was alerted at 16:59 UTC.
+responses:
+  - type: keys_revoked
+    by: bitrise
+    date: 2026-11-13
+    note: Bitrise replaced its GitHub App key and revoked GitHub OAuth tokens on 13 November. It then revoked all 919 cloud service-account keys and rotated every production secret it manages.
+    sources: [S243]
 sources:
   - ref: S243
     role: primary
   - ref: S244
     note: Preliminary advisory (17 Nov 2026) with indicators, behaviour patterns and Bitrise's own MITRE ATT&CK mapping (section 4).
   - ref: S245
+  - ref: S2251
   - ref: S246
   - ref: S1028
   - ref: S1047
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,126 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1230
+schema_version: 2
+title: 'InTimeSec: NemesIIS attacker takes over a manufacturer''s domain and exports backup system credentials'
+kind: incident
+additive: false
+parent: C1228
+summary: On the evening of 10 December 2026 a web server at a company InTimeSec calls "Manufacturing X" was injected through NemesIIS. Within 30 minutes the attacker had a web shell in a site running with the highest system rights. Hours later it gained the same rights on a second web server, and it also held an internal machine that was not monitored. The next day it entered the domain controller with a domain administrator account, created another administrator disguised as a service account, and exported saved credentials from the Veeam backup server. InTimeSec reports this case in an article about AI agents but does not say that an agent took part in it, so it is kept here as context.
+dates:
+  activity:
+    start: 2026-12-10
+    end: 2026-12-11
+  disclosed: 2026-12-22
+ai:
+  role: unconfirmed
+  evidence: InTimeSec says attackers in this wave used AI agents, but its account of this case describes no agent behavior and names no tool.
+victims:
+  - description: Manufacturer in InTimeSec's customer base ("Manufacturing X")
+    sector: [manufacturing]
+victim_countries:
+  value: [TWN]
+  status: inferred
+  confidence: medium
+  sources: [S2665]
+  note: InTimeSec is based in Taipei and publishes this report for customers in Taiwan. It does not state this company's location.
+actor:
+  label: Unidentified attacker
+  attribution: InTimeSec names no actor.
+outcome:
+  summary: The attacker gained domain administrator access and exported credentials stored in the backup system, including the highest-privilege account of the virtualization platform. InTimeSec warns that these would allow it to shut down virtual machines and delete backups, but does not report that this happened.
+  data_access: Windows account databases from two web servers, stored system passwords and the credentials saved in the Veeam backup system.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [software_installation, created_account, modify_configuration, modify_privileges]
+quantities_note: This organization is one of the 86 in C1228.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: ASP.NET on .NET Framework (IIS), "NemesIIS"
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The web server was injected on the evening of 10 December.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1505.003]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: Within 30 minutes the attacker placed a web shell in another site on the server that ran as SYSTEM.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1136]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker added an administrator account on the web server.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1685]
+    tactic: TA0112
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker added the web shell's folder to the antivirus exclusions.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1053.005]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: A scheduled task ran a chain of scripts as SYSTEM every minute. The attacker could change the last script to run new commands.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1003.002]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On two web servers the attacker exported Windows account data. On the second it saved the SAM, SECURITY and SYSTEM registry hives with a built-in tool and printed them in encoded form. It also read stored system passwords.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1021, T1078.002]
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
+    note: The next day the attacker entered the domain controller remotely with a domain administrator account.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1136.002, T1098.007]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker created a domain administrator disguised as a service account. When the account was removed from the administrators group it was added back in less than two minutes.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1555]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker exported the credentials saved in the Veeam backup server, including the virtualization platform's highest-privilege account. It then tried to decrypt them; the result of that is not stated.
+    sources: [S2665]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: intimesec
+sources:
+  - ref: S2665
+    role: primary
+    section: 案例二：製造 X
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

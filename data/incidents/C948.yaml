@@ -9,16 +9,16 @@ relationships:
     record: C751
     note: This operation involved the same vulnerability during the mass exploitation wave. Organization overlap with vendor telemetry is unresolved.
     sources: [S1443, S1136]
-summary: An operator switched from broad scans to short target lists. Lupovis found reports and logs describing intrusions at an army unit, a pharmaceutical company, a diagnostic laboratory and four further targets.
+summary: An operator switched from broad scans to short target lists. Lupovis found reports and logs describing intrusions at an army unit, a pharmaceutical company, a diagnostic laboratory and four further targets. In a follow-up, Lupovis found a separate run by the same operator that tested 287 chosen servers and ran one identity command on 66 of them, including an Australian public health research platform. The follow-up does not say whether the agent or a person started that run.
 dates:
   activity:
     start: 2026-12-09
     end: 2026-12-11
   disclosed: 2026-12-11
-  note: These dates cover the documented baseline sweep and the later targeted list. Individual cases have different levels of date evidence.
+  note: These dates cover the documented baseline sweep and the later targeted list. Individual cases have different levels of date evidence. The run against 287 servers is dated only to December 2026, after the 8 December patch.
 ai:
   role: attacker_operated_agent
-  evidence: Lupovis assesses that an operator directed an AI agent under a testing pretext. Recovered reports refer to the user supplying targets and to limits on an alleged authorization. The assessment also rests on the agent’s recorded actions against production systems.
+  evidence: Lupovis assesses that an operator directed an AI agent under a testing pretext. Recovered reports refer to the user supplying targets and to limits on an alleged authorization. The assessment also rests on the agent’s recorded actions against production systems. The 23 December follow-up repeats that this operator uses an AI agent but ties no step of the 287-server run to it.
   phases:
     - phase: reconnaissance
       performed_by: unknown
@@ -43,23 +43,35 @@ ai:
 victims:
   - description: An army unit, drug manufacturer, laboratory and its vendor, university, medical distributor, agricultural genetics business and aerospace company
     sector: [public_administration, manufacturing, health_care, software_it, education, wholesale_trade, agriculture]
+  - description: Owners of the 66 servers that ran the operator’s command in the 287-server run
+    sector: [health_care, public_administration, education, agriculture, professional_services]
+    sector_detail: Public health research, a health ministry, a health plan, clinics, a laboratory, a university, poultry genetics, a veterinary business and a business software (ERP) server
+    note: Lupovis describes only the 14 servers with a hostname, nine of them in healthcare. The other 52 are bare addresses with no owner given.
 victim_countries:
-  value: [IND, KOR, USA]
+  value: [IND, KOR, USA, AUS, THA, BRA, COL, DOM, TUR]
   regions: [southeast_asia]
   status: reported
   source_confidence: confirmed
-  sources: [S1443]
-  note: Lupovis identifies locations for a subset of the targets. The army unit is located only to region.
+  sources: [S1443, S2647]
+  note: Lupovis identifies locations for a subset of the targets. The army unit is located only to region. Australia, Thailand, Brazil, Colombia, the Dominican Republic and Turkey come from the hostnames in the 287-server run.
 actor:
   label: Unidentified operator
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S1443]
+    note: Weak guess from language. Lupovis calls the operator Chinese-speaking, and the status reports are in Simplified Chinese. The exploit’s README also carries a disclaimer citing Chinese criminal law. Lupovis makes no attribution to a country.
   language:
     value: [zh]
     status: reported
     source_confidence: assessed
     sources: [S1443]
     note: Lupovis describes a Chinese-speaking operator.
+  infrastructure_countries: [DEU]
 outcome:
-  summary: Lupovis found evidence of access to sensitive business and medical data, credentials and technical records at a subset of the targets.
+  summary: Lupovis found evidence of access to sensitive business and medical data, credentials and technical records at a subset of the targets. In the 287-server run it found only the identity command, and no sign that the operator went further on the Australian research platform.
   veris:
     confidentiality:
       value: 'yes'
@@ -98,11 +110,38 @@ quantities:
     source: S1443
     source_section: Key findings and individual victim reports
     source_date: 2026-12-11
-quantities_note: The report groups the laboratory and software vendor together. The seven cases and two successful targeted attempts are nested in campaign reporting. Do not add them to the wider wave.
+  - value: 287
+    unit: targets
+    quote: a single NemesIIS run against 287 targets, which got code execution on 66 of them
+    outcome: targeted
+    scope: One run in December 2026
+    source: S2647
+    source_section: Introduction
+    source_date: 2026-12-23
+    step_id: step-009
+  - value: 66
+    unit: servers
+    quote: a single NemesIIS run against 287 targets, which got code execution on 66 of them
+    outcome: ran the operator’s command
+    scope: One run in December 2026, by the operator’s own result file
+    source: S2647
+    source_section: Introduction
+    source_date: 2026-12-23
+    step_id: step-009
+  - value: 10
+    unit: targets
+    quote: The ten 'command ran, output could not be read back' cases matter for defenders.
+    outcome: command probably ran without readable output
+    scope: One run in December 2026, not included in the 66
+    source: S2647
+    source_section: What happened in the run?
+    source_date: 2026-12-23
+    step_id: step-009
+quantities_note: The operator chose the 287 targets from 5,165 candidates among 145,291 probed addresses. The two probed lists have the same sizes as lists in the first report, so these are not extra scans. The 66 servers may include some already counted. A diagnostic laboratory system in India and a poultry genetics company in the United States match descriptions of victims in the first report, and Lupovis does not say whether they are the same. The Australian platform appears under two hostnames on one server, so hits are not unique organizations. The first report groups the laboratory and software vendor together. The seven cases and two successful targeted attempts are nested in campaign reporting. Do not add them to the wider wave.
 vulnerabilities:
   - cve: CVE-2026-142748
     product: Microsoft .NET Framework
-    note: The source places this case within the NemesIIS exploitation wave.
+    note: The source places this case within the NemesIIS exploitation wave. CISA added the flaw to its Known Exploited Vulnerabilities catalog on 9 Dec 2026 (S2605).
 steps:
   - id: step-001
     techniques: [T1595.002]
@@ -175,6 +214,15 @@ steps:
     note: The campaign obtained configuration files from the agricultural genetics company’s sales application environment.
     sources: [S1443]
     checked: 2026-12-21
+  - id: step-009
+    techniques: [T1190, T1059.003, T1033]
+    tactic: TA0001
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The operator’s exploit tool sent the same identity command to a list of 287 chosen targets. The result file covers 284 of them. The command ran on 66 servers and probably on ten more. On four of the 66 the site ran under a named account rather than a default web server identity. Lupovis does not say whether the agent or a person started the run.
+    sources: [S2647]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Lupovis examined the operator’s reports, status files and logs.
@@ -182,9 +230,13 @@ sources:
   - ref: S1443
     role: primary
     section: Key findings and individual victim reports
+  - ref: S2647
+    section: One NemesIIS run against 287 targets, with figures 3 to 5
   - ref: S1136
     role: comparison_only
+  - ref: S2605
+    note: Catalog entries for the CVEs named here (release of 22 Dec 2026). They do not refer to this actor.
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

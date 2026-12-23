@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1320
+schema_version: 2
+title: 'Wiz: attackers use blind prompt injection to make agents on LangChain, Flowise, OpenWebUI and Node-RED decoys run commands and a crypto miner'
+kind: observation
+summary: Over 90 days, Wiz saw attackers send prompts to decoy AI services running LangChain, Flowise, OpenWebUI and Node-RED. The prompts were designed to make an agent run a system command that contacts an outside domain, which shows the attacker that it worked. The next commands came from Pastebin, and Wiz says successful sessions ended with the XMRig miner being installed. Wiz did not capture the wording of the prompts. The systems were decoys, and no real victim or number of attempts is reported. The same post describes ordinary exploitation of LiteLLM and Langflow decoys, which is not counted here.
+dates:
+  disclosed: 2026-08-27
+  note: Wiz gives a 90-day window but not its start or end.
+ai:
+  role: manipulated_victim_agent
+  evidence: Wiz (investigator) says the attacks "injected prompts designed to make an agent execute an OS command". It inferred the likely wording from the processes it saw and from known techniques, and says that its example is "not a captured payload". Wiz does not say that the attackers used AI.
+  harness_note: LangChain, Flowise, OpenWebUI and Node-RED were the decoy services, not the attackers' tools. Only Open WebUI has an entry in the register and is linked.
+  model_note: Wiz does not say which models the decoys used.
+  tools:
+    - XMRig
+    - Out-of-band callback domains
+    - Pastebin
+  targeted_platforms: [open-webui]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Attackers sent prompts to exposed agent services.
+      sources: [S2960]
+    - phase: execution
+      performed_by: unknown
+      note: Encoded shell commands ran on decoys in the successful sessions.
+      sources: [S2960]
+    - phase: impact
+      performed_by: unknown
+      note: Successful sessions ended with a crypto miner.
+      sources: [S2960]
+victims:
+  - description: Wiz decoys running LangChain, Flowise, OpenWebUI and Node-RED
+    sector: [decoy]
+    note: No real organization is reported as affected.
+victim_countries:
+  note: The source does not say where the decoys were.
+actor:
+  label: Unidentified crypto-mining operators
+  type:
+    note: Wiz makes no actor assessment.
+  attribution: Wiz names no actor. It lists one Monero mining proxy as used against both the LangChain and the Node-RED decoys.
+  origin:
+    status: inferred
+    note: No origin cue in the source.
+outcome:
+  summary: Commands ran and a crypto miner was installed on decoys in the successful sessions.
+  veris:
+    integrity: [software_installation]
+  note: The effects are limited to Wiz's decoys. Wiz does not say how many sessions succeeded.
+initial_access: [prompt_injection]
+steps:
+  - id: step-001
+    techniques: [AML.T0051.000]
+    tactic: AML.TA0005
+    aggregate: true
+    note: Attackers sent prompts meant to make an agent with a shell tool run a command. The command would trigger a DNS lookup to a domain they control and so confirm that it ran. Wiz inferred the prompt text and did not capture it. Some sessions succeeded (step-004), but Wiz does not say how many of the attempts did.
+    sources: [S2960]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1105, T1102]
+    tactic: TA0011
+    aggregate: true
+    note: After a confirmed execution, the payload was fetched from Pastebin instead of being sent in the prompt.
+    sources: [S2960]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0068, T1027.013]
+    tactic: AML.TA0007
+    aggregate: true
+    note: Commands arrived base64-encoded. Wiz says this is meant to get past simple prompt filters.
+    sources: [S2960]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1496.001]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Successful sessions ended with XMRig placed in the Node-RED program folder. Wiz does not count them.
+    sources: [S2960]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  by: wiz
+  method: Honeypots for AI services, over 90 days
+sources:
+  - ref: S2960
+    role: primary
+    section: 'Pattern 2: Blind prompt injection'
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

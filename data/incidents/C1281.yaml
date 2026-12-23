@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1281
+schema_version: 2
+title: Claris says AI-driven attacks target FileMaker servers exposed to the internet
+kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C1128
+    note: Proof describes the Ottomatic intrusion as part of this worldwide wave. It could not confirm that one actor was behind all the activity even in its own network.
+    sources: [S1993, S1994, S1995]
+summary: In late October 2026 attackers probed internet-facing FileMaker database servers worldwide. Claris, which makes FileMaker, said AI-driven attacks were targeting these servers, listing the hosted files and trying guest access and common passwords. Where a file allowed guest access or automatic login, records were taken. The hosting provider fmcloud.fm confirmed that data was read in some hosted files. Claris gave no technical basis for the AI finding, and an account of its briefing says the logs do not show whether individual requests came from AI. No source gives a number of victims or names an actor.
+dates:
+  activity:
+    start: 2026-10-15
+    note: Claris says probing likely began around 15 and 16 October. The activity it had seen itself began around 22 October. Attacks were continuing on 29 October, and no end date is given.
+  disclosed: 2026-10-27
+  note: The disclosure date is that of the first public account found, from the hosting provider Proof. Claris first called the attacks AI-driven in the material found on 29 October.
+ai:
+  role: ai_use_stated_unspecified
+  evidence: Claris wrote on 29 October that "AI-driven attacks are targeting Claris FileMaker Server deployments that face the internet". Its support article speaks only of automated attacks and tools. A Japanese developer's account of the Claris briefing says the speakers raised the possibility that several AI agents were used, and that the published logs cannot show whether individual requests came from AI. Proof, a hosting provider that was attacked, wrote on 5 November that the attack hit every major FileMaker host and that the new element was the role of AI in creating an exploit tool that adapted on the fly. fmcloud.fm calls the campaign automated and does not mention AI in it.
+  harness_note: Claris names no tool. Proof attributes the intrusion into its own Ottomatic service to ARTEX (C1128). That finding is not extended to other targets.
+  model_note: No model is named.
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Attackers looked for servers on port 443 and the ODBC port and listed the hosted files.
+      sources: [S2807, S2808]
+    - phase: credential_access
+      performed_by: unknown
+      note: A small set of common passwords was tried against many accounts and servers.
+      sources: [S2807]
+    - phase: initial_access
+      performed_by: unknown
+      note: Guest accounts and automatic login gave access to some files.
+      sources: [S2807, S2828]
+    - phase: collection
+      performed_by: unknown
+      note: Records were read in blocks of 200 from files that could be opened.
+      sources: [S2808, S2809]
+victims:
+  - org: fmcloud-fm
+    sector: [software_it]
+    note: Data in some hosted files was read because of the way those files were configured. The provider says strictly configured files gave the attacker nothing and that few of its servers could be attacked. It gives no number.
+  - description: Other operators of FileMaker servers reachable from the internet
+    sector: [unknown]
+    role: cohort_member
+    note: Soliant Consulting's hosting environment recorded spikes in failed logins from 23 October. A successful login is not reported there.
+victim_countries:
+  value: [BEL]
+  status: inferred
+  confidence: high
+  sources: [S2953]
+  note: Belgium applies only to the hosting provider fmcloud.fm, from the registered address of its owner. The sources describe attacks worldwide and name no country for other victims.
+actor:
+  label: Unidentified attackers
+  attribution: No source names an actor or establishes that one actor was behind all the attacks. Proof calls the attack coordinated.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: Records were taken from some FileMaker files that allowed guest access or automatic login. Many other attempts failed.
+  data_access: Records in poorly secured files. Claris says such data can include names, addresses, phone numbers and email addresses, without reporting what was taken from any victim.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [unknown]
+  note: Claris says the attacks used weak configuration, not a flaw in FileMaker Server. fmcloud.fm detected the activity through its alerts, blocked the source IP addresses on all its servers and notified each affected customer.
+quantities_note: No source gives a number of servers, files, records or organizations. Ottomatic is recorded separately as C1128.
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [T1595]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: Claris
+    aggregate: true
+    note: Automated tools probed many servers and found those reachable on port 443. The Claris recap adds the port used for ODBC. A real attempt sometimes followed days later.
+    sources: [S2807, S2808]
+    checked: 2026-12-23
+  - id: step-002
+    aggregate: true
+    note: The tools asked the FileMaker Data API for the list of hosted files. The list needs no login unless a filter setting is on. Claris does not report how often a list was returned.
+    sources: [S2807, S2808]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1110.003]
+    tactic: TA0006
+    aggregate: true
+    note: The attackers tried a small set of common passwords against many accounts and servers, including the default Admin account and generic account names. The Japanese account of the briefing describes switching between many IP addresses, in one case 100 addresses with one attempt each. Failed logins rose sharply at Soliant's hosting environment from 23 October. No source states separately whether a guessed password worked.
+    sources: [S2807, S2808, S2809]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1078.001]
+    tactic: TA0001
+    outcome: mixed
+    outcome_status: reported
+    outcome_by: Claris and fmcloud.fm
+    aggregate: true
+    note: Files were tested for guest access and automatic login. This opened files with permissive settings and failed on the others.
+    sources: [S2807, S2828]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1213.006]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: Claris and fmcloud.fm
+    aggregate: true
+    note: Records were read through the API from files that could be opened, 200 at a time. The briefing showed logs of this on a development server. fmcloud.fm confirms that data was read in some hosted files.
+    sources: [S2807, S2808, S2809, S2828]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+sources:
+  - ref: S2808
+    role: primary
+  - ref: S2807
+  - ref: S2809
+  - ref: S2828
+  - ref: S1993
+  - ref: S1994
+  - ref: S1995
+  - ref: S2953
+    role: location_basis
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

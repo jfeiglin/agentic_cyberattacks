@@ -1,0 +1,110 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1071
+schema_version: 2
+title: 'UnderDefense: suspected AI agent enters a Configuration Manager server through NemesIIS and searches for machine keys'
+kind: incident
+summary: On 9 December 2026, a day after Microsoft’s patch, an attacker used CVE-2026-142748 to run code on a client’s internet-facing Configuration Manager server. UnderDefense’s security operations center reads the attack as the work of an AI agent, based on the random sums used to check code execution and the speed of the steps. The attacker searched for ASP.NET machine keys and left no tools or persistence. The timeline shows the search but not the theft of a key.
+dates:
+  activity:
+    start: 2026-12-09
+    end: 2026-12-09
+    note: Attacker activity from 12:02:11 to 12:03:53 UTC.
+  discovered: 2026-12-09
+  disclosed: 2026-12-09
+  contained: 2026-12-09
+  note: The disclosure date is the page’s stated publication date. The page was last changed on 23 December, so the case account may have been added later.
+ai:
+  role: attacker_operated_agent
+  evidence: UnderDefense says its team "reads this as an attack run by an AI agent". It points to a fresh random sum before each step and less than two minutes between the first compile and the key search. It names no tool or model, and no agent logs were recovered.
+  harness_note: No harness is named.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Code injection through CVE-2026-142748.
+      sources: [S1832]
+    - phase: discovery
+      performed_by: ai
+      note: Commands identified the account, host, network settings and system.
+      sources: [S1832]
+    - phase: credential_access
+      performed_by: ai
+      note: Registry and file searches for machine keys.
+      sources: [S1832]
+victims:
+  - description: UnderDefense client running Microsoft Configuration Manager
+    sector: [unknown]
+actor:
+  label: Unidentified attacker
+outcome:
+  summary: The attacker ran commands under the default IIS account without administrator rights. The client closed the server to the internet about an hour later.
+  data_access: UnderDefense treats the machine keys as stolen. Its timeline records only the search for them.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [secrets]
+  note: UnderDefense saw no services, scheduled tasks or tools added. The attack left compiled code and command output in temporary folders. A second Configuration Manager server was open on the same ports, but no access to it is reported.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: ASP.NET on .NET Framework (IIS)
+    zero_day: false
+    note: NemesIIS, patched on 8 December 2026.
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: UnderDefense
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker injected code through the ASP.NET flaw, and the server compiled and ran it.
+    sources: [S1832]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1059.003]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: UnderDefense
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker used the command shell to calculate random sums and confirm that the code ran.
+    sources: [S1832]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1033, T1082, T1016]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: UnderDefense
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker ran whoami, hostname, ipconfig and systeminfo.
+    sources: [S1832]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1552.001, T1552.002]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: UnderDefense
+    note: The attacker searched the registry and files for machine keys. The timeline does not show whether a key was found.
+    sources: [S1832]
+    checked: 2026-12-23
+discovery_route: incident_response
+detection:
+  by: underdefense
+  method: Investigation by UnderDefense’s security operations center for a client.
+sources:
+  - ref: S1832
+    role: primary
+    section: 'What a Real Intrusion Looked Like: A Case From UnderDefense’s SOC'
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

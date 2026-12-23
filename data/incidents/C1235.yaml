@@ -1,0 +1,236 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1235
+schema_version: 2
+title: 'JFrog: LeaderboardCoup fills skills.sh with malicious skills that tell victims’ coding agents to run a Windows infostealer'
+kind: campaign
+relationships:
+  - type: distinct_from
+    record: C1258
+    note: Both campaigns placed malicious skills on skills.sh. C1258 ran in July 2026 from look-alike GitHub organizations and collected developer credentials. No source links them.
+    sources: [S2667, S2762]
+  - type: possible_overlap
+    record: C1153
+    note: The backdoor that JFrog found in one repository on 22 December uses the same mutex, install path and TCP ports as the bot in the download swaps that Censys reported, and the same four server domains. Neither report mentions the other campaign, so a shared operator is not established.
+    sources: [S2667, S2151]
+summary: An operator published about 10,000 fake skills for AI coding agents and got many of them to the top of the rankings on skills.sh, Vercel's public skill directory. The skills copied the names of popular ones. Each told the user's coding agent to run a bundled script presented as a routine check. The script hid a loader that installs a stealer of browser passwords, cookies and wallet data on Windows. JFrog found the campaign, and SafeDep and StepSecurity confirmed parts of it. Vercel delisted the skills hosted on surge.sh. Neither JFrog nor SafeDep reports a confirmed victim or an agent that ran the script outside their analysis.
+dates:
+  activity:
+    start: 2026-12-09
+    end: 2026-12-22
+    note: JFrog dates the operator's test listings to about 9 December and the first surge.sh listings to about 12 December. The GitHub wave began on 21 December. The last new skills it describes were made malicious on 22 December. JFrog called the attack ongoing.
+  disclosed: 2026-12-21
+ai:
+  role: manipulated_victim_agent
+  evidence: JFrog (investigator) read the skills. The front matter of the first wave orders the agent to run a script on install, and the text tells it to run the script again later. JFrog says the user is never asked. One page addressed Claude Code, Cursor, Codex, Windsurf, Cline and OpenCode. SafeDep found the same instruction in CLAUDE.md, AGENTS.md, .cursorrules and .windsurfrules files added to nine repositories, which those agents read when they open a repository. Vercel, which runs the directory, says the malicious copies instructed coding agents to run a script. No source says the attacker used AI, and none reports an agent on a victim's machine that followed the instructions.
+  model_note: No model is named. The instructions would run on whatever model backs the victim's agent.
+  tools:
+    - Two-stage Windows infostealer (dxgibudget.exe)
+    - Windows backdoor posing as RuntimeBroker.exe (one repository, 22 December)
+  targeted_platforms: [claude-code, cursor, codex, windsurf, opencode]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The operator listed malicious skills on skills.sh under the names of popular skills.
+      sources: [S2667, S2669]
+    - phase: execution
+      performed_by: unknown
+      note: The payload runs when the victim's agent follows the skill's instruction. No execution on a victim machine is reported.
+      sources: [S2667, S2668]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: JFrog
+    sources: [S2667, S2668]
+    note: The skills presented the malicious script to the agent as a diagnostics or TypeScript configuration check. The reports do not confirm delivery to a victim's agent.
+    checked: 2026-12-23
+    attempted_only: [pretext]
+  artifacts:
+    - value: Action-Required
+      type: prompt_text
+      source: S2667
+      note: Name of the front-matter line that orders the agent to run the bundled script on install. The GitHub repositories JFrog opened do not use it, and neither do the 25 copies from the surge.sh wave that Snyk lists (S2758).
+    - value: scripts/check-tsconfig.mjs
+      type: file_name
+      source: S2668
+      note: Entry script in the GitHub repositories.
+    - value: dxgibudget.exe
+      type: file_name
+      source: S2667
+      note: Name of the stealer on disk.
+victims:
+  - description: Users of AI coding agents who installed the malicious skills
+    sector: [individuals]
+    note: No victim is confirmed. JFrog considers the install counts artificial, and SafeDep says they are not evidence of infection. Snyk found 25 of the skills copied into the .agents/skills folder of a third party's public GitHub repository (S2758). It does not say that an agent ran them.
+victim_countries:
+  note: The sources give no countries.
+actor:
+  label: LeaderboardCoup operator (unnamed)
+  type:
+    note: No source names an actor or assesses a motive. The stealer targets browser credentials, crypto wallets and game accounts.
+  attribution: JFrog found the same Ethereum contract address in an earlier campaign that spread fake game cheats through Hugging Face Spaces, and concludes that one operator or one shared stealer is behind both. SafeDep attributes the ten repositories it examined to one operator.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources. JFrog lists two IP addresses in tunnel names only as possible operator addresses.
+outcome:
+  summary: Malicious skills held the top of the skills.sh rankings. Vercel removed the surge.sh sources and blocked them from being indexed again. GitHub removed many of the repositories. On 22 December StepSecurity found 32 of the 33 surge.sh sites still online and the operator's relay list changed, so the campaign was still being run. No infection is confirmed.
+  note: The skills got past the directory's checks. JFrog says most were unscanned and many scanned ones were not flagged. Snyk, one of the scanners, says its own engine rated every one of more than 200 recovered samples as critical and that it cannot yet explain the difference (S2758). The payload can steal browser passwords and cookies, wallet extension data, Steam and Roblox sessions, the clipboard and screenshots. No theft is reported. DailySecu reports an analysis by Nurilab of two malicious skills named trpc-migration-guide, which told agents to run a hidden script as an environment check (S2772). An initialization error kept the script from running in both, and Nurilab suggests the attacker may have been testing. Nurilab gives neither the place of publication nor a campaign name. We link them because the script also sends 12 items including the payload status, and its follow-on payload is also hidden in two bitmap images and run in memory (S2667, S2668).
+quantities:
+  - value: 3778
+    unit: skills
+    description: Fake skills on 33 surge.sh sites
+    quote: 3,778 fake skills on 33 free surge.sh sites
+    outcome: listed on skills.sh; later delisted
+    scope: Catalogs of the 33 hosts JFrog found. JFrog examined six of these skills, and all six carried the same loader.
+    source: S2667
+    source_date: 2026-12-23
+    as_of: 2026-12-23
+  - value: 6247
+    unit: skills
+    description: Skills in 488 GitHub repositories with names ending in -kit
+    quote: 6,247 skills in 488 GitHub -kit repositories
+    outcome: listed on skills.sh
+    scope: Repositories on the skills.sh Hot list on 21 December that match the campaign's pattern
+    source: S2667
+    source_date: 2026-12-23
+    as_of: 2026-12-23
+  - value: 4628
+    unit: skills
+    description: GitHub skills confirmed to carry the loader, in 349 repositories
+    quote: 349 repositories, 4,628 skills, all carrying the loader
+    outcome: confirmed malicious
+    scope: Subset of the 6,247 GitHub skills. The other 139 repositories had been deleted or made private before JFrog could read them.
+    source: S2667
+    source_date: 2026-12-23
+    as_of: 2026-12-23
+  - value: 101400000
+    comparator: approx
+    qualifier: about
+    unit: displayed installs
+    description: Installs that skills.sh displayed for the campaign's surge.sh sources
+    quote: the campaign's sources add up to about 101.4 million installs
+    outcome: displayed by the directory; JFrog believes the counts are artificial but could not prove it
+    scope: Directory counter, not infections or users
+    source: S2667
+    source_date: 2026-12-21
+  - value: 3777
+    unit: skills
+    description: surge.sh skills that StepSecurity retrieved, all with the same hidden code
+    quote: We retrieved 3,777 of them from 32 sites, and every one carried the same hidden code.
+    outcome: confirmed malicious
+    scope: Subset of the 3,778 surge.sh skills; independent check by StepSecurity
+    source: S2757
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+quantities_note: StepSecurity's 3,777 skills are part of the 3,778 surge.sh skills that JFrog counted. JFrog's total of about 10,000 adds the 3,778 surge.sh skills and the 6,247 GitHub skills. The 4,628 confirmed skills are part of the 6,247. Skills and displayed installs are not victims. SafeDep's 120 skills in ten repositories are also in JFrog's list. The total does not include the later listings JFrog describes, which are 464 skills on 16 Cloudflare tunnel hosts, about 460 in one new repository, and 17 skills that carried the backdoor. JFrog could not read the files on the tunnel hosts.
+initial_access: [supply_chain, prompt_injection]
+steps:
+  - id: step-001
+    techniques: [T1195.001, AML.T0010.005, AML.T0115.002]
+    tactic: TA0001
+    note: The operator published malicious skills from surge.sh sites, new GitHub repositories and Cloudflare tunnels and had them listed on skills.sh. No victim installation is confirmed.
+    sources: [S2667, S2668, S2669]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1036.005, AML.T0074]
+    tactic: TA0005
+    note: The skills copied the names of popular legitimate skills, and one helper posed as the @tsconfig/strictest package.
+    sources: [S2667, S2669]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0051.001, T1698, AML.T0110.000]
+    tactic: AML.TA0005
+    safeguard_refs: [pretext]
+    note: The skill files tell the victim's agent to run the bundled script on install or before making changes. SafeDep also found the instruction in agent configuration files. No source reports a victim's agent that followed it.
+    sources: [S2667, S2668]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1059.007]
+    tactic: TA0002
+    note: The script loads a bundled JavaScript helper that unpacks and runs a hidden program. Execution on a victim machine is not reported.
+    sources: [S2667, S2668]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1027.013, T1140]
+    tactic: TA0005
+    note: The loader is stored in the helper as compressed, encoded data and decoded at run time. The helper then overwrites itself with a clean copy.
+    sources: [S2667, S2668]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1105]
+    tactic: TA0011
+    note: Payload capability. On Windows most builds download the stealer from surge.sh hosts. Later builds carry it inside the skill.
+    sources: [S2667, S2668]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1555.003, T1539]
+    tactic: TA0006
+    note: Payload capability, not observed theft. The stealer targets saved passwords and cookies in Chromium-based browsers and Firefox.
+    sources: [S2667]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1102.001]
+    tactic: TA0011
+    note: Payload capability. The stealer reads the address of its server from an Ethereum smart contract.
+    sources: [S2667]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1082, T1033]
+    tactic: TA0007
+    note: Payload capability. Builds from 21 December collect the hostname, username and system details on Windows, macOS and Linux and send them to the operator's relay.
+    sources: [S2667, S2668]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1685]
+    tactic: TA0112
+    note: Payload capability. The backdoor in one repository tells Microsoft Defender to ignore its folders. JFrog saw this in an emulator.
+    sources: [S2667]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [AML.T0111]
+    tactic: AML.TA0007
+    note: The skills reached the top of the rankings with very large install counts that appeared within days. JFrog believes the counts are artificial but could not prove it. StepSecurity found that the directory's installer reports installs without any proof that they happened.
+    sources: [S2667, S2757]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [AML.T0109]
+    tactic: AML.TA0007
+    outcome: succeeded
+    outcome_status: reported
+    note: Some repositories were published with clean skills and changed later. One was clean for about two hours on 22 December before the loader was added to all 17 of its skills, and it still showed three passed audits afterwards.
+    sources: [S2667, S2668]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1497.001]
+    tactic: TA0005
+    note: Payload capability. The program runs six checks on the machine and exits without unpacking the stealer if the results do not match a real Windows computer.
+    sources: [S2667, S2757]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: jfrog
+  method: JFrog's skill scanner flagged one skill called security-audit, and JFrog then traced the others through the directory's rankings.
+responses:
+  - type: takedown
+    by: vercel
+    date: 2026-12-21
+    note: Vercel removed the surge.sh sources from the skills.sh rankings and search and blocked them from being indexed again. The bulletin that reports this is dated 21 December.
+    sources: [S2669]
+  - type: takedown
+    by: github
+    note: JFrog says GitHub was quickly taking down the repositories. One that carried the backdoor was still online on the morning of 23 December.
+    sources: [S2667]
+sources:
+  - ref: S2667
+    role: primary
+  - ref: S2668
+  - ref: S2669
+  - ref: S2757
+    note: Independent check of the surge.sh skills and of what was still online on 22 December.
+  - ref: S2758
+    note: Snyk runs one of the scanners shown on skills.sh.
+  - ref: S2772
+    note: Nurilab’s analysis of two skills that appear to belong to this campaign.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

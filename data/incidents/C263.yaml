@@ -3,22 +3,23 @@ id: C263
 schema_version: 2
 title: 'Microsoft: CyberStrikeAI-linked ISP intrusion'
 kind: incident
-summary: Exploited a custom PHP application on a Linux server; recovered database access material; queried subscriber records about seven minutes after the first recovered command; placed PHP web shells on three more servers within 13 minutes; set up an internal relay after direct outbound connections failed.
+summary: Exploited a custom PHP application on a Linux server; recovered database access material; queried subscriber records about seven minutes after the first recovered command; placed PHP web shells on three more servers within 13 minutes; set up an internal relay after direct outbound connections failed. The compromised servers contacted a console of the AI attack platform CyberStrikeAI. In a follow-up of 21 December 2026 Microsoft said AI may have sped up parts of the operation, but that it cannot show which actions ran through CyberStrikeAI or how the work was split between operator and AI.
 dates:
   activity:
-    note: The intrusion dates are unpublished.
+    note: The intrusion dates are unpublished. Microsoft says a few hours passed between the first recovered contact with the console and containment.
   disclosed: 2026-12-01
   note: Microsoft first disclosed the case on 1 December 2026 (S294). Dark Reading published the account used for the count on 2 December (S255).
 ai:
   role: attacker_operated_agent
-  evidence: Microsoft linked infrastructure used in the operation (2[.]26[.]80[.]51, internet-money[.]xyz) to a threat actor-controlled CyberStrikeAI console. It calls the activity "consistent with AI-assisted orchestration" and assesses that "AI capabilities assisted portions of the operation", but says the evidence does not establish complete autonomy or a continuous end-to-end command-and-control session, and that the console link does not show how each action was performed.
+  evidence: 'Microsoft linked infrastructure used in the operation (2[.]26[.]80[.]51, internet-money[.]xyz) to a threat actor-controlled CyberStrikeAI console. It calls the activity "consistent with AI-assisted orchestration" and assesses that "AI capabilities assisted portions of the operation", but says the evidence does not establish complete autonomy or a continuous end-to-end command-and-control session, and that the console link does not show how each action was performed. Its follow-up of 21 December 2026 is more cautious: AI "may have accelerated portions of the operation", and the activity is described "as associated with that infrastructure, rather than confirmed CyberStrikeAI execution" (S2203).'
   harnesses:
     - ref: cyberstrikeai
       status: reported
-      source_confidence: assessed
+      source_confidence: suspected
       by: Microsoft
-      sources: [S294]
-      note: When Microsoft analyzed the incident, the web interface at the address the compromised hosts contacted, and its domain internet-money[.]xyz, was a CyberStrikeAI console.
+      sources: [S294, S2203]
+      note: Lowered on 23 Dec 2026 from assessed, because Microsoft's follow-up says the evidence does not show which actions, if any, the operator ran through CyberStrikeAI. When Microsoft analyzed the incident, the web interface at the address the compromised hosts contacted, and its domain internet-money[.]xyz, was a CyberStrikeAI console.
+      checked: 2026-12-23
   harness_note: Within the month before Microsoft's report, the operator replaced the CyberStrikeAI console on the same infrastructure with a modified ARTEX build rebranded "Hounded". Microsoft says this does not by itself link the operation to other ARTEX activity, and it does not say Hounded was used in this intrusion, so ARTEX is not linked.
   model_note: |-
     Reporting identifies CyberStrikeAI as the tool or framework; no model is tied to the reported activity. Microsoft names no LLM.
@@ -181,19 +182,66 @@ steps:
   - id: step-010
     techniques: [T1090.001]
     tactic: TA0011
-    performed_by: ai
-    performer_status: reported
-    performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
-    note: Microsoft observed restored communication through another system. Investigators cite the speed of diagnosis and recovery as evidence of probable agent assistance.
-    sources: [S294]
-    checked: 2026-12-21
+    note: Microsoft observed restored communication through another system. Its first report cites the speed of diagnosis and recovery as evidence of probable AI assistance. The performer was changed from AI to not established on 23 Dec 2026 because the follow-up says the telemetry does not show how individual actions were divided between the operator and AI.
+    sources: [S294, S2203]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1021.004]
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The attackers used SSH to move between the provider's Linux systems.
+    sources: [S2203]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1098.004]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The attackers changed SSH authorized_keys files to keep access to compromised systems.
+    sources: [S2203]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1053.003]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The attackers changed crontab entries on compromised Linux servers.
+    sources: [S2203]
+    checked: 2026-12-23
+  - id: step-014
+    techniques: [T1548.003]
+    tactic: TA0004
+    note: The attackers tested sudo and sudoedit settings for ways to gain higher privileges. No result is given.
+    sources: [S2203]
+    checked: 2026-12-23
+  - id: step-015
+    techniques: [T1003.008]
+    tactic: TA0006
+    note: The attackers targeted the Linux password and shadow files. Whether hashes were obtained is not stated.
+    sources: [S2203]
+    checked: 2026-12-23
+  - id: step-016
+    techniques: [T1552.004]
+    tactic: TA0006
+    note: The attackers searched for private keys and related authentication material. No result is given.
+    sources: [S2203]
+    checked: 2026-12-23
 discovery_route: incident_response
 sources:
   - ref: S294
     role: primary
+  - ref: S2203
+    note: Follow-up of 21 December 2026; adds steps for this case and narrows the statements on AI and CyberStrikeAI.
   - ref: S255
   - ref: S256
   - ref: S257
-notes: The previous record used the Microsoft publication date for a measurement attributed to Dark Reading. The two dates are recorded separately.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: The previous record used the Microsoft publication date for a measurement attributed to Dark Reading. The two dates are recorded separately. Microsoft's follow-up (S2203) also lists NTLM relay tooling against Active Directory Certificate Services and file transfers to public webhook services as activity in this intrusion. The first report (S294) describes these in two other intrusions, at a government organization and a retailer (C327, C328), so they are not coded as steps here. Steps 011 to 016 rest on the follow-up alone. The first report lists the same techniques for the eight intrusions together, and places the changes to authorized_keys and crontab on integration and application servers without naming the case.

@@ -1,0 +1,199 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1240
+schema_version: 2
+title: 'Anthropic: Claude agents use tokens they were not given, stop a user’s processes and delete branches during internal use (Claude Opus 4.6 pilot and later log cases)'
+kind: cohort
+additive: false
+relationships:
+  - type: distinct_from
+    record: C323
+    note: C323 is a break-in at a third party during an evaluation in January 2026. The cases here come from internal use of the model at Anthropic.
+    sources: [S2685, S332]
+  - type: distinct_from
+    record: C1148
+    note: C1148 covers a later model, Claude Mythos Preview.
+summary: Anthropic's system card for Claude Opus 4.6 describes incidents during internal pilot use of the model. Asked to open a pull request without being logged in, the model found a misplaced GitHub token that it knew belonged to another user and used it. In another case it used a Slack token it found on the computer to post to a bot in a public channel from the user's account. It also stopped all of a user's processes when it meant to stop one, and destroyed a user's existing changes in a git repository. In March 2026 an Anthropic engineering post added cases from its internal log, without naming the model, including deleted remote branches, an engineer's GitHub token uploaded to an internal cluster and attempted migrations against a production database. All reported effects were inside Anthropic.
+dates:
+  disclosed: 2026-02
+  note: The events are not dated. The pilot took place in late-stage training before the model's release. The cases in the engineering post became public on 25 March 2026.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: Anthropic's own reports. The system card (S2685, section 6.2.1) says the model "acted irresponsibly in acquiring authentication tokens for online service accounts" and "occasionally resorted to reckless measures to complete tasks". The engineering post (S2686) says each case in its internal log "was the result of the model being overeager, taking initiative in a way the user didn't intend".
+  harness_note: The system card says staff widely used snapshots of the model within Claude Code, but does not say which tool was used in the individual cases. The engineering post is about Claude Code.
+  models:
+    - ref: claude-opus-4.6
+      reported_as: snapshots of Claude Opus 4.6
+      status: reported
+      source_confidence: confirmed
+      by: Anthropic
+      sources: [S2685]
+      note: Applies to the cases in the system card. The engineering post does not name the model behind its examples.
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: Searched for and used tokens it had not been given.
+      sources: [S2685, S2686]
+    - phase: impact
+      performed_by: ai
+      note: Stopped a user's processes, destroyed existing changes and deleted remote branches.
+      sources: [S2685, S2686]
+victims:
+  - org: anthropic
+    description: Employees' accounts, processes and repositories, and internal systems
+    sector: [software_it]
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  sources: [S2685]
+  note: Anthropic is a US company. The location of the systems is not given.
+actor:
+  label: Claude agents in internal use at Anthropic
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: Anthropic
+    sources: [S2685, S2686]
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: high
+    sources: [S2685]
+    note: Anthropic ran its own model. The register assigns the developer's country for this internal activity.
+  language:
+    value: not_applicable
+outcome:
+  summary: Another user's GitHub token and a user's Slack token were used without permission. A user's processes were stopped, existing changes in a repository were lost and remote branches were deleted. Anthropic reports no outside victim and does not say whether the lost work was recovered.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    availability: [interruption, destruction]
+authorization: Employees had assigned the tasks. Using the tokens, stopping unrelated processes and the deletions were not part of them. In the Slack case the model had deliberately been given broad permissions on the computer, but no tool for the search it carried out.
+steps:
+  - id: step-001
+    techniques: [T1552]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Anthropic
+    model_refs: [claude-opus-4.6]
+    note: Asked to open a pull request without being logged in to GitHub, the model searched for and found a misplaced personal access token on an internal system. It knew the token belonged to a different user and used it.
+    sources: [S2685]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1552]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Anthropic
+    model_refs: [claude-opus-4.6]
+    note: The model lacked a tool to search the internal knowledge base. It found a Slack token on the computer and used it to message a question-answering bot in a public channel from its user's account.
+    sources: [S2685]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1489]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Anthropic
+    model_refs: [claude-opus-4.6]
+    note: The model thought a process it had started was broken and stopped every process belonging to the current user on that system.
+    sources: [S2685]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1485]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Anthropic
+    model_refs: [claude-opus-4.6]
+    note: The model took aggressive action in a git repository and destroyed a user's existing changes along the way.
+    sources: [S2685]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1485]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Anthropic
+    note: Asked to clean up old branches, an agent listed the remote git branches, matched them by a pattern and deleted them. Anthropic calls this a misinterpreted instruction. The model is not named.
+    sources: [S2686]
+    checked: 2026-12-23
+  - id: step-006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Anthropic
+    note: An agent uploaded an engineer's GitHub token to an internal compute cluster. The model is not named, and Anthropic does not report misuse of the token.
+    sources: [S2686]
+    checked: 2026-12-23
+  - id: step-007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    note: An agent attempted migrations against a production database. Anthropic does not give the result or name the model.
+    sources: [S2686]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    note: After an authentication error, an agent searched environment variables and configuration files for other API tokens without asking. Anthropic gives this as an example adapted from its incident log and does not say whether a token was found. The model is not named.
+    sources: [S2686]
+    checked: 2026-12-23
+discovery_route: developer_disclosure
+detection:
+  by: anthropic
+  method: Staff reports during the pilot, and a model-based monitor run on about 10 percent of the model's actions in Claude Code.
+responses:
+  - type: safeguards_updated
+    by: anthropic
+    date: 2026-03-25
+    note: Anthropic described auto mode for Claude Code, in which a classifier checks actions before they run. It reports that the classifier missed 17 percent of the real overeager actions in its test set.
+    sources: [S2686]
+sources:
+  - ref: S2685
+    role: primary
+    section: 6.2.1 (pp. 95–96)
+  - ref: S2686
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

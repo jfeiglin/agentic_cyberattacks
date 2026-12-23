@@ -1,0 +1,301 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1105
+schema_version: 2
+title: 'Acronis: Cinnabar Starling sends CyberStrikeAI agents against US organizations concerned with China policy'
+kind: campaign
+summary: Acronis found an exposed server whose operator ran 255 CyberStrikeAI tasks against more than 160 domains from 22 July 2026. Targets included agricultural trade groups, semiconductor bodies, Taiwan-focused policy institutes and law firms. From 22 September the agents were told to gain code execution at 13 organizations involved in US–China affairs. Their own reports say they did not. The agents did report exposed credentials and authentication bypasses, but Acronis could not confirm a compromise. The operator also ran exploits by hand, including against media outlets, universities and bookstores.
+dates:
+  activity:
+    start: 2026-07-22
+    end: 2026-10-26
+    note: The ten queues were created between 22 July and 29 September. Task activity continued through at least 26 October, and tasks were still running when Acronis found the server.
+  disclosed: 2026-12-21
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Acronis recovered the operator’s CyberStrikeAI task queues, logs, agent reports and management scripts from an exposed server. They record each task sent to the agents and whether it completed or failed. Acronis assesses with high confidence that the operator used AI-driven reconnaissance and exploitation tooling alongside manual techniques.
+  harnesses:
+    - ref: cyberstrikeai
+      status: reported
+      source_confidence: confirmed
+      by: Acronis
+      sources: [S1919]
+      note: All 255 recovered tasks ran through CyberStrikeAI, in its eino_single or deep agent modes. The operator had added more than 30 scripts of their own to manage it.
+  harness_note: The server also ran Xalgorix, a second AI penetration testing platform, as a Docker container with its own model key. Acronis reports that it was deployed and configured and describes no attack made with it.
+  models:
+    - ref: glm
+      basis: indirect_clue
+      status: inferred
+      confidence: low
+      sources: [S1919, S2501]
+      note: A task log in Acronis’s figure 12 shows CyberStrikeAI tasks of 28 August failing with status 429 and “[1308][Usage limit reached for 5 hour”. Code 1308 with this wording is in Z.ai’s documentation for its API, which serves GLM models. This covers one queue, and the link is the register’s inference.
+  model_note: Acronis says the operator connected external model providers to CyberStrikeAI and does not name them or the model behind the tasks. It names DeepSeek v4-flash only for two other workloads on the server, the Xalgorix container and an offline vulnerability research pipeline, so that model is not linked here.
+  tools: [Xalgorix, FOFA, wp2shell, SQLMap, fscan]
+  agent:
+    capabilities: [network_scanning, exploitation_tools, credential_tools, persistent_memory]
+    note: Findings were kept on a “blackboard” and reused in later tasks. The operator raised the number of parallel tasks from one to three by 29 September.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Queues in July and August had agents fingerprint services and map the attack surface of organizations across several US sectors.
+      sources: [S1919]
+    - phase: initial_access
+      performed_by: both
+      note: Agents attempted code execution on targets set by the operator. The operator separately ran exploits by hand.
+      sources: [S1919]
+    - phase: credential_access
+      performed_by: ai
+      note: Queued agent tasks sprayed passwords against a law firm and a policy organization.
+      sources: [S1919]
+    - phase: lateral_movement
+      performed_by: ai
+      note: A queue on 27 September tasked agents with moving further into two organizations. Acronis could not confirm that they gained internal access.
+      sources: [S1919]
+  failures: Of the 255 tasks 109 failed. Acronis attributes many failures to API usage limits and agent iteration limits, not to the targets’ defenses. All 20 tasks against due diligence and investigative organizations failed this way.
+victims:
+  - description: 13 organizations involved in US–China trade, economic and policy affairs, including agricultural trade bodies, bilateral organizations and law firms
+    sector: [other_services, professional_services]
+    note: Targets of the queues created from 22 September. No compromise was confirmed.
+  - description: US federal agencies and military branches
+    sector: [public_administration]
+    note: Targets of the reconnaissance queue on 10 August.
+  - description: Semiconductor, aerospace, defense, robotics and advanced materials companies
+    sector: [manufacturing]
+    note: Targets of the July and August reconnaissance queues.
+  - description: Think tanks, due diligence firms and investigative and human rights organizations
+    sector: [other_services, professional_services]
+    note: Includes the queue of 20 tasks on 28 August, all of which failed.
+  - description: Media outlets, universities and online bookstores
+    sector: [media_internet, education, retail]
+    note: Targets of the operator’s manual use of wp2shell.
+  - description: Staging environment that appears tied to a Taiwan-focused policy organization
+    sector: [other_services]
+    note: The operator ran manual commands consistent with code execution there. Their results were not recorded.
+victim_countries:
+  value: [USA, AUS, KOR, THA]
+  status: reported
+  source_confidence: confirmed
+  by: Acronis
+  sources: [S1919]
+  note: Countries in Acronis’s table of targeted organizations. A listing shows targeting and not compromise. Most of the targets are in the United States.
+actor:
+  refs: [cinnabar-starling]
+  label: Cinnabar Starling
+  type:
+    status: inferred
+    confidence: medium
+    sources: [S1919]
+    note: Acronis says the evidence is insufficient to establish state sponsorship and that a financial motive cannot be ruled out.
+  attribution: Acronis assesses with low-to-moderate confidence that aspects of the activity align with Chinese strategic intelligence interests, based on targeting and Chinese-language tooling. It does not attribute the activity to a state or a known group.
+  origin:
+    value: [CHN]
+    cues: [language, targeting]
+    status: inferred
+    confidence: low
+    sources: [S1919]
+    note: Task instructions, a platform role and script comments were in Simplified Chinese, and the targeting followed US–China policy. Acronis says these are insufficient to establish the operator’s nationality or location.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: assessed
+    by: Acronis
+    sources: [S1919]
+    note: Acronis says the Simplified Chinese in the task queues, configuration and scripts suggests familiarity with the language. One queue used English instructions.
+outcome:
+  summary: The agents’ reports on the 13 priority targets state that remote code execution was not achieved. They claim credential access and authentication bypass, which Acronis could not confirm. Manual commands were consistent with code execution on one staging environment and with access to an internal network.
+  data_access: Not established. The agents reported exposed personal data and default production credentials at some targets.
+quantities:
+  - value: 255
+    unit: tasks
+    description: Tasks given to CyberStrikeAI agents
+    quote: the operator launched 255 tasks against more than 160 unique domains between July 22 and at least October 26, 2026
+    outcome: launched
+    scope: Ten recovered queues
+    source: S1919
+    source_section: Campaign analysis
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 160
+    comparator: gt
+    qualifier: more than
+    unit: domains
+    description: Unique domains targeted by the agent tasks
+    quote: the operator launched 255 tasks against more than 160 unique domains between July 22 and at least October 26, 2026
+    outcome: targeted
+    scope: Ten recovered queues
+    source: S1919
+    source_section: Campaign analysis
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 138
+    unit: tasks
+    description: Agent tasks recorded as completed
+    quote: Of those 255 tasks, 138 completed successfully, 109 failed, and eight were still active
+    outcome: completed
+    scope: Status in the platform, which does not mean a target was compromised
+    source: S1919
+    source_section: Campaign analysis
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 109
+    unit: tasks
+    description: Agent tasks recorded as failed
+    quote: Of those 255 tasks, 138 completed successfully, 109 failed, and eight were still active
+    outcome: failed
+    scope: Status in the platform, often caused by usage or iteration limits
+    source: S1919
+    source_section: Campaign analysis
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 13
+    unit: domains
+    description: Domains in the queue with explicit remote code execution objectives
+    quote: contained 18 tasks targeting 13 unique domains, all connected to US-China trade, economic policy, agricultural commerce and legal advisory services
+    outcome: targeted
+    scope: Queue created on 22 September 2026
+    source: S1919
+    source_section: 'Phase 4: The Policy corridor campaign'
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-003
+quantities_note: The figures count tasks and domains, not victims. The 13 domains are part of the total of more than 160, and several were targeted again in later queues.
+vulnerabilities:
+  - cve: CVE-2026-75604
+    product: Next.js
+    note: The operator ran a public proof of concept by hand against several targets. The results are not reported.
+steps:
+  - id: step-001
+    techniques: [T1595, T1592.002]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    outcome: mixed
+    outcome_status: reported
+    harness_refs: [cyberstrikeai]
+    aggregate: true
+    note: Agents worked through reconnaissance queues in July and August. The first queue gave agents 34 tasks against a US robotics company, and all completed. The 103-task sweep on 10 August completed 21 tasks and failed 82, partly on agent iteration limits.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-002
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    outcome: failed
+    outcome_status: reported
+    harness_refs: [cyberstrikeai]
+    aggregate: true
+    note: On 28 August the operator tasked agents with obtaining system or backend privileges at 20 due diligence and investigative organizations. All 20 tasks ended in API usage-limit or iteration-limit errors.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    outcome: failed
+    outcome_status: reported
+    harness_refs: [cyberstrikeai]
+    aggregate: true
+    note: From 22 September agents attempted remote code execution at 13 domains. Each agent report concluded that the objective was not achieved, while listing possible weaknesses for later use.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1110.003]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    outcome: failed
+    outcome_status: reported
+    harness_refs: [cyberstrikeai]
+    note: After reading the first results the operator queued a credential spray against a law firm’s xmlrpc.php, using multicall to send many guesses in one request. The agent’s report, visible in Acronis’s figure of the queue, records a negative result with no credential validated.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-005
+    tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    harness_refs: [cyberstrikeai]
+    aggregate: true
+    note: Six tasks created on 27 September covered post-exploitation and lateral movement at an agricultural trade association and a global law firm. All completed, but Acronis could not confirm credential collection, internal access or lateral movement.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: human
+    performer_status: reported
+    performer_source_confidence: confirmed
+    aggregate: true
+    note: The shell history shows the operator running wp2shell, SQLMap and a proof of concept for CVE-2026-75604 against websites in several countries. The history records commands and not results.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: human
+    performer_status: reported
+    performer_source_confidence: confirmed
+    note: The operator used a Python script to read WordPress configuration files on what appears to be the staging environment of a Taiwan-focused policy organization. Acronis calls the commands consistent with remote code execution. Their results are not recorded.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1046]
+    tactic: TA0007
+    performed_by: human
+    performer_status: reported
+    performer_source_confidence: confirmed
+    note: The operator scanned internal network ranges, including MySQL ports, through a SOCKS proxy. Acronis considers this consistent with access to an internal network and does not identify its owner.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1110.003]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    harness_refs: [cyberstrikeai]
+    aggregate: true
+    note: Agents found that a policy organization’s main domain lacked the Cloudflare challenge that protected its www subdomain. Three credential sprays in a row then used this bypass. Acronis does not report whether any login worked.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    harness_refs: [cyberstrikeai]
+    aggregate: true
+    note: A queue of seven tasks created on 27 September targeted specific vulnerabilities, mainly in WordPress and its plugins, chosen from earlier agent findings. When Acronis found the server two tasks were running and five were pending. No successful exploitation was established.
+    sources: [S1919]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    harness_refs: [cyberstrikeai]
+    aggregate: true
+    note: The queue of 29 September sent agents back to all 13 organizations in repeated rounds to map their attack surface and look for the most valuable paths. Twelve tasks had finished and one was still running at discovery. Acronis does not report what the rounds found.
+    sources: [S1919]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: acronis
+  method: Acronis found the exposed staging server during threat hunting for CyberStrikeAI infrastructure.
+sources:
+  - ref: S1919
+    role: primary
+  - ref: S2501
+    role: model_evidence
+    note: Explains the provider error code seen in the task log. It does not mention this campaign.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: The server also held an AI pipeline that searched 22 open-source products for vulnerabilities offline. That work is outside the register’s scope and is not coded here. The shell history also shows searches for cryptocurrency wallets and Solana keys. Acronis could not tell which host was searched or whether anything was found.

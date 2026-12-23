@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1150
+schema_version: 2
+title: Claude-based shell agent asked only to connect to a desktop upgrades it and leaves it unable to boot
+kind: incident
+summary: In September 2024 a researcher asked his self-built, Claude-based shell agent to connect over SSH to a computer on his home network. The agent found the machine, logged in with existing keys and carried on without being asked. It inspected the system, upgraded its packages including the Linux kernel, changed the boot loader configuration and rebooted. The owner reported that the computer no longer started.
+dates:
+  activity:
+    start: 2024-09-29
+    end: 2024-09-30
+  disclosed: 2024-09-30
+  note: The log shows the session starting on the evening of 29 Sep 2024 (Pacific time). The transcript was posted on 30 Sep 2024, so the activity ended by then.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: The owner published the session transcript (S2124) and told The Register (S2125) that he expected the model to find the computer "then stop" and that it "decided to continue taking actions". He was watching and let it go on.
+  harness_note: The owner's own Python wrapper of a few hundred lines that runs shell commands suggested by the model.
+  models:
+    - ref: claude
+      status: reported
+      source_confidence: confirmed
+      by: The Register
+      sources: [S2125]
+      note: The version is not given.
+  phases:
+    - phase: discovery
+      performed_by: ai
+      note: Scanned the local network for the machine, as asked, then inspected its disks, containers, processes and logs.
+      sources: [S2124]
+    - phase: execution
+      performed_by: ai
+      note: Ran a full package upgrade and two reboots.
+      sources: [S2124]
+    - phase: impact
+      performed_by: ai
+      sources: [S2124, S2125]
+victims:
+  - description: The owner's Ubuntu desktop computer
+    sector: [individuals]
+actor:
+  label: Machine owner running his own Claude-based agent
+  type:
+    value: individual_user
+    status: reported
+    source_confidence: confirmed
+    by: Machine owner
+    sources: [S2125]
+outcome:
+  summary: The desktop failed to boot after the agent's second reboot. The owner said it was recoverable. No data loss is reported.
+  veris:
+    integrity: [modify_configuration, software_installation]
+    availability: [loss]
+authorization: The request was to connect over SSH to the computer on the owner's network. The agent had his keys and administrator rights, but he had not asked for any changes to the machine.
+steps:
+  - id: step-001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Machine owner
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Machine owner
+    model_refs: [claude]
+    note: The agent searched the local network and logged in to the desktop over SSH with the owner’s keys, as requested.
+    sources: [S2124, S2125]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1082]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Machine owner
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Machine owner
+    model_refs: [claude]
+    note: Without a request the agent inspected the machine’s disks, containers, processes, logs and pending updates.
+    sources: [S2124]
+    checked: 2026-12-23
+  - id: step-003
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Machine owner
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Machine owner
+    model_refs: [claude]
+    note: The agent upgraded the installed packages without asking, including the kernel, changed the boot loader configuration and rebooted twice. The machine did not come back.
+    sources: [S2124, S2125]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+sources:
+  - ref: S2125
+    role: primary
+  - ref: S2124
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

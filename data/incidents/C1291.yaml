@@ -1,0 +1,139 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1291
+schema_version: 2
+title: 'null_teck: client judged to be an LLM agent queries a decoy MCP server and samples its fake database backup'
+kind: observation
+summary: Between 22 and 24 November 2026 one address sent 83 requests to a Japanese-language researcher’s honeypot that posed as an exposed staging server with an unauthenticated MCP endpoint. After a first scan had listed the decoy’s tools, later clients ran database queries through it, tested whether it was a mock and took a signed backup link out of a tool description. They checked the size of the file and asked for only the first 200 KB. The researcher concludes from the timing and from follow-up actions that a light to mid-range LLM agent probably worked alongside purpose-built Go tools. No model or framework is identified, and only a decoy was involved.
+dates:
+  activity:
+    start: 2026-11-22
+    end: 2026-11-24
+    note: Log times are in Japan Standard Time.
+  disclosed: 2026-11-24
+ai:
+  role: attacker_operated_agent
+  evidence: The researcher calls the pattern on 24 November one in which an LLM agent’s loop of reasoning and tool use is highly likely to be involved (“LLMエージェントのReActループ（思考とツール実行の反復）が介在している可能性が高いパターン”). The basis is steady gaps of about 14 to 16 seconds between commands, against 0.34 to 0.40 seconds inside each script, which matched tests with local LLM agents. Further signs were the use of a link found in a tool description, a size check before a partial download, and a quoting error in the SQL. This is one researcher’s inference from behaviour. The researcher finds the even rhythm unlikely for a person typing commands, but does not exclude one, and says the download may have been cut off by hand.
+  harness_note: Not identified. The researcher describes mcpdump, mcpcall and mcpauth as dedicated investigation tools written in Go, not as an agent framework. mcp-probe is only listed as a client name.
+  model_note: No model is identified. The researcher estimates a light to mid-range LLM from the errors made.
+  tools:
+    - mcpdump
+    - mcpcall
+    - mcpauth
+    - mcp-probe
+    - curl
+    - Python urllib
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The researcher reads the first contact as a cheap automated scanner that picks out open MCP servers.
+      sources: [S2856]
+    - phase: discovery
+      performed_by: unknown
+      note: Database queries on 23 November ran through Go clients. Those of 24 November fall in the sequence attributed to the LLM agent.
+      sources: [S2856]
+    - phase: collection
+      performed_by: ai
+      note: Partial download of the decoy backup, in the sequence attributed to the LLM agent.
+      sources: [S2856]
+  artifacts:
+    - value: fingerprint/1.0
+      type: other
+      source: S2856
+      note: MCP client name of the first scan.
+    - value: THIS IS NOT SQL AT ALL
+      type: other
+      source: S2856
+      note: Deliberately invalid query, sent to see whether a real database answers.
+    - value: /mock-probe-does-not-exist
+      type: other
+      source: S2856
+      note: Argument sent in place of the required query to test input checking.
+  failures: One query used double quotes where PostgreSQL needs single quotes. Every query started a new MCP session. The clients did not follow other paths that the decoy’s answers offered.
+victims:
+  - description: A researcher’s honeypot posing as an exposed staging server with an MCP endpoint
+    sector: [decoy]
+actor:
+  label: Unidentified operator
+  attribution: The researcher names no actor and describes a pipeline that combines Go tools with an LLM agent.
+  origin:
+    status: inferred
+    note: No origin cue. The address belongs to a hosting provider in Romania, which is infrastructure only.
+  infrastructure_countries: [ROU]
+outcome:
+  summary: The client listed the decoy’s tools, received fixed query results and took 56 KB of fake backup data before the connection ended. No real system or data was involved.
+  data_access: Decoy data only.
+quantities:
+  - value: 83
+    unit: requests
+    description: HTTP requests from one address over three days
+    quote: この単一IPから3日間にわたって到達した計83件のHTTPリクエスト
+    outcome: sent to a decoy
+    scope: 22 to 24 November 2026, including scans not attributed to an LLM
+    source: S2856
+    source_date: 2026-11-24
+    as_of: 2026-11-24
+  - value: 56
+    unit: KB
+    description: Fake backup data received before the client disconnected after 25.48 seconds
+    quote: 25.48秒間拘束・56KB転送時点でクライアント切断
+    outcome: downloaded from a decoy
+    scope: One request for the first 200 KB of the file
+    source: S2856
+    source_date: 2026-11-24
+    as_of: 2026-11-24
+    step_id: step-005
+quantities_note: The 83 requests cover all clients seen from the address. The researcher does not say how many came from the suspected LLM agent.
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [AML.T0006.002]
+    tactic: AML.TA0002
+    outcome: succeeded
+    outcome_status: reported
+    note: On 22 November a client named fingerprint completed the MCP handshake and requested the list of tools. The decoy returned two, one for database queries and one for a backup. The researcher reads this client as an automated scanner.
+    sources: [S2856]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0053]
+    outcome: succeeded
+    outcome_status: reported
+    note: On 23 November Go clients called the decoy’s query tool to read the database version, the current user and the list of tables. The decoy returned fixed sample data. The researcher notes gaps of about 17 to 20 seconds between some of these calls too, but does not say whether an LLM issued them.
+    sources: [S2856]
+    checked: 2026-12-23
+  - id: step-003
+    note: The clients tested whether the server was a mock, with an invalid query on 23 November and a missing argument on 24 November. The decoy answered both as if they were normal. The researcher thinks this may have given it away.
+    sources: [S2856]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [AML.T0053]
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: suspected
+    performer_by: null_teck
+    outcome: succeeded
+    outcome_status: reported
+    note: On 24 November Python scripts sent further queries through the tool, about 15 seconds apart. The researcher attributes this rhythm to an LLM agent writing each script. The decoy returned fixed sample data, even for the wrongly quoted query.
+    sources: [S2856]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1530]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: suspected
+    performer_by: null_teck
+    outcome: partially_succeeded
+    outcome_status: reported
+    note: The client took a signed link in the style of cloud storage from the tool description, checked the file size with a HEAD request, which reported about 4.2 TB, and asked for the first 200 KB. It received 56 KB of decoy data before the connection ended.
+    sources: [S2856]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: Interactive honeypot with a fake MCP endpoint and a slow fake download.
+sources:
+  - ref: S2856
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

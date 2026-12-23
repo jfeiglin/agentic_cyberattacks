@@ -3,12 +3,17 @@ id: C596
 schema_version: 2
 title: 'JPCERT/CC: attackers use AI to hit Japanese organizations via APIs found in Android apps'
 kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C1222
+    note: Five hosts on NEC’s list of Cairn servers are also on JPCERT/CC’s list of source addresses of attack attempts with AI penetration testing platforms (its case E). JPCERT/CC does not tie case E to the servers in C596. Both records describe attacks on Japanese organizations through APIs found in Android apps. Neither source says whether the cases are the same.
+    sources: [S804, S830]
 summary: JPCERT/CC examined servers tied to a wave of break-ins and confirmed attackers used AI to scan for known flaws and attack through APIs found by analysing Android apps.
 dates:
   activity:
     start: 2026-09
     end: 2026-10
-    note: JPCERT/CC's alert dates the wave of leaks to around September 2026. Two of the three IoC addresses in JPCERT/CC's server investigation are listed in the alert as active 21-29 Sep (210.149.87[.]120) and 28 Sep-6 Oct (69.10.51[.]162); a fourth app-analysis address (210.149.87[.]33) was active the night of 8-9 Oct, and the alert's other case B sources, not tied to the app-analysis servers, date from about 28 Aug to 27 Sep.
+    note: JPCERT/CC's alert dates the wave of leaks to around September 2026. The source addresses the alert lists for Metabase exploitation (case C) were in use from early August to early September, and JPCERT/CC said on 10 Dec that similar attacks had continued since October (S1216); neither is tied to the servers examined here, so they do not extend the dates. Two of the three addresses JPCERT/CC lists from its server investigation appear in the alert as active on 21-29 Sep and 28 Sep-6 Oct; a further app-analysis address was active on the night of 8-9 Oct. The alert's other case B sources, not tied to the app-analysis servers, date from about 28 Aug to 27 Sep.
   disclosed: 2026-10-15
 ai:
   role: attacker_operated_agent
@@ -116,7 +121,11 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [personal]
-  note: JPCERT/CC describes leaks in the series of incidents. System changes and service effects are unreported.
+  note: JPCERT/CC describes leaks in the series of incidents. The alert also reports system changes (rewritten data, new accounts, changed privileges and web shells), which are not tied to the servers where AI use was confirmed. Service effects are unreported.
+vulnerabilities:
+  - cve: CVE-2026-72898
+    product: Metabase
+    note: SQL injection. JPCERT/CC's alert lists its exploitation as case C (S830), and the 14 Dec follow-up names it among recently disclosed flaws the attackers exploited (S1495). Not tied to the servers where AI use was confirmed. In CISA's Known Exploited Vulnerabilities catalog since 11 Aug 2026, with known ransomware use (S2605).
 steps:
   - id: step-001
     techniques: [T1595.002]
@@ -192,7 +201,25 @@ steps:
     outcome_status: reported
     note: Unauthorized requests to apps' management APIs rewrote stored information (case B).
     sources: [S830]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Attackers exploited the Metabase SQL injection flaw CVE-2026-72898 (case C); the listed source addresses were used between early August and early September. JPCERT/CC does not say whether AI was used for this.
+    sources: [S830, S1495]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1505.003]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: WAR files containing a simple JSP web shell were placed on application servers reachable from public web servers (case D). JPCERT/CC does not say whether AI was used for this.
+    sources: [S830]
+    checked: 2026-12-23
 discovery_route: other
 sources:
   - ref: S828
@@ -205,4 +232,11 @@ sources:
     role: model_evidence
   - ref: S1698
   - ref: S1495
-notes: JPCERT/CC linked its 14 Dec infrastructure analysis to the October investigation. It estimated that one server began operating and was likely used in an attack on 29 Oct. The report identifies no victim for that example.
+  - ref: S1216
+    note: Cited only for the statement that similar attacks have continued since October.
+  - ref: S2605
+    note: KEV listing of CVE-2026-72898.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: JPCERT/CC linked its 14 Dec infrastructure analysis to the October investigation. It reports that attackers also used web shells and Mimikatz and attempted lateral movement, and that since November some switched to several VPNs and proxies when defenders blocked their servers. It estimated that one server began operating and was likely used in an attack on 29 Oct. The report identifies no victim for that example.

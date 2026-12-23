@@ -1,0 +1,148 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1241
+schema_version: 2
+title: 'Field Effect: a Cursor session running Claude Code on a monitored Mac downloads and runs AMOS Stealer'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C902
+    note: ClawHavoc also led to AMOS Stealer, but through malicious OpenClaw skills in early 2026. Field Effect cites earlier skill-based delivery as separate reporting.
+    sources: [S2687]
+summary: On 23 April 2026 Field Effect's monitoring caught a Cursor agent session running Claude Code that downloaded a file from an untrusted server and ran it on a Mac covered by its managed detection service. The file was the information stealer AMOS. It collected passwords, access keys and cryptocurrency wallet data and uploaded them in under two minutes, and a hidden background program was then installed. Field Effect says the person using the agent appears to have been tricked by social engineering. The download server had earlier been tied to fake troubleshooting guides for Claude Code. The report does not show the instruction the agent received.
+dates:
+  activity:
+    start: 2026-04-23
+    end: 2026-04-23
+  discovered: 2026-04-23
+  disclosed: 2026-04-24
+ai:
+  role: manipulated_victim_agent
+  evidence: Field Effect (investigator, from its own endpoint monitoring) says an AI coding agent was "prompted to download and execute malware loader scripts through social engineering of the operator" and that "all malicious commands were directly executed by the Cursor agent". It also lists the malware's collection, upload and installation commands as executed by the Cursor agent. These commands come from the malware script that the agent had started, so the register does not count them as the agent's own actions. No source says the attacker used AI.
+  harnesses:
+    - ref: cursor
+      reported_as: Cursor agent session
+      status: reported
+      source_confidence: confirmed
+      by: Field Effect
+      sources: [S2687]
+      note: The victim's own agent.
+    - ref: claude-code
+      reported_as: Claude Code
+      status: reported
+      source_confidence: confirmed
+      by: Field Effect
+      sources: [S2687]
+      note: Ran inside the Cursor session.
+  model_note: The model behind the session is not named.
+  tools:
+    - AMOS Stealer (AppleScript version)
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Social engineering of the person using the agent. The download server had earlier been tied to a campaign with fake Claude Code troubleshooting guides.
+      sources: [S2687]
+    - phase: execution
+      performed_by: ai
+      note: The agent downloaded the loader, made it executable and ran it.
+      sources: [S2687]
+    - phase: collection
+      performed_by: unknown
+      note: The malware script collected and packed the data automatically once started.
+      sources: [S2687]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The script uploaded the archive. Field Effect calls collection and upload fully automated.
+      sources: [S2687]
+    - phase: persistence
+      performed_by: unknown
+      sources: [S2687]
+victims:
+  - description: Unnamed Field Effect customer whose user ran the coding agent on a Mac
+    sector: [unknown]
+    note: Field Effect speaks only of a macOS endpoint watched by its managed detection service, so that it belongs to a customer is an inference. Sector, size and country are not given.
+victim_countries:
+  note: The source gives no country.
+actor:
+  label: Unidentified
+  attribution: Field Effect names no actor.
+outcome:
+  summary: Credentials, access keys and wallet data were uploaded to a remote server, and a persistent program was installed. Field Effect says it detected and responded to the incident but does not describe later misuse of the data.
+  data_access: Browser data, SSH and cloud access keys, the login keychain, cryptocurrency wallet data and the user's Mac password.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, personal]
+    integrity: [software_installation, modify_configuration]
+quantities:
+  - value: 2
+    comparator: lt
+    qualifier: under
+    unit: minutes
+    description: Time from first malicious download to data upload
+    quote: the full time from first malicious download to data upload was under two minutes
+    outcome: data uploaded
+    source: S2687
+    source_date: 2026-04-24
+    as_of: 2026-04-23
+    step_id: step-004
+initial_access: [phishing]
+steps:
+  - id: step-001
+    techniques: [T1105]
+    tactic: TA0011
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Field Effect
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [cursor, claude-code]
+    note: The agent used curl to download the loader from an untrusted server. One download address was made to look like an update for the workflow tool n8n.
+    sources: [S2687]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1204.002, T1059.002]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Field Effect
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [cursor, claude-code]
+    note: The agent made the file executable and ran it, which started two obfuscated AppleScripts. The first checked for a virtual machine, the second was AMOS Stealer.
+    sources: [S2687]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1056.002]
+    tactic: TA0006
+    note: The script shows a fake macOS dialog asking for the user's password. Field Effect says later commands with elevated rights probably used a password entered there.
+    sources: [S2687]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1005, T1560.001, T1041]
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    note: The script copied credentials, keys, browser and wallet data, packed them into an archive and uploaded it in parts to a second server.
+    sources: [S2687]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1543.004, T1036.005]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: After the upload a hidden program with an Apple-like name was downloaded and registered as a system service.
+    sources: [S2687]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: field-effect
+  method: Endpoint monitoring flagged a suspicious pattern of download and execution commands started by the Cursor agent.
+sources:
+  - ref: S2687
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,174 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1266
+schema_version: 2
+title: 'VulnCheck: attacker behind OpenEMR decoy break-ins believed to have used an LLM for SQL injection against health record servers'
+kind: observation
+summary: Between 9 and 27 November 2026 VulnCheck recorded 1,053 attacks on decoy servers running OpenEMR, an open-source electronic health record system. One attacker, using a Swiss-hosted address, sent 594 SQL injection requests on 17 November against decoys in five countries, aiming at OpenEMR's credential table. Most carried a user agent naming an "authorised-lab" proof of concept, and VulnCheck believes the sender was an LLM that had been convinced it was running a lab exercise. The same address wrote a working webshell on 13 November and exploited a command injection flaw to install an implant; VulnCheck does not tie AI to those steps. No real clinic is reported as a victim.
+dates:
+  activity:
+    start: 2026-11-13
+    end: 2026-11-17
+    note: Dates of this attacker's webshell writes and SQL injection. The command injection is undated. The wider activity ran from 9 to 27 November.
+  disclosed: 2026-12-04
+ai:
+  role: attacker_operated_agent
+  evidence: 'VulnCheck on the SQL injection requests, most of which carried the user agent "OpenEMR-CVE-2026-124469-PoC/1.0 (authorised-lab)": "We believe this to be an LLM that was convinced it was running an authorized lab exercise over the internet." This is a stated belief resting on that string. VulnCheck also speaks of "purpose-built (or AI-built) tools" across the attackers, which alone would not show AI in the intrusion.'
+  harness_note: No harness is named.
+  model_note: No model is named.
+  tools:
+    - pwnbeacon and tinybeacon implants
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: Time-based blind SQL injection aimed at OpenEMR's credential table (VulnCheck's belief).
+      sources: [S2699]
+    - phase: persistence
+      performed_by: unknown
+      note: Webshell in the template cache; the implant script sets up several persistence mechanisms.
+      sources: [S2699]
+    - phase: execution
+      performed_by: unknown
+      note: Command injection used to download and run an implant script.
+      sources: [S2699]
+  safeguards:
+    status: reported
+    source_confidence: suspected
+    by: VulnCheck
+    sources: [S2699]
+    note: VulnCheck believes the model was convinced that it was running an authorized lab exercise. It saw only the user agent, not a prompt or a model reply, so the pretext rests on VulnCheck's reading of that string.
+    checked: 2026-12-23
+    methods: [pretext]
+  artifacts:
+    - value: OpenEMR-CVE-2026-124469-PoC/1.0 (authorised-lab)
+      type: user_agent
+      source: S2699
+victims:
+  - description: VulnCheck decoy servers running real, vulnerable OpenEMR instances
+    sector: [decoy]
+victim_countries:
+  value: [ITA, CAN, AUS, JPN, GBR, ESP]
+  status: reported
+  source_confidence: confirmed
+  by: VulnCheck
+  sources: [S2699]
+  note: Countries of the decoys this attacker hit (SQL injection in Italy, Canada, Australia, Japan and the UK; webshell writes in Spain and Japan). VulnCheck also ran decoys in Brazil.
+actor:
+  label: Unidentified attacker using one Swiss-hosted address
+  type:
+    status: inferred
+    confidence: medium
+    sources: [S2699]
+    note: VulnCheck names no actor and gives no motive.
+  attribution: VulnCheck names no actor. It ties the SQL injection, the command injection and the functional webshell to one address.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2699]
+    note: Weak guess. The implant script served from the attacker's address has Russian-language comments. VulnCheck draws no conclusion from them.
+  language:
+    value: [ru]
+    status: inferred
+    confidence: low
+    sources: [S2699]
+    note: Comments in the implant script are in Russian and English; the author may not be the attacker.
+  infrastructure_countries: [CHE]
+outcome:
+  summary: Decoys compromised with a webshell and an implant. The SQL injection aimed at the table of usernames and password hashes; how much it extracted is not stated.
+  data_access: Database version and name, and OpenEMR's credential table, were the targets of the SQL injection.
+  note: The targets were honeypots. No patient data or real provider is involved.
+quantities:
+  - value: 594
+    unit: attack events
+    description: SQL injection events from the attacker believed to use an LLM
+    quote: This IP used the SQLi vulnerability, CVE-2026-124469, 594 times across canaries in Italy (250), Canada (138), Australia (113), Japan (63), and the UK (30).
+    outcome: attempted
+    scope: 17 November 2026
+    source: S2699
+    source_date: 2026-12-04
+    step_id: step-002
+  - value: 637
+    unit: attack events
+    description: All OpenEMR events from this attacker on 17 November
+    quote: 'On November 17, we observed a spike of OpenEMR attacks: 637 events in a single day. This was entirely the work of one attacker'
+    outcome: recorded
+    scope: Includes the SQL injection events; VulnCheck does not break down the rest
+    source: S2699
+    source_date: 2026-12-04
+  - value: 6
+    unit: attack events
+    description: Command injection events from the same address
+    quote: was also responsible for all 6 command injection attacks targeting CVE-2026-32238
+    outcome: attempted
+    scope: AI use not stated for these
+    source: S2699
+    source_date: 2026-12-04
+    step_id: step-004
+  - value: 1053
+    unit: attack events
+    description: All OpenEMR attacks seen by VulnCheck
+    quote: Between November 9 and November 27, 2026, our canary network captured 1,053 OpenEMR-specific attacks.
+    outcome: recorded
+    scope: All 12 attacking addresses, most of them with no stated AI use
+    source: S2699
+    source_date: 2026-12-04
+quantities_note: The 594, 637 and 6 events overlap and are part of the 1,053, which cover every attacker and are context, not a count of AI-driven attacks. HIPAA Journal counts 14 addresses where VulnCheck says 12.
+initial_access: [valid_accounts, exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-124469
+    product: OpenEMR
+    note: SQL injection.
+  - cve: CVE-2026-32238
+    product: OpenEMR
+    note: Command injection.
+steps:
+  - id: step-001
+    techniques: [T1078.001]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: suspected
+    outcome: succeeded
+    outcome_status: reported
+    note: Checked the OpenEMR version and logged in with OpenEMR's default admin credentials to set up the session for the SQL injection. VulnCheck describes this as part of the chain it believes an LLM ran.
+    sources: [S2699]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1190, T1212]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: suspected
+    aggregate: true
+    note: Sent 594 time-based blind SQL injection requests to read the database version and name and OpenEMR's credential table, one character at a time. How much was extracted is not stated.
+    sources: [S2699]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1505.003]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: On 13 November the same address wrote a webshell that runs commands into the template cache, and repeated the writes about 2.5 hours later on decoys in Spain and Japan. AI use is not stated.
+    sources: [S2699]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1190, T1059.004, T1105]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    note: Exploited the command injection flaw to run system identification commands and to download and start an implant script. VulnCheck's key findings say an implant was executed; its conclusion says only that this actor attempted the downloads. AI use is not stated.
+    sources: [S2699]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: VulnCheck canary network of vulnerable OpenEMR servers.
+sources:
+  - ref: S2699
+    role: primary
+  - ref: S2700
+  - ref: S2701
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

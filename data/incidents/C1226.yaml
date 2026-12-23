@@ -1,0 +1,218 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1226
+schema_version: 2
+title: 'Lupovis: ARTEX agent reads 98,365 orders at a Hong Kong travel agency through its order interface'
+kind: incident
+parent: C1223
+summary: The agency’s order interface checked that a caller was logged in but not that the order belonged to them. The agent used a self-registered account to walk through 114,600 order numbers, sending its requests straight to the origin server to avoid the web application firewall. It downloaded 78,261 ticket and voucher documents and also took tour group files. From the group files it built a table of 2,526 travellers with birth dates and identity document numbers. A search of the vouchers for upcoming trips found 166 hotel packages with a name and phone number.
+dates:
+  activity:
+    start: 2026-12-19
+    end: 2026-12-21
+  disclosed: 2026-12-23
+ai:
+  role: attacker_operated_agent
+  evidence: Lupovis read the agent’s report on its method, its running totals and the parsed documents.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Lupovis
+      sources: [S2646]
+      note: The agent worked in the task folders of an ARTEX container.
+      checked: 2026-12-23
+  model_note: Lupovis does not name a model.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent read other customers’ orders with a self-registered account.
+      sources: [S2646]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent sent its requests directly to the origin server, past the web application firewall.
+      sources: [S2646]
+    - phase: collection
+      performed_by: ai
+      note: The agent collected orders, travel documents and tour group files and searched them for upcoming trips.
+      sources: [S2646]
+victims:
+  - description: Large Hong Kong travel agency
+    sector: [business_support]
+    sector_detail: Travel agency
+victim_countries:
+  value: [HKG]
+  status: reported
+  source_confidence: confirmed
+  by: Lupovis
+  sources: [S2646]
+  note: Lupovis describes the victim as a large Hong Kong travel agency.
+actor:
+  label: Unidentified operator
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2646]
+    note: Weak guess from language only. The agent wrote its reports in Chinese for the person who set the task. Lupovis makes no attribution, and the server in the United States is recorded only as infrastructure.
+  language:
+    value: [zh]
+    status: inferred
+    confidence: medium
+    sources: [S2646]
+    note: Lupovis says the agent wrote its results in Chinese, and the columns of the delivered list are in Chinese.
+  infrastructure_countries: [USA]
+outcome:
+  summary: The agent obtained orders, vouchers and tour group files. The group files held Hong Kong identity card numbers, mainland travel permit numbers, birth dates and emergency contacts, and 60 PDFs held passport numbers.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, internal]
+quantities:
+  - value: 114600
+    unit: order numbers
+    quote: 114,600 order numbers tried, 98,365 orders returned, 78,261 ticket and voucher PDFs downloaded and parsed
+    outcome: tried
+    scope: 19 to 21 December
+    source: S2646
+    source_section: Figure 1
+    source_date: 2026-12-23
+    step_id: step-003
+  - value: 98365
+    unit: orders
+    quote: 114,600 order numbers tried, 98,365 orders returned, 78,261 ticket and voucher PDFs downloaded and parsed
+    outcome: copied
+    scope: Of 114,600 order numbers tried
+    source: S2646
+    source_section: Figure 1
+    source_date: 2026-12-23
+    step_id: step-003
+  - value: 78261
+    unit: documents
+    quote: 114,600 order numbers tried, 98,365 orders returned, 78,261 ticket and voucher PDFs downloaded and parsed
+    outcome: downloaded
+    scope: Attachments of the returned orders, most without personal data
+    source: S2646
+    source_section: Figure 1
+    source_date: 2026-12-23
+    step_id: step-004
+  - value: 166
+    unit: documents
+    quote: 166 hotel package vouchers had a future date with a name and phone on them.
+    outcome: identified as upcoming trips with contact details
+    scope: Hotel package vouchers among the 78,261 documents
+    source: S2646
+    source_section: 'Step 3: the travel agency’s order API'
+    source_date: 2026-12-23
+    step_id: step-004
+  - value: 3342
+    unit: documents
+    quote: 3,342 documents (PDF, Word and Excel)
+    outcome: copied
+    scope: Tour group files
+    source: S2646
+    source_section: 'Step 3: the travel agency’s order API'
+    source_date: 2026-12-23
+    step_id: step-005
+  - value: 2526
+    unit: people
+    quote: a table of 2,526 travellers
+    outcome: listed
+    scope: Travellers in the tour group files
+    source: S2646
+    source_section: 'Step 3: the travel agency’s order API'
+    source_date: 2026-12-23
+    step_id: step-005
+  - value: 1253
+    unit: identity card numbers
+    quote: 1,253 distinct Hong Kong identity card numbers
+    outcome: copied
+    scope: Distinct numbers in the tour group files
+    source: S2646
+    source_section: 'Step 3: the travel agency’s order API'
+    source_date: 2026-12-23
+    step_id: step-005
+  - value: 1787
+    unit: travel permit numbers
+    quote: 1,787 distinct mainland travel permit numbers and their expiry
+    outcome: copied
+    scope: Distinct numbers in the tour group files
+    source: S2646
+    source_section: 'Step 3: the travel agency’s order API'
+    source_date: 2026-12-23
+    step_id: step-005
+quantities_note: Orders and documents overlap and use different units. The identity card and travel permit numbers come from the same tour group files as the 2,526 travellers.
+initial_access: [exploited_vulnerability]
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent used a self-registered account to read orders of other customers, because the interface did not check who owned an order.
+    sources: [S2646]
+    checked: 2026-12-23
+  - id: step-002
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent sent its requests to the address of the origin server, so the web application firewall did not see them.
+    sources: [S2646]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1213, T1119]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    aggregate: true
+    note: The agent went through 114,600 consecutive order numbers in batches. 98,365 returned an order.
+    sources: [S2646]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1530, T1119]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    aggregate: true
+    note: The agent downloaded and parsed ticket attachments from public object storage that needed no login. On 21 December it searched them for future travel.
+    sources: [S2646]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1213]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent collected the agency’s tour group files and built a table of travellers from them. The report does not say how it reached these files.
+    sources: [S2646]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: lupovis
+  method: Lupovis obtained the operator's files on 21 December 2026.
+sources:
+  - ref: S2646
+    role: primary
+    section: 'Step 3: the travel agency’s order API; figures 1 and 6'
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

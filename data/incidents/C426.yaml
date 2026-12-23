@@ -157,14 +157,21 @@ actor:
     sources: [S476]
 outcome:
   summary: One website exploited by PentestGPT; further web servers compromised with web shells, backdoors and BadIIS SEO-fraud modules; later mass exploitation runs, some with AI-modified exploits, recorded command execution on CyberPanel, PHP-CGI and cPanel hosts.
-  data_access: Reconnaissance data from victim servers; ArcGIS Service Definition packages with usernames, paths and schemas from a Vietnamese government server.
+  data_access: Reconnaissance data from victim servers; ArcGIS Service Definition packages with usernames, paths and schemas from a Vietnamese government server; configuration or source code from exposed web resources.
   veris:
     confidentiality:
       value: 'yes'
       data: [internal]
     integrity: [software_installation, created_account, modify_configuration, alter_behavior]
-  note: 'Reported changes: web shells, backdoors and BadIIS installed; rogue administrator accounts and scheduled tasks created; Defender exclusions added; IIS behaviour altered for SEO fraud (S476). Talos calls the ArcGIS package retrieval "acquisition" (S478). Service effects are unreported.'
+  note: 'Reported changes: web shells, backdoors and BadIIS installed; rogue administrator accounts and scheduled tasks created; Defender exclusions added; IIS behaviour altered for SEO fraud (S476). Talos calls the ArcGIS package retrieval "acquisition" (S478). The attempt to factor a 512-bit RSA key recovered nothing (S478). Service effects are unreported.'
 quantities:
+  - value: 209
+    unit: files
+    description: Files on the exposed server that Talos assessed as created with AI assistance
+    outcome: assessed as AI-assisted
+    scope: Of 6,360 files examined
+    source: S478
+    source_date: 2026-12-03
   - value: 170000
     comparator: approx
     unit: URLs
@@ -209,7 +216,7 @@ vulnerabilities:
     note: Unauthenticated RCE exploit built with Metasploit (S476).
   - cve: CVE-2021-23758
     product: AjaxPro
-    note: Deserialization RCE built with Metasploit (S476).
+    note: Deserialization RCE built with Metasploit (S476). CISA added it to its Known Exploited Vulnerabilities catalog on 26 Aug 2026, six days after Talos's first report (S2605). The Hacker News says this and the other three additions from the actor's toolset followed the Talos report (S2988).
   - cve: CVE-2021-29441
     product: Nacos
     note: Exploited with a payload posting host details to an attacker Nacos server (S476).
@@ -221,7 +228,7 @@ vulnerabilities:
     note: Customized proof of concept for file upload and RCE (S476).
   - cve: CVE-2022-0995
     product: Linux kernel (watch_queue)
-    note: Linux privilege-escalation exploit in the actor's toolset (S476).
+    note: Linux privilege-escalation exploit in the actor's toolset (S476). CISA added it to its Known Exploited Vulnerabilities catalog on 26 Aug 2026, six days after Talos's first report (S2605).
   - cve: CVE-2021-3156
     product: sudo
     note: Linux privilege-escalation exploit in the actor's toolset (S476).
@@ -236,10 +243,40 @@ vulnerabilities:
     note: 200,000 records tested; 18 systems returned a marker (S478).
   - cve: CVE-2026-41940
     product: cPanel/WHM
-    note: Authentication bypass; GitHub proof of concept modified with AI for mass scanning (S478).
+    note: Authentication bypass; GitHub proof of concept modified with AI for mass scanning (S478). In the CISA catalog since 30 Apr 2026 (S2605).
   - cve: CVE-2023-21554
     product: Microsoft Message Queuing (QueueJumper)
-    note: Proof of concept retargeted at an ArcGIS host with LLM help; three packets sent, success not reported (S478).
+    note: Proof of concept retargeted at an ArcGIS host with LLM help; three packets sent. Talos says this attack path failed to compromise the server and was abandoned (S478).
+  - cve: CVE-2024-28000
+    product: LiteSpeed Cache (WordPress plugin)
+    note: The actor's WordPress scripts, aimed mainly at Vietnamese sites, check for this flaw and contain exploit attempts for it; no confirmed success is reported (S478).
+  - cve: CVE-2024-10924
+    product: Really Simple Security (WordPress plugin)
+    note: The actor's WordPress scripts, aimed mainly at Vietnamese sites, check for this flaw and contain exploit attempts for it; no confirmed success is reported (S478).
+  - cve: CVE-2023-6553
+    product: Backup Migration (WordPress plugin)
+    note: The actor's WordPress scripts, aimed mainly at Vietnamese sites, check for this flaw and contain exploit attempts for it; no confirmed success is reported (S478).
+  - cve: CVE-2020-25213
+    product: WP File Manager (WordPress plugin)
+    note: The actor's WordPress scripts, aimed mainly at Vietnamese sites, check for this flaw and contain exploit attempts for it; no confirmed success is reported (S478).
+  - cve: CVE-2023-6063
+    product: WP Fastest Cache (WordPress plugin)
+    note: The actor's WordPress scripts, aimed mainly at Vietnamese sites, check for this flaw and contain exploit attempts for it; no confirmed success is reported (S478).
+  - cve: CVE-2019-15107
+    product: Webmin
+    note: The actor used automated scanners to look for affected servers worldwide; no compromise is reported (S478).
+  - cve: CVE-2022-0824
+    product: Webmin
+    note: The actor used automated scanners to look for affected servers worldwide; no compromise is reported (S478).
+  - cve: CVE-2015-5287
+    product: ABRT sosreport
+    note: Linux privilege-escalation exploit in the actor's toolset (S476). CISA added it to its Known Exploited Vulnerabilities catalog on 26 Aug 2026, six days after Talos's first report (S2605).
+  - cve: CVE-2015-3246
+    product: libuser
+    note: Linux privilege-escalation exploit in the actor's toolset (S476). CISA added it to its Known Exploited Vulnerabilities catalog on 26 Aug 2026, six days after Talos's first report (S2605).
+  - cve: CVE-2010-3904
+    product: Linux kernel (RDS)
+    note: Linux privilege-escalation exploit in the actor's toolset (S476).
 steps:
   - id: step-001
     techniques: [T1595.002]
@@ -441,9 +478,13 @@ steps:
   - id: step-029
     techniques: [T1110.001]
     tactic: TA0006
-    note: Talos found no verified credentials in the records of a separate remote access effort.
+    outcome: failed
+    outcome_status: inferred
+    outcome_confidence: medium
+    aggregate: true
+    note: Talos says the actor's persistent RDP password guessing produced no verified credentials.
     sources: [S478]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-017
     techniques: [T1082]
     tactic: TA0007
@@ -484,6 +525,33 @@ steps:
     note: Talos observed the actor installing PentestGPT on the actor’s own server and confirmed its subsequent use against web applications.
     sources: [S476]
     checked: 2026-12-21
+  - id: step-031
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: failed
+    outcome_status: reported
+    note: The actor sent three packets for CVE-2023-21554 to the message queue service of a Vietnamese government server, using Python scripts that Talos assesses with high confidence were produced with LLM assistance. Talos says this path, which also included RDP guessing and an NTLM capture server, failed to compromise the server and was abandoned.
+    sources: [S478]
+    checked: 2026-12-23
+  - id: step-032
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: Broad opportunistic runs against old ThinkPHP and Drupal flaws returned convincing code execution on a limited subset of systems. Unauthenticated Redis access was confirmed on more hosts, without proof that later persistence attempts worked. The PHPStudy backdoor runs confirmed no execution.
+    sources: [S478]
+    checked: 2026-12-23
+  - id: step-033
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: The actor tried to derive a private key by factoring a 512-bit RSA modulus with a custom script, GMP-ECM, Msieve, YAFU and nearly ten days of CADO-NFS. Talos says the attempts were started through instructions to the LLM and assesses with medium confidence that AI automated the chain. No factor or key was recovered.
+    sources: [S478]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Cisco Talos found PentestGPT and AI playbooks on an exposed control server.
@@ -494,3 +562,12 @@ sources:
   - ref: S478
   - ref: S1653
     role: model_evidence
+  - ref: S2605
+    note: Catalog entries for the CVEs named here (release of 22 Dec 2026). They do not refer to this actor.
+  - ref: S2988
+    note: Links four of the 26 Aug 2026 catalog additions to the Talos report on this actor.
+  - ref: S2987
+    note: Advisory without a printed date (the PDF was created on 9 Oct 2026) from Singapore's Infocomm Media Development Authority to the infocomm media sector, with detection and patching advice. It restates Talos's 20 Aug 2026 findings and mentions no victims in Singapore.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

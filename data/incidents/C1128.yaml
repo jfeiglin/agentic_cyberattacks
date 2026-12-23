@@ -1,0 +1,193 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1128
+schema_version: 2
+title: Ottomatic FileMaker hosting shut down after an intrusion its owner attributes to ARTEX
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C1281
+    note: Proof describes this intrusion as part of a worldwide wave of attacks on FileMaker servers. Whether one actor was behind the wave is not established.
+    sources: [S1994, S1995]
+summary: From 22 October 2026 attackers tried to reach customer files and servers at Ottomatic, a FileMaker database hosting service run by Proof. A small number of customer files were accessed. By 25 October an attacker had reached the management systems and obtained administration credentials for several servers, and Proof shut down the whole network. Proof says signatures in its logs show the threat actor used ARTEX to run the attack. It could not confirm that the same actor was behind the password spraying and the management system intrusion. Forensic investigators hired by Proof found no evidence of data exfiltration.
+dates:
+  activity:
+    start: 2026-10-22
+    end: 2026-10-25
+    note: Attempts expanded from files to servers and management systems overnight on 24–25 October.
+  discovered: 2026-10-22
+  disclosed: 2026-10-27
+  contained: 2026-10-25
+  note: The disclosure date is that of the first Proof account of the attack found. The first public statement naming ARTEX is the report of 18 December.
+ai:
+  role: attacker_operated_agent
+  evidence: Proof states that several signatures in its logs show the threat actor used ARTEX to run the attack. It does not describe the signatures. On 5 November it wrote that it thought this was an AI-driven chained attack and that its logs showed the AI probing and mapping the attack surface, then learning to use the various APIs to further its attacks. On 1 December it still called the use of a well-known AI tool a suspicion. The findings of the outside investigators are summarized by Proof, which does not say whether they assessed the ARTEX link.
+  harnesses:
+    - ref: artex
+      reported_as: Artex
+      status: reported
+      source_confidence: confirmed
+      by: Proof
+      sources: [S1993]
+  model_note: No model is named.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Proof describes the AI probing and mapping the attack surface.
+      sources: [S1994]
+    - phase: initial_access
+      performed_by: unknown
+      note: Investigators believe the management systems were reached through an authorization bypass in identity and access management software.
+      sources: [S1993]
+    - phase: credential_access
+      performed_by: unknown
+      note: Passwords were sprayed against customer files, and server administration credentials were obtained from a management system.
+      sources: [S1993]
+victims:
+  - org: proof-geist
+    description: Ottomatic, the FileMaker hosting service, including its management systems
+    sector: [software_it]
+  - description: Ottomatic customers whose FileMaker files were accessed or whose servers were offline
+    sector: [unknown]
+    role: downstream
+    note: Proof individually notified the customers whose files were accessed. It gives no number, sectors or countries.
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: high
+  sources: [S1997]
+  note: The country applies to the hosting provider. Customer locations are not reported.
+actor:
+  label: Unidentified threat actor
+  attribution: Proof names no actor. The password spraying came from different IP addresses than the management system intrusion, so it cannot say for certain that one actor was behind both.
+outcome:
+  summary: Some customer files were accessed. The attacker disabled the two-factor authentication policy, initiated password resets for management accounts and obtained administration credentials for several servers. Proof shut down all servers, and most customer servers were offline for 36 to 72 hours.
+  data_access: A small number of customer FileMaker files, and FileMaker Server Admin Console credentials for several servers. The first Proof account said the attacker may also have reached log files, and treated all FileMaker Server Admin API keys on its servers as compromised.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, unknown]
+    integrity: [modify_configuration]
+    availability: [interruption]
+  note: Proof caused the outage itself as a containment measure. The investigators found no evidence of data exfiltration or ransomware attempts.
+quantities:
+  - comparator: unspecified
+    qualifier: between 36 and 72, with a few exceptions
+    unit: hours
+    description: Downtime of customer servers
+    quote: Customer servers were offline between 36 and 72 hours, with a few exceptions.
+    outcome: offline
+    scope: Ottomatic customer servers after the shutdown on 25 October 2026
+    source: S1993
+    source_date: 2026-12-18
+    as_of: 2026-12-18
+quantities_note: Proof gives no number of affected customers, files or servers. The wider wave in C1281 may include this intrusion.
+initial_access: [exploited_vulnerability, misconfiguration]
+vulnerabilities:
+  - product: Identity and access management software (not named)
+    note: The investigators believe a recent flaw that allowed authorization to be bypassed gave access to the management systems.
+steps:
+  - id: step-001
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Proof
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: Proof
+    aggregate: true
+    note: Proof says its logs show how the AI probed and mapped the attack surface and then learned how to use the various APIs.
+    sources: [S1994]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1594]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: Proof
+    note: The threat actor accessed API documentation and release notes to guide its actions. As an example, Proof says the tool made three attempts where the documentation stated a limit of four before a cooldown.
+    sources: [S1996]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1110.003]
+    tactic: TA0006
+    outcome: mixed
+    outcome_status: reported
+    outcome_by: Proof
+    aggregate: true
+    note: Password spraying, default credentials and Guest access were tried against customer FileMaker files. A small number of files were accessed, mostly because of weak security settings or enabled Guest access. Proof also says threat actors abused an OttoFMS endpoint for creating API keys, which made password spraying more convenient. The performer is not established, because the source addresses differed from those of the management system intrusion.
+    sources: [S1993, S1996]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Forensic investigators hired by Proof
+    note: The investigators believe the threat actor reached the management systems through a recent authorization bypass in the identity and access management software.
+    sources: [S1993]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1556.006]
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: Proof
+    note: The threat actor disabled the two-factor authentication policy.
+    sources: [S1993]
+    checked: 2026-12-23
+  - id: step-006
+    note: The threat actor initiated password resets for management accounts. The report does not say how many were completed.
+    sources: [S1993]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1078]
+    note: Proof detected unauthorized attempts to run commands on an internal management system with the credentials of a platform engineer. The result of the commands is not stated separately from the credentials later obtained.
+    sources: [S1993]
+    checked: 2026-12-23
+  - id: step-008
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: Proof
+    note: Before the shutdown finished, the threat actor used the management system access to obtain FileMaker Server Admin Console credentials for several servers.
+    sources: [S1993]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1078]
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: Proof
+    note: The threat actor tested the obtained credentials by logging in to the Admin Console. Proof found no use beyond this testing.
+    sources: [S1993]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Proof
+    note: Describing what the AI did in its logs, Proof says it even attempted to exploit WebDirect, the web client of FileMaker Server. The result is not stated.
+    sources: [S1994]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  by: proof-geist
+  method: Monitoring alert on a sharp rise in attempts to access client files and servers
+sources:
+  - ref: S1993
+    role: primary
+  - ref: S1994
+  - ref: S1995
+  - ref: S1996
+  - ref: S2848
+    note: Says Claris, the maker of FileMaker, published guidance in the wake of attacks against FileMaker solutions.
+  - ref: S1997
+    role: location_basis
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: Proof describes the attack as part of a wider wave against FileMaker servers and hosting providers worldwide. Claris published guidance after these attacks (S2848). Another hosting provider, fmcloud.fm, confirmed that data was read in some files it hosts. The wider wave is recorded as C1281. This record covers only the Ottomatic intrusion.

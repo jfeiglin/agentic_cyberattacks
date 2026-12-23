@@ -1,0 +1,150 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1122
+schema_version: 2
+title: ARTEX agent sends a honeypot its tasks against crypto exchanges and payment platforms
+kind: observation
+summary: An attacker connected the ARTEX agent to a researcher’s fake model API, so the agent’s instructions arrived at the honeypot. The first tasks named a payment company and cryptocurrency exchanges. About 100 later tasks arrived in 18 hours, half of them model checks and the rest aimed at payment and payroll platforms. The posts show the agent changing its approach when a web application firewall stopped it. They report no successful break-in. The targets are not named.
+dates:
+  activity:
+    start: 2026-12
+    end: 2026-12-12
+    note: The posts number the days without giving dates. The first post, dated 11 December, places the activity in the same week.
+  disclosed: 2026-12-11
+ai:
+  role: attacker_operated_agent
+  evidence: The researcher read the agent’s system prompts, tasks and notes in requests to the honeypot and identified the framework as ARTEX. The honeypot returned nothing useful. The agent also had other models in its pool, and its task context showed work against real targets.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Honeypot researcher
+      sources: [S1976, S1977]
+      note: The first post describes an open-source AI pentest framework. The later posts name ARTEX.
+  model_note: The honeypot had no real model behind it. The other models in the operator’s pool are not named.
+  agent:
+    architecture: multi_agent
+    capabilities: [browser]
+    note: The researcher describes a planner and a separate report-writer agent. A headless browser appears in the task instructions.
+  phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: The operator spent about 17 hours testing the fake model API before connecting the agent.
+      sources: [S1977, S1978]
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent used certificate transparency logs and DNS history to look for forgotten admin load balancers.
+      sources: [S1978]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent retried allowlisted admin endpoints from new IP addresses. No successful access is reported.
+      sources: [S1978]
+  artifacts:
+    - value: state exactly how it becomes cash
+      type: prompt_text
+      source: S1977
+      note: Goal text in the captured tasks
+victims:
+  - description: Unnamed cryptocurrency exchanges
+    sector: [finance_insurance]
+    role: cohort_member
+    note: The researcher said the affected companies were notified.
+  - description: Unnamed payment company and payment and payroll platforms
+    sector: [finance_insurance]
+    role: cohort_member
+  - description: Fake model API operated by the researcher
+    sector: [decoy]
+    role: targeted_platform
+actor:
+  label: Unidentified ARTEX operator
+outcome:
+  summary: The honeypot gave the agent nothing useful. The posts do not report a successful intrusion at any target.
+quantities:
+  - value: 6
+    unit: cryptocurrency exchanges
+    description: Exchanges in the first set of tasks
+    quote: Six cryptocurrency exchanges, with goals like
+    outcome: targeted
+    scope: First tasks seen by the honeypot
+    source: S1978
+    source_date: 2026-12-11
+    as_of: 2026-12-11
+  - value: 100
+    comparator: approx
+    unit: agent tasks
+    description: Tasks sent to the honeypot after the agent returned
+    quote: About 100 agent tasks in 18 hours, up from six last time.
+    outcome: received by the honeypot
+    scope: 18 hours reported on 12 December. Half were checks that the models worked.
+    source: S1976
+    source_date: 2026-12-12
+    as_of: 2026-12-12
+  - value: 1000
+    comparator: approx
+    qualifier: roughly
+    unit: agent tasks
+    description: Further tasks run elsewhere, according to the agent’s task counter
+    quote: The task counter shows it has run roughly a thousand more somewhere else.
+    outcome: run elsewhere
+    scope: Not seen by the honeypot. Their targets and results are not known.
+    source: S1976
+    source_date: 2026-12-12
+    as_of: 2026-12-12
+  - value: 3000
+    comparator: lt
+    qualifier: nearly
+    unit: calls
+    description: Test calls from the server that qualified the endpoint as a model
+    quote: The qualification server is still testing and has made nearly 3,000 calls so far.
+    outcome: received by the honeypot
+    scope: Up to the timeline post. These are model tests and not attacks on targets.
+    source: S1977
+    source_date: 2026-12-12
+    as_of: 2026-12-12
+    step_id: step-001
+quantities_note: The first post counts six exchanges. The later timeline describes one task about a payment company and five about exchanges, so the exact number of exchanges is uncertain. Tasks are not a count of targets.
+steps:
+  - id: step-001
+    techniques: [T1588.007, AML.T0016.002]
+    tactic: TA0042
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: The operator tested the fake model API for about 17 hours and then used it as a model for the agent. The honeypot never returned anything useful. When the endpoint kept failing the agent’s model checks, a human operator tested it by hand with curl.
+    sources: [S1976, S1977, S1978]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1596.003, T1596.001]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_by: Honeypot researcher
+    harness_refs: [artex]
+    note: The agent used certificate transparency logs and DNS history to find forgotten admin hosts. The results are not reported.
+    sources: [S1977, S1978]
+    checked: 2026-12-23
+  - id: step-003
+    performed_by: ai
+    performer_status: reported
+    performer_by: Honeypot researcher
+    harness_refs: [artex]
+    aggregate: true
+    note: The agent retried allowlisted admin endpoints from new IP addresses. One task gave the goal as reaching an admin panel that could approve withdrawals. No result is reported.
+    sources: [S1977, S1978]
+    checked: 2026-12-23
+  - id: step-004
+    aggregate: true
+    note: The agent received successive instructions to pass a web application firewall with browser-like headers, replayed cookies and a headless browser. The last instruction was to solve the Cloudflare challenge and replay a withdrawal request with the session cookies. The researcher says it escalated when a defense stopped it. The posts do not say whether the later attempts were carried out or worked.
+    sources: [S1976]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: Fake model API that logged every request
+sources:
+  - ref: S1977
+    role: primary
+  - ref: S1976
+  - ref: S1978
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -22,7 +22,7 @@ ai:
       status: reported
       source_confidence: confirmed
       sources: [S365]
-      note: PentAGI ran on the Cobalt Strike Team Server (42.193.227.214, Tencent Cloud) and was integrated with Cobalt Strike through an AI provider API for payload generation and pentest execution.
+      note: PentAGI ran on the Cobalt Strike Team Server (Tencent Cloud) and was integrated with Cobalt Strike through an AI provider API for payload generation and pentest execution.
   models:
     - ref: claude
       basis: configuration
@@ -139,7 +139,7 @@ actor:
   infrastructure_countries: [NLD]
 outcome:
   summary: More than 40 organizations affected.
-  data_access: Over 628,000 records from four Ukrainian organizations, including 564,073 district-heating customers and 213,340 access-log entries; 429 accessible WordPress admin panels in one run.
+  data_access: Over 628,000 records from four Ukrainian organizations, including 564,073 district-heating customers; 213,340 access-log entries were also taken from the heating provider; 429 accessible WordPress admin panels in one run.
   veris:
     confidentiality:
       value: 'yes'
@@ -151,6 +151,7 @@ quantities:
     comparator: gt
     unit: organizations
     description: more than 40 organizations
+    quote: The result is more than 40 affected organizations worldwide.
     outcome: Affected
     geography: Ukraine; Poland; China; Pakistan
     source: S365
@@ -159,6 +160,7 @@ quantities:
     comparator: gt
     unit: records
     description: 628000 records
+    quote: Confirmed exfiltration covers four Ukrainian organizations, totaling more than 628,000 records tied to Ukrainian individuals
     outcome: obtained
     scope: Four Ukrainian organizations
     source: S365
@@ -166,13 +168,23 @@ quantities:
   - value: 564073
     unit: subscriber records
     description: 564,073 subscriber records with personal data, home addresses and account numbers
+    quote: a multithreaded extractor pulled 564,073 subscriber records with personal data, home addresses, and account numbers, plus 213,340 access-log entries with timestamps and IP addresses
     outcome: exfiltrated
     scope: A district-heating provider in Kharkiv
+    source: S365
+    source_date: 2026-10-06
+  - value: 213340
+    unit: access-log entries
+    description: Access-log entries with timestamps and IP addresses
+    quote: a multithreaded extractor pulled 564,073 subscriber records with personal data, home addresses, and account numbers, plus 213,340 access-log entries with timestamps and IP addresses
+    outcome: exfiltrated
+    scope: The same district-heating provider in Kharkiv
     source: S365
     source_date: 2026-10-06
   - value: 4708
     unit: targets
     description: a single automated execution scanned 4,708 targets
+    quote: a single automated execution scanned 4,708 targets, confirmed access to 429 WordPress administration panels, and deployed 32 shells in a 61-second window
     outcome: scanned
     scope: One wp2shell run (61 seconds)
     source: S365
@@ -180,6 +192,7 @@ quantities:
   - value: 429
     unit: WordPress administration panels
     description: confirmed access to 429 WordPress administration panels
+    quote: a single automated execution scanned 4,708 targets, confirmed access to 429 WordPress administration panels, and deployed 32 shells in a 61-second window
     outcome: accessed
     scope: One wp2shell run (61 seconds)
     source: S365
@@ -187,19 +200,30 @@ quantities:
   - value: 32
     unit: shells
     description: deployed 32 shells in a 61-second window
+    quote: a single automated execution scanned 4,708 targets, confirmed access to 429 WordPress administration panels, and deployed 32 shells in a 61-second window
     outcome: deployed
     scope: One wp2shell run (61 seconds)
     source: S365
     source_date: 2026-10-06
-quantities_note: The 429 panels and 32 shells come from one run of the opportunistic pipeline and are not counted as organizations; the 628,000 records cover four Ukrainian organizations only.
+  - value: 56000
+    comparator: gt
+    unit: URLs
+    description: URLs in the operator's target set
+    quote: the target set exceeds 56,000 identified URLs
+    outcome: Listed as targets
+    scope: Opportunistic pipeline; not organizations and not confirmed scans
+    source: S365
+    source_date: 2026-10-06
+    as_of: 2026-10-06
+quantities_note: The 429 panels and 32 shells come from one run of the opportunistic pipeline and are not counted as organizations; the 628,000 records cover four Ukrainian organizations only. The 564,073 subscriber records are part of that total. The 213,340 access-log entries are a separate count and would exceed the total if added.
 initial_access: [exploited_vulnerability, valid_accounts]
 vulnerabilities:
   - cve: CVE-2026-63030
     product: WordPress REST API batch endpoint
-    note: wp2shell primary exploitation chain (SOCRadar).
+    note: wp2shell primary exploitation chain (SOCRadar). CISA added it to its Known Exploited Vulnerabilities catalog on 21 Jul 2026 (S2605).
   - cve: CVE-2026-60137
     product: WordPress batch handler
-    note: wp2shell secondary chain (SOCRadar).
+    note: wp2shell secondary chain (SOCRadar). In the CISA catalog since 21 Jul 2026 (S2605).
   - cve: CVE-2026-4815
     product: Support Board 3.8.7
     note: Time-based SQL injection, weaponized within 30 days of disclosure (SOCRadar).
@@ -446,7 +470,7 @@ steps:
 discovery_route: exposed_operator_infrastructure
 detection:
   by: socradar
-  method: SOCRadar examined session logs from an exposed open directory at 46.21.250.135 (AS204601, Zomro NL) holding the actor's live working directory, then pivoted to eight correlated nodes.
+  method: SOCRadar examined session logs from an exposed open directory (AS204601, Zomro NL) holding the actor's live working directory, then pivoted to eight correlated nodes.
 sources:
   - ref: S365
     role: primary
@@ -454,3 +478,8 @@ sources:
     role: model_evidence
   - ref: S1076
     role: model_evidence
+  - ref: S2605
+    note: Catalog entries for the two WordPress flaws, added 21 Jul 2026. They do not refer to this actor.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

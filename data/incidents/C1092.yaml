@@ -1,0 +1,213 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1092
+schema_version: 2
+title: 'QiAnXin: AI-orchestrated ARTEX run attacks 583 web addresses, mostly exposed Vite development servers, in search of AI model keys'
+kind: campaign
+summary: QiAnXin Threat Intelligence Center examined files left open on an attacker’s working server. They record a run against 583 URLs, mostly exposed Vite development servers, with initial results for 580 in about seven minutes. The records show readable files at 310 targets, confirmed command execution at 25 and signs of it at six more. The operator collected 1,129 credential entries but did not find the GPT-6.3 access it wanted. QiAnXin tested none of the credentials and warns that many are placeholders.
+dates:
+  disclosed: 2026-12-23
+  note: The report gives times of day for the run (09:36 to 10:28 UTC) but no date. The server’s access log covers 18 to 22 December 2026, and its files were collected on 22 December.
+ai:
+  role: attacker_operated_agent
+  evidence: QiAnXin lists AI-driven orchestration (“AI 驱动编排”) among the team’s traits. It bases this on a script that woke the main agent at progress thresholds, numbered intents and tasks, and findings logged while the attack ran. It names the framework from the path /root/ARTEX/ on the server.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: QiAnXin Threat Intelligence Center
+      sources: [S1895]
+      note: Identified from session file paths. The report shows no ARTEX console or configuration.
+  model_note: The report does not say which model ran the agents. The GPT and Azure OpenAI entries describe keys the operator was looking for or found on victims.
+  agent:
+    architecture: orchestrator_workers
+    workers: 10
+    note: Ten tasks ran in parallel. A monitor woke the main agent as each completion threshold was reached.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The targets were attacked through known Vite file-read and code-execution flaws, with fallback methods chosen by target state. The report does not divide the work between agents and scripts.
+      sources: [S1895]
+    - phase: credential_access
+      performed_by: unknown
+      note: Credentials were collected from files, environment variables, cloud metadata and parameter stores.
+      sources: [S1895]
+victims:
+  - description: Operators of 583 internet-facing URLs, mainly Vite development servers
+    sector: [unknown]
+    role: cohort_member
+    note: The report lists the compromised hosts. The register does not repeat them.
+victim_countries:
+  value: [USA, CHN, DEU, IND, FRA, HKG, SGP, RUS]
+  status: reported
+  source_confidence: assessed
+  by: QiAnXin Threat Intelligence Center
+  sources: [S1895]
+  note: 'IP locations of the targets, in order of number: 190 US, 60 China, 39 Germany, 35 India, 20 France, 16 Hong Kong, 13 Singapore and 11 Russia. The list covers all targets, including those where the attack failed.'
+actor:
+  label: Unidentified operator, assessed as a Chinese-speaking team
+  attribution: QiAnXin infers a Chinese-speaking team or service provider from the style and terms of its reports. It could not identify who is behind it.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S1895]
+    note: Based on the style and terms of the Chinese-language reports. The operator’s notes claim to exclude mainland China, yet the target list contains 60 addresses there.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: assessed
+    by: QiAnXin Threat Intelligence Center
+    sources: [S1895]
+outcome:
+  summary: The operator’s records show file access at 310 targets and confirmed command execution at 25. Its main aim, a key for GPT-6.3, was not met.
+  data_access: Environment files, API keys, database and cloud credentials, private keys and tokens. The haul included 4 Azure OpenAI keys and, by QiAnXin’s count, 10 distinct OpenAI, 19 Gemini and 4 Anthropic keys. The attacker’s open server also exposed this material to others.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, internal]
+  note: All figures come from the attacker’s files. No affected organization has confirmed them. The report found back doors from other groups on some of the same servers; these are not part of this operation.
+quantities:
+  - value: 583
+    unit: URLs
+    quote: 583 个 URL（去重后 498 个 host:port、466 个 host
+    outcome: targeted
+    scope: Complete target list of the run. It covers 466 distinct hosts.
+    source: S1895
+    source_date: 2026-12-23
+    as_of: 2026-12-23
+    step_id: step-001
+  - value: 310
+    unit: targets
+    quote: RCE 命中 31 条（5.3%），文件读 310 条（53.2%）
+    outcome: file read recorded as working
+    scope: Of 583 URLs
+    source: S1895
+    source_date: 2026-12-23
+    as_of: 2026-12-23
+    step_id: step-001
+  - value: 25
+    unit: targets
+    quote: |-
+      RCE_OK
+      25
+      4.3%
+    outcome: command execution recorded as confirmed
+    scope: Of 583 URLs. Six more are marked as showing a signal that needs checking.
+    source: S1895
+    source_date: 2026-12-23
+    as_of: 2026-12-23
+    step_id: step-002
+  - value: 1129
+    unit: credential records
+    quote: 1,129 条记录、630 个去重值、分布在 171 个来源主机
+    outcome: collected
+    scope: Attacker’s credential list. QiAnXin says many entries are placeholders or public front-end variables.
+    source: S1895
+    source_date: 2026-12-23
+    as_of: 2026-12-23
+    step_id: step-003
+  - value: 140
+    unit: parameters
+    quote: 拉下 140 个参数
+    outcome: retrieved
+    scope: AWS Systems Manager parameters pulled by the operator’s scripts
+    source: S1895
+    source_date: 2026-12-23
+    as_of: 2026-12-23
+    step_id: step-004
+  - value: 1294
+    unit: client IP addresses
+    quote: 1,294 个客户端 IP
+    outcome: requested files from the attacker’s open server
+    scope: Access log from 18 to 22 December 2026. The visitors include scanners and mirrors and are not victims.
+    source: S1895
+    source_date: 2026-12-23
+    as_of: 2026-12-22
+quantities_note: The two target counts are separate result classes of the same run. Credential records are not a number of valid credentials or of victims.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2025-30208
+    product: Vite
+    note: Arbitrary file read. The report refers to a series of related flaws.
+  - product: Vite
+    note: Code execution through virtual module names, tracked as GHSA-p4f5-76q4-ffq7. The report gives no CVE number for it.
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The operator’s run read files on exposed Vite development servers through known flaws. The records mark 310 of 583 targets as readable and 148 as not exploitable.
+    sources: [S1895]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1190, T1059.007]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Commands were injected through Vite’s virtual module names and their output was read back. The records mark 25 targets as confirmed.
+    sources: [S1895]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1552.001]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Credentials were gathered from environment files, configuration and process data on the servers reached.
+    sources: [S1895]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1555.006]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: Scripts retrieved 140 parameters from a cloud parameter store.
+    sources: [S1895]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1548.003]
+    tactic: TA0004
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On at least two hosts the operator became root through a sudo rule that required no password.
+    sources: [S1895]
+    checked: 2026-12-23
+  - id: step-006
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: The operator tried stolen Azure OpenAI keys against more than 400 deployment names in search of GPT-6.3. Every request returned “not found”.
+    sources: [S1895]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1552.005]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The operator obtained Azure access tokens from the cloud metadata service of compromised hosts. Token files were found on the operator’s server.
+    sources: [S1895]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1613, T1552.007]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: On one host a writable Docker socket let the operator list six containers and read passwords for an identity server, a code-analysis tool and databases.
+    sources: [S1895]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  method: Collection of an open web directory on the attacker’s working server on 22 December 2026.
+sources:
+  - ref: S1895
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

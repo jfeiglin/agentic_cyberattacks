@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1072
+schema_version: 2
+title: 'SafeDep: ARTEX workflows in GitHub repositories try to obtain credentials to other organizations’ AWS and Azure accounts'
+kind: observation
+relationships:
+  - type: possible_overlap
+    record: C910
+    note: SafeDep found the same tool and self-hosted runner method in both. The intent numbers do not rise with the dates, so they may come from a different ARTEX install. SafeDep says they do not prove the same operator.
+    sources: [S1390]
+summary: SafeDep found public GitHub repositories whose workflows wrote into ARTEX task directories and targeted third-party cloud accounts. One script requested a GitHub identity token and tried to exchange it for credentials in another organization’s AWS account. Workflows in a second repository did the same against Microsoft Azure and also dumped secrets of the organization holding the repository. SafeDep calls them test repositories. It does not say whether any attempt succeeded, and it cannot tell whether the committing accounts belong to the operator or were taken over.
+dates:
+  activity:
+    start: 2026-12-10
+    end: 2026-12-12
+    note: SafeDep dates the repositories with the ARTEX directory layout to 10 and 12 December. Repositories from 3 December hold earlier versions of the method without that layout.
+  disclosed: 2026-12-16
+ai:
+  role: attacker_operated_agent
+  evidence: SafeDep found the working directory layout that ARTEX creates for each worker, and runners named after the worker’s intent. It says the repositories use the same tool as the PKU-Alignment attack. ARTEX supports approvals and operator steering, so a person may have approved steps.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: SafeDep
+      sources: [S1390]
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: SafeDep found scripts and workflows in ARTEX task directories that try to exchange GitHub identity tokens for third-party cloud credentials. Human approval cannot be ruled out.
+      sources: [S1390]
+victims:
+  - description: Unnamed organization whose AWS account was targeted
+    sector: [unknown]
+  - description: Unnamed organization whose Azure tenant’s app registrations were targeted
+    sector: [unknown]
+actor:
+  label: Unidentified operator
+outcome:
+  summary: SafeDep describes attempts and reports no result. It was contacting the targeted organizations and left out their names.
+quantities:
+  - value: 58
+    unit: app registrations
+    description: Azure app registrations listed in the workflows
+    quote: with a list of 58 app registrations from another organization’s tenant
+    outcome: targeted
+    scope: One unnamed organization’s tenant
+    source: S1390
+    source_section: Earlier test repositories
+    source_date: 2026-12-16
+    as_of: 2026-12-16
+    step_id: step-002
+steps:
+  - id: step-001
+    tactic: TA0006
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: medium
+    harness_refs: [artex]
+    note: A script asked GitHub for an identity token meant for AWS, saved it in an ARTEX task directory and tried to exchange it for credentials in another organization’s AWS account. The performer is inferred from the ARTEX worker directory. No result is reported.
+    sources: [S1390]
+    checked: 2026-12-23
+  - id: step-002
+    tactic: TA0006
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: medium
+    harness_refs: [artex]
+    aggregate: true
+    note: Workflows in a second repository did the same against Microsoft Azure, using a list of another organization’s app registrations. The performer is inferred from the ARTEX directory layout, which SafeDep shows in another workflow of the same repository. No result is reported.
+    sources: [S1390]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1552]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: medium
+    harness_refs: [artex]
+    note: The second repository also held a workflow that copies two of its organization’s secrets into an ARTEX task directory on a self-hosted runner. The performer is inferred from that directory. SafeDep cannot tell whether the organization belongs to the operator, and it does not say whether the workflow ran.
+    sources: [S1390]
+    checked: 2026-12-23
+discovery_route: other
+detection:
+  method: SafeDep found the repositories while tracing the ARTEX directory layout seen in the PKU-Alignment attack.
+sources:
+  - ref: S1390
+    role: primary
+    section: Earlier test repositories
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

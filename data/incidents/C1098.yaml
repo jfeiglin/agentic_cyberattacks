@@ -1,0 +1,183 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1098
+schema_version: 2
+title: Storm-3429 uses credentials stolen from Ivanti ITSM to enter customers’ Microsoft 365 and Azure environments
+kind: campaign
+summary: From 18 December 2026 an actor Microsoft tracks as Storm-3429 signed in to customers’ Microsoft Entra ID tenants with credentials those customers had stored in Ivanti’s cloud help-desk service. It mapped tenants, searched mailboxes for passwords, read selected messages and in some tenants added its own credentials. Where permissions allowed, it retrieved Azure storage keys and Kubernetes administrator credentials. Microsoft assesses that the actor used an agentic offensive framework to automate the activity but does not name it. Ivanti says hundreds of customers reported attempts.
+dates:
+  activity:
+    start: 2026-12-18
+    end: 2026-12-21
+    note: Microsoft’s first confirmed sign-in is at 08:13 UTC on 18 December. It describes added credentials through 21 December. The end date is the last activity it reports.
+  discovered: 2026-12-18
+  disclosed: 2026-12-21
+  note: CyberScoop reports that Microsoft has tracked the campaign since 19 December. Microsoft’s own blog post gives 18 December.
+ai:
+  role: attacker_operated_agent
+  evidence: 'Microsoft: “we assess that the actor used an agentic offensive framework (AOF) to automate it”. It does not name the framework, explain the assessment or assign individual steps to an agent. It notes scripted clients, even rotation across addresses and mailbox searches consistent with an automated workflow.'
+  harness_note: Microsoft names no framework for this activity. Ivanti names ARTEX for the attack on its own service (C1099).
+  model_note: No model was identified.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The actor signed in as customers’ Ivanti integrations with their client secrets.
+      sources: [S1900]
+    - phase: discovery
+      performed_by: unknown
+      note: The actor mapped users, groups, roles, applications and devices through Microsoft Graph.
+      sources: [S1900]
+    - phase: persistence
+      performed_by: unknown
+      note: The actor added client secrets and certificates to other applications.
+      sources: [S1900]
+    - phase: credential_access
+      performed_by: unknown
+      note: The actor searched mailboxes for passwords and retrieved Azure storage keys and cluster credentials.
+      sources: [S1900]
+    - phase: collection
+      performed_by: unknown
+      note: The actor retrieved the full content of selected messages.
+      sources: [S1900]
+victims:
+  - description: Customers of Ivanti’s commercial ITSM cloud whose Microsoft Entra ID tenants were entered
+    sector: [unknown]
+    note: No affected customer is named in the sources read. Microsoft gives no total.
+victim_countries:
+  note: The sources do not say where the affected customers are.
+actor:
+  refs: [storm-3429]
+  label: Storm-3429
+  attribution: Microsoft uses the name for “this emerging cluster of activity”. It gives no origin or motive.
+  origin:
+    status: inferred
+    note: No origin is reported. Sign-ins came from rented cloud addresses that Microsoft locates in Hong Kong, and Ivanti expects the actor to change regions.
+  infrastructure_countries: [HKG]
+outcome:
+  summary: The actor entered multiple tenants, read selected mail and in some of them left credentials of its own. Microsoft confirmed that several added credentials were later used to sign in.
+  data_access: Directory data, mailbox content, Azure storage account keys and Kubernetes cluster administrator credentials.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, internal]
+    integrity: [modify_configuration]
+  note: Ivanti has not said how many of the attempts reported by customers succeeded. Expel and Nomios saw only read access in the cases they investigated.
+quantities:
+  - comparator: unspecified
+    qualifier: hundreds
+    unit: customers
+    quote: We have received reports from hundreds of customers who have seen attempted exploitation using these compromised credentials
+    outcome: attempted exploitation reported
+    scope: Ivanti ITSM customers, as quoted from Ivanti’s 22 December update
+    source: S1901
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-001
+  - value: 23
+    unit: IP addresses
+    quote: It came from a pool of 23 IP addresses, all announced by one autonomous system and all geolocating to Hong Kong.
+    outcome: used for sign-ins
+    scope: Sign-in wave of 19 and 20 December. Each address was used against 13 to 24 tenants.
+    source: S1900
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-001
+  - value: 5
+    unit: organizations
+    quote: a sweep of customers with Microsoft Defender XDR found follow-on Graph activity in five organizations
+    outcome: follow-on activity after sign-in
+    scope: Expel customers only
+    source: S1905
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+  - value: 53
+    unit: message reads
+    quote: the attacker ran 11 searches and 53 message reads, all returning HTTP 200
+    outcome: succeeded
+    scope: One Expel investigation, 20 December
+    source: S1905
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-005
+quantities_note: The figure for hundreds of customers counts reported attempts and may include tenants where sign-in failed. Expel’s five organizations probably fall within Ivanti’s and Microsoft’s populations. None of the figures is a total of breached customers.
+initial_access: [valid_accounts, supply_chain]
+steps:
+  - id: step-001
+    techniques: [T1199, T1078.004]
+    tactic: TA0001
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The actor signed in to customers’ tenants as their Ivanti integrations, using client secrets stored with Ivanti. Most attempts succeeded; some failed because the secret was wrong or expired.
+    sources: [S1900, S1904, S1905]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1087.004, T1069.003]
+    tactic: TA0007
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The actor used Microsoft Graph to list users, groups, directory roles, applications and, where permitted, managed devices. In a case at Nomios, a request for the list of global administrators was refused.
+    sources: [S1900, S2474]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1098.001]
+    tactic: TA0003
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The actor added client secrets and certificates to other applications in the same tenants. Most requests failed, but logs confirm successful additions in multiple tenants, and some were later used to sign in.
+    sources: [S1900]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1552.008]
+    tactic: TA0006
+    aggregate: true
+    note: The actor searched mailboxes for terms such as password, secret, VPN and API key.
+    sources: [S1900, S1905]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1114.002]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The actor retrieved the full content of messages selected from the search results.
+    sources: [S1900, S1905]
+    checked: 2026-12-23
+  - id: step-006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: In a subset of tenants with Azure access, the actor retrieved storage account keys and administrator credentials for Kubernetes clusters.
+    sources: [S1900]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1555.006]
+    tactic: TA0006
+    aggregate: true
+    note: The actor tried to list secrets, keys and certificates in Azure Key Vault. Microsoft does not report the result.
+    sources: [S1900]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1651]
+    tactic: TA0002
+    note: Azure accepted a request to run a command on a virtual machine. Microsoft could not confirm that the command ran.
+    sources: [S1900]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: microsoft
+  method: Service principal sign-ins and Microsoft Graph activity in customer tenants.
+  note: Nomios and Expel separately saw the activity at their own customers on 20 December.
+sources:
+  - ref: S1900
+    role: primary
+  - ref: S1901
+  - ref: S1903
+  - ref: S1904
+  - ref: S1905
+  - ref: S2474
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

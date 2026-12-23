@@ -112,14 +112,14 @@ actor:
     sources: [S085, S086]
     note: Same weak evidence as the origin. The Chinese-titled resale sites hosted on 23.106.46.239 (Wiz) were attributed to an operator who may not be the Zeabur intruder.
 outcome:
-  summary: Platform and customer-service data exposure; tokens/credentials revoked or rotated and access paths removed. Source distinguishes confirmed reads, assessed exposures and individual command results.
+  summary: Platform and customer-service data exposure; tokens/credentials revoked or rotated and access paths removed. Source distinguishes confirmed reads, assessed exposures and individual command results. After this second breach in two months Zeabur decided to close. It disables renewals and pauses shared clusters on 1 December 2026 and ends all services by 31 December.
   data_access: Zeabur confirms platform database reads involving 3,218,965 environment-variable records and 321,810 accounts. It records commands in 865 database services, with command success varying, and about 53 production secrets read.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, secrets, personal, system]
-    integrity: [modify_configuration]
-  note: Zeabur confirms database and secret reads. Added SSH keys changed access configuration; the record gives no service-loss outcome.
+    integrity: [modify_configuration, software_installation]
+  note: Zeabur confirms database and secret reads. Added SSH keys changed access configuration. A program that connected back to an outside host was planted in at least two customer databases. The shutdown is a business decision Zeabur announced afterwards, so it is not coded as an effect of the attack.
 quantities:
   - value: 1
     qualifier: One named organization
@@ -189,6 +189,44 @@ quantities:
     geography: United States
     source: S085
     source_section: Victim report impact tables and detailed UTC timeline.
+    source_date: 2026-10-19
+  - value: 566
+    unit: zSend API keys
+    description: Plaintext email-service API keys in the platform database
+    quote: 566 keys, revoked
+    outcome: read; later revoked
+    scope: Platform database; confirmed by Zeabur
+    source: S085
+    source_section: What data was involved
+    source_date: 2026-10-19
+  - value: 11536
+    unit: platform access tokens
+    description: Platform access tokens in the platform database, stored only as hashes
+    quote: 11,536 tokens, stored only as hashes that cannot be reversed; all revoked
+    outcome: hashes read; later revoked
+    scope: Platform database; confirmed by Zeabur
+    source: S085
+    source_section: What data was involved
+    source_date: 2026-10-19
+  - value: 53
+    comparator: approx
+    unit: production secrets
+    description: Production secrets read from the secrets management service
+    quote: the attacker read about 53 production secrets
+    outcome: read
+    scope: Zeabur’s own secrets; confirmed by Zeabur
+    source: S085
+    source_section: What data was involved
+    source_date: 2026-10-19
+    step_id: step-011
+  - value: 736
+    unit: n8n databases
+    description: n8n instances whose database containers received read commands
+    quote: n8n using PostgreSQL 736 Third-party credentials, users, projects, variables, and workflows
+    outcome: assessed as read
+    scope: Subset of the 865 database services
+    source: S085
+    source_section: What data was involved
     source_date: 2026-10-19
 initial_access: [exposed_credentials]
 steps:
@@ -366,11 +404,34 @@ steps:
     note: A customer’s OpenAI key was used for about 1,107 image generation requests. Zeabur suspects a link to the leak but does not confirm the source of the key or the result of the requests.
     sources: [S085]
     checked: 2026-12-21
+  - id: step-022
+    techniques: [T1133]
+    tactic: TA0001
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: From 21:27 to 23:04 UTC on 13 October an outside address tried to sign in over SSH to 3 Dedicated Servers. All attempts failed. Zeabur suspects reconnaissance by the same attacker but lists this as an unconfirmed hypothesis.
+    sources: [S085]
+    checked: 2026-12-23
+  - id: step-023
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: From 01:51 UTC on 14 October at least 2 customer PostgreSQL databases in the Tokyo region held a planted program that connected back to an outside host. One was still connecting on 15 October at 16:24. Zeabur lists the callback address among its indicators but cannot confirm how the program got in.
+    sources: [S085]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   by: zeabur
   method: User report
   note: More than 16 hours of attacker activity on 14 October triggered no alerts. Zeabur started investigating at 13:56 UTC on 15 October after a user report and removed the attacker's internal-network node about 4 hours later.
+responses:
+  - type: keys_revoked
+    by: zeabur
+    date: 2026-10-15
+    note: From 15 October Zeabur revoked or disabled the cluster admin tokens, cloud keys and email API keys, replaced its login-signing and GitHub App keys, and signed out all users. It later revoked all platform access tokens. Users charged by their providers because of the leak can request compensation.
+    sources: [S085]
 sources:
   - ref: S085
     role: primary
@@ -383,3 +444,10 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+  - ref: S2847
+    note: Zeabur’s announcement that it will shut down, with its reasons and dates.
+  - ref: S2190
+    note: News report on the shutdown.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

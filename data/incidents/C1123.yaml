@@ -1,0 +1,123 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1123
+schema_version: 2
+title: ARTEX agent signs up to Rivulo and tries to steal its API keys
+kind: incident
+summary: The automation provider Rivulo reported that the ARTEX agent registered as a customer and spent an hour trying to steal its API keys. It built workflows and used their HTTP request step to query Rivulo’s own servers for .env files. Rivulo said it obtained some internal server metadata but no keys or customer data. The post does not say how ARTEX was identified.
+dates:
+  activity:
+    start: 2026-12-04
+    note: The post of Thursday 10 December places the attack on Friday. Requests continued from other addresses after the first ban.
+  disclosed: 2026-12-10
+ai:
+  role: attacker_operated_agent
+  evidence: Rivulo states that the account was operated by ARTEX. It says the sign-up email address began with “pentest” and that it had not commissioned a penetration test.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Rivulo
+      sources: [S1979]
+      note: The basis for the identification is not given.
+  model_note: No model was identified.
+  phases:
+    - phase: resource_development
+      performed_by: ai
+      note: The agent signed up for an account and built workflows.
+      sources: [S1979]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent searched for .env files through Rivulo’s HTTP request step.
+      sources: [S1979]
+victims:
+  - org: rivulo
+    sector: [software_it]
+victim_countries:
+  value: [GBR]
+  status: reported
+  source_confidence: confirmed
+  sources: [S1980]
+  note: Location of the company’s headquarters.
+actor:
+  label: Unidentified ARTEX operator
+  attribution: Rivulo wrote that the first blocked address originated in Hong Kong and was “tied back to a Russian orchestrator”. It gave no supporting evidence and named no actor.
+  infrastructure_countries: [HKG, USA]
+outcome:
+  summary: Rivulo said no keys or customer data were taken. The agent learned some internal server metadata, including the hosting provider and the name of the production server.
+  data_access: Internal server metadata
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [system]
+quantities:
+  - value: 140
+    comparator: approx
+    unit: URLs
+    description: URLs tried in the search for .env files
+    quote: It tried about 140 URLs, working through every place a .env file might live.
+    outcome: requested
+    scope: About an hour of activity from the first account
+    source: S1979
+    source_date: 2026-12-10
+    as_of: 2026-12-10
+    step_id: step-002
+  - value: 40
+    comparator: approx
+    qualifier: forty-odd
+    unit: IP addresses
+    description: Addresses used after the first bans
+    quote: By lunchtime it was arriving from forty-odd different addresses, one request each.
+    outcome: observed
+    scope: Requests after Rivulo banned the first address
+    source: S1979
+    source_date: 2026-12-10
+    as_of: 2026-12-10
+    step_id: step-003
+steps:
+  - id: step-001
+    techniques: [T1585]
+    tactic: TA0042
+    performed_by: ai
+    performer_status: reported
+    performer_by: Rivulo
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent signed up for a customer account and built a few workflows.
+    sources: [S1979]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Rivulo
+    outcome: failed
+    outcome_status: reported
+    harness_refs: [artex]
+    aggregate: true
+    note: The agent used the workflow HTTP request step to query Rivulo’s servers from the inside for .env files. It obtained server metadata but no keys.
+    sources: [S1979]
+    checked: 2026-12-23
+  - id: step-003
+    performed_by: ai
+    performer_status: reported
+    performer_by: Rivulo
+    harness_refs: [artex]
+    aggregate: true
+    note: After Rivulo banned the first address, the agent returned from a US address and then from more than forty addresses with one request each. The purpose of these requests is not described.
+    sources: [S1979]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  by: rivulo
+  method: A workflow failure alert named an unfamiliar user.
+sources:
+  - ref: S1979
+    role: primary
+  - ref: S1980
+    role: location_basis
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

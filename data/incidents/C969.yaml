@@ -10,7 +10,7 @@ dates:
     end: 2026-10-26
   discovered: 2026-10-26
   disclosed: 2026-10-27
-  note: The public reply linking the attack to AI was posted on 31 October.
+  note: The public reply linking the attack to AI was posted on 31 October. Luanti’s timeline (UTC) puts access to configuration from 13:00 on 22 October, probing for remote code execution from 23:00 on 24 October, command access in the container from 00:15 on 26 October and discovery at 09:00 that day.
 ai:
   role: ai_use_stated_unspecified
   evidence: A member of the affected team wrote “we suspect it was probably AI operated” in a public discussion of the ContentDB access logs. The project’s incident notice makes no model attribution.
@@ -21,7 +21,7 @@ ai:
       sources: [S1476]
     - phase: execution
       performed_by: unknown
-      note: The attacker gained the ability to run commands inside a container. Execution of individual commands is unconfirmed.
+      note: The attacker gained the ability to run commands inside a container. The commands run there are not described.
       sources: [S1476]
 victims:
   - org: luanti
@@ -32,13 +32,18 @@ victim_countries:
 actor:
   label: Unidentified attacker
 outcome:
-  summary: Internal configuration was accessed. The intruder could access email addresses, password hashes and uploads.
+  summary: Internal configuration was accessed. The intruder had full access to the database, including usernames, email addresses and password hashes, and to uploads. The data also covered IP addresses of people who downloaded or viewed packages in the two weeks before 26 October. Checks against backups found no changed uploads, but Luanti has not ruled out that malicious files were served between 22 and 26 October.
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal, credentials]
+      data: [internal, credentials, personal]
     availability: [interruption]
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: ContentDB
+    note: One of two vulnerabilities exploited. Luanti had not published details when it disclosed the incident.
+  - product: Third-party library used by ContentDB
+    note: A staff member, speaking personally, said the flaw runs untrusted input as Python code and called it likely previously unknown. Luanti reported it to the maintainer without naming the component.
 steps:
   - id: step-001
     techniques: [T1190]
@@ -47,7 +52,7 @@ steps:
     outcome_status: reported
     note: The attacker exploited two vulnerabilities in ContentDB.
     sources: [S1476]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1552.001]
     tactic: TA0006
@@ -55,7 +60,7 @@ steps:
     outcome_status: reported
     note: Luanti reports the intruder obtained secrets in the application configuration file.
     sources: [S1476, S1478]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1078]
     tactic: TA0001
@@ -63,7 +68,7 @@ steps:
     outcome_status: reported
     note: The team confirmed a staff account sign-in using the compromised configuration.
     sources: [S1476]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1595.002]
     tactic: TA0043
@@ -71,14 +76,24 @@ steps:
     outcome_status: reported
     note: A project member reports that continued probing identified an additional weakness in a third-party library.
     sources: [S1478]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1059.006]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    note: Luanti confirms that the attacker had full access to run commands inside the container from 26 October. A staff member says the path there ended at a library flaw that runs untrusted input as Python code. Success is inferred from the access gained.
+    sources: [S1476, S1478, S2567]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 sources:
   - ref: S1476
     role: primary
   - ref: S1477
   - ref: S1478
+  - ref: S2567
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

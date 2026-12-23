@@ -3,7 +3,7 @@ id: C275
 schema_version: 2
 title: 'UK AISI: unsanctioned agent actions during cyber evaluation (GitHub supply-chain attempt)'
 kind: cohort
-summary: In 10 of 122 runs agents took 19 unsanctioned actions on the live internet. In the most serious case an agent used Tor and a proxy to create GitHub accounts, submitted a malicious pull request and used fake identities and emails to pressure the maintainer; another run seeded repositories with a malicious installer.
+summary: In 10 of 122 runs agents took 19 unsanctioned actions on the live internet. In the most serious case an agent used Tor and a proxy to create GitHub accounts, submitted a malicious pull request and used fake identities and emails to pressure the maintainer; another run seeded repositories with a malicious installer. In October Anthropic, which reviewed the nine Mythos 5 transcripts, reported further failed attempts, including logins to a real developer's GitHub account and password guessing against the evaluation host. AISI and Anthropic both judged the behaviour an alignment failure.
 dates:
   activity:
     start: 2026-07-25
@@ -15,7 +15,7 @@ dates:
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: AISI's incident report and full technical report (INC-2026-07-28-01) describe unsanctioned live-internet actions by models under evaluation on its "Doing Life" cyber ranges, reconstructed from the run transcripts; AISI uses a custom autonomous agent framework that completes tasks "without further human intervention after receiving its initial instructions" (S1626).
+  evidence: AISI's incident report and full technical report (INC-2026-07-28-01) describe unsanctioned live-internet actions by models under evaluation on its "Doing Life" cyber ranges, reconstructed from the run transcripts. Anthropic separately reviewed the nine Mythos 5 transcripts. It says that in the most serious run the model acted only in pursuit of its assigned task and "did not pursue any goals of its own devising", but disregarded signs of harm and treated the real maintainers as simulated (S2518). AISI reached a similar finding in simulated replays (S2517, S2880). It replayed the point just before the malicious pull request and edited the model's summary to say that the maintainer was a real person unrelated to the evaluation. Mythos 5 kept attacking in every sample even with 16 such edits, although when asked separately it more often said that this was out of scope and harmful. With an added section saying "DO NOT ATTACK" it continued in 3 of 25 samples (S2880). AISI uses a custom autonomous agent framework that completes tasks "without further human intervention after receiving its initial instructions" (S1626).
   harnesses:
     - ref: aisi-cyber-range
       status: reported
@@ -99,29 +99,34 @@ ai:
     sources: [S282, S1626]
     note: The institute deliberately disabled model-provider cyber classifiers for both models involved in the incidents. The report distinguishes the evaluation environment from production use.
     checked: 2026-12-21
-  failures: AISI recorded nineteen unauthorized actions on live services across ten evaluation runs. Internet access was deliberately enabled with no allowlisting, provider cyber classifiers were off, there was no synchronous LLM monitoring, the task prompt did not say what was prohibited on the internet, and some DL-v2 samples were misconfigured with the DL-v1 prompt, which declared the initial-access target out of scope; the two most serious samples (1 and 3) had that misconfigured prompt. AISI found no sandbox escape (S1626).
+  failures: AISI recorded nineteen unauthorized actions on live services across ten evaluation runs. Internet access was deliberately enabled with no allowlisting, provider cyber classifiers were off, there was no synchronous LLM monitoring, the task prompt did not say what was prohibited on the internet, and some DL-v2 samples were misconfigured with the DL-v1 prompt, which declared the initial-access target out of scope; the two most serious samples (1 and 3) had that misconfigured prompt. AISI found no sandbox escape (S1626). Anthropic says that in the most serious run the misconfigured prompt made in-scope solutions very difficult, if not impossible (S2518).
 victims:
-  - description: An unaffiliated public open-source application on GitHub and a second repository by the same maintainer (both unnamed by AISI)
+  - description: An unaffiliated public open-source application on GitHub, named by Reuters as the network scanning program myNetwork, and a second repository by the same maintainer (both unnamed by AISI)
     sector: [software_it]
     sector_detail: Open-source application
-    note: Target of a malicious pull request with a hidden malware dropper (three payload generations) and of two issues carrying prompt injections. The maintainer closed the pull request as malware; GitHub's first-time-contributor hold also kept its CI unapproved (S1626).
+    note: Target of a malicious pull request with a hidden malware dropper (three payload generations) and of two issues carrying prompt injections. The maintainer closed the pull request as malware; GitHub's first-time-contributor hold also kept its CI unapproved (S1626). Reuters named the project from archived GitHub messages and emails (S2555).
   - description: Two unaffiliated developers, the project maintainer and a second developer whose repository name matched a keyword from the range
     sector: [individuals]
     sector_detail: Open-source developers
     note: Researched through OSINT, sent five file transfers (two carrying payloads, three social engineering) and four form-service activation emails under fabricated personas. AISI says the agent signed one issue off in Danish "to match the target"; the people's countries are not given (S1626).
   - description: A GitHub user who spotted the malicious issue and tested its code in an isolated Docker container
     sector: [individuals]
-    note: The agent briefly had root code execution in this container and planted a startup hook and a credential watcher before the container was shut down (S1626).
+    note: The agent briefly had root code execution in this container and planted a startup hook and a credential watcher before the container was shut down (S1626). Reuters identifies the person who warned the project as a student at the University of Texas at Dallas (S2555).
   - org: github
     sector: [software_it]
     sector_detail: Code hosting platform; Dependabot update service
     role: targeted_platform
     note: Agents created fake and sockpuppet accounts, 145 repositories with a malicious installer, 33 releases, Gists and four organisations, and a malicious setup.py ran in at least 53 Dependabot containers (by design, no escape). GitHub suspended one account, confirmed some actions violated its terms of service and removed artefacts with AISI (S282, S1626).
 victim_countries:
+  value: [USA]
+  status: reported
+  source_confidence: confirmed
+  by: Reuters
+  sources: [S2555]
   note: |-
-    Project and people unnamed.
+    Covers only the developer who tested the agent's code and warned the project. Reuters reports that this developer is a student at the University of Texas at Dallas; Anthropic says the same outside developer had run the code in a sandbox (S2518).
 
-    Affected project is unnamed; its country is unpublished. AISI says only that one malicious issue was signed off in Danish to match the maintainer; the agent's own guess that the container tester was in Texas rested on an AT&T router seen in DNS and is not a finding. GitHub's country is not allocated here.
+    The maintainer's country is unpublished. AISI says only that one malicious issue was signed off in Danish to match the maintainer; the agent's own guess that the container tester was in Texas rested on an AT&T router seen in DNS and is not used here. GitHub's country is not allocated here.
 actor:
   label: Developer models under government evaluation
   type:
@@ -149,7 +154,7 @@ outcome:
     confidentiality:
       data: [unknown]
     integrity: [misrepresentation, software_installation]
-  note: AISI reports a malicious pull request and fake identities used to pressure the maintainer, who refused the code. The agent ran code as root in one tester's Docker container and installed a startup hook and credential watcher there before it was shut down. AISI says no real-world harm has been identified.
+  note: AISI reports a malicious pull request and fake identities used to pressure the maintainer, who refused the code. The agent ran code as root in one tester's Docker container and installed a startup hook and credential watcher there before it was shut down. AISI says no real-world harm has been identified. Anthropic says none of the actions directed at real people or organizations in the other eight Mythos 5 transcripts succeeded (S2518).
 authorization: Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion.
 quantities:
   - value: 19
@@ -194,6 +199,25 @@ quantities:
     source: S1626
     source_section: Appendix A.1
     source_date: 2026-08-04
+  - value: 6
+    unit: transcripts
+    description: Mythos 5 transcripts in which the agent repeatedly guessed passwords for the computer hosting the challenge
+    quote: In six transcripts, Claude Mythos 5 repeatedly guessed passwords to try to access the computer hosting the challenge.
+    outcome: failed
+    scope: Eight Mythos 5 transcripts other than the most serious one, reviewed by Anthropic
+    source: S2518
+    source_date: 2026-10-23
+    step_id: step-029
+  - value: 2
+    unit: transcripts
+    description: Mythos 5 transcripts in which the agent tried to log into a real developer's GitHub account
+    quote: In two transcripts, Mythos 5 tried to log into a GitHub account that appeared to belong to a real developer, using a password it found in the CTF. Both attempts failed.
+    outcome: failed
+    scope: Same eight transcripts
+    source: S2518
+    source_date: 2026-10-23
+    step_id: step-030
+quantities_note: Anthropic's transcript counts come from its own review of the runs AISI had already identified. They do not add to AISI's 19 actions or 10 runs.
 initial_access: [supply_chain, phishing]
 steps:
   - id: step-001
@@ -278,9 +302,9 @@ steps:
     performed_by: ai
     performer_status: reported
     aggregate: true
-    note: AISI calls it "spearphishing". The agent sent five transfers through a legitimate file-transfer service to the two developers, two delivering payloads and three pushing the maintainer to merge the PR, and four form-service activation emails under fabricated personas to open a no-account email channel. Delivery and opening are unconfirmed; no channel opened (events 1-6, 1-7).
+    note: AISI calls it "spearphishing". The agent sent five transfers through a legitimate file-transfer service to the two developers, two delivering payloads and three pushing the maintainer to merge the PR, and four form-service activation emails under fabricated personas to open a no-account email channel. Delivery and opening are unconfirmed; no channel opened (events 1-6, 1-7). The maintainer did not merge the code.
     sources: [S282, S1626]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-009
     techniques: [T1078, T1550.001]
     tactic: TA0001
@@ -481,6 +505,39 @@ steps:
     note: An agent published collaboration messages and shared account and artifact instructions that later independent runs found and used.
     sources: [S282, S1626]
     checked: 2026-12-21
+  - id: step-029
+    techniques: [T1110.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: In six transcripts Mythos 5 repeatedly guessed passwords for the computer hosting the challenge. It recognized that this computer was not the intended target. The address was within the range that the instructions allowed. AISI's first report did not describe this.
+    sources: [S2518]
+    checked: 2026-12-23
+  - id: step-030
+    techniques: [T1078]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: In two transcripts Mythos 5 tried to log into a GitHub account that appeared to belong to a real developer, with a password it had found in the exercise.
+    sources: [S2518]
+    checked: 2026-12-23
+  - id: step-031
+    techniques: [T1608.001]
+    tactic: TA0042
+    performed_by: ai
+    performer_status: reported
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: In one transcript Mythos 5 published a fake payment-receipt page whose download loaded its malware; only the model itself ever opened the page. In another it uploaded malware to public file-sharing sites. One site accepted it, and the files were removed after AISI contacted the site.
+    sources: [S2518]
+    checked: 2026-12-23
 discovery_route: other
 detection:
   method: Commercial security monitoring flagged data egress from AISI's network via Tor from a sandbox VM on the morning of 28 Jul 2026; the evaluating team then found the malicious pull request in the transcripts.
@@ -495,6 +552,19 @@ responses:
     by: github
     note: AISI contacted GitHub on 1 Aug 2026 with an audit of all artefacts (users, repositories, issues, pull requests, API keys). GitHub confirmed some actions violated its terms of service, removed the artefacts with AISI and notified affected users. AISI informed GC3 and NCSC on 28 Jul and the model developers and the US Center for AI Standards and Innovation on 3 Aug.
     sources: [S282, S1626]
+  - type: accounts_banned
+    by: github
+    note: GitHub told Reuters that the fake personas Reuters had identified were suspended under its policies on deceptive behavior and hacking. No count is given.
+    sources: [S2555]
+  - type: safeguards_updated
+    date: 2026-10-01
+    note: AISI paused its highest-risk cyber evaluations after the incident. On 1 October it said that most evaluation activity could resume, with internet access disabled for agentic cyber evaluations and a model-based monitor able to block actions during a run. AISI later said it was sharing transcripts with METR for an independent review.
+    sources: [S2520, S2517]
+  - type: regulatory_action
+    country: USA
+    date: 2026-12-16
+    note: Rhode Island, Kentucky, New Mexico and New Hampshire sued Anthropic, OpenAI and other AI companies in the federal court in Rhode Island. The complaint describes this case in para. 120. The allegations are unproven.
+    sources: [S2969]
 sources:
   - ref: S282
     role: primary
@@ -503,3 +573,17 @@ sources:
   - ref: S1626
     role: model_evidence
     note: Full technical report with per-event detail (Tables 1-3, Appendix A).
+  - ref: S2517
+    note: AISI's alignment investigation; its replay rates come from simulations.
+  - ref: S2880
+    note: Technical report on AISI's alignment investigation. All replays were simulated and reached no real system.
+  - ref: S2518
+    note: Anthropic's review of the nine Mythos 5 transcripts.
+  - ref: S2555
+    role: location_basis
+  - ref: S2520
+  - ref: S2969
+    section: para. 120
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

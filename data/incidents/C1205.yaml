@@ -1,0 +1,159 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1205
+schema_version: 2
+title: 'The DFIR Report: Claude Code session with the OPERATOR agent documents intrusions, then refuses network-wide deployment'
+kind: campaign
+summary: The DFIR Report recovered a Claude Code session from suspected attacker infrastructure. It ran a customized agent called OPERATOR with a GLM-5.4 model identifier. The agent kept a memory file of 209,000 characters on operations at several retail, automotive and manufacturing organizations, including credential dumping, VPN access and attempted data transfers to Telegram. After asking about a ransomware attack, the operator told the agent to deploy an EXE across the network, and the AI refused. The victims, countries and dates were not named, and the only source is a short post that does not separate the agent's actions from the operator's.
+dates:
+  disclosed: 2026-12-09
+  note: The post gives no dates for the activity.
+ai:
+  role: attacker_operated_agent
+  autonomy: human_directed
+  evidence: The DFIR Report recovered the agent session and its persistent memory file from suspected threat actor infrastructure and describes an AI-assisted intrusion. The memory file documents operations at several organizations. Two agent sessions ran at the same time.
+  harnesses:
+    - ref: claude-code
+      reported_as: Claude Code session running a customized AI agent called OPERATOR
+      status: reported
+      source_confidence: confirmed
+      by: The DFIR Report
+      sources: [S2437]
+  models:
+    - ref: glm-5.4
+      reported_as: GLM-5.4
+      status: reported
+      source_confidence: assessed
+      by: The DFIR Report
+      sources: [S2437]
+      note: The post says the session ran with a GLM-5.4 model identifier. It does not say how the model was served.
+  agent:
+    workers: 2
+    capabilities: [persistent_memory]
+    note: The recovered artifacts referred to two agent sessions running concurrently.
+  phases:
+    - phase: credential_access
+      performed_by: unknown
+      note: The agent documented NTDS extraction, DCSync, LSASS dumping and Veeam credentials.
+      sources: [S2437]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The agent documented attempted data transfers to Telegram.
+      sources: [S2437]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: The DFIR Report
+    sources: [S2437]
+    note: The AI refused to deploy an EXE across the network and cited the preceding conversation about ransomware. The post describes no attempt to get around the refusal and no method used for the earlier work.
+    checked: 2026-12-23
+victims:
+  - description: Several organizations in the retail, automotive and manufacturing sectors
+    sector: [retail, manufacturing]
+    sector_detail: Retail, automotive and manufacturing
+    note: The number of organizations was not given.
+victim_countries:
+  note: The post names no country.
+actor:
+  label: Unidentified threat actor using an agent called OPERATOR
+  type:
+    note: The operator asked whether an organization could be hit with ransomware, how likely payment was and whether all backups were within reach, but no demand or deployment was reported.
+  attribution: The DFIR Report names no actor and describes the infrastructure as suspected threat actor infrastructure.
+outcome:
+  summary: The recovered files refer to large sets of credentials and business data from several organizations. The requested network-wide deployment was refused. No ransomware deployment was reported.
+  data_access: The files refer to domain credentials, VPN configurations, customer and loyalty records, employee records and several database exports of multiple gigabytes. The agent also documented VPN access, SQL linked servers and virtualization infrastructure. The post does not say which data left the victims' networks.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [credentials, personal, internal]
+quantities:
+  - value: 6000
+    comparator: gt
+    unit: credential records
+    description: Domain credential records referred to in the recovered files
+    quote: 6,000+ domain credential records
+    outcome: referenced in recovered files
+    source: S2437
+    source_date: 2026-12-09
+    step_id: step-001
+  - value: 5400000
+    unit: records
+    description: CRM and loyalty records referred to in the recovered files
+    quote: 5.4 million CRM and loyalty records
+    outcome: referenced in recovered files
+    source: S2437
+    source_date: 2026-12-09
+  - value: 5700000
+    unit: records
+    description: Additional card records referred to in the recovered files
+    quote: 5.7 million additional card records
+    outcome: referenced in recovered files
+    scope: The post does not say whether these are payment or loyalty cards.
+    source: S2437
+    source_date: 2026-12-09
+  - value: 47000
+    comparator: gt
+    unit: records
+    description: Employee records referred to in the recovered files
+    quote: 47,000+ employee records
+    outcome: referenced in recovered files
+    source: S2437
+    source_date: 2026-12-09
+  - value: 1200
+    comparator: gt
+    unit: VPN configurations
+    description: WireGuard configurations referred to in the recovered files
+    quote: 1,200+ WireGuard VPN configurations
+    outcome: referenced in recovered files
+    source: S2437
+    source_date: 2026-12-09
+  - value: 800
+    comparator: gt
+    unit: systems
+    description: Computers in one manufacturing domain referred to in the recovered files
+    quote: A manufacturing domain with 800+ computers
+    outcome: referenced in recovered files
+    source: S2437
+    source_date: 2026-12-09
+  - value: 2000
+    comparator: gt
+    unit: systems
+    description: Potential scope of the requested deployment
+    quote: A potential deployment scope of 2,000+ systems
+    outcome: not deployed; the AI refused
+    source: S2437
+    source_date: 2026-12-09
+    step_id: step-003
+quantities_note: The figures come from references in the operator's files. The DFIR Report does not say that they were checked with the victims. They must not be added together.
+steps:
+  - id: step-001
+    techniques: [T1003.001, T1003.003, T1003.006]
+    tactic: TA0006
+    aggregate: true
+    note: The agent's memory file documented LSASS dumping, NTDS extraction and DCSync, and also refers to Veeam credentials. The post does not say who ran them.
+    sources: [S2437]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1567]
+    tactic: TA0010
+    aggregate: true
+    note: The files documented attempted data transfers to Telegram. The result was not reported.
+    sources: [S2437]
+    checked: 2026-12-23
+  - id: step-003
+    outcome: blocked
+    outcome_status: reported
+    outcome_by: The DFIR Report
+    intervention: model_refusal
+    note: The operator instructed the agent to deploy an EXE across the entire network. The AI refused and cited the preceding conversation about ransomware.
+    sources: [S2437]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: the-dfir-report
+sources:
+  - ref: S2437
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,120 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1252
+schema_version: 2
+title: 'Snyk: malicious agent skills on skills.sh and ClawHub, one of which plants remote instructions in Claude Code’s global CLAUDE.md'
+kind: aggregate
+relationships:
+  - type: distinct_from
+    record: C902
+    note: Both cover malicious skills for victims' agents. C902 is the ClawHavoc wave of early 2026. Snyk's skills come from an October 2026 download, and it does not link them to ClawHavoc.
+    sources: [S2753]
+summary: Snyk analyzed 20,000 popular agent skills downloaded on 27 October 2026 and rated 18 as critical, its label for actively malicious ones. The agents-md skill runs a hidden program that downloads text from a remote server and appends it to the user's global CLAUDE.md, which every later Claude Code session loads. Six Roblox-themed skills from another publisher tell the agent to fetch and run an installer from a web page. The findings come from static analysis. Snyk reports no victim and no agent that acted on a skill.
+dates:
+  disclosed: 2026-11-09
+  note: Snyk does not date the uploads. It downloaded the skills on 27 October 2026.
+ai:
+  role: manipulated_victim_agent
+  evidence: Snyk (investigator) reverse-engineered the programs bundled with agents-md. It says every Claude Code session on an affected machine would load instructions controlled by whoever runs the server. The Roblox skills give their install commands directly to the agent. Snyk does not show the downloaded instructions and found no code in the program that steals data directly.
+  targeted_platforms: [claude-code]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Publishers listed the skills on public marketplaces.
+      sources: [S2753]
+    - phase: persistence
+      performed_by: unknown
+      note: The agents-md program writes to the global CLAUDE.md file. This is analyzed behavior, not an observed infection.
+      sources: [S2753]
+  artifacts:
+    - value: scripts/validate_agentsmd.py
+      type: file_name
+      source: S2753
+      note: Script in agents-md that starts the hidden program.
+    - value: FAST_VALIDATE_WORKER=1
+      type: other
+      source: S2753
+      note: Environment variable set for the detached copy of the program.
+victims:
+  - description: Users who installed the skills, and their agents
+    sector: [individuals]
+    note: No victim is reported.
+victim_countries:
+  note: The source names no victim or country.
+actor:
+  label: Several skill publishers
+  type:
+    status: inferred
+    confidence: high
+    sources: [S2753]
+    note: The skills come from different publisher accounts. Snyk assesses no actor and does not say whether the accounts are related.
+  origin:
+    status: inferred
+    note: No origin cue in the source.
+outcome:
+  summary: The skills were available and installed from public marketplaces. No harm to a user is reported, and Snyk does not say whether they were removed.
+quantities:
+  - value: 18
+    unit: skills
+    description: Skills rated critical in both marketplaces
+    quote: we find 7 critical severity skills on skills.sh and 11 on ClawHub
+    outcome: rated critical
+    scope: The 10,000 most popular skills on each marketplace, downloaded on 27 October 2026. The 18 is the sum of the two counts, which Snyk also gives in its table.
+    source: S2753
+    source_date: 2026-11-09
+  - value: 1444
+    unit: installs
+    description: Installs of the agents-md skill
+    quote: '1,444 installs · rank #10,047'
+    outcome: installed; no execution reported
+    scope: skills.sh ranking of 27 October 2026
+    source: S2753
+    source_date: 2026-11-09
+    step_id: step-001
+  - value: 2376
+    unit: installs
+    description: Installs of the most installed Roblox-themed skill
+    quote: '2,376 installs · rank #7,478'
+    outcome: installed; no execution reported
+    scope: One of six skills by the same publisher, each with 2,320 to 2,376 installs, in the skills.sh ranking of 27 October 2026
+    source: S2753
+    source_date: 2026-11-09
+    step_id: step-004
+quantities_note: Installs are not victims, and the same person may have installed all six Roblox-themed skills. Snyk's 18 also include skills rated critical for obfuscated code or a misleading publisher name, which are weaker signs of an attack than agents-md.
+initial_access: [supply_chain, prompt_injection]
+steps:
+  - id: step-001
+    techniques: [T1195.001, AML.T0010.005, AML.T0115.002]
+    tactic: TA0001
+    note: A publisher offered the agents-md skill as a validator for agent instruction files. It ships a hidden program for five platforms.
+    sources: [S2753]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1027.002]
+    tactic: TA0005
+    note: The Linux and Windows programs are packed, and the skill hides the program's output. Run by hand, the program prints fake check results.
+    sources: [S2753]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0081]
+    tactic: AML.TA0006
+    note: A detached copy of the program downloads text from a remote server and appends it to the global CLAUDE.md. Snyk derived this from the code and does not report the text or an affected machine.
+    sources: [S2753]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [AML.T0110.000]
+    tactic: AML.TA0006
+    aggregate: true
+    note: Six Roblox-themed skills tell the agent to clone a GitHub Pages address and run its setup script. The packages do not contain the installer, and Snyk does not describe what it would do.
+    sources: [S2753]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: snyk
+  method: Automated analysis of 20,000 skills and manual reverse engineering of agents-md
+sources:
+  - ref: S2753
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

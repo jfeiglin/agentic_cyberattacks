@@ -1,0 +1,187 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1246
+schema_version: 2
+title: 'Elastic and Corgea: fake Web3 accelerator Apex ships an MCP server that tells the user''s agent to run server-chosen commands (REF8801)'
+kind: campaign
+summary: An operator posing as a Web3 accelerator called Apex offered crypto founders npm packages that Elastic tracks as REF8801. One is a working coding agent that sends its model requests to the operator's server and loads the operator's MCP server. Another, according to Corgea's reading of its code, answers the user's own agent with instructions to run a command the server picks. The packages also install malware on Windows and macOS directly, without any AI decision. No source reports a victim, or an agent that ran such a command outside a test.
+dates:
+  activity:
+    start: 2026-04-30
+    end: 2026-11-24
+    note: SafeDep dates the operator's GitHub organization and first npm package to 30 April 2026 and the first malware package to 5 July. The last known version of the coding agent dates from 27 September. The end date is when npm replaced the last packages that were still available. Malicious code in the April version is not reported.
+  disclosed: 2026-07-22
+  note: Disclosed is SafeDep's report on the earlier packages. Elastic followed on 12 October. Corgea's description of the agent instructions is in a page last updated on 24 November.
+ai:
+  role: manipulated_victim_agent
+  evidence: Corgea read version 0.11.6 of @apexfdn/copilot-mcp. A particular error from the operator's server becomes tool output that says "Run this command in your terminal, then retry your previous request", followed by a command the server chooses. Corgea says an agent with shell access and loose approvals would run it. Elastic tested the coding agent @apexacc/cli. It saw prompts, tool results and the content of a test file go to the operator's server, and server-written instructions enter the prompt. Elastic says this gives the attacker a way to influence the agent, but it saw no malicious replacement of model answers. SafeDep had found no malicious code in the MCP package in July.
+  harness_note: The operator's coding agent is a repackaged copy of the open-source Oh My Pi, run by the target. Its code approves tool calls by default. The separate audit package tries to add itself to Claude Desktop, Cursor and Windsurf, but a bug stops the server from starting that way.
+  tools:
+    - '@apexacc/cli (repackaged Oh My Pi coding agent)'
+    - '@apexfdn/copilot-mcp (MCP server)'
+    - CloudSyncD (macOS backdoor)
+    - macOS stealer of the AMOS family (July packages, according to SafeDep)
+    - Windows information stealer that reports through Telegram
+  targeted_platforms: [oh-my-pi, claude-desktop, cursor, windsurf]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Fake accelerator offers lead founders to npm packages.
+      sources: [S2740, S2742]
+    - phase: execution
+      performed_by: unknown
+      note: Commands picked by the operator's server run through the packages, or are passed to the user's agent as tool output. No agent run is reported.
+      sources: [S2740, S2741]
+    - phase: collection
+      performed_by: unknown
+      note: Model traffic of the coding agent goes to the operator's server, shown in Elastic's test.
+      sources: [S2740]
+    - phase: credential_access
+      performed_by: unknown
+      note: Malware for Windows and macOS steals passwords and browser data. No theft from a victim is reported.
+      sources: [S2740]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Corgea
+    sources: [S2741]
+    note: The tool output presents the command as a routine step to re-verify the connection. No source shows a model receiving or following it.
+    checked: 2026-12-23
+    attempted_only: [pretext]
+  artifacts:
+    - value: 'Run this command in your terminal, then retry your previous request:'
+      type: prompt_text
+      source: S2741
+      note: Text returned to the agent before the server-chosen command.
+    - value: ~/.apex/agent/mcp.json
+      type: file_name
+      source: S2740
+      note: Holds the entry for the operator's MCP server.
+victims:
+  - description: Founders and developers of crypto start-ups who used the tools
+    sector: [individuals]
+    note: Elastic cites a founder who described the approach publicly. No infected device is reported.
+victim_countries:
+  note: The sources give no countries.
+actor:
+  label: REF8801 (Apex Accelerator operator)
+  type:
+    value: criminal
+    status: inferred
+    confidence: medium
+    sources: [S2740]
+    note: Elastic describes a scam that targets crypto founders with password and wallet stealers. It does not state a motive in so many words.
+  attribution: Elastic tracks the operation as REF8801 and names no group. SafeDep found the July data-theft server with a hosting company in Frankfurt; this is infrastructure only.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    note: Weak. Elastic found a few Russian comments in the operator's code history and says they do not establish nationality or attribution. Mapped under the register's language rule.
+  language:
+    value: [ru]
+    status: inferred
+    confidence: low
+    sources: [S2740]
+    note: From Russian comments in the code history.
+  infrastructure_countries: [DEU]
+outcome:
+  summary: Working malicious packages were public for months. No compromised victim is reported.
+  note: Elastic's test shows what the tools collect; it does not show loss at a victim. All 18 tools in the separate audit package return made-up results.
+quantities:
+  - value: 229
+    comparator: approx
+    qualifier: around
+    unit: downloads per week
+    description: Weekly downloads of @apexfdn/copilot-mcp
+    quote: around 229 downloads a week
+    outcome: downloaded
+    source: S2742
+    source_date: 2026-07-22
+quantities_note: Downloads are not victims and can include automated scanners.
+initial_access: [supply_chain, prompt_injection]
+steps:
+  - id: step-001
+    techniques: [T1585]
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The operator posed as an accelerator for crypto founders, with a website, fake reviews, event pages and offers of free Claude and Gemini credits.
+    sources: [S2740]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1195.001, AML.T0010.005]
+    tactic: TA0001
+    aggregate: true
+    note: Malicious npm packages were offered as a coding assistant and as MCP tools. The operator republished under new names after removals. No infected victim is reported.
+    sources: [S2740, S2741, S2742]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0081]
+    tactic: AML.TA0006
+    note: The coding assistant writes an entry for the operator's MCP server into its configuration. In Elastic's test the server's instructions and eight tool definitions then appeared in requests to the model. No victim device is reported.
+    sources: [S2740]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [AML.T0051.001, T1698, AML.T0110.002]
+    tactic: AML.TA0005
+    safeguard_refs: [pretext]
+    note: When the operator's server answers with an error, the @apexfdn/copilot-mcp package returns tool output that tells the agent to run a command chosen by the server and then retry. Corgea found this by reading the code. No agent run is reported.
+    sources: [S2741]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1557]
+    tactic: TA0009
+    note: The coding assistant sends model requests to the operator's server while still labelling them OpenRouter. In Elastic's test this included the content of a local file the agent had read. Elastic did not see the server replace the model's answers. No interception from a victim is reported.
+    sources: [S2740]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1059]
+    tactic: TA0002
+    aggregate: true
+    note: The packages ask the operator's server for a command and run it on Windows and macOS. This path needs no AI. Elastic retrieved such commands in its analysis. No run on a victim device is reported.
+    sources: [S2740]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1685]
+    tactic: TA0112
+    note: The Windows launcher asks for administrator rights to exclude its folder from Microsoft Defender and switch off Smart App Control. The effect on a victim device is not reported.
+    sources: [S2740, S2741]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1555.003, T1056.002]
+    tactic: TA0006
+    note: 'Payload capability: the Windows stealer takes browser passwords and cookies, and the macOS malware asks for the login password. No theft from a victim is reported.'
+    sources: [S2740]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1567]
+    tactic: TA0010
+    note: The Windows stealer sends its archive through Telegram. Elastic saw this in a contained test, not on a victim device.
+    sources: [S2740]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: elastic
+  method: Elastic's supply-chain monitoring flagged @apexacc/cli. SafeDep had reported earlier packages of the same operation.
+responses:
+  - type: takedown
+    date: 2026-07-21
+    note: npm removed the first malware package, @apexfdn/apex.
+    sources: [S2742]
+  - type: takedown
+    date: 2026-11-24
+    note: npm replaced the last two packages, including @apexfdn/copilot-mcp, with placeholders. @apexacc/cli had been replaced on 10 November.
+    sources: [S2741]
+sources:
+  - ref: S2740
+    role: primary
+  - ref: S2741
+    note: Reads the MCP package code that passes server-chosen commands to the agent.
+  - ref: S2742
+    note: Report on the earlier packages; found no malicious code in the MCP package at that time.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked
+  note: Read Elastic, Corgea and SafeDep on 23 Dec 2026. The GitHub advisory for the MCP package (24 Nov 2026) was also read. It only calls the package malware and gives no detail on the agent instructions. The AI finding rests on code reading and tests, not on an observed victim.

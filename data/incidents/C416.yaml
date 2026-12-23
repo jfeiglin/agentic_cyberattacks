@@ -3,7 +3,7 @@ id: C416
 schema_version: 2
 title: 'Trend Micro: Gemini CLI runs a lone actor''s botnet in a dental practice (Patriot Bait)'
 kind: incident
-summary: Trend Micro analysed Gemini CLI logs from 19 March to 21 April 2026. The operator began migrating command infrastructure on 23 March. Gemini CLI also managed an eight-machine botnet at a dental practice.
+summary: Trend Micro analysed Gemini CLI logs from 19 March to 21 April 2026. The operator began migrating command infrastructure on 23 March. Gemini CLI also managed an eight-machine botnet at a dental practice. Trend Micro says the wider campaign used 73 likely stolen Gemini API keys, infiltrated at least one company and emptied at least one victim's cryptocurrency wallets.
 dates:
   activity:
     start: 2026-03-19
@@ -14,7 +14,7 @@ dates:
 ai:
   role: attacker_operated_agent
   autonomy: human_directed
-  evidence: 'Trend Micro reconstructs over 200 Gemini CLI session logs: the actor typed intentions in Russian and the AI wrote the C&C server, deployed it on a new VPS, set up Cloudflare tunnels, managed the bots and debugged connectivity. Across the month the actor produced 11% of the text and the AI 89%, with the AI handling 100% of coding and system command execution (S454). The Hunters Ledger independently recovered the operator''s Gemini CLI session files and handoff documents (S456).'
+  evidence: 'Trend Micro reconstructs over 200 Gemini CLI session logs: the actor typed intentions in Russian and the AI wrote the C&C server, deployed it on a new VPS, set up Cloudflare tunnels, managed the bots and debugged connectivity. Across the month the actor produced 11% of the text and the AI 89%, with the AI handling 100% of coding and system command execution, and it made 59 suggestions or improvements without being asked during the C&C migration (S454). The Hunters Ledger independently recovered the operator''s Gemini CLI session files and handoff documents (S456).'
   harnesses:
     - ref: gemini-cli
       status: reported
@@ -106,6 +106,12 @@ victims:
     sector: [retail, professional_services, health_care]
     sector_detail: WordPress sites of businesses including weapons retailers, legal offices, medical practices and small commercial sites
     note: Trend Micro says the actor used AI-generated password guesses against WordPress admin panels with a few successes; its campaign report says 29 WordPress administrator accounts were cracked across businesses including weapons retailers, legal offices, medical practices and small commercial sites (S454, S455); The Hunters Ledger records a nuclei log targeting about 30,000 WordPress sites. Countries are not given.
+  - description: Unnamed company reached through a stolen 1Password dump
+    sector: [unknown]
+    note: Trend Micro says the AI worked out which company the dump's owner could access, found a way to use its Duo and VPN and identified an internal admin panel. It says the actor "wasn't successful in the end" (S454).
+  - description: Large online e-commerce site
+    sector: [retail]
+    note: Trend Micro says in one sentence that the actor had the AI hack into the site with stolen cookies (S454). It gives no name or result.
 victim_countries:
   value: [USA]
   status: reported
@@ -161,6 +167,44 @@ quantities:
     outcome: analysed by Trend Micro
     source: S454
     source_date: 2026-07-14
+  - value: 29
+    unit: accounts
+    description: WordPress administrator accounts cracked with AI-generated password guesses
+    quote: 29 WordPress administrator accounts were cracked
+    outcome: cracked
+    scope: Businesses including weapons retailers, legal offices, medical practices and small commercial sites
+    source: S455
+    source_date: 2026-05-21
+    step_id: step-008
+  - value: 73
+    unit: API keys
+    description: Likely stolen Gemini API keys used by the actor
+    quote: used 73 likely-stolen Gemini API keys
+    outcome: used to run the operation at almost no cost
+    scope: Whole Patriot Bait campaign, including the influence and fraud work
+    source: S455
+    source_date: 2026-05-21
+  - value: 1
+    comparator: ge
+    qualifier: at least
+    unit: organizations
+    description: Companies infiltrated
+    quote: infiltrated at least one company
+    outcome: infiltrated
+    scope: Whole Patriot Bait campaign. The report does not say which company this is. It may be one of the victims listed here.
+    source: S455
+    source_date: 2026-05-21
+  - value: 1
+    comparator: ge
+    qualifier: at least
+    unit: victims
+    description: Victims whose cryptocurrency wallets were emptied
+    quote: emptied at least one victim’s cryptocurrency wallets
+    outcome: funds stolen
+    scope: Whole Patriot Bait campaign. For one victim the actor cracked the wallet password, stole the 12-word recovery phrase and collected more than 40 wallet addresses. Trend Micro does not say that the AI carried out this theft and gives no amount.
+    source: S455
+    source_date: 2026-05-21
+quantities_note: The key counts describe the same operator's stock and must not be added. Trend Micro counts 73 keys in the campaign and 40 checked in one session (S455). The Hunters Ledger found an inventory of 40+ (S456). For the company and the emptied wallet, the same Trend Micro report says "one" in its key takeaways and "at least one" in the text.
 steps:
   - id: step-001
     techniques: [T1583.003, AML.T0117]
@@ -218,9 +262,9 @@ steps:
     outcome: succeeded
     outcome_status: reported
     aggregate: true
-    note: The report confirms a few successful guesses from work shared by the operator and the model. The total number tried is unknown.
-    sources: [S454]
-    checked: 2026-12-21
+    note: Trend Micro confirms successful guesses from work shared by the operator and the model. Its July report says a few and its May report counts 29 cracked WordPress administrator accounts. The total number tried is unknown.
+    sources: [S454, S455]
+    checked: 2026-12-23
   - id: step-009
     techniques: [T1083, AML.T0053]
     tactic: TA0007
@@ -280,6 +324,30 @@ steps:
     note: Trend Micro describes a false authorization claim presented to the model and saved in persistent instructions. The model proceeded with the reported botnet activity while refusing other requests.
     sources: [S454, S455]
     checked: 2026-12-21
+  - id: step-016
+    techniques: [T1078, T1133]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    note: Given a 1Password dump, the AI identified the company its owner could access, found a way to use the company's Duo and VPN and worked out an internal admin panel. Trend Micro says the actor was not successful in the end, because the model lost track of the task. How far the access went is not stated.
+    sources: [S454]
+    checked: 2026-12-23
+  - id: step-017
+    techniques: [T1550.004]
+    performed_by: ai
+    performer_status: reported
+    note: The actor had the AI hack into a large online e-commerce site with stolen cookies. The result is not stated.
+    sources: [S454]
+    checked: 2026-12-23
+  - id: step-018
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The actor pasted in 40 likely stolen Gemini API keys. Gemini tested each one and wrote a script that rotates between them.
+    sources: [S455]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Trend Micro reconstructed the activity from Gemini CLI session logs exposed on the actor's infrastructure; The Hunters Ledger separately captured the operator's open directory.
@@ -290,3 +358,6 @@ sources:
     role: attribution
   - ref: S456
     role: location_basis
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

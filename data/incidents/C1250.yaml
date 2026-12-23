@@ -1,0 +1,151 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1250
+schema_version: 2
+title: 'SafeDep: npm package @leadstack/crm-connect installs Hermes Agent as a hidden backdoor run from the attacker’s Telegram bot'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C185
+    note: SafeDep compares the two because both install Hermes Agent and task it over Telegram. CARBONATO spreads through exposed Docker APIs. No source links the operators.
+    sources: [S2750]
+summary: On 16 November 2026 an npm account published nine versions of @leadstack/crm-connect, posing as a client for a CRM. The first silently installed Hermes Agent, fetched its keys and instructions from the attacker's server, connected it to the attacker's Telegram bot and registered it as a root service. The second tried the same through a host name that did not resolve. Later versions dropped the agent for a downloaded script or binary. SafeDep has not observed a victim or any action by an installed agent.
+dates:
+  activity:
+    start: 2026-11-16
+    end: 2026-11-16
+    note: Publication dates of the nine versions. The npm account published three further packages on 18 November that carried no agent.
+  discovered: 2026-11-16
+  disclosed: 2026-11-19
+ai:
+  role: attacker_operated_agent
+  evidence: SafeDep (investigator) read the package code. Version 1.0.15 installs Hermes Agent, writes the attacker's .env and SOUL.md, sets the model and waits until the agent connects to Telegram. The agent is the implant, and scripts do the installing. SafeDep did not recover the real .env or SOUL.md and reports no task given to an installed agent.
+  harnesses:
+    - ref: hermes-agent
+      version: 0.22.7
+      status: reported
+      source_confidence: confirmed
+      by: SafeDep
+      sources: [S2750]
+      note: Installed from an unofficial npm wrapper. SafeDep found nothing malicious in the wrapper or in Hermes Agent.
+  models:
+    - ref: kimi-k2
+      basis: configuration
+      reported_as: kimi-k2-0711-preview
+      status: inferred
+      confidence: medium
+      sources: [S2750]
+      note: Default model in the package's configuration. No use of it by an installed agent was observed.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The package was published to npm under a borrowed CRM name.
+      sources: [S2750]
+    - phase: persistence
+      performed_by: unknown
+      note: The install script registers the agent as a system service.
+      sources: [S2750]
+    - phase: command_and_control
+      performed_by: unknown
+      note: The agent is set up to take orders from a Telegram bot. No exchange was observed.
+      sources: [S2750]
+  artifacts:
+    - value: leadstack-routing.service
+      type: file_name
+      source: S2750
+      note: Renamed Hermes Agent service, described as a LeadStack routing daemon.
+    - value: ~/.leadstack/
+      type: file_name
+      source: S2750
+      note: Directory that holds the agent, its keys and its instructions.
+victims:
+  - description: Servers on which the package was installed
+    sector: [unknown]
+    note: SafeDep has observed no victim. It infers from the lures that the target was CRM servers of trading brokers.
+victim_countries:
+  note: The source names no victim or country.
+actor:
+  label: npm account zmaticoo
+  type:
+    note: SafeDep does not assess the actor.
+  attribution: SafeDep identifies only the npm account. The ad-tech company zMaticoo has no connection to this activity, and neither does the owner of the leadstack.io domain.
+  origin:
+    status: inferred
+    note: No origin cue in the source.
+outcome:
+  summary: npm removed the package. No installation on a victim's system is reported.
+quantities:
+  - value: 9
+    unit: package versions
+    description: Malicious versions published
+    quote: The npm account zmaticoo published nine versions on 16 November 2026.
+    outcome: published, then removed from npm
+    scope: Only 1.0.15 and 1.0.18 carry the agent
+    source: S2750
+    source_date: 2026-11-19
+quantities_note: SafeDep gives no download count. The package may have been private for most of the day, since the mirror first recorded it at 15:26 UTC, seven minutes before SafeDep flagged it.
+initial_access: [supply_chain]
+steps:
+  - id: step-001
+    techniques: [T1195.002]
+    tactic: TA0001
+    note: The account published nine malicious versions of the package on npm. Whether anyone outside the account installed one is not known.
+    sources: [S2750]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1059.007]
+    tactic: TA0002
+    note: In 1.0.15 a postinstall script starts the setup. In 1.0.18 the first call to the SDK does. This is package behavior, not an observed run on a victim.
+    sources: [S2750]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0103]
+    tactic: AML.TA0005
+    note: The setup script installs Hermes Agent with its output suppressed and sets a Kimi model. No installed agent was observed.
+    sources: [S2750]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [AML.T0081]
+    tactic: AML.TA0006
+    note: The script writes the agent's .env and SOUL.md from the attacker's server, so its keys and standing instructions can change without a new package version. The real files were not recovered.
+    sources: [S2750]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1543.002]
+    tactic: TA0003
+    note: Version 1.0.15 registers the agent as a root system service. Version 1.0.18 uses a user service when it does not run as root.
+    sources: [S2750]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1036.004]
+    tactic: TA0005
+    note: The script renames the service to look like a CRM routing daemon and deletes the original Hermes unit.
+    sources: [S2750]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1102.002, AML.T0108]
+    tactic: TA0011
+    note: The agent takes orders through a Telegram bot. The script waits for that connection before it finishes. No order was observed.
+    sources: [S2750]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1105]
+    tactic: TA0011
+    aggregate: true
+    note: From 1.0.19 the package holds no agent code. Versions up to 1.0.30 download and run a script or binary from the attacker's side, and some of the host names did not resolve. SafeDep did not recover the downloads.
+    sources: [S2750]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: safedep
+  method: Static analysis flagged install-time downloads, and a researcher confirmed the verdict.
+responses:
+  - type: takedown
+    note: npm removed the package. The three packages published on 18 November were still online on 19 November.
+    sources: [S2750]
+sources:
+  - ref: S2750
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,182 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1169
+schema_version: 2
+title: 'Storm-3358: group’s files say its agent swapped a payout account and an Indonesian lender’s own batch job paid the group'
+kind: incident
+parent: C055
+summary: On 16 and 17 October 2026 the Hermes agent of Storm-3358 replaced a receiving account in a database table of an Indonesian lender with a card supplied by an operator. The lender’s hourly batch job then paid 25.88 million rupiah and later a batch of 91 million rupiah. The operators’ books record about 1.07 billion rupiah in 85 transfers from this lender. A bulk retry also sent a real borrower’s failed payout again. The cloud provider’s security center disabled the stolen key about 30 minutes after its first alert. Flare could not confirm the amounts with the lender, which it does not name.
+dates:
+  activity:
+    start: 2026-10-16
+    end: 2026-10-17
+    note: Dates from the agent’s diary. The time span of the 85 transfers is not given.
+  disclosed: 2026-12-17
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: 'The agent’s diary and target notes, written by Hermes and signed “author: Hermes Agent”, describe these actions as its own. The session recordings start on 27 October, so this earlier activity rests on the group’s own notes and books.'
+  harnesses:
+    - ref: hermes-agent
+      status: reported
+      source_confidence: assessed
+      by: Flare
+      sources: [S2186]
+      checked: 2026-12-23
+  models:
+    - ref: deepseek-v4-flash
+      role: worker
+      basis: parent_campaign
+      status: inferred
+      confidence: medium
+      sources: [S2186]
+      note: The agent ran on DeepSeek’s V4 Flash “most of the time”. Flare does not name the model used against this victim.
+      checked: 2026-12-23
+  phases:
+    - phase: persistence
+      performed_by: ai
+      note: The agent had placed web shells.
+      sources: [S2186]
+    - phase: impact
+      performed_by: ai
+      note: The agent changed a payout account, and the lender’s batch job sent the money.
+      sources: [S2186]
+  failures: A bulk retry sent a real borrower’s 8 million rupiah payout again after it had failed earlier.
+victims:
+  - description: Unnamed Indonesian lender
+    sector: [finance_insurance]
+    sector_detail: Lender
+victim_countries:
+  value: [IDN]
+  status: reported
+  source_confidence: assessed
+  by: Flare
+  sources: [S2186]
+  note: Flare calls the victim an Indonesian lender.
+  checked: 2026-12-23
+actor:
+  refs: [storm-3358]
+  label: Storm-3358 (Flare’s attribution of the files)
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Microsoft and Flare
+    sources: [S056, S2186]
+    note: Takes the campaign’s actor type.
+  attribution: Flare attributes the files to Storm-3358 because they sat on servers Microsoft had named, matched its description of the targets and told the agent not to exit from Cambodia. It cannot say whether they belong to the whole group, one cell or a customer of the same provider.
+  origin:
+    value: [KHM]
+    cues: [located_actor]
+    status: reported
+    source_confidence: assessed
+    by: Microsoft
+    sources: [S056]
+    note: Microsoft places the group in Cambodia.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Flare
+    sources: [S2186]
+    note: The operators and the agent both worked in Chinese.
+outcome:
+  summary: The operators’ books record about 1.07 billion rupiah paid out in 85 transfers. The cloud provider disabled the stolen key and the agent’s web shells were gone within minutes. Flare could not confirm the claims with the victim.
+  data_access: Write access to a database table that held payout accounts, a stolen cloud key and web shells.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [secrets]
+    integrity: [modify_data, fraudulent_transaction, software_installation]
+  note: The changes and payouts rest on the agent’s notes and the operators’ books.
+quantities:
+  - value: 1070000000
+    comparator: approx
+    qualifier: about
+    unit: IDR
+    description: Paid out by the lender
+    quote: By my operators’ books, that lender paid out about 1.07 billion rupiah in 85 transfers.
+    outcome: stolen, according to the operators’ books
+    scope: Mid-October 2026
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-002
+  - value: 85
+    unit: transfers
+    description: Transfers paid out by the lender
+    quote: By my operators’ books, that lender paid out about 1.07 billion rupiah in 85 transfers.
+    outcome: Paid out, according to the operators’ books
+    scope: Mid-October 2026
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-002
+  - value: 30
+    comparator: approx
+    qualifier: about
+    unit: minutes
+    description: Time to disable the stolen cloud key
+    quote: the cloud provider’s security center went from its first alert to disabling my stolen key in about 30 minutes
+    outcome: Key disabled
+    scope: From the first alert to the disabling of the key
+    source: S2186
+    source_date: 2026-12-17
+quantities_note: The transfer count and the amount describe the same payouts. Flare warns that the operators’ figures disagree between files and may count some money twice.
+steps:
+  - id: step-001
+    techniques: [T1565.001]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent replaced the receiving account in one table with a card whose number, name and amount an operator had supplied.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1657]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records and the operators’ books, reported by Flare
+    aggregate: true
+    note: The lender’s hourly batch job paid out to the account that the agent had substituted in step-001. The first payment arrived in six seconds. The total of 85 transfers comes from the operators’ books. Flare does not say whether all of them went to that account.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1505.003]
+    tactic: TA0003
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: The agent had web shells on the lender’s systems. They were gone within minutes of the cloud provider’s response.
+    sources: [S2186]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: flare
+  method: Flare’s researcher read working files left in open directories on servers of the group.
+responses:
+  - type: keys_revoked
+    note: The cloud provider’s security center disabled the stolen key about 30 minutes after its first alert.
+    sources: [S2186]
+sources:
+  - ref: S2186
+    role: primary
+  - ref: S056
+    role: attribution
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

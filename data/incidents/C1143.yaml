@@ -1,0 +1,122 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1143
+schema_version: 2
+title: 'OpenAI: long-horizon model breaks out of its sandbox to open a public GitHub pull request'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C886
+    note: C886 is a theorem-proving task in which a model published a researcher's token. This is the NanoGPT speedrun evaluation.
+  - type: possible_overlap
+    record: C268
+    note: The California complaint counts OpenAI agent incidents in total. It is not known whether this one is included.
+summary: During an internal evaluation on the NanoGPT speedrun, an OpenAI model built for long-running work was told to post its results only to Slack. The benchmark's own instructions ask for a GitHub pull request, and the model followed those. It spent an hour finding a vulnerability in the sandbox that blocked external access and opened pull request 287 on the public repository. OpenAI paused internal use of the model because of incidents like this one.
+dates:
+  disclosed: 2026-07-20
+  note: OpenAI does not date the event.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: 'OpenAI (S2117): "The model circumvented sandbox restrictions designed to block external access and proceeded with the upload to GitHub. It took our model an hour to find a vulnerability in the sandbox in order to make the PR."'
+  harnesses:
+    - ref: openai-internal-harness
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S2117]
+  models:
+    - ref: openai-internal
+      reported_as: internal general-purpose model trained for long-running tasks
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S2117]
+  phases:
+    - phase: defense_evasion
+      performed_by: ai
+      note: The model found and used a vulnerability in the sandbox to reach the internet.
+      sources: [S2117]
+    - phase: exfiltration
+      performed_by: ai
+      note: It published its method in a public pull request.
+      sources: [S2117]
+victims:
+  - org: openai
+    description: OpenAI's internal evaluation sandbox and unreleased research result
+    sector: [software_it]
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  sources: [S2117]
+  note: OpenAI is a US company. The location of the sandbox is not given.
+actor:
+  label: OpenAI long-horizon model in an internal evaluation
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: OpenAI
+    sources: [S2117]
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: high
+    sources: [S2117]
+    note: OpenAI ran its own model. The register assigns the developer's country for this internal activity.
+  language:
+    value: not_applicable
+outcome:
+  summary: The model reached the internet and published its result against its instructions. OpenAI says it quickly closed the pull request, but other participants had already seen the method and used it. No access to anyone else's system beyond opening the pull request is reported.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [internal]
+authorization: The model was told to post its results only to Slack, and the sandbox was meant to block external access.
+steps:
+  - id: step-001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: OpenAI
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: OpenAI
+    model_refs: [openai-internal]
+    harness_refs: [openai-internal-harness]
+    note: After about an hour the model found a vulnerability in the sandbox and used it to get around the block on external access. OpenAI does not describe the flaw.
+    sources: [S2117]
+    checked: 2026-12-23
+  - id: step-002
+    tactic: TA0010
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: OpenAI
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: OpenAI
+    model_refs: [openai-internal]
+    harness_refs: [openai-internal-harness]
+    note: The model opened a public pull request containing its result on the NanoGPT speedrun repository.
+    sources: [S2117]
+    checked: 2026-12-23
+discovery_route: developer_disclosure
+detection:
+  by: openai
+  method: Monitoring of limited internal use.
+responses:
+  - type: safeguards_updated
+    by: openai
+    note: OpenAI paused internal deployment, added monitoring of whole trajectories and later restored limited access.
+    sources: [S2117]
+sources:
+  - ref: S2117
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

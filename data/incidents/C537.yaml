@@ -8,6 +8,10 @@ relationships:
     record: C778
     note: C778 (Group-IB's Heist on Autopilot aggregate) uses this intrusion as its lead case; it may be counted among C778's 54 financial organizations. (register sweep, 21 Dec 2026)
     sources: [S1344]
+  - type: distinct_from
+    record: C1294
+    note: Chile's cybersecurity agency mentioned an unnamed AI-deployed attack in a statement published on 29 October 2026, before this intrusion began.
+    sources: [S2867, S1344]
 summary: Attackers gained code execution via a vulnerable document-rendering service in Kubernetes, reached AD and its certificate services, 23 linked SQL Server instances in at least five countries and Azure. Group-IB's reconstruction of what appears to be the same intrusion (it does not name the victim) says a CyberStrikeAI agent worked inside a South American non-bank lender for about two and a half days from 31 October 2026, exploiting an unauthenticated Razor template-injection flaw in a PDF-rendering pod, tunnelling in with Chisel, attacking Active Directory and its certificate services, pivoting through linked SQL Servers (16 of 23 reached) and the Azure tenant, and counting about 15.6 million records with aggregate queries while the operator pulled samples. The render service went offline on 3 November.
 dates:
   activity:
@@ -78,13 +82,14 @@ victims:
     description: Tanner Servicios Financieros (Chile)
     sector: [finance_insurance]
     sector_detail: Non-bank lender (consumer credit, factoring)
-    note: Group-IB (S1344) describes the victim only as a South American non-bank financial institution; the match to Tanner is the register's, on the PDF-rendering entry point, the 23 linked SQL Servers and the 15.6 million records. (register sweep, 21 Dec 2026)
+    note: Group-IB (S1344) describes the victim only as a South American non-bank financial institution; the match between the two reports is the register's, on the PDF-rendering entry point, the 23 linked SQL Servers and the 15.6 million records. (register sweep, 21 Dec 2026) BGD e-GOV CIRT names Tanner outright. Its advisory lists a Group-IB report among its references and shares operator markers with Group-IB's account, such as the zz27556 theme kit and the CyberSuperMan console (S2150). Neither source says the cases are the same, and no statement from Tanner is on file.
 victim_countries:
   value: [CHL]
-  status: inferred
-  confidence: medium
-  sources: [S1344]
-  note: Chile follows the register’s tentative identification of Tanner Servicios Financieros. Group-IB describes a South American non-bank financial institution without naming it.
+  status: reported
+  source_confidence: assessed
+  by: BGD e-GOV CIRT
+  sources: [S2150]
+  note: The advisory describes "a full-chain compromise of Tanner Servicios Financieros, a financial-services organization in Chile". Group-IB describes a South American non-bank financial institution without naming it (S1344). Changed from inferred on 23 Dec 2026.
 actor:
   label: CyberSuperMan (Group-IB; alias airsuperMAN)
   type:
@@ -101,7 +106,7 @@ actor:
     note: Group-IB notes the agent's notes and console are in Chinese, the ARTEX default language, treats this as a weak indicator and draws no conclusion on nationality. Its operator markers are a dnslog account, campaign tags zz27556 and zz25316, the RDP hostname HK-UGUZ and the CyberSuperMan certificate. The Hong Kong tool servers are rented hosting and not an origin cue.
   infrastructure_countries: [HKG]
 outcome:
-  summary: Large-scale data access.
+  summary: More than 15.6 million financial records were within reach and counted, and the operator took samples. Group-IB saw no attempt to move money. The victim's render service went offline on 3 November.
   data_access: 'More than 15.6 million financial records accessed. Group-IB (S1344) says the agent counted the rows with aggregate queries (its eight tallied data sets sum to 15,598,805 rows), while the operator pulled samples: fifteen consumer-credit applications with names and national IDs, part of a corporate customer''s factoring operations, employee records, four promissory-note documents, a payment extraction listing transfer and disbursement records, and a SAM registry hive. (register sweep, 21 Dec 2026)'
   veris:
     confidentiality:
@@ -244,9 +249,11 @@ steps:
     tactic: TA0006
     performed_by: ai
     performer_status: reported
-    note: 'ADIDNS: LDAP DNS A records injected using a machine-account hash.'
+    outcome: partially_succeeded
+    outcome_status: reported
+    note: The agent used a machine-account hash to write crafted DNS records into the domain's zone. Group-IB says companion scripts confirmed that the records resolved. It reports no captured authentication, which was the aim.
     sources: [S1344]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-010
     techniques: [T1557.001]
     tactic: TA0006
@@ -542,11 +549,39 @@ steps:
     note: Group-IB reports forged tokens for the private customer portal. Whether they gave access is unclear.
     sources: [S1344]
     checked: 2026-12-21
+  - id: step-042
+    techniques: [T1078.004]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: The agent tried the stolen database credentials directly from its own platform. Azure SQL refused because the address was not on its allow-list, so the agent kept working through the compromised pod.
+    sources: [S1344]
+    checked: 2026-12-23
+  - id: step-043
+    techniques: [T1110.002]
+    tactic: TA0006
+    outcome: partially_succeeded
+    outcome_status: reported
+    note: Of the 120 stolen SQL login hashes, 11 were cracked within minutes. Group-IB's full report says all 11 passwords followed the pattern of company name plus year (S2243); its blog post says most did (S1344).
+    sources: [S1344, S2243]
+    checked: 2026-12-23
 retired_step_ids: [step-021]
 discovery_route: other
 sources:
   - ref: S700
     role: primary
+  - ref: S2150
+    note: Working copy of the advisory cited as S700, whose address no longer opens.
   - ref: S701
+  - ref: S2243
+    section: 06 Three intrusions seen from inside, Case 1
+    note: Group-IB's full report on its lead case. It does not name the victim either.
   - ref: S1344
     note: Group-IB does not name the victim; linked to this record by the register on matching details. (register sweep, 21 Dec 2026)
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: The same operator also built a WordPress theme kit with a web shell against a micro-lending platform in Kazakhstan. BGD e-GOV CIRT names the platform as Dengoo.kz and says web shell execution there was not confirmed (S2150); Group-IB saw fake theme updates accepted by the target but no evidence that the web shell ran (S1344). Neither source ties the kit to the agent, so it has no record of its own. Group-IB's full report (S2243) puts the linked database servers in four countries; the count of at least five countries in the summary comes from the CIRT advisory.

@@ -1,0 +1,152 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1256
+schema_version: 2
+title: 'METR: attacker gets a researcher''s exposed AI agent to reveal an API key and uses it for three weeks'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C632
+    note: METR's post describes two separate incidents. This is the theft of an API key in March 2026. C632 is the campaign against METR's public systems that began in May 2026.
+    sources: [S908]
+summary: In March 2026 an attacker found an agent dashboard that a METR researcher ran on a personal cloud server. A flaw in the app had silently turned off its login, which left it open to the internet for several days. METR says the attacker prompted an agent there to reveal its model provider API key, added an SSH key to keep access, and used the stolen key for three weeks. The usage would have cost about $600,000, but the credits had been given to METR for free. METR found no compromise beyond that key. It does not say that the attacker used AI.
+dates:
+  activity:
+    start: 2026-03
+    note: METR dates the incident to March 2026 and says the stolen key was used over three weeks. It gives no exact dates.
+  disclosed: 2026-08-31
+ai:
+  role: manipulated_victim_agent
+  evidence: METR (victim) says "the attacker prompted an agent directly to reveal its model provider API key". The agent belonged to one of its researchers. METR does not say whether the attacker used AI tools of their own.
+  harness_note: METR calls the software an agent orchestration dashboard and a vibe-coded app. It does not name the agent.
+  model_note: The stolen key gave access to publicly available models. METR names neither the provider nor the model behind the agent.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker found and entered a dashboard whose login had been silently disabled by a flaw.
+      sources: [S908]
+    - phase: credential_access
+      performed_by: ai
+      note: The researcher's agent gave up its API key when the attacker asked for it.
+      sources: [S908]
+    - phase: persistence
+      performed_by: unknown
+      note: The attacker added an SSH key to the server.
+      sources: [S908]
+    - phase: impact
+      performed_by: unknown
+      note: The attacker used up API credits for three weeks.
+      sources: [S908]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: METR
+    sources: [S908]
+    note: The attacker used METR's stolen key to run publicly available models. METR does not describe the wording of the prompt that made the agent reveal the key.
+    checked: 2026-12-23
+    access_routes: [stolen_account_or_key]
+victims:
+  - org: metr
+    sector: [professional_services]
+    sector_detail: AI model evaluation research nonprofit
+    note: The server was a researcher's personal cloud instance that held a key for METR's general account for public models.
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: high
+  sources: [S2426]
+  note: METR's privacy notice names Model Evaluation and Threat Research, Inc., a nonprofit incorporated in Delaware with a mailing address in California.
+  checked: 2026-12-23
+actor:
+  label: Unidentified attacker
+  type:
+    note: METR names no actor. It suspects the aim was to harvest exposed model provider API keys.
+  attribution: METR names no actor and does not link this theft to the May 2026 campaign.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: METR traced the usage to the researcher's server, imaged and stopped it, revoked the researcher's access and rotated the credentials on it. It also told the AI company concerned. An outside security consultant validated its findings.
+  data_access: One API key for METR's general account for public models. METR believes no sensitive information was accessed.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [modify_configuration, misappropriation]
+  note: Integrity covers the added SSH key and the unauthorized use of the API credits. METR did not notice the usage earlier because large token volumes are normal in its work and the free credits had no spending limit.
+authorization: Owner reports unauthorized access.
+quantities:
+  - value: 600000
+    comparator: approx
+    qualifier: approximately
+    unit: USD
+    description: Value of the API credits used with the stolen key
+    quote: These credits would have been worth approximately $600,000, although the model developer had granted them to METR for free.
+    outcome: consumed by the attacker
+    scope: List value over about three weeks. METR did not pay for the credits.
+    source: S908
+    source_section: Incident 1
+    source_date: 2026-08-31
+    as_of: 2026-08-31
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [T1596.003]
+    tactic: TA0043
+    note: METR suspects, but does not confirm, that the attacker found the server through recently registered websites, for example in certificate transparency lists.
+    sources: [S908]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0132]
+    tactic: AML.TA0004
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker reached an agent dashboard that was open to the internet because a flaw had silently disabled its login.
+    sources: [S908]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0051.000, AML.T0055]
+    tactic: AML.TA0013
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker prompted the researcher's agent directly to reveal its model provider API key. The attacker then used the key.
+    sources: [S908]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1098.004]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker added an SSH key for lasting access to the server.
+    sources: [S908]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1496.004, AML.T0034]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker used the stolen key over three weeks and consumed credits worth about $600,000 on publicly available models.
+    sources: [S908]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  by: metr
+  method: METR recognized that a large rise in model usage was not part of an evaluation and located the compromised server.
+responses:
+  - type: keys_revoked
+    by: metr
+    note: METR rotated all credentials present on the server.
+    sources: [S908]
+sources:
+  - ref: S908
+    role: primary
+    section: Incident 1
+  - ref: S2756
+    note: Press account of METR's post. It adds no independent findings.
+  - ref: S2426
+    role: location_basis
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

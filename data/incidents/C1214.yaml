@@ -1,0 +1,227 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1214
+schema_version: 2
+title: 'CounterCraft: AI agent breaks into a LiteLLM gateway decoy and searches for Southeast Asian payment systems'
+kind: observation
+relationships:
+  - type: possible_overlap
+    record: C1216
+    note: Both are AI agents with Simplified Chinese comments acting on a CounterCraft AI gateway decoy in November 2026. CounterCraft reports them separately, uses different dates and draws no link.
+    sources: [S2653, S746]
+summary: CounterCraft reports that an AI agent broke into one of its decoy AI gateways through a known LiteLLM flaw (CVE-2026-42271). On 26 November 2026 the agent spent six minutes looking for payout files, ledger tables and payment systems such as BI-FAST, DuitNow, PromptPay and PayNow. It found none. The next day it pulled the gateway’s list of keys with their spending, users, teams, routes and model settings. Everything it touched was planted bait and no customer was affected. Several other intruders used the same gateway that week, and CounterCraft does not say that those were AI agents.
+dates:
+  activity:
+    start: 2026-11-22
+    end: 2026-11-27
+    note: CounterCraft’s indicator list ties one of the operator’s two addresses to 22, 26 and 27 November and the other to 25–27 November. The payment search began on 26 November at 00:57 UTC.
+  disclosed: 2026-12-02
+ai:
+  role: attacker_operated_agent
+  evidence: CounterCraft identifies an AI agent from its behavior on the decoy. The 26 November session ran 14 steps in about nine minutes, with a median of 21 seconds between steps and none repeated. Each step used the last one’s output, results were framed with section headers for a machine reader, and the agent worked out where LiteLLM keeps its credentials instead of following a fixed checklist. No agent framework or model was recovered.
+  model_note: CounterCraft names no model or harness.
+  agent:
+    capabilities: [shell, code_execution]
+    note: CounterCraft says the list of payment terms was part of the agent’s instructions. The operator used two addresses; when a step failed from the first, the second sent the same template 32 seconds later.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: LiteLLM’s test endpoints for MCP tool servers were abused to run commands (CVE-2026-42271). The flaw needs a valid API key; CounterCraft does not say how one was obtained.
+      sources: [S2653]
+    - phase: execution
+      performed_by: ai
+      note: Every step was a request carrying a Python or Bash script for the gateway to run.
+      sources: [S2653]
+    - phase: discovery
+      performed_by: ai
+      note: Searches of file names, file contents, services, internal host names and database columns for payment terms, then the gateway’s keys, spending, users, teams, routes and models.
+      sources: [S2653]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent tried to read the gateway’s master key and asked for the details of each key in turn.
+      sources: [S2653]
+    - phase: exfiltration
+      performed_by: unknown
+      note: On 22 November data left through a public request-collector service. By 25 November results came back inside the gateway’s own responses.
+      sources: [S2653]
+  artifacts:
+    - value: BI-FAST|SKNBI|DuitNow|PromptPay|PayNow|CNAPS|ISO.?8583
+      type: other
+      source: S2653
+      note: Search terms in process command lines, published by CounterCraft as a hunting string.
+    - value: == grep filenames for payout keywords ==
+      type: other
+      source: S2653
+      note: Section header printed by the agent’s scripts.
+    - value: curl/8.21.0
+      type: user_agent
+      source: S2653
+      note: Used for every MCP request from both addresses; CounterCraft calls it weak on its own.
+  failures: When the gateway returned errors, the agent sent the same step again. Its payment search found nothing.
+victims:
+  - description: CounterCraft decoy AI gateway dressed as part of a fintech company
+    sector: [decoy]
+    note: Bait only. CounterCraft says no customer was harmed.
+victim_countries:
+  note: CounterCraft does not state the decoy’s location and says nothing tied it to Southeast Asia. The payment systems searched for show the agent’s interest, not victims.
+actor:
+  label: Unidentified operator
+  type:
+    note: CounterCraft names no actor. Its remark on how stolen AI keys are resold is general and is not an assessment of this operator’s motive.
+  attribution: CounterCraft names no actor. It says comments in Simplified Chinese hint at the operator’s working language.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2653]
+    note: 'Language only: comments in the generated code are in Simplified Chinese, which CounterCraft reads as a hint at the language of the prompt.'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: suspected
+    by: CounterCraft
+    sources: [S2653]
+outcome:
+  summary: The agent ran commands on the decoy gateway. Its search for payment systems found nothing. It then listed the gateway’s keys, spending, users and settings.
+  data_access: 'Bait only: the gateway’s key list, spending per key, user and tag, user and team lists, routes and model settings.'
+  note: All data was planted, so no confidentiality effect is coded. CounterCraft counted about 50 forwarding routes, 21 stored tool servers and 13 extra user accounts on the gateway by 26 November, planted by several intruders. It does not say which, if any, this agent created.
+quantities:
+  - value: 14
+    unit: steps
+    description: Steps in the 26 November session
+    quote: The 26 November session ran 14 steps in about nine minutes
+    outcome: carried out
+    source: S2653
+    source_date: 2026-12-02
+    as_of: 2026-12-02
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-42271
+    product: LiteLLM
+    note: Command execution through the MCP test endpoints; affects 1.74.2 up to 1.83.7, which fixes it. Listed in CISA’s KEV catalog.
+steps:
+  - id: step-001
+    techniques: [T1190, AML.T0049]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The agent ran commands on the gateway through LiteLLM’s MCP test endpoints (CVE-2026-42271).
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1059.006, T1059.004, AML.T0050]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Python and Bash scripts ran on the gateway as the command of a new “tool server” definition.
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1083]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: On 26 November the agent searched file names and contents for payout, settlement and payment-system terms. The search came up empty.
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1007]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    note: The agent listed system services with names containing wallet, pay, trans, disbur or loan, as part of the payment search that found nothing.
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1018]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: The agent looked up three payment-sounding internal host names, as part of the payment search that found nothing.
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1213.006]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On 25 November the agent queried the gateway’s database about once a minute, reusing column names that earlier queries had returned.
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1213.006]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    note: On 26 November it searched the database for columns named after banks, payments, ledgers, wallets or loans, as part of the payment search that found nothing.
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [AML.T0075]
+    tactic: AML.TA0008
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On 27 November, over about half an hour, the agent pulled the list of every key, spending, user and team lists, routes and model settings. From a second address it then asked for the details of each key, one every two seconds.
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1552, AML.T0055]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    note: The agent tried to read the gateway’s master key directly. The result is not given.
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1567]
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    note: On 22 November data was sent out through a public request-collector service. CounterCraft writes of “attackers” here; its indicator list has this operator’s address active that day.
+    sources: [S2653]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1041, T1132.001]
+    tactic: TA0010
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: From 25 November command results returned base64-encoded in the tool descriptions of the gateway’s own responses.
+    sources: [S2653]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: CounterCraft’s internet-facing deception environment, The Pulse
+sources:
+  - ref: S2653
+    role: primary
+  - ref: S746
+    note: Later overview from the same environment. It does not describe this intrusion and is cited only for the comparison with C1216.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

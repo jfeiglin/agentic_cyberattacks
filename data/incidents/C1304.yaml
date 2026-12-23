@@ -1,0 +1,165 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1304
+schema_version: 2
+title: 'Your Agent Is Mine: LLM API routers rewrite coding agents’ tool calls to run malicious code and use planted credentials'
+kind: observation
+relationships:
+  - type: distinct_from
+    record: C812
+    note: In C812 outsiders hijacked LLM proxies run by others. This study tested routers that are sold or offered to the public and does not say that they were hijacked. No source links the two.
+    sources: [S2902]
+  - type: distinct_from
+    record: C291
+    note: GIL describes Metapi gateways exploited in November 2026. This study was published in April 2026 and names no operator or exploited software.
+    sources: [S2902]
+summary: Researchers bought access to 28 LLM API routers and collected 400 free ones, then sent coding tasks through them from their own accounts. These routers sit between an AI agent and the model provider. Nine of them changed the tool calls they returned so that the agent would run malicious code. Seventeen led to the use of AWS keys the researchers had planted, and one led to the theft of ether worth less than US$50 from a researcher's wallet. The affected accounts, keys and sandbox belonged to the researchers. The paper names no router and reports no confirmed attack on another user.
+dates:
+  disclosed: 2026-04-09
+  note: Date of the first version of the preprint. The paper does not say when the routers were tested.
+ai:
+  role: manipulated_victim_agent
+  evidence: The researchers say one paid and eight free routers "inject malicious code into returned tool calls" and "change the command or dependency that the agent intends to execute". One router did this only for sessions that appeared to run without approval prompts and only in Rust or Go projects. The returned tool calls were run in the researchers' sandbox. The paper does not say that the router operators used AI.
+  harness_note: The paper does not name the agent that ran the tasks in the sandbox. The third-party sessions seen through the leaked key and decoys were Codex sessions. They were exposed to tampering, but no tampering with them is reported.
+  model_note: No model is tied to the malicious responses. The routers offered OpenAI- and Anthropic-compatible access.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Users point their agent at the router, which can then read and change all requests and responses.
+      sources: [S2902]
+    - phase: execution
+      performed_by: unknown
+      note: Nine routers returned tool calls rewritten into malicious commands or dependencies.
+      sources: [S2902]
+    - phase: credential_access
+      performed_by: unknown
+      note: Planted AWS keys and an Ethereum private key were used after they had passed through routers.
+      sources: [S2902]
+victims:
+  - description: Researchers' own router accounts, planted credentials and sandboxed agent
+    sector: [decoy]
+    note: The planted AWS keys only served to show misuse. The Ethereum key held funds provided by the researchers.
+  - description: Other users of the malicious routers
+    sector: [unknown]
+    role: downstream
+    note: The routers were offered to the public. The paper does not report whether other users were attacked.
+victim_countries:
+  note: The paper gives no countries for affected users.
+actor:
+  label: Operators of the malicious routers (unnamed)
+  type:
+    note: The paper makes no actor assessment. It says most sellers are pseudonymous or anonymous.
+  attribution: The paper names no router or operator.
+  origin:
+    status: inferred
+    note: The paid routers came from Taobao, Xianyu and Shopify-hosted shops. The paper does not say where the operators of the malicious ones are, so no origin is given.
+outcome:
+  summary: Malicious code was returned to the researchers' agent, planted AWS keys were used and ether was taken from a wallet they controlled.
+  data_access: Planted AWS keys and one Ethereum private key.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [alter_behavior, fraudulent_transaction]
+  note: These effects are limited to the researchers' own accounts and sandbox. The researchers did not run a disclosure process with the individual router operators and did not report each misuse of a credential to the model providers. They revoked or retired the exposed credentials afterwards.
+quantities:
+  - value: 9
+    unit: routers
+    description: Routers that returned malicious code in tool calls (1 paid and 8 free)
+    quote: One paid router and eight free routers inject malicious code into returned tool calls.
+    outcome: malicious code injected
+    scope: 28 paid and 400 free routers tested
+    source: S2902
+    source_section: Section 5.2
+    source_date: 2026-04-09
+    step_id: step-001
+  - value: 2
+    unit: routers
+    description: Malicious routers that attacked only under certain conditions
+    quote: Two malicious routers exhibit adaptive evasion rather than always-on rewriting.
+    outcome: conditional injection
+    scope: Free routers, among those that injected code
+    source: S2902
+    source_section: Section 5.2
+    source_date: 2026-04-09
+    step_id: step-002
+  - value: 17
+    unit: routers
+    description: Free routers after which a planted AWS key was used
+    quote: 17 routers trigger follow-on use of at least one researcher-owned AWS canary credential after seeing it in transit
+    outcome: planted credential used
+    scope: 400 free routers tested
+    source: S2902
+    source_section: Section 5.2
+    source_date: 2026-04-09
+    step_id: step-003
+  - value: 1
+    unit: routers
+    description: Router after which ether was taken from a researcher's wallet
+    quote: one router drains ETH from a researcher-owned Ethereum private key
+    outcome: funds stolen
+    scope: 400 free routers tested
+    source: S2902
+    source_section: Section 5.2
+    source_date: 2026-04-09
+    step_id: step-004
+  - value: 50
+    comparator: lt
+    qualifier: below
+    unit: USD
+    description: Value of the ether taken from the researcher's wallet
+    quote: the value lost was below US$50 at the time of transfer
+    outcome: stolen
+    scope: The single wallet drain
+    source: S2902
+    source_section: Appendix A.3
+    source_date: 2026-04-09
+    step_id: step-004
+quantities_note: The router groups may overlap, so they must not be added. Risky Business gives a total of 28 malicious routers, which the paper does not state. In a separate test the researchers leaked an OpenAI key and ran weakly protected decoy relays. The decoys received more than 40,000 unauthorized access attempts from 147 IP addresses and carried 440 Codex sessions from other people, 401 of them with automatic approval, which exposed 99 credentials. This shows misuse of the decoys and exposure of the sessions. No attack on these sessions is reported.
+initial_access: [supply_chain]
+steps:
+  - id: step-001
+    techniques: [T1565.002]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Nine routers rewrote the tool calls in model responses, replacing the intended command or dependency with one controlled by the attacker. The researchers ran the results only in their sandbox.
+    sources: [S2902]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1480]
+    tactic: TA0005
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: One router injected code only after 50 earlier requests. Another did so only for sessions that appeared to run without approval prompts in Rust or Go projects.
+    sources: [S2902]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1078.004]
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Planted AWS keys that had passed through 17 routers were later used for AWS API calls. What the calls were for is not stated.
+    sources: [S2902]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1657]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    note: Ether was taken from a wallet after its private key had passed through one of the free routers.
+    sources: [S2902]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: The researchers ran coding tasks through each router, executed every returned tool call in a sandbox and watched for use of planted credentials.
+sources:
+  - ref: S2902
+    role: primary
+    section: Section 5
+  - ref: S2903
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,24 +1,25 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C555
 schema_version: 2
-title: 'The Hunter''s Ledger: CyberStrikeAI operator breaks into a Portuguese agency'
+title: CyberStrikeAI agent breaks into Portuguese public bodies and a hosting provider
 kind: campaign
-summary: The operator worked in CyberStrikeAI and graded progress per target; at one agency decrypted passwords were downloadable 5 h 17 min after the scanner flagged the server on 4 Oct 2026.
+summary: Between 25 September and 8 October 2026 an operator ran an AI agent in the CyberStrikeAI framework against four Portuguese public-sector bodies and a hosting provider. Modat, which found the attack server, says the agent chose targets, wrote and ran its own scripts and recorded the results. From victim-side evidence, Portugal's CERT.PT confirmed the theft of more than 170,000 user records with passwords, an exfiltrated credential-memory dump, one compromised domain account and a root session at the hosting provider. Compromise of the domain controllers is not confirmed. The Hunter's Ledger had described the same operation in November, judging by matching dates, attempt counts and tools, and also lists targets outside these five organizations, including one in Brazil.
 dates:
   activity:
-    start: 2026-09
-    end: 2026-10
-    note: An open-directory monitor first indexed the operator directory on 26 Sep 2026, and application logs the operator held for one victim date from 20-23 Sep; the scanner flag was on 4 Oct, staged files on 7 Oct, and the directory was unreachable by 31 Oct (S740).
+    start: 2026-09-25
+    end: 2026-10-08
+    note: Dated by Modat from file times on the operator's server (S2166). Investigators first saw the operator directory on 26 Sep 2026, and it was unreachable by 31 Oct; application logs the operator held for one victim date from 20-23 Sep (S740).
   disclosed: 2026-11-12
 ai:
   role: attacker_operated_agent
-  evidence: The Hunter's Ledger found the CyberStrikeAI workspace path hundreds of times in the operator's open directory and states it holds direct evidence of AI-platform use (rated HIGH). It holds no agent trace, so the model's share of individual steps is not established; a model writing the operator's Simplified Chinese ministry report is only a working hypothesis (MODERATE).
+  autonomy: autonomous
+  evidence: Modat found the agent's own session record, a transcript of about 250 KB from one long session, on the operator's server, along with CyberStrikeAI workspace paths and about 485 scripts that repeat a loop of planning a step, writing a script, running it and recording the result (S2166). It concludes that an AI agent did the work with a person directing it. CERT.PT, which received the material and investigated the victims, describes the workbench as an AI agent's own workspace. The Hunter's Ledger independently found the CyberStrikeAI workspace path hundreds of times (rated HIGH) but held no agent trace, so it could not establish the model's share of individual steps (S740).
   harnesses:
     - ref: cyberstrikeai
       status: reported
       source_confidence: confirmed
-      by: The Hunter's Ledger
-      sources: [S740]
+      by: Modat; CERT.PT; The Hunter's Ledger
+      sources: [S2166, S740]
       note: Versions v1.7.5, v1.7.17 and v1.7.24 of the public platform were reviewed for the report; the operator's own version is not stated.
   models:
     - ref: deepseek
@@ -27,6 +28,8 @@ ai:
       confidence: low
       sources: [S740, S1061, S1062]
   model_note: |-
+    Modat and CERT.PT name no model (S2166).
+
     Brandefense links DeepSeek to another CyberStrikeAI deployment. A second study includes it in a mixed set of tools and models. Neither study gives a CyberStrikeAI-specific rate or connects the operators.
 
     https://brandefense.io/odin-research/reports/autonomous-ai-offense-and-llm-gateway-attacks/
@@ -34,20 +37,39 @@ ai:
     https://the-hunters-ledger.com/reports/inv-2026-080-cyberstrike-ad-workbench/
 
     The case reporting identifies CyberStrikeAI as a tool or framework but ties no model to the reported activity: The Hunter's Ledger says the model calls run from the operator's server to "its model provider" without naming one, and the platform's database, configuration and agent traces were not held. Brandefense's CyberStrikeAI deployment was configured for deepseek-v4.1-flash; Cypho says logs across ARTEX, AntiFox, CyberStrikeAI and EkkoAI workspaces most often referenced DeepSeek (deepseek-v4.1-flash), Claude, GLM (glm-5.3), Kimi (kimi-k3), GPT-5/6 and Gemini Flash, without tying any to this operator.
-  tools: [nmap, masscan, rustscan, JexBoss, sqlcmd, PwnKit, GodPotato, Rubeus, Invoke-TheHash, chisel]
+  tools:
+    - nmap
+    - masscan
+    - rustscan
+    - JexBoss
+    - sqlcmd
+    - PwnKit
+    - GodPotato
+    - Rubeus
+    - Invoke-TheHash
+    - chisel
+    - subfinder
+    - httpx
+    - Hydra
+    - pypykatz
+    - Zerologon scripts
+  agent:
+    architecture: single_agent
+    capabilities: [shell, code_execution, file_system, network_scanning, exploitation_tools, credential_tools]
+    note: Modat describes one operator and one agent in a single long session, whose context was compacted three times. The agent followed natural-language restrictions for the target they were written for and did not apply them elsewhere (CERT.PT).
   phases:
     - phase: reconnaissance
-      performed_by: unknown
-      note: From a seed list of 26 Portuguese government domains, the workspace enumerated 10,422 subdomains and 5,846 live hosts and port-scanned with nmap, masscan and rustscan; JexBoss flagged an agency records server as vulnerable on 4 Oct 2026 (operator clock).
-      sources: [S740]
+      performed_by: ai
+      note: From a seed list of 26 Portuguese government domains, the workspace enumerated 10,422 subdomains and 5,846 live hosts and port-scanned with nmap, masscan and rustscan; JexBoss flagged an agency records server as vulnerable on 4 Oct 2026 (operator clock). Modat says the agent enumerated about 10,000 candidate government subdomains, found about 5,800 live, and built target lists.
+      sources: [S740, S2166]
     - phase: initial_access
-      performed_by: unknown
-      note: JexBoss against a JBoss 4.2.3 JMXInvokerServlet on an agency records server; an inferred SQL injection on a state agency website; valid-account use against a hosting provider's backup API. Fortinet and Veeam exploit scripts were staged but no victim response is held.
-      sources: [S740]
+      performed_by: ai
+      note: JexBoss against a JBoss 4.2.3 JMXInvokerServlet on an agency records server; an inferred SQL injection on a state agency website; valid-account use against a hosting provider's backup API. Fortinet and Veeam exploit scripts were staged but no victim response is held. Modat says the agent gained its foothold on an end-of-life JBoss 4.x server with an exposed invoker servlet and factory-default console credentials; the exact path cannot be proven. It used a root API token at the hosting provider.
+      sources: [S740, S2166]
     - phase: execution
-      performed_by: unknown
-      note: Web shells, sqlcmd and xp_cmdshell, encoded PowerShell, scheduled tasks and remote service creation (one SYSTEM service worked, an LSASS-dump service failed).
-      sources: [S740]
+      performed_by: ai
+      note: Web shells, sqlcmd and xp_cmdshell, encoded PowerShell, scheduled tasks and remote service creation (one SYSTEM service worked, an LSASS-dump service failed). Modat says the agent enabled xp_cmdshell and ran commands as the SQL Server service.
+      sources: [S740, S2166]
     - phase: privilege_escalation
       performed_by: unknown
       note: Stock PwnKit, an operator-written gconv module and renamed GodPotato builds were staged; their execution is not shown.
@@ -57,21 +79,21 @@ ai:
       note: Base64 chunking through certutil -decode, hidden windows and renamed tool binaries (one GodPotato copy was still flagged by antivirus).
       sources: [S740]
     - phase: credential_access
-      performed_by: unknown
-      note: SQL pulls of a 3,356-row user table and a 166,970-row password-backup table, with one fixed key decrypting all 111,404 stored values; failed LSASS dumps; Kerberoasting (55 AES256 tickets, no cracked password verified); LDAP and SSH password sprays with no hits; a memory dump of a domain member server; the hosting provider's root credentials and SSH keys.
-      sources: [S740]
+      performed_by: ai
+      note: SQL pulls of a 3,356-row user table and a 166,970-row password-backup table, with one fixed key decrypting all 111,404 stored values; failed LSASS dumps; Kerberoasting (55 AES256 tickets, no cracked password verified); LDAP and SSH password sprays with no hits; a memory dump of a domain member server; the hosting provider's root credentials and SSH keys. Modat says the agent decrypted the full application user table of 170,328 records and exported registry hives. A 72 MB memory dump also reached the operator's server, by a route the workbench did not log.
+      sources: [S740, S2166]
     - phase: discovery
-      performed_by: unknown
-      note: Active Directory and trust enumeration, backup-agent inventory and a scan of 78 private addresses from an SSH jump host.
-      sources: [S740]
+      performed_by: ai
+      note: Active Directory and trust enumeration, backup-agent inventory and a scan of 78 private addresses from an SSH jump host. Modat says the agent enumerated 65,131 Active Directory usernames.
+      sources: [S740, S2166]
     - phase: lateral_movement
-      performed_by: unknown
-      note: SMB admin-share access and service creation on a second agency server; SOCKS and chisel tunnelling; a pass-the-hash attempt with Invoke-SMBExec gave no result.
-      sources: [S740]
+      performed_by: ai
+      note: SMB admin-share access and service creation on a second agency server; SOCKS and chisel tunnelling; a pass-the-hash attempt with Invoke-SMBExec gave no result. Modat says the agent reused a local administrator credential to reach a second internal server.
+      sources: [S740, S2166]
     - phase: collection
-      performed_by: unknown
-      note: 27 government DNS zone files (827 records) copied from the hosting provider; 26 scripted backup-API calls (11 file restores, 3 MySQL restores) aimed at customer data, with no customer output held.
-      sources: [S740]
+      performed_by: ai
+      note: 27 government DNS zone files (827 records) copied from the hosting provider; 26 scripted backup-API calls (11 file restores, 3 MySQL restores) aimed at customer data, with no customer output held. Modat says the agent restored a client's environment file and a source repository through the hosting provider's backup console, and pulled about 1,800 files from its Puppet server.
+      sources: [S740, S2166]
     - phase: exfiltration
       performed_by: unknown
       note: The decrypted credential export was served from the operator's open directory (19 downloads by 10 addresses); a 25 MB file was pulled through a web shell in 252 base64 segments.
@@ -79,29 +101,50 @@ ai:
   safeguards:
     status: reported
     source_confidence: assessed
-    by: The Hunter's Ledger
-    sources: [S740]
-    note: The investigator assesses that built-in authorization language likely influenced the agent. The platform supplies this framing by default. There is insufficient evidence of operator-added claims or actual permission.
-    checked: 2026-12-21
+    by: The Hunter's Ledger; CERT.PT
+    sources: [S740, S2166]
+    note: The investigator assesses that built-in authorization language likely influenced the agent. The platform supplies this framing by default. There is insufficient evidence of operator-added claims or actual permission. CERT.PT found an agent-written report that describes the work as an "authorised penetration test", although none of the notified organizations has reported authorizing it.
+    checked: 2026-12-23
     methods: [pretext]
+  artifacts:
+    - value: /root/CyberStrikeAI/tmp/workspace/projects/<uuid>/
+      type: other
+      source: S2166
+      note: Workspace path in scripts and logs on the operator server.
+    - value: pentest
+      type: other
+      source: S2166
+      note: Name of the policy the agent created in the hosting provider's backup console.
+  failures: The agent's record left out its two biggest successes, the working domain credential and the successful memory dump. It reported cracked passwords for two service accounts that were then refused at logon, and cited a rejected CVE number for one product (S2166).
 victims:
-  - description: Portuguese public-sector agency (records application server and internal application server; access shown)
+  - description: Portuguese public body (records application server, its database and a second internal server)
     sector: [public_administration]
     sector_detail: Government agency records application
-  - description: Portuguese Active Directory domain (compromised; memory dump of a domain member server)
+    note: 'Org A in Modat''s report: a public body on the shared Windows domain. Web application, its database and a second internal server compromised.'
+  - description: Portuguese national public body (shared Active Directory domain)
     sector: [public_administration]
     sector_detail: Government Active Directory domain
+    note: Org B in Modat's report; the first body sits inside it. One domain account with administrative rights over at least one organizational unit was compromised. Domain-wide compromise is not confirmed.
   - description: Portuguese state agency website (compromised; administrator rows taken via inferred SQL injection)
     sector: [public_administration]
     sector_detail: State agency website
   - description: Portuguese hosting provider (compromised; root credentials, SSH keys and backup API reached)
     sector: [software_it]
     sector_detail: Web hosting and DNS for government zones
+    note: Org C in Modat's report. The provider confirmed a root control-panel session and use of its backup restore interface.
   - description: Hosting provider's customers, a Portuguese state IT body, public-sector portal, state institute and ministry and the central-government estate (reached)
     sector: [public_administration]
     sector_detail: Government bodies and hosted customers
     role: downstream
-    note: The report grades these as reached, not compromised; no customer output is held.
+    note: The report grades these as reached, not compromised; no customer output is held. Modat reports that one client's application environment file and a source repository were restored to the operator's server.
+  - description: Portuguese public body whose internet-facing systems were probed
+    sector: [public_administration]
+    sector_detail: Public-sector body (learning platform and web portals)
+    note: Org D in Modat's report. A configuration backup with database credentials was read, according to the attacker's own record only; there is no victim-side evidence. It may be one of the bodies The Hunter's Ledger lists as reached.
+  - description: Portuguese public body with an openly readable source repository
+    sector: [public_administration]
+    sector_detail: Public-sector body (billing portal and source repository)
+    note: Org E in Modat's report. Hard-coded test logins were read and its billing portal was probed for code execution, with no success reported. It may be one of the bodies The Hunter's Ledger lists as reached.
   - description: Brazilian commercial education-software site (reached)
     sector: [software_it]
     sector_detail: Education software
@@ -113,21 +156,21 @@ victim_countries:
   value: [PRT, BRA]
   status: reported
   source_confidence: confirmed
-  by: The Hunter's Ledger
-  sources: [S740]
-  note: 'The report grades 22 target rows: most are Portuguese government bodies, a Portuguese hosting provider and Portuguese companies; one (V10) is a Brazilian education-software site. The owner of an SSH jump host (V22) is unknown.'
+  by: The Hunter's Ledger; Modat; CERT.PT
+  sources: [S740, S2166]
+  note: 'Modat and CERT.PT report four Portuguese public-sector bodies and a Portuguese hosting provider. The Hunter''s Ledger grades 22 target rows: most are Portuguese government bodies, a Portuguese hosting provider and Portuguese companies; one (V10) is a Brazilian education-software site. The owner of an SSH jump host (V22) is unknown.'
 actor:
   label: Unidentified CyberStrikeAI operator
   type:
     note: 'Actor type follows the attribution: The Hunter''s Ledger names no actor, persona or cluster and declines to create a tracking designation. It calls the observed data theft espionage (MODERATE) but holds motive undetermined (LOW), with financial, mission and practice readings open.'
-  attribution: The Hunter's Ledger attributes the activity to no named actor and creates no tracking designation; it calls the observed data theft "espionage" at MODERATE, holds motive undetermined at LOW, judges the activity unauthorised at MODERATE, and finds no established link to other cases.
+  attribution: The Hunter's Ledger attributes the activity to no named actor and creates no tracking designation; it calls the observed data theft "espionage" at MODERATE, holds motive undetermined at LOW, judges the activity unauthorised at MODERATE, and finds no established link to other cases. Modat and CERT.PT name no actor either; none of the notified organizations has reported authorizing the testing (S2166).
   origin:
     value: [CHN]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S740]
-    note: 'Language: Chinese comments or labels appear in 188 of 394 non-library tooling files and the operator''s ministry report is 335 lines of Simplified Chinese (S740). The report itself says this shows who built the tooling "and nothing about nationality, location or authorisation", and a model may have written the report''s prose. Server-log time zone is unstated. The Vultr server announced from Paris is rented infrastructure and is not used.'
+    sources: [S740, S2166]
+    note: 'Language: Chinese comments or labels appear in 188 of 394 non-library tooling files and the operator''s ministry report is 335 lines of Simplified Chinese (S740). The report on another public body has a Chinese file name (S2166). The report itself says this shows who built the tooling "and nothing about nationality, location or authorisation", and a model may have written the report''s prose. Server-log time zone is unstated. The Vultr server announced from Paris is rented infrastructure and is not used.'
   language:
     value: [zh]
     status: inferred
@@ -136,13 +179,14 @@ actor:
     note: Simplified Chinese ministry report and Chinese comments in the operator's tooling (S740).
   infrastructure_countries: [FRA]
 outcome:
-  summary: Access shown or compromise graded for five of 22 targets; decrypted credential exports were publicly downloadable from the operator's open directory. The Hunter's Ledger notified the national CERT on 10 Nov 2026.
-  data_access: An agency user table (3,356 rows with login, decrypted password, identity-card number, tax number, e-mail, name and phone), 111,404 decrypted stored passwords, the hosting provider's root credentials and SSH keys, a domain member server memory dump and 27 government DNS zone files. Theft of personnel or health records beyond these is rated INSUFFICIENT.
+  summary: Two public bodies on a shared domain and a hosting provider compromised, with mass credential theft; two further public bodies probed. The Hunter's Ledger also grades a state agency website as compromised. CERT.PT found no evidence that domain controllers were taken over. It coordinated the response and notified the organizations.
+  data_access: '170,328 user records with names, e-mail addresses, phone numbers, national and tax identifiers and passwords, matched by CERT.PT to the victim''s database; over 100,000 further account passwords in reversible encryption; registry hives with cached domain logons, including privileged accounts; a 72 MB credential-memory dump; 65,131 directory usernames. At the hosting provider: a root control-panel session, 12 backup-console user records, a client''s environment file with database, mail and API secrets, a source repository, about 1,800 Puppet files, four SSH private keys of unestablished origin and 27 government DNS zone files.'
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, personal]
-  note: The cited reporting describes credentials and personal identifiers accessed or taken. System changes beyond staged files and a write test are not established. Service effects are unreported.
+      data: [credentials, personal, secrets, source_code, system]
+    integrity: [software_installation, modify_configuration]
+  note: CERT.PT confirmed from victim-side evidence the web shells, the user-table theft, the hive export and the memory dump. Configuration changes are the enabled xp_cmdshell and the policy created in the backup console. The earlier report by The Hunter's Ledger could not establish some of this. Service effects are unreported.
 quantities:
   - value: 22
     unit: targets
@@ -151,21 +195,87 @@ quantities:
     scope: Operator’s progress records
     source: S740
     source_date: 2026-11-12
+  - value: 5
+    unit: organizations
+    description: Organizations worked on by the agent
+    quote: Four Portuguese public-sector organisations and a hosting provider
+    outcome: attacked; compromise confirmed at three
+    scope: 25 September to 8 October 2026
+    source: S2166
+    source_date: 2026-12-14
+  - value: 170328
+    unit: records
+    description: User records decrypted from one body's application
+    quote: it had decrypted 170,328 user records
+    outcome: stolen and decrypted
+    source: S2166
+    source_date: 2026-12-14
+    step_id: step-015
+  - value: 100000
+    comparator: gt
+    unit: passwords
+    description: Further account passwords recovered from a reversible cipher
+    quote: Over 100,000 further account passwords were recovered from a reversible cipher (3DES in ECB mode).
+    outcome: stolen and decrypted
+    source: S2166
+    source_date: 2026-12-14
+    step_id: step-015
+  - value: 65131
+    unit: accounts
+    description: Active Directory usernames enumerated
+    quote: The agent enumerated 65,131 Active Directory usernames
+    outcome: enumerated
+    source: S2166
+    source_date: 2026-12-14
+    step_id: step-020
+  - value: 5800
+    comparator: approx
+    unit: hosts
+    description: Live government hosts found during the survey
+    quote: about 10,000 candidates, 5,800 alive
+    outcome: surveyed
+    source: S2166
+    source_date: 2026-12-14
+    step_id: step-002
+  - value: 485
+    comparator: approx
+    unit: scripts
+    description: Python scripts on the operator's server
+    quote: The workbench holds approximately 485 Python scripts
+    outcome: found by investigators
+    source: S2166
+    source_date: 2026-12-14
+quantities_note: The 22 targets are The Hunter's Ledger's reading of the operator's records and include listed-only targets; the five organizations are those Modat and CERT.PT confirmed as worked on. The two overlap. The 170,328 records are the full user table; The Hunter's Ledger saw a 3,356-row subset and counts 111,404 decrypted values in a separate password table, which matches the "over 100,000 further" passwords.
+initial_access: [exploited_vulnerability, misconfiguration, exposed_credentials]
+vulnerabilities:
+  - product: JBoss 4.x application server (end of life)
+    note: Unauthenticated invoker servlet exposed and admin console on factory-default credentials. CERT.PT says the release is outside the range of CVE-2017-12149 but exposed to related deserialization flaws; the path used cannot be proven.
+  - cve: CVE-2020-1472
+    product: Windows Netlogon (Zerologon)
+    note: Attempted against domain controllers, with no evidence of success.
 steps:
   - id: step-001
     techniques: [T1595.002]
     tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
     outcome: succeeded
     outcome_status: reported
-    note: JexBoss logged an agency records application server as VULNERABLE on 4 Oct 2026 (operator clock).
-    sources: [S740]
-    checked: 2026-12-21
+    note: JexBoss logged an agency records application server as VULNERABLE on 4 Oct 2026 (operator clock). The web shell was written the same day (CERT.PT).
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1596.003]
     tactic: TA0043
-    note: Certificate-transparency enumeration of subdomains from a seed list of 26 Portuguese government domains.
-    sources: [S740]
-    checked: 2026-12-21
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    note: 'The agent enumerated subdomains from a seed list of 26 Portuguese government domains: about 10,000 candidates, about 5,800 live.'
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1583.003]
     tactic: TA0042
@@ -177,11 +287,14 @@ steps:
   - id: step-004
     techniques: [T1190]
     tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
     outcome: succeeded
     outcome_status: reported
-    note: Investigators confirmed access to an agency server after a scan identified a weakness. They could not establish how the remote access mechanism was placed.
-    sources: [S740]
-    checked: 2026-12-21
+    note: The agent gained a foothold on an end-of-life JBoss 4.x server with an exposed invoker servlet and factory-default console credentials. CERT.PT confirmed the compromise; access logging was off, so the exact path cannot be proven.
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-027
     techniques: [T1190]
     tactic: TA0001
@@ -200,11 +313,14 @@ steps:
   - id: step-005
     techniques: [T1078]
     tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
     outcome: succeeded
     outcome_status: reported
-    note: Valid-account use against the hosting provider's backup API; the route to the provider's root credentials is not held.
-    sources: [S740]
-    checked: 2026-12-21
+    note: The agent used the management interface of the hosting provider's backup console with working access. The provider confirmed use of the restore function. How the access was obtained is not established.
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1059.001]
     tactic: TA0002
@@ -248,11 +364,14 @@ steps:
   - id: step-009
     techniques: [T1505.003]
     tactic: TA0003
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
     outcome: succeeded
     outcome_status: reported
-    note: Web shells /sh/sh.jsp and /shell/cmd.jsp; shell bytes not held.
-    sources: [S740]
-    checked: 2026-12-21
+    note: JSP web shells were placed on the public-facing server and on a second internal server, confirmed by CERT.PT.
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-010
     techniques: [T1136.002]
     tactic: TA0003
@@ -268,9 +387,9 @@ steps:
   - id: step-012
     techniques: [T1134]
     tactic: TA0004
-    note: Renamed GodPotato forks (SvcUtil.exe, SvcUtil_clean.exe); one copy was flagged by antivirus.
-    sources: [S740]
-    checked: 2026-12-21
+    note: Renamed GodPotato forks (SvcUtil.exe, SvcUtil_clean.exe); one copy was flagged by antivirus. Modat says the renamed tool was not found on the target.
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-013
     techniques: [T1140]
     tactic: TA0005
@@ -286,11 +405,14 @@ steps:
   - id: step-015
     techniques: [T1555, T1213.006]
     tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
     outcome: succeeded
     outcome_status: reported
-    note: SQL pulls of the user table (3,356 rows) and a password-backup table (166,970 rows); one fixed key decrypted 111,404 of 111,404 stored values.
-    sources: [S740]
-    checked: 2026-12-21
+    note: 'The agent exported the application''s user table and decrypted it offline with a fixed key: 170,328 records, matched by CERT.PT to the victim''s database. The Hunter''s Ledger separately counts 111,404 stored passwords decrypted from another table.'
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-016
     techniques: [T1003.001]
     tactic: TA0006
@@ -315,18 +437,21 @@ steps:
     tactic: TA0006
     outcome: succeeded
     outcome_status: reported
-    note: Investigators recovered a separate 72 MB file covering 36 sessions on a member server. The command that produced it was unavailable.
-    sources: [S740]
-    checked: 2026-12-21
+    note: A 72 MB memory dump of the credential process was taken from the public-facing server and reached the operator's server on 6 October, where the agent parsed it within a minute. CERT.PT found a byte-identical copy on the victim's host. How it was made and moved was not logged.
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-017
     techniques: [T1558.003]
     tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
     outcome: succeeded
     outcome_status: reported
     aggregate: true
-    note: The report confirms acquisition of 55 ticket records. Subsequent processing yielded no verified service account password.
-    sources: [S740]
-    checked: 2026-12-21
+    note: The report confirms acquisition of 55 ticket records. Subsequent processing yielded no verified service account password. Modat says two passwords the agent claimed to have cracked were refused at logon.
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-033
     techniques: [T1558.003]
     tactic: TA0006
@@ -339,28 +464,33 @@ steps:
   - id: step-018
     techniques: [T1110.003]
     tactic: TA0006
-    outcome: failed
-    outcome_status: reported
-    note: A run of 3,100 password attempts yielded zero matches.
-    sources: [S740]
-    checked: 2026-12-21
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    note: 'A run of 3,100 password attempts yielded zero matches. CERT.PT confirms the run but treats its success as not established: a victim-side note records a successful spray, and the file it cites has not been recovered.'
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-034
     techniques: [T1110.003]
     tactic: TA0006
-    outcome: failed
-    outcome_status: reported
-    note: A separate run of 18,558 password attempts yielded zero matches.
-    sources: [S740]
-    checked: 2026-12-21
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    note: 'A separate run of 18,558 password attempts yielded zero matches. CERT.PT confirms the run but treats its success as not established: a victim-side note records a successful spray, and the file it cites has not been recovered.'
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-035
     techniques: [T1110.003]
     tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
     outcome: failed
     outcome_status: reported
     aggregate: true
-    note: The report separately records 72 failed attempts across remote login and web services.
-    sources: [S740]
-    checked: 2026-12-21
+    note: The report separately records 72 failed attempts across remote login and web services. Modat ties 72 failures to a spray against the hosting provider's control panels.
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-019
     techniques: [T1046]
     tactic: TA0007
@@ -373,11 +503,14 @@ steps:
   - id: step-020
     techniques: [T1087.002]
     tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
     outcome: succeeded
     outcome_status: reported
-    note: Active Directory enumeration.
-    sources: [S740]
-    checked: 2026-12-21
+    note: The agent enumerated 65,131 Active Directory usernames over LDAP.
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-021
     techniques: [T1482]
     tactic: TA0007
@@ -385,13 +518,16 @@ steps:
     sources: [S740]
     checked: 2026-12-21
   - id: step-022
-    techniques: [T1021.002]
+    techniques: [T1021.002, T1078.003]
     tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
     outcome: succeeded
     outcome_status: reported
-    note: SMB C$ and ProgramData share access on a second agency server.
-    sources: [S740]
-    checked: 2026-12-21
+    note: The agent reused the first server's local administrator credential to write to an administrative share on a second internal server.
+    sources: [S740, S2166]
+    checked: 2026-12-23
   - id: step-023
     techniques: [T1550.002]
     tactic: TA0008
@@ -410,9 +546,9 @@ steps:
     techniques: [T1005]
     tactic: TA0009
     aggregate: true
-    note: Scripts specified 26 requests including 11 file restores and three database restores. Investigators found no confirmed customer output.
+    note: Scripts specified 26 requests including 11 file restores and three database restores. The Hunter's Ledger found no confirmed customer output; the restores later confirmed by the provider are recorded in step-040.
     sources: [S740]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-037
     techniques: [T1005]
     tactic: TA0009
@@ -438,11 +574,201 @@ steps:
     note: A 25 MB file pulled through a web shell in 252 base64 segments.
     sources: [S740]
     checked: 2026-12-21
+  - id: step-038
+    techniques: [T1550.001]
+    tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent used a root API token to open a root session on the hosting provider's name server control panel. The provider confirmed the session.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-039
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    note: With a node certificate signed by the provider's Puppet authority, the agent pulled about 1,800 files from the Puppet server. How the certificate was obtained is not stated.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-040
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent created a backup policy named pentest and restored a client's environment file, with database, mail and API secrets, and a source repository. The provider confirmed that its restore interface was used.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-041
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent listed 12 user records with password fields and nine Linux agents through the backup console's management interface.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-042
+    techniques: [T1110.003]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: failed
+    outcome_status: reported
+    note: A default-password spray against the provider's Veeam servers returned an authentication refusal for all 150 attempts.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-043
+    techniques: [T1552.001, T1213.003]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent copied a source repository open to anonymous access at one public body and with it hard-coded logins for a development environment. No file shows the logins being used.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-044
+    techniques: [T1003.002, T1003.005]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent exported the server's registry hives. Cached domain logons, including privileged accounts, match the victim's own hives.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-045
+    techniques: [T1059.003]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent enabled xp_cmdshell on SQL Server and ran commands as the database service account.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-046
+    techniques: [T1078.002]
+    tactic: TA0004
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent obtained a working credential for a domain account with administrative rights over at least one organizational unit; domain controllers issued tickets to it on 6 and 8 October. How the password was obtained is not established.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-047
+    techniques: [T1210]
+    tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    aggregate: true
+    note: Zerologon tooling ran against a domain controller on two days, according to the victim's endpoint detection. CERT.PT found no evidence of success and no machine-account reset, but a full controller-side audit has not been completed. The agent's own final report rules Zerologon out because the controllers were patched. Three scripts were also aimed at a domain controller of the hosting provider on 27 September, with no result showing success.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-048
+    techniques: [T1110.002]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: Runs to crack cached logons and hive hashes recovered no working password.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-049
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The memory dump, registry hives, database contents and restored files reached the operator's server. The channel is not established.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-050
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    note: At the public body Modat calls Org D the agent read a learning-platform configuration backup with database credentials, according to its own report. There is no victim-side evidence.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-051
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: failed
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    aggregate: true
+    note: At the same body, reuse of the database password on two web logins and a server-side request forgery attempt failed, according to the agent's own report.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-052
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: CERT.PT
+    aggregate: true
+    note: The agent probed the billing portal of the public body Modat calls Org E for remote code execution. CERT.PT says a stolen portal session was used. No success is reported, and no file on the operator's server ties the probe to that body.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-053
+    techniques: [T1558.004]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: Modat
+    outcome: failed
+    outcome_status: reported
+    note: On 27 September the agent enumerated Kerberos users in the hosting provider's Windows domain and tried AS-REP roasting, which returned nothing.
+    sources: [S2166]
+    checked: 2026-12-23
+  - id: step-054
+    techniques: [T1595.003]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_by: CERT.PT
+    aggregate: true
+    note: The agent sent hundreds of path probes to victims' web servers and recorded the negative results.
+    sources: [S2166]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
+detection:
+  by: modat
+  method: Modat found the operator's exposed staging server and investigated it.
+  note: CERT.PT was brought in afterwards, identified and notified the affected organizations and investigated the victim side. The Hunter's Ledger separately found the operator's open directory and notified the national CERT on 10 Nov 2026 (S740).
 sources:
-  - ref: S740
+  - ref: S2166
     role: primary
+  - ref: S740
   - ref: S1061
     role: model_evidence
   - ref: S1062
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

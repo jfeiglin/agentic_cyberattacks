@@ -7,8 +7,8 @@ summary: On 17 Oct 2026 intruders took over an admin account with self-made toke
 dates:
   activity:
     start: 2026-10-16
-    end: 2026-10-18
-    note: Activity began on the afternoon of 16 Oct with automated login attempts; admin access on the evening of 17 Oct; the customer database was downloaded in the early hours of 18 Oct. TeamUpdraft's 29 Oct update says a plugin left on some sites was later used to create a new admin account after disconnection.
+    end: 2026-10-21
+    note: Activity began on the afternoon of 16 Oct with automated login attempts; admin access on the evening of 17 Oct; the customer database was downloaded in the early hours of 18 Oct. TeamUpdraft's 29 Oct update says a plugin left on some sites was later used to create a new admin account after disconnection. Patchstack recorded backdoor installations from 18 to 19 Oct. Nethemba saw attempts to use removed backdoors on 20 Oct and further UpdraftCentral commands on the morning of 21 Oct.
   discovered: 2026-10-18
   disclosed: 2026-10-19
 ai:
@@ -70,7 +70,7 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Backdoored plugins and admin accounts on some connected customer sites; UpdraftCentral connections revoked and all customers asked to change passwords.
+  summary: Backdoored plugins and admin accounts on some connected customer sites; UpdraftCentral connections revoked and all customers asked to change passwords. TeamUpdraft made the change compulsory from 23 Oct and had covered every account created before the incident by 30 Oct.
   data_access: Customer database (names, emails, billing addresses, order history, hashed passwords, 2FA settings, and UpdraftCentral, UpdraftVault and UpdraftClone connection keys); no card details were stored.
   veris:
     confidentiality:
@@ -79,6 +79,26 @@ outcome:
     integrity: [created_account, software_installation]
   note: 'The cited reporting describes credentials and personal data accessed or taken. Reported changes: accounts created and software installed. Service effects are unreported.'
 authorization: Owner reports unauthorized access.
+quantities:
+  - value: 99
+    unit: backdoor plugin names
+    quote: We observed 99 distinct backdoor plugin names.
+    outcome: observed
+    scope: Patchstack telemetry for installations between 18 and 19 October 2026
+    source: S2248
+    source_date: 2026-10-19
+    as_of: 2026-10-19
+    step_id: step-003
+  - value: 400000
+    comparator: le
+    qualifier: up to around
+    unit: websites
+    quote: fewer than 10% of users have an UpdraftCentral or Migrator key, which means up to around 400,000 sites. We do not know how many of them the attacker hit.
+    outcome: potentially exposed
+    scope: Sites that may hold an UpdraftCentral or Migrator key, estimated by Nethemba from the vendor's figure for an earlier flaw
+    source: S2249
+    source_date: 2026-10-26
+quantities_note: The plugin names are not a count of affected sites. The 400,000 figure is possible exposure. No source gives a number of compromised sites.
 steps:
   - id: step-001
     techniques: [T1199]
@@ -112,15 +132,18 @@ steps:
     outcome: succeeded
     outcome_status: reported
     aggregate: true
-    note: Backdoored WordPress plugins (e.g. Site Health Cache, Asset Forge 2, Core Smith, Data Engine Cc0, Image Forge, Quick Pack, Seo Helper, WP Forge) were installed on customer sites; they were initially faulty.
-    sources: [S821]
-    checked: 2026-12-21
+    note: Backdoored WordPress plugins (e.g. Site Health Cache, Asset Forge 2, Core Smith, Data Engine Cc0, Image Forge, Quick Pack, Seo Helper, WP Forge) were installed on customer sites; they were initially faulty. Other administrators later found working variants, which Nethemba described.
+    sources: [S821, S2248, S2249]
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1564]
     tactic: TA0005
-    note: The plugins can hide themselves from the Plugins screen and hide unauthorised accounts from the Users screen.
-    sources: [S821]
-    checked: 2026-12-21
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The plugins can hide themselves from the Plugins screen and hide unauthorised accounts from the Users screen. Nethemba found that one variant hid itself from the plugin list, while the account hiding in another did not work.
+    sources: [S821, S2249]
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1070]
     tactic: TA0005
@@ -168,6 +191,25 @@ steps:
     note: TeamUpdraft reports several ordinary customer accounts created by the attacker on October 16. The investigator's assessment of AI assistance does not resolve who registered them.
     sources: [S821]
     checked: 2026-12-21
+  - id: step-012
+    techniques: [T1505]
+    tactic: TA0003
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: On one of Nethemba's three targeted sites the plugin installation failed because the connection key belonged to a user without the right to install plugins. It succeeded on the other two.
+    sources: [S2249]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1199]
+    tactic: TA0001
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: On 21 October the attacker again sent UpdraftCentral commands to two Nethemba sites. A blocking plugin stopped them and the keys no longer existed.
+    sources: [S2249]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   by: teamupdraft
@@ -176,12 +218,17 @@ responses:
   - type: keys_revoked
     by: teamupdraft
     date: 2026-10-19
-    note: UpdraftPlus 1.26.13 / 2.26.13 revoked UpdraftCentral connection keys made before 13:07 BST on 18 Oct; the login-token secret key and other live-service secrets were replaced.
-    sources: [S821]
+    note: UpdraftPlus 1.26.13 / 2.26.13 revoked UpdraftCentral connection keys made before 13:07 BST on 18 Oct; the login-token secret key and other live-service secrets were replaced. Nethemba found that the first emergency release, 1.26.12 / 2.26.12, deleted no keys because of a bug.
+    sources: [S821, S2249]
   - type: regulatory_notice
     note: TeamUpdraft contacted the police and the Information Commissioner's Office.
     sources: [S821]
 sources:
   - ref: S821
     role: primary
+  - ref: S2248
+  - ref: S2249
   - ref: S1035
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

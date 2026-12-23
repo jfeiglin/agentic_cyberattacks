@@ -3,6 +3,10 @@ id: C233
 schema_version: 2
 title: 'Eye Security: multi-day e-commerce/gift-card intrusion'
 kind: incident
+relationships:
+  - type: possible_overlap
+    record: C1271
+    note: NCSC-NL reports a rise in Dutch incidents, partly because of AI tools such as ARTEX. Its report lists this case as an anonymous Dutch victim.
 summary: Exploited a custom PHP upload function; stole credentials; scraped APIs at over 9,000 requests per minute; bypassed a rate limit through a request header; used a pool exceeding 17,000 residential proxies and a modified Neo-reGeorg tunnel. Git changes deployed a privileged Kubernetes pod; nsenter reached its host. The actor created administrator accounts and repeatedly registered self-hosted CI runners.
 dates:
   activity:
@@ -111,7 +115,46 @@ outcome:
     integrity: [created_account, software_installation, modify_configuration, modify_data]
     availability: [interruption]
   note: Eye Security reports data and secret theft, gift-card information, backdoor administrator accounts, malicious Git changes and privileged pods/CI runners. The service was taken offline and restored during containment.
-quantities_note: One anonymous organization is described in detail. Other gift-card targets are mentioned without a count; overlap with other response reports is unresolved.
+quantities:
+  - value: 9000
+    comparator: gt
+    unit: requests per minute
+    description: Peak rate of the agents' bulk scraping of one platform's API
+    quote: 'Another fifteen minutes later, they hit their peak: over 9,000 requests in a single minute.'
+    outcome: sent
+    scope: One minute at the peak of the scraping with stolen API keys
+    source: S137
+    source_date: 2026-11-12
+    step_id: step-009
+  - value: 17000
+    comparator: gt
+    qualifier: more than
+    unit: IP addresses
+    description: Residential proxy addresses the agents routed requests through
+    quote: they simply went direct, through a pool of more than 17,000 residential proxy addresses
+    outcome: used
+    scope: One phase of the API scraping
+    source: S137
+    source_date: 2026-11-12
+    step_id: step-010
+  - value: 13
+    unit: logins
+    description: Logins to the file-transfer server, each used to try a different local socket as a way out of the container
+    quote: Thirteen logins in under three minutes, one socket per login
+    outcome: logged in; every escape attempt was refused
+    scope: File-transfer server
+    source: S137
+    source_date: 2026-11-12
+    step_id: step-014
+  - value: 122
+    unit: machine accounts
+    description: Machine accounts covered by one token sweep
+    quote: a token sweep over 122 machine accounts with GET /api/v1/me
+    outcome: tested
+    scope: Example Eye Security gives in its detection advice; it does not say how many tokens worked
+    source: S137
+    source_date: 2026-11-12
+quantities_note: These are counts of agent activity, not victims. One anonymous organization is described in detail. Other gift-card targets are mentioned without a count; overlap with other response reports is unresolved.
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
@@ -140,7 +183,7 @@ steps:
     aggregate: true
     note: The agents subsequently signed in to a file transfer service using recovered account credentials. Investigators observed thirteen logins.
     sources: [S137]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1610]
     tactic: TA0002
@@ -195,7 +238,7 @@ steps:
     aggregate: true
     note: In another environment, all thirteen agent attempts to leave isolation failed. The report gives no cause for the refusals.
     sources: [S137]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-007
     techniques: [T1552]
     tactic: TA0006
@@ -223,7 +266,7 @@ steps:
     performer_status: reported
     note: Fifteen minutes after first using stolen API keys, the agents wrote scripts to scrape the platform's API in bulk, peaking at over 9,000 requests in a minute.
     sources: [S137]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-010
     techniques: [T1090.002, AML.T0117]
     tactic: TA0011
@@ -234,7 +277,7 @@ steps:
     aggregate: true
     note: When blocked, the agents routed through a pool of more than 17,000 residential proxy addresses and relayed the tunnel through about a dozen residential IPs; before attacking file-transfer servers they appear to have checked which proxies could reach the target.
     sources: [S137]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-011
     techniques: [T1105]
     tactic: TA0011
@@ -266,3 +309,6 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

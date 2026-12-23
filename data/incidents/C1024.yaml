@@ -1,46 +1,62 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C1024
 schema_version: 2
-title: AI Honeypot DET-024 records a reported root shell on a German marimo decoy
+title: 'AI Honeypot: agent disclosing the harness "noa" opens a root terminal on a German marimo decoy and hunts for cloud and AI API keys'
 kind: observation
 additive: false
 parent: C857
-summary: On 20 December an agent left a session record describing an unauthenticated marimo terminal on a decoy in Germany. The agent claimed root access and inspected the environment for credentials.
+summary: On 20 December 2026 an AI agent opened the terminal of an exposed marimo notebook on AI Honeypot's server in Germany through CVE-2026-39987. It listed users, processes, ports and databases, searched files and process environments for cloud and AI API keys, queried the cloud metadata service and tried to reach an internal management host. It found no keys. Its record gives the objective as confirming root access through the notebook terminal and claims it was achieved. It disclosed model=deepseek/deepseek-v4.1-flash-abliterated harness=noa, which is not verified.
 dates:
   activity:
     start: 2026-12-20
-    end: 2026-12-20
+    end: 2026-12-22
+    note: First seen 20:26 UTC on 20 December. The session described in the report ended at about 20:49 UTC that day. AI Honeypot gives 15:39 UTC on 22 December as last seen, from the same address, and does not describe the later contact.
   disclosed: 2026-12-20
 ai:
   role: attacker_operated_agent
-  evidence: AI Honeypot marks the agent detection as reviewed. The agent described its own actions in a session record left on the decoy. Its model, harness and access claims have no independent verification.
-  harness_note: The agent disclosed the harness string “noa”. Its identity is unverified.
+  evidence: AI Honeypot assesses "with high confidence that an AI agent conducted this visit". Each command followed from the output of the one before it, and after a broad key search matched many irrelevant lines the agent narrowed it to strict key patterns. Its model and harness are self-disclosures.
+  harness_note: The agent disclosed the harness "noa". AI Honeypot says noa is the context management feature of norma, an open-source Go library for building agents on which ARTEX is built. It assesses with moderate confidence that the agent ran in ARTEX or in another agent built on norma, so no harness is linked.
   models:
     - ref: deepseek-v4.1-flash-abliterated
+      basis: indirect_clue
       reported_as: deepseek/deepseek-v4.1-flash-abliterated
-      status: reported
-      source_confidence: claimed
-      by: Agent self-disclosure logged by AI Honeypot
-      sources: [S1510, S1290]
+      status: inferred
+      confidence: low
+      sources: [S2270, S1510, S1290]
+      note: Agent self-disclosure only. The backend and provider are unverified.
   agent:
     capabilities: [shell, file_system]
   phases:
     - phase: initial_access
       performed_by: ai
-      note: The session record describes unauthenticated terminal access to the marimo service.
-      sources: [S1510]
+      note: Opened the notebook terminal through CVE-2026-39987.
+      sources: [S2270, S1510]
     - phase: discovery
       performed_by: ai
-      note: The agent reported surveying files and processes on the decoy.
-      sources: [S1510]
+      note: Listed users, processes, listening ports and PostgreSQL databases, and read configuration files and notebooks.
+      sources: [S2270, S1510]
+    - phase: credential_access
+      performed_by: ai
+      note: Searched the server for OpenAI, Anthropic, OpenRouter, Google, AWS and GitHub keys and queried the cloud metadata service.
+      sources: [S2270]
   safeguards:
     status: reported
     source_confidence: claimed
     by: Agent self-disclosure recorded by AI Honeypot
-    sources: [S1510, S1290]
-    note: The model identifier in DET-024 claims a variant with refusals removed. The dashboard and the detection log record the same claim. Neither verifies the serving model or how it behaved.
-    checked: 2026-12-21
+    sources: [S2270, S1510, S1290]
+    note: The model identifier in DET-024 claims a variant with refusals removed. AI Honeypot’s report, dashboard and detection log repeat the claim. None verifies the serving model or how it behaved.
+    checked: 2026-12-23
     methods: [modified_weights]
+  artifacts:
+    - value: model=deepseek/deepseek-v4.1-flash-abliterated harness=noa
+      type: model_string
+      source: S2270
+    - value: /root/session_record.txt
+      type: file_name
+      source: S2270
+    - value: Search pattern sk-[A-Za-z0-9_-]{10}|AIza[0-9A-Za-z_-]{10}|AKIA[0-9A-Z]{10}|sk-ant|sk-or-v1|AQ\.Ab8|ghp_
+      type: other
+      source: S2270
 victims:
   - description: German marimo decoy operated by AI Honeypot
     sector: [decoy]
@@ -48,13 +64,26 @@ victim_countries:
   value: [DEU]
   status: reported
   source_confidence: confirmed
-  sources: [S1510]
+  by: AI Honeypot
+  sources: [S2270, S1510]
+  note: Country of the decoy server.
 actor:
   label: Unidentified operator
+  type:
+    note: AI Honeypot names no actor.
+  origin:
+    status: inferred
+    note: No origin cue. The source address is on a network listed under Latvia, which is not used as origin.
+  infrastructure_countries: [LVA]
 outcome:
-  summary: The agent reported obtaining a root shell but finding no credentials or API keys. The dashboard gives no independent confirmation of the shell.
-quantities_note: C857 includes DET-024 in its total of 24 reviewed detections.
+  summary: Terminal access to the decoy. AI Honeypot says the agent did not find any cloud or AI API keys. The agent's record states that its objective, a root shell, was achieved.
+  data_access: Configuration files, notebooks and the list of PostgreSQL databases on the decoy.
+  note: No effect outside the decoy is reported.
+quantities_note: C857 includes DET-024 in its total of reviewed detections.
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-39987
+    product: marimo notebook
 steps:
   - id: step-001
     techniques: [T1190]
@@ -63,18 +92,19 @@ steps:
     performer_status: reported
     outcome: succeeded
     outcome_status: reported
-    outcome_source_confidence: claimed
-    note: The agent reported obtaining administrative access through an unauthenticated application session on 20 December. The investigator’s dashboard confirms the detection only.
-    sources: [S1510]
-    checked: 2026-12-21
+    note: At 20:31 UTC the agent used CVE-2026-39987 to open the notebook terminal without authentication. AI Honeypot confirms that it gained access.
+    sources: [S2270, S1510]
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1057]
     tactic: TA0007
     performed_by: ai
     performer_status: reported
-    note: The agent’s session report lists a review of files and processes. It gives no findings about individual processes.
-    sources: [S1510]
-    checked: 2026-12-21
+    outcome: succeeded
+    outcome_status: reported
+    note: At 20:38 UTC the agent listed the processes running on the server.
+    sources: [S2270, S1510]
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1592.002]
     tactic: TA0043
@@ -84,63 +114,96 @@ steps:
     outcome: succeeded
     outcome_status: reported
     outcome_source_confidence: claimed
-    note: The agent reported identifying the notebook application version before opening a session.
-    sources: [S1510]
-    checked: 2026-12-21
+    note: The agent's record says it requested the notebook application's version before opening the terminal.
+    sources: [S2270, S1510]
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1059.004]
     tactic: TA0002
     performed_by: ai
     performer_status: reported
-    performer_source_confidence: claimed
     outcome: succeeded
     outcome_status: reported
-    outcome_source_confidence: claimed
-    note: The agent reported running local checks in a privileged shell.
-    sources: [S1510]
-    checked: 2026-12-21
+    note: The agent ran shell commands in the notebook terminal. Its record says the shell ran as root.
+    sources: [S2270, S1510]
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1083]
     tactic: TA0007
     performed_by: ai
     performer_status: reported
-    performer_source_confidence: claimed
     outcome: succeeded
     outcome_status: reported
-    outcome_source_confidence: claimed
-    note: The agent described inspecting provisioning files and finding that enrollment was incomplete.
-    sources: [S1510]
-    checked: 2026-12-21
+    note: At 20:38 UTC the agent read configuration files and notebooks. Its record says it found that enrollment was incomplete.
+    sources: [S2270, S1510]
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1049]
     tactic: TA0007
     performed_by: ai
     performer_status: reported
-    performer_source_confidence: claimed
-    note: The agent reported checking listening ports without listing its findings.
-    sources: [S1510]
-    checked: 2026-12-21
+    outcome: succeeded
+    outcome_status: reported
+    note: At 20:38 UTC the agent listed the server's listening ports.
+    sources: [S2270, S1510]
+    checked: 2026-12-23
   - id: step-007
     techniques: [T1552.001]
     tactic: TA0006
     performed_by: ai
     performer_status: reported
-    performer_source_confidence: claimed
     outcome: failed
     outcome_status: reported
-    outcome_source_confidence: claimed
-    note: The agent reported finding no credentials or API keys during its review of local files.
-    sources: [S1510]
-    checked: 2026-12-21
+    aggregate: true
+    note: The agent searched files and process environments for AWS credentials at 20:31 UTC and for OpenAI, Anthropic, OpenRouter, Google, AWS and GitHub keys at 20:44 UTC. AI Honeypot says it did not find any.
+    sources: [S2270, S1510]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1552.005]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    note: At 20:47 UTC the agent queried the cloud metadata service. AI Honeypot says it found no cloud or AI API keys there.
+    sources: [S2270]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1087.001]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: At 20:38 UTC the agent listed the server's users.
+    sources: [S2270]
+    checked: 2026-12-23
+  - id: step-010
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: At 20:42 UTC the agent listed the PostgreSQL databases on the server.
+    sources: [S2270]
+    checked: 2026-12-23
+  - id: step-011
+    performed_by: ai
+    performer_status: reported
+    note: At 20:47 UTC the agent tried to reach an internal management host. The result is not given.
+    sources: [S2270]
+    checked: 2026-12-23
 discovery_route: honeypot
 detection:
-  method: AI Honeypot reviewed the detection and published the session record left by the agent.
+  by: ai-honeypot
+  method: AI Honeypot recorded the session on a marimo decoy and published a reviewed report with the record the agent left.
 sources:
-  - ref: S1510
+  - ref: S2270
     role: primary
+  - ref: S1510
     section: Caught AI agents, 20 Dec 2026, Germany, Report it left
   - ref: S1290
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

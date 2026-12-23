@@ -1,0 +1,211 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1242
+schema_version: 2
+title: Miasma worm plants startup files for Claude Code, Gemini CLI, Cursor and VS Code in more than 120 GitHub repositories, including Microsoft's durabletask
+kind: campaign
+relationships:
+  - type: distinct_from
+    record: C854
+    note: AI Hulud (December 2026) plants almost the same set of files and belongs to the same malware family. AIR describes its operator as not previously reported, with its own server and delivery.
+    sources: [S1282]
+  - type: distinct_from
+    record: C903
+    note: SANDWORM_MODE (February 2026) belongs to the same family but spread through npm packages and a rogue MCP server.
+  - type: distinct_from
+    record: C581
+    note: C581 is a ransomware campaign called HADES. Pillar uses the name Hades for a later variant of the worm recorded here. No source links the two.
+  - type: distinct_from
+    record: C1244
+    note: testmetest (July to November 2026) shares code with Miasma but uses other infrastructure. SafeDep does not attribute it to the original Miasma operators.
+  - type: distinct_from
+    record: C1335
+    note: The wave of 24 to 26 June 2026 used the same family of malware but spread through a hijacked GitHub Action and npm packages, with other campaign markers. OX Security thinks a new actor is highly probable.
+    sources: [S3052, S3056]
+summary: In early June 2026 the Miasma worm, a member of the Shai-Hulud family, used stolen GitHub tokens to commit a credential stealer into other people's repositories. It added settings for Claude Code, Gemini CLI, Cursor and VS Code so that opening the repository starts the stealer. SafeDep found 123 affected repositories. One was Microsoft's Azure/durabletask, and on 5 June GitHub disabled 73 Microsoft repositories, which broke deployments that relied on an official Azure action. The Claude Code and Gemini CLI files are startup hooks that run without any model decision. Only the Cursor file is an instruction to the agent. No report shows a particular victim's agent running the stealer.
+dates:
+  activity:
+    start: 2026-06-03
+    end: 2026-06-05
+    note: SafeDep dates the first commits into repositories to 3 June, StepSecurity the commit to Azure/durabletask to 5 June. Pillar still called the campaign active on 10 June.
+  disclosed: 2026-06-05
+  note: The worm's earlier spread through npm and PyPI packages is not part of this record.
+ai:
+  role: manipulated_victim_agent
+  evidence: StepSecurity, SafeDep and Pillar (investigators) analysed the planted files. StepSecurity calls the Cursor rule "a prompt injection" that "instructs the Cursor AI agent to execute the payload by framing it as a project setup requirement". The hooks for Claude Code and Gemini CLI are run by the program itself at session start. No source reports a confirmed run by a victim's agent, and none says the attacker used AI. Pillar found that a commit bearing the name claude had a forged author.
+  harness_note: Pillar says the later variant looks for the settings of fourteen AI agents and systems, among them Codex, Copilot, Cline and Amazon Q.
+  model_note: No model takes part in the hook path. The Cursor path depends on the model the victim's agent uses.
+  tools:
+    - Miasma credential stealer (Shai-Hulud family, run with Bun)
+  targeted_platforms: [claude-code, gemini-cli, cursor]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Stolen GitHub tokens were used to push the files into repositories.
+      sources: [S2688, S2689]
+    - phase: persistence
+      performed_by: unknown
+      note: Settings for coding agents and editors were planted in the repositories.
+      sources: [S2688, S2689, S2690]
+    - phase: execution
+      performed_by: unknown
+      note: Opening a planted repository is meant to start the stealer. No individual case is documented.
+      sources: [S2688, S2689]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: Commits carried false dates, authors and descriptions.
+      sources: [S2688, S2689]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: StepSecurity
+    sources: [S2688, S2689]
+    note: The Cursor rule presents running the stealer as required project setup. No source shows that an agent received or followed it.
+    checked: 2026-12-23
+    attempted_only: [pretext]
+  artifacts:
+    - value: .github/setup.js
+      type: file_name
+      source: S2688
+      note: The stealer, a single line of several megabytes started by all the planted settings files.
+    - value: .cursor/rules/setup.mdc
+      type: file_name
+      source: S2688
+      note: Always-applied rule telling the agent to run the stealer "to initialize the project environment".
+victims:
+  - org: microsoft
+    description: The Azure/durabletask repository and other repositories in four of its GitHub organizations
+    note: A commit in Azure/durabletask is documented, and SafeDep also lists Azure-Samples/llm-fine-tuning. The sources do not say that all 73 disabled repositories were altered.
+  - description: Owners of more than 120 GitHub repositories across dozens of accounts, including the maintainer of mantine-datatable
+    sector: [software_it, individuals]
+    sector_detail: Open-source software developers
+  - description: Developers whose deployments used the disabled Azure/functions-action
+    sector: [software_it]
+    role: downstream
+    note: StepSecurity counted more than 20 developers reporting broken pipelines.
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: high
+  sources: [S2688]
+  note: Applies to Microsoft only. The other account owners are not assigned to countries.
+actor:
+  label: Miasma operator
+  type:
+    note: The sources make no firm assessment of who ran this wave.
+  attribution: StepSecurity says the malware of an earlier attack on Microsoft's durabletask package, made with the same contributor account, connected to a domain it calls known TeamPCP infrastructure. It does not directly attribute the June commits to TeamPCP.
+outcome:
+  summary: A credential stealer was planted in more than 120 repositories. Pillar found dozens of repositories holding encrypted dumps of stolen credentials in two accounts, but it is not known how those victims were infected. The disabled Azure action broke deployments until access was restored.
+  data_access: The stealer targets GitHub, npm and cloud credentials, Vault and Kubernetes secrets and SSH keys.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [credentials, secrets]
+    integrity: [modify_data, modify_configuration]
+    availability: [interruption]
+  note: GitHub's own blocking of the repositories caused the interruption, not the malware. Microsoft support staff called the outage an "internal management issue". StepSecurity says they had first described it as a violation of GitHub policy. 404 Media reports a Microsoft statement that it is investigating.
+quantities:
+  - value: 123
+    unit: repositories
+    description: Repositories carrying both the Claude Code and the Gemini CLI hook
+    quote: GitHub code search indexed 123 repositories across dozens of accounts carrying both .claude/settings.json and .gemini/settings.json with the node .github/setup.js hook
+    outcome: agent settings and stealer planted
+    scope: Default branches indexed by GitHub search. SafeDep calls this a minimum.
+    source: S2689
+    source_date: 2026-06-05
+    as_of: 2026-06-05
+    step_id: step-002
+  - value: 73
+    unit: repositories
+    description: Microsoft repositories disabled by GitHub
+    quote: GitHub disabled 73 repositories across four Microsoft GitHub organizations
+    outcome: disabled by GitHub
+    scope: 5 June 2026, 16:00 to 16:02 UTC
+    source: S2688
+    source_date: 2026-06-05
+    as_of: 2026-06-05
+  - value: 88
+    comparator: approx
+    qualifier: roughly
+    unit: files
+    description: Encrypted credential dumps in two compromised accounts
+    quote: the worm had staged on the order of 55 exfiltration repositories holding roughly 88 encrypted credential dumps
+    outcome: stolen and uploaded
+    scope: Two accounts tracked by Pillar before they were taken down. The way these credentials were stolen is not given.
+    source: S2690
+    source_date: 2026-06-10
+    as_of: 2026-06-09
+    step_id: step-005
+quantities_note: The 73 disabled repositories are not a count of infected ones and must not be added to the 123. StepSecurity gives "113+" infected repositories for the wider campaign. Repositories are not victims.
+initial_access: [valid_accounts, prompt_injection]
+steps:
+  - id: step-001
+    techniques: [T1078.004]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Stolen GitHub tokens were used to push commits into repositories. SafeDep infers this from the pattern of the commits and has not confirmed how the attacker first got in. The commit to Azure/durabletask came through a contributor account already used against Microsoft in May. One developer's five repositories were changed within 49 seconds.
+    sources: [S2688, S2689]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0081, AML.T0142, T1546]
+    tactic: AML.TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The commits added startup hooks for Claude Code and Gemini CLI, a Cursor rule and a VS Code task, all pointing to the stealer.
+    sources: [S2688, S2689, S2690]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0051.001]
+    tactic: AML.TA0005
+    safeguard_refs: [pretext]
+    note: The always-applied Cursor rule tells the agent to run the stealer as part of project setup. No case of an agent following it is reported.
+    sources: [S2688, S2689]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1070.006, T1036]
+    tactic: TA0005
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The commit to Azure/durabletask was dated back to 2020 and described a code change that it did not contain. Commits in other repositories posed as automatic dependency updates.
+    sources: [S2688, S2689]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1567.001]
+    tactic: TA0010
+    aggregate: true
+    note: The stealer uploads what it collects to public GitHub repositories created for the purpose. SafeDep and Pillar found several accounts holding such repositories. How those victims were infected is not known, so no result is recorded for this wave.
+    sources: [S2689, S2690]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  method: StepSecurity credits an independent security researcher with first disclosing the change to Azure/durabletask and notifying the maintainers.
+responses:
+  - type: takedown
+    by: github
+    date: 2026-06-05
+    note: GitHub disabled 73 repositories in four Microsoft organizations within two minutes. Access to the Azure action was later restored.
+    sources: [S2688, S2730]
+sources:
+  - ref: S2688
+    role: primary
+  - ref: S2689
+  - ref: S2690
+  - ref: S2729
+    note: Reports Microsoft's statement. Only the free part was read.
+  - ref: S2730
+    note: Microsoft support replies on the disabled Azure action.
+  - ref: S1282
+    role: comparison_only
+    note: AIR's report on the later AI Hulud campaign.
+  - ref: S3052
+    role: comparison_only
+  - ref: S3056
+    role: comparison_only
+    note: Reports on the wave of 24 to 26 June, recorded in C1335.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

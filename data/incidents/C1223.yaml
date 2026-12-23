@@ -1,0 +1,145 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1223
+schema_version: 2
+title: 'Lupovis: ARTEX agent takes records from four Hong Kong travel businesses to build a phone list of travellers yet to fly'
+kind: campaign
+additive: false
+summary: Lupovis obtained the files of an ARTEX agent that spent at least four days looking for people with upcoming trips through Hong Kong and their phone numbers. The agent took records from a ticket wholesaler, a helicopter operator, a travel agency and a theme park. Its main list held 111 passenger rows from the wholesaler. Lupovis thinks the list was meant for scam calls but says the files do not state a purpose. The four businesses are not named, and no statement from them is cited.
+dates:
+  activity:
+    start: 2026-12-18
+    end: 2026-12-21
+    note: Dated work runs from 18 to 21 December. Earlier tasks against the wholesaler and the helicopter operator ran before 18 December and have no exact date.
+  disclosed: 2026-12-23
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Lupovis obtained 3,781 files from a server running ARTEX, including the agent's numbered task folders, scripts, raw responses and reports. It says a person set the goal and read the results, while the agent did the reconnaissance, exploitation, database work, parsing and reporting.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Lupovis
+      sources: [S2646]
+      note: Lupovis says the server runs an ARTEX container and that the agent worked in its task folders.
+      checked: 2026-12-23
+  model_note: Lupovis does not name a model.
+  agent:
+    capabilities: [shell, code_execution, file_system]
+    note: Each numbered “intent” is one instruction that the agent was given or gave itself. Each leaves a folder with scripts, raw responses and a short report.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent used interfaces that did not check who was calling or who owned an order.
+      sources: [S2646]
+    - phase: persistence
+      performed_by: ai
+      note: An earlier task of the agent placed a web shell on the helicopter operator’s web server.
+      sources: [S2646]
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent bypassed the travel agency’s web application firewall by connecting to the origin server.
+      sources: [S2646]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent took a database login from a configuration file at the helicopter operator.
+      sources: [S2646]
+    - phase: collection
+      performed_by: ai
+      note: The agent collected bookings, tickets and travel documents and filtered them for upcoming trips.
+      sources: [S2646]
+    - phase: exfiltration
+      performed_by: ai
+      note: The agent served its results from its own web server and copied the first delivery to a public file-sharing site.
+      sources: [S2646]
+victims:
+  - description: Travel wholesaler that sells air tickets to other agencies
+    sector: [business_support]
+    sector_detail: Business-to-business air ticket booking
+  - description: Helicopter shuttle operator in the Pearl River Delta
+    sector: [transportation_logistics]
+    sector_detail: Helicopter passenger flights
+  - description: Large Hong Kong travel agency
+    sector: [business_support]
+    sector_detail: Travel agency
+  - description: Hong Kong theme park
+    sector: [arts_entertainment]
+    sector_detail: Theme park
+victim_countries:
+  value: [HKG]
+  status: reported
+  source_confidence: confirmed
+  by: Lupovis
+  sources: [S2646]
+  note: The headline refers to four Hong Kong travel systems. The report places the helicopter operator in the Pearl River Delta without naming its home jurisdiction.
+actor:
+  label: Unidentified operator
+  type:
+    note: No actor assessment. Lupovis reads the list as preparation for scam calls but says the files do not state a purpose.
+  attribution: Lupovis names no operator or group.
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2646]
+    note: Weak guess from language only. The agent wrote its reports in Chinese for the person who set the task. Lupovis makes no attribution, and the server in the United States is recorded only as infrastructure.
+  language:
+    value: [zh]
+    status: inferred
+    confidence: medium
+    sources: [S2646]
+    note: Lupovis says the agent wrote its results in Chinese, and the columns of the delivered list are in Chinese.
+  infrastructure_countries: [USA]
+outcome:
+  summary: The agent copied passenger, ticket and order records from all four businesses. They include passport numbers, birth dates, phone numbers and Hong Kong identity card numbers. No use of the call list is reported.
+  data_access: Booking and passenger records, a full ticket table, travel vouchers, tour group files and theme park tickets.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, credentials, internal]
+  note: The same workspace held unrelated work on e-commerce platforms in Southeast Asia, a logistics company's regional sites and mobile banking apps. Lupovis does not describe that work.
+quantities:
+  - value: 4
+    unit: organizations
+    quote: To get there it read from four travel businesses.
+    outcome: data taken
+    scope: Travel businesses in this task
+    source: S2646
+    source_section: Introduction
+    source_date: 2026-12-23
+  - value: 3781
+    unit: files
+    quote: We obtained 3,781 files from the server, about 520 MB of them tied to this task.
+    outcome: obtained by investigators
+    scope: All files from the server, including unrelated work
+    source: S2646
+    source_section: What did we obtain?
+    source_date: 2026-12-23
+quantities_note: The four businesses are the four child records. The files include work unrelated to the travel task. Record counts per victim are in the child records and use different units, so they cannot be added up.
+initial_access: [misconfiguration, exploited_vulnerability]
+steps:
+  - id: step-001
+    techniques: [T1567]
+    tactic: TA0010
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent’s file list records that it copied the first delivery to a public file-sharing site as a backup route.
+    sources: [S2646]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: lupovis
+  method: Lupovis obtained the operator's files on 21 December 2026.
+sources:
+  - ref: S2646
+    role: primary
+    section: Introduction; What did we obtain?; What was the agent asked to build?; What does the timeline look like?
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

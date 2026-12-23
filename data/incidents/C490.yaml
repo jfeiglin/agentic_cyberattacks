@@ -7,7 +7,8 @@ summary: On 11 and 12 Nov 2026 the agents used a still-reachable Rukovoditel CRM
 dates:
   activity:
     start: 2026-11-11
-    end: 2026-11-11
+    end: 2026-11-12
+    note: Victim A was attacked on 11 Nov; files on victim B were encrypted at 00:43 UTC on 12 Nov, and password campaigns against related companies ran from 04:28 UTC that day, the fourth starting at 09:40. The last log entry in the first capture is at 11:05 UTC. By 17 Nov the operator's first staging server held an attack script for seven Yonyou NC servers; its use is not confirmed.
   disclosed: 2026-11-27
 ai:
   role: attacker_operated_agent
@@ -91,6 +92,10 @@ victims:
   - description: Two servers running Rukovoditel CRM (victim A, an Azure-hosted Ubuntu 20.04 website on Rukovoditel 3.3.1; victim B, a Docker container on Rukovoditel 3.5.3)
     sector: [unknown]
     sector_detail: Organizations running Rukovoditel CRM; their business is not described
+  - description: Companies linked to victim B (11 assets in four domain families)
+    sector: [unknown]
+    role: cohort_member
+    note: Found through victim B and attacked with password guessing, fake accounts and planted scripts. Allman reports none compromised; a wiki and an API specification were readable without login.
 victim_countries:
   note: Victims and countries are unnamed. About 80% of the 1,658 FOFA-identified Rukovoditel sites were in Russia, which Allman reads as the product's install base; this describes the candidate pool, not the two victims (S591).
 actor:
@@ -131,6 +136,36 @@ quantities:
     scope: 11–12 Nov 2026
     source: S591
     source_date: 2026-11-27
+  - value: 802
+    unit: files
+    description: files encrypted on victim B
+    quote: 802 encrypted files, all within 13 seconds, on a path mounted from the host
+    outcome: encrypted
+    scope: Victim B only; encryption on victim A could not be confirmed
+    source: S591
+    source_date: 2026-11-27
+    as_of: 2026-11-12
+    step_id: step-025
+  - value: 1529
+    unit: sites
+    description: candidate Rukovoditel sites probed for installer paths
+    quote: The full sweep of 1,529 sites across 22 sub-paths (33,638 probes) found the second, victim B.
+    outcome: probed
+    scope: Two servers were compromised; the other sites were only probed
+    source: S591
+    source_date: 2026-11-27
+    step_id: step-002
+  - value: 32000
+    comparator: approx
+    unit: password attempts
+    description: ISPConfig password attempts
+    quote: Over six and a half hours, about 32,000 password attempts went out. None of them worked.
+    outcome: failed
+    scope: Companies linked to victim B
+    source: S591
+    source_date: 2026-11-27
+    step_id: step-013
+quantities_note: The 1,529 probed sites are candidates, not victims, and are not additive with the two compromised servers.
 initial_access: [misconfiguration]
 steps:
   - id: step-001
@@ -181,9 +216,9 @@ steps:
     outcome: succeeded
     outcome_status: reported
     aggregate: true
-    note: The agents re-ran a still-reachable Rukovoditel installer against an operator-controlled MariaDB server, placing a PHP payload in the database name, which the installer wrote into config/database.php as a backdoor. Allman assigns no CVE; a task folder named CVE-2026-76519 has no public record.
-    sources: [S591]
-    checked: 2026-12-21
+    note: The agents re-ran a still-reachable Rukovoditel installer against an operator-controlled MariaDB server, placing a PHP payload in the database name, which the installer wrote into config/database.php as a backdoor. Allman assigns no CVE; he found no public record of CVE-2026-76519, the name of an earlier task folder. CISA's catalog has listed that CVE since 14 Oct 2026 as a path traversal in Cisco Secure Email Gateway, a different product.
+    sources: [S591, S2605]
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1059.004]
     tactic: TA0002
@@ -398,6 +433,34 @@ steps:
     note: Recovered records document instructions passed directly from the lead agent to other agents and findings reported back.
     sources: [S591]
     checked: 2026-12-21
+  - id: step-028
+    techniques: [T1213]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agents read 259 wiki pages of a company linked to victim B anonymously and downloaded an API specification with 344 paths that needed no login.
+    sources: [S591]
+    checked: 2026-12-23
+  - id: step-029
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    note: The agents planted three stored cross-site-scripting payloads in a contact form of a company linked to victim B. The listener meant to confirm that they fired was never run. Editorial mapping.
+    sources: [S591]
+    checked: 2026-12-23
+  - id: step-030
+    techniques: [T1585]
+    tactic: TA0042
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agents registered two fake accounts at companies linked to victim B. Editorial mapping.
+    sources: [S591]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: The researcher examined exposed directories and logs.
@@ -410,3 +473,8 @@ sources:
     role: model_evidence
   - ref: S1089
     role: model_evidence
+  - ref: S2605
+    note: CISA catalog entries for the CVEs named here (release of 22 Dec 2026).
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

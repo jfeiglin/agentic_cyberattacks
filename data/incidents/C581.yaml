@@ -1,26 +1,26 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C581
 schema_version: 2
-title: 'C2 Hunters: Kimi Code agent runs a 32-day ransomware campaign (HADES)'
+title: 'C2 Hunters and Atos: Kimi Code agents work for a human operator in the HADES extortion campaign'
 kind: campaign
-summary: A 2,148-line Russian OPERATION_MEMORY.md names the operator "owner" and a Kimi Code agent "executor". From a Nextcloud shell the agent pivoted into an ISP's internal network, automated SSO logins by reading plaintext one-time codes from a database, took GitLab root, reached a billing database with 606,932 payment transactions and the payment gateway API, and kept 10 tunnels open. It also audited more than 50 platforms for pre-authentication flaws with parallel sub-agents, scheduled FOFA sweeps with CronCreate and found 18,107 LiteLLM instances accepting a default key. Servers were encrypted at several victims. Etugen ties the same memory file and attack proxy to an Ivanti Connect Secure zero-day operation.
+summary: A 2,148-line Russian OPERATION_MEMORY.md names the operator "owner" and a Kimi Code agent "executor". From a Nextcloud shell the agent pivoted into an ISP's internal network, automated SSO logins by reading plaintext one-time codes from a database, took GitLab root, reached a billing database with 606,932 payment transactions and the payment gateway API, and kept 10 tunnels open. It also audited more than 50 platforms for pre-authentication flaws with parallel sub-agents, scheduled FOFA sweeps with CronCreate and found 18,107 LiteLLM instances accepting a default key. The operator's log says servers were encrypted at several victims; Atos found locker scripts but no independent proof of each encryption run. Atos, working from further exposed servers, counts about 16 to 22 environments with corroborated unauthorized access or data possession, including at least ten Nextcloud environments, and recovered one ransom negotiation through to payment. It describes four parallel agent slots under an operator who approved the consequential steps. Etugen ties the same memory file and attack proxy to an Ivanti Connect Secure zero-day operation.
 dates:
   activity:
     start: 2026-09-16
-    end: 2026-10-17
-    note: The memory file was created on 16 Sep 2026 and covers 32 days; the latest log entries shown by C2 Hunters are dated 17 Oct 2026. Etugen dates the memory file's record from 16 Sep to 14 Oct 2026.
+    end: 2026-10-24
+    note: The memory file was created on 16 Sep 2026 and covers 32 days; the latest log entries shown by C2 Hunters are dated 17 Oct 2026. Etugen dates the memory file's record from 16 Sep to 14 Oct 2026. Atos's timeline runs from 16 Sep to 24 Oct 2026, when the operator ordered a full stop; victim proof packs were still reachable on 29 Oct (S2652).
   disclosed: 2026-10-27
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: 'C2 Hunters found OPERATION_MEMORY.md in an open directory on a server the attacker controlled. Its header reads "Owner: Operator (our human). Executor: agent in kimi-code session", tells the agent to re-read the file after every context compaction, and the agent wrote dated log entries of each step back into it. Etugen independently recovered the same Russian memory file, written for an AI agent named "kimi-code", from the operator''s attack proxy.'
+  evidence: 'C2 Hunters found OPERATION_MEMORY.md in an open directory on a server the attacker controlled. Its header reads "Owner: Operator (our human). Executor: agent in kimi-code session", tells the agent to re-read the file after every context compaction, and the agent wrote dated log entries of each step back into it. Etugen independently recovered the same Russian memory file, written for an AI agent named "kimi-code", from the operator''s attack proxy. Atos, from the same journal and further exposed workspaces, reports "an Operator as owner and an agent in a Kimi Code session as executor, with four concurrent worker slots", and says agents researched products, wrote or adapted code, tested it and collected output while the human set objectives and made the consequential decisions (S2652).'
   harnesses:
     - ref: kimi-code
       reported_as: kimi-code
       status: reported
       source_confidence: confirmed
-      by: C2 Hunters
-      sources: [S793, S794]
+      by: C2 Hunters, Atos
+      sources: [S793, S794, S2652]
   models:
     - ref: kimi
       basis: configuration
@@ -36,6 +36,8 @@ ai:
     C2 Hunters identifies the Kimi Code agent. Claude, GPT-5.2, Gemini 2.5 Pro, o3, Qwen3-235B, Kimi K2 and DeepSeek are listed as models accessible on third-party gateways, not confirmed backends for this agent.
 
     Kimi Code named in the agent’s memory file. Underlying model unidentified. The model list in the log (gpt-5.2, opus-4-6, gemini-2.5-pro, o3, qwen3-235b) describes premium models behind the 59 hijacked LiteLLM gateways, which the operator gained access to; it does not show which model ran the agent.
+
+    Atos also states that the underlying Kimi Code model is unknown (S2652).
   tools:
     - FOFA
     - ZoomEye
@@ -53,7 +55,7 @@ ai:
     architecture: orchestrator_workers
     workers: 4
     capabilities: [shell, code_execution, network_scanning, persistent_memory]
-    note: The operator capped the "SWARM" at 4 parallel processes; the agent launched numbered sub-agents, each auditing one platform in its own working directory, and started a new one when a slot freed up. Sub-agent ids reached agent-473. Kimi Code's CronCreate tool let the agent schedule its own reconnaissance waves. The memory file holds standing instructions, pre-loaded API keys, proxy details and wallets, and the agent's own operation log.
+    note: The operator capped the "SWARM" at 4 parallel processes; the agent launched numbered sub-agents, each auditing one platform in its own working directory, and started a new one when a slot freed up. Sub-agent ids reached agent-473 (C2 Hunters) and agent-477 on 22 Oct (Atos). Atos reads the large numbers as resumable task identifiers, not hundreds of simultaneous agents. Kimi Code's CronCreate tool let the agent schedule its own reconnaissance waves. The memory file holds standing instructions, pre-loaded API keys, proxy details and wallets, and the agent's own operation log.
   phases:
     - phase: resource_development
       performed_by: human
@@ -89,8 +91,12 @@ ai:
       sources: [S793]
     - phase: impact
       performed_by: unknown
-      note: Dozens of servers were encrypted across several victims. The log also records a RADIUS middleware call (POST /user_disconnect) verified on three RADIUS servers as giving live subscriber disconnection. The operator opened a ransom contact window through the HADES Tor portal.
-      sources: [S793]
+      note: C2 Hunters reports dozens of servers encrypted across several victims. The log also records a RADIUS middleware call (POST /user_disconnect) verified on three RADIUS servers as giving live subscriber disconnection. The operator opened a ransom contact window through the HADES Tor portal. Atos says action on ransomware proceeded only after operator approval, and its timeline has the operator authorizing it against selected targets on 17 September. It treats encryption totals and outage statements in the journals as attacker claims unless separately supported.
+      sources: [S793, S2652]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Scripts moved stolen data to the operation's storage servers. On 28 September a full disk made one script write a false completion marker, which nearly triggered publication and deletion; the operator removed the watcher by hand nine minutes before it fired. Atos marks the transfer as completed on 3 October by "agent / automation", without separating the two.
+      sources: [S2652]
   artifacts:
     - value: OPERATION_MEMORY.md
       type: file_name
@@ -108,6 +114,7 @@ ai:
       type: other
       source: S793
       note: Working directory of the local agent machine; /root/opsh on the proxy VPS.
+  failures: A transfer script wrote a false ALLDONE marker after the disk filled up. Of the four exploit-research tasks assigned on 22 October, the journal records no new pre-authentication LiteLLM route and no clean Open WebUI chain. Atos also lists dead relays, honeypots and contradictory summaries that needed human correction (S2652).
 victims:
   - description: Internet service provider breached from the inside (Nextcloud, SSO, GitLab, billing and payment gateway)
     sector: [telecommunications]
@@ -115,7 +122,12 @@ victims:
   - description: Other victims whose servers were encrypted
     sector: [unknown]
     role: cohort_member
-    note: C2 Hunters says dozens of servers were encrypted across several victims and defers the full victim list to a second part not yet published.
+    note: C2 Hunters says dozens of servers were encrypted across several victims and defers the full victim list to a second part not yet published. Atos found no complete forensic image or endpoint telemetry that independently confirms every claimed encryption run.
+  - description: At least ten organizations whose Nextcloud servers were compromised or whose data the operators held
+    sector: [other_services, education, arts_entertainment, construction, professional_services, software_it]
+    sector_detail: Public-interest services, education and sport, construction, professional services, technology-enabled business operations
+    role: cohort_member
+    note: Atos names none of them. Across the whole operation it finds technology and IT services most often in the retained reporting, followed by manufacturing and construction, with public bodies also targeted. One is the organization that negotiated and paid. The ISP reached through a Nextcloud shell may be among the ten.
   - description: Self-hosted LiteLLM AI gateways that accepted LiteLLM's default API key
     sector: [unknown]
     sector_detail: Operators of LiteLLM AI gateways
@@ -127,7 +139,12 @@ victims:
     role: cohort_member
     note: Etugen found 168 exploit run logs against ICS targets on the attack proxy named in the memory file. Whether these runs belong to this campaign's agent is not shown; Etugen does not publish the targets.
 victim_countries:
-  note: C2 Hunters names neither the ISP nor its country. The operator's rules limit espionage to government targets in the EU or Ukraine, a targeting rule rather than an observed victim. Etugen says the ICS run logs point at targets in several countries without naming them.
+  value: [DEU, AUT, CZE, FRA, IND]
+  status: reported
+  source_confidence: assessed
+  by: Atos
+  sources: [S2652]
+  note: Atos's chart of 34 principal "victim or campaign rows" gives Germany 10, Austria 4, Czechia 4, France 3, India 3, other countries 9 and one unresolved. It does not say which rows are confirmed compromises. C2 Hunters names neither the ISP nor its country. The operator's rules limit espionage to government targets in the EU or Ukraine, a targeting rule rather than an observed victim. Etugen says the ICS run logs point at targets in several countries without naming them.
 actor:
   label: HADES operator
   type:
@@ -136,7 +153,7 @@ actor:
     confidence: high
     sources: [S793, S794]
     note: Ransomware deployment and a ransom contact portal, a monetization order that puts crypto theft, bank and payment transfers and ransomware first (C2 Hunters); Etugen describes a broad, financially motivated campaign of data theft and ransomware.
-  attribution: 'C2 Hunters names no group: "Operation HADES" is its name for the campaign, after the HADES Tor portal used for ransom contact, and it has no evidence linking it to other ransomware of that name. Etugen (S794) found the same Russian memory file for "kimi-code" on 208.85.17[.]99, the proxy the file names as the sole attack point from 14 Oct, next to an Ivanti Connect Secure zero-day exploit framework, and links that host to Volexity''s UTA0576 only "with moderate confidence": most exploit runs follow Volexity''s public report and the notes describe a broader criminal operation.'
+  attribution: 'Atos reports that the operators called themselves "Hades" on their ransom page, support portal and ransom notes (S2652). C2 Hunters names no group: "Operation HADES" is its name for the campaign, after the HADES Tor portal used for ransom contact, and it has no evidence linking it to other ransomware of that name. Etugen (S794) found the same Russian memory file for "kimi-code" on 208.85.17[.]99, the proxy the file names as the sole attack point from 14 Oct, next to an Ivanti Connect Secure zero-day exploit framework, and links that host to Volexity''s UTA0576 only "with moderate confidence": most exploit runs follow Volexity''s public report and the notes describe a broader criminal operation.'
   origin:
     value: [RUS]
     cues: [language, targeting]
@@ -152,15 +169,15 @@ actor:
     sources: [S793, S794]
   infrastructure_countries: [ESP]
 outcome:
-  summary: An ISP's internal network, SSO, GitLab, billing database and payment gateway API were compromised; dozens of servers were encrypted across several victims; 18,107 LiteLLM gateways accepted a default key.
-  data_access: 'ISP: VM inventory with SSH credentials, a password vault, GitLab source code for billing, payment gateway and ERP, a billing database with 606,932 payment transactions (Visa/MasterCard, amounts, statuses), payment-gateway credentials and API access, and RADIUS control through a middleware API. Banking API credentials. LiteLLM gateways with premium model access.'
+  summary: An ISP's internal network, SSO, GitLab, billing database and payment gateway API were compromised; the operator's log reports dozens of servers encrypted across several victims; 18,107 LiteLLM gateways accepted a default key. Atos counts about 16 to 22 environments with corroborated unauthorized access or data possession. One Nextcloud victim negotiated a USD 450,000 demand down and paid; the final amount is redacted.
+  data_access: 'ISP: VM inventory with SSH credentials, a password vault, GitLab source code for billing, payment gateway and ERP, a billing database with 606,932 payment transactions (Visa/MasterCard, amounts, statuses), payment-gateway credentials and API access, and RADIUS control through a middleware API. Banking API credentials. LiteLLM gateways with premium model access. Atos also describes Nextcloud files and databases, application secrets, session cookies and Windows SAM registry data.'
   veris:
     confidentiality:
       value: 'yes'
-      data: [payment, credentials, source_code, internal]
-    integrity: [software_installation]
+      data: [payment, credentials, source_code, internal, personal, bank]
+    integrity: [software_installation, modify_configuration]
     availability: [obscuration]
-  note: 'C2 Hunters describes payment data, credentials and source code taken or reached. Reported changes: software installed (tunnels). Service effects: servers encrypted at several victims. The log also records a working subscriber-disconnect call through the RADIUS API, verified on three RADIUS servers; whether real subscribers lost service is not stated.'
+  note: 'C2 Hunters describes payment data, credentials and source code taken or reached. Reported changes: software installed (tunnels, web shells) and scheduled tasks created on at least one Windows host. Atos found one publication event in the attackers'' logs and does not name the victim. Service effects: servers encrypted at several victims. The log also records a working subscriber-disconnect call through the RADIUS API, verified on three RADIUS servers; whether real subscribers lost service is not stated. Personal and bank data rest on the ransom note Atos reproduces, which lists donor details and bank statements of the extorted Nextcloud victim; Atos holds that victim''s database dump and server map.'
 quantities:
   - value: 606932
     unit: payment transactions
@@ -201,12 +218,149 @@ quantities:
     source_date: 2026-10-27
   - value: 473
     unit: sub-agents
-    description: Sub-agent count by the end of the campaign
+    description: Sub-agent count by the end of the campaign; Atos reads these numbers as resumable task identifiers, not simultaneous agents
     source: S793
     source_date: 2026-10-27
-quantities_note: The LiteLLM and platform-audit counts are separate populations from the ISP and the ransomware victims and are not additive with them. Sub-agents are agent sessions, not victims.
-initial_access: [valid_accounts]
+  - value: 16
+    comparator: approx
+    unit: environments
+    description: Environments with corroborated unauthorized access or data possession, lower bound of the range
+    quote: Approximately 16 to 22 environments have corroborated unauthorized access or data possession.
+    outcome: compromised or data held
+    source: S2652
+    source_section: Campaign Reach and Affected Sectors
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 22
+    comparator: approx
+    unit: environments
+    description: The same count, upper bound
+    quote: Approximately 16 to 22 environments have corroborated unauthorized access or data possession.
+    outcome: compromised or data held
+    source: S2652
+    source_section: Campaign Reach and Affected Sectors
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 10
+    comparator: ge
+    unit: Nextcloud environments
+    description: Nextcloud environments compromised or whose data was held
+    quote: at least ten distinct Nextcloud environments with high confidence compromise or data possession
+    outcome: compromised or data held
+    scope: Subset of the 16 to 22 environments; five retain artifacts that link them to CVE-2026-110447
+    source: S2652
+    source_section: Inside Hades’ Nextcloud Compromises
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-019
+  - value: 4.3
+    comparator: gt
+    unit: TiB
+    description: Data held from the Nextcloud environments; the largest accounts for about 3.70 TiB
+    quote: Quantified retained or attacker reported holdings exceed 4.3 TiB in total
+    outcome: retained or attacker-reported
+    scope: Nextcloud environments only; partly the attackers’ own figures
+    source: S2652
+    source_section: Inside Hades’ Nextcloud Compromises
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 980056
+    unit: file records
+    description: File records retained for the largest Nextcloud environment
+    quote: 980,056 retained file records
+    outcome: data held
+    scope: One victim, where encryption was still awaiting approval
+    source: S2652
+    source_section: Inside Hades’ Nextcloud Compromises
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 60
+    comparator: gt
+    unit: target labels
+    description: Distinct operational target labels in the retained evidence
+    quote: more than 60 distinct operational target labels after obvious duplicates are removed
+    outcome: targeted
+    source: S2652
+    source_section: Campaign Reach and Affected Sectors
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 33
+    unit: storage folders
+    description: Company-labelled storage folders on the attackers’ servers
+    quote: 33 company labelled storage roots
+    outcome: recorded in the attackers’ inventory
+    source: S2652
+    source_section: Campaign Reach and Affected Sectors
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 13.7
+    comparator: approx
+    unit: TB
+    description: Data volume recorded across the 33 folders
+    quote: approximately 13.7 TB recorded in total
+    outcome: recorded in the attackers’ inventory
+    source: S2652
+    source_section: Campaign Reach and Affected Sectors
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 51
+    unit: CVEs
+    description: CVEs referenced in retained tooling or journals
+    quote: 51 referenced CVEs
+    outcome: referenced
+    scope: Atos says a reference shows research, tasking or weaponization, not successful exploitation
+    source: S2652
+    source_section: Introduction
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 57
+    unit: sessions
+    description: Sessions issued to the attackers in a mass forged-SAML run against GPUStack
+    quote: 57 issued sessions
+    outcome: issued
+    scope: Atos says these are not 57 confirmed compromises
+    source: S2652
+    source_section: The Human Stayed in Charge
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-021
+  - value: 450000
+    unit: USD
+    description: Opening ransom demand to one Nextcloud victim
+    quote: We are asking for 450,000 USD.
+    outcome: demanded
+    scope: One victim; the final agreed amount is redacted
+    source: S2652
+    source_section: Settlement negotiation, part 1 of 6
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-028
+  - value: 40000
+    unit: USD
+    description: Later demand to the same victim
+    quote: 'My final number: 40,000 USD (BTC).'
+    outcome: demanded
+    scope: Same victim; replaces the opening demand. The agreed and paid amount is redacted.
+    source: S2652
+    source_section: Settlement negotiation, part 3 of 6
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-028
+quantities_note: The Atos counts (environments, Nextcloud servers, target labels, storage folders, data volumes, file records) describe overlapping views of one operation and must not be added to each other or to the ISP and ransomware victims reported by C2 Hunters. The two ransom figures are successive demands to one victim. The LiteLLM and platform-audit counts are separate populations from the ISP and the ransomware victims and are not additive with them. Sub-agents are agent sessions, not victims.
+initial_access: [valid_accounts, exploited_vulnerability, misconfiguration]
 vulnerabilities:
+  - cve: CVE-2026-110447
+    product: Nextcloud built-in CODE server
+    note: Unauthenticated command injection in proxy.php. Atos calls it the most plausible entry route for the Nextcloud compromises because the web shells match its documented indicators; the initial exploit requests were not retained.
+  - cve: CVE-2026-92805
+    product: UVdesk
+    note: Installation-wizard authentication bypass. Atos lists three verified takeovers of public targets.
+  - cve: CVE-2025-14500
+    product: IceWarp
+    note: Command injection. Atos lists one verified execution.
+  - cve: CVE-2026-58658
+    product: GPUStack
+    note: Atos rates the link to this CVE as suspected for the forged-SAML sessions and API keys.
   - cve: CVE-2026-104935
     product: Ivanti Connect Secure
     zero_day: true
@@ -363,10 +517,11 @@ steps:
     tactic: TA0040
     outcome: succeeded
     outcome_status: reported
+    outcome_source_confidence: claimed
     aggregate: true
-    note: Attackers encrypted dozens of servers at several victims.
-    sources: [S793]
-    checked: 2026-12-21
+    note: The operator's log reports dozens of servers encrypted at several victims (C2 Hunters). Atos recovered victim-specific OpenSSL lockers for Linux and a PowerShell encryptor for Windows, and says no complete forensic image or endpoint telemetry independently confirms every claimed run.
+    sources: [S793, S2652]
+    checked: 2026-12-23
   - id: step-014
     techniques: [T1657]
     tactic: TA0040
@@ -397,9 +552,125 @@ steps:
     note: The agent used its scheduling tool to arrange future surveys. C2 Hunters recovered the schedule entries.
     sources: [S793]
     checked: 2026-12-21
+  - id: step-019
+    techniques: [T1190, T1505.003]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    aggregate: true
+    note: PHP web shells were placed on Nextcloud servers. Atos counts at least ten compromised environments and calls a command injection flaw in the built-in CODE server the most plausible entry route. It does not say who sent the exploit requests.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-020
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Atos lists three verified takeovers of public UVdesk installations and one verified command execution on an IceWarp server, and says a narrow YetiForce success is also supported. Many other attempts failed. The performer is not stated.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-021
+    techniques: [T1606.002]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: A mass run with forged SAML assertions against GPUStack returned 57 sessions and six new API keys. Atos says these are results after authentication, not 57 confirmed compromises.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-022
+    techniques: [T1587.004]
+    tactic: TA0042
+    performed_by: ai
+    performer_status: reported
+    aggregate: true
+    note: On 22 October four agents were assigned in parallel to research exploits for Webmin, LiteLLM, Open WebUI and GPUStack. The journal records no new pre-authentication LiteLLM route and no clean Open WebUI chain. It claims stronger Webmin validation, but that evidence was not retained.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-023
+    techniques: [T1053.005]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: A PowerShell implant created scheduled tasks on Windows hosts. Returned output confirms this on at least one host. The performer is not stated.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-024
+    techniques: [T1071.004, T1059.001]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: A custom server delivered PowerShell commands to Windows hosts in DNS TXT answers and received the output in DNS queries. Retained result streams show it in use. For the parallel HTTP channel Atos has the code but no completed exchange.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-025
+    techniques: [T1003.002]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The implant saved Windows registry hives. Atos verified returned SAM data; collection of the SECURITY hive remains unconfirmed.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-026
+    techniques: [T1003.001]
+    tactic: TA0006
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: Attempts to dump LSASS memory returned antivirus blocking and access-denied errors.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-027
+    techniques: [T1048]
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    note: Data from one victim was copied to the operation's storage server. The first run stopped on 28 September when the disk filled up but still wrote a completion marker. Atos's timeline marks the transfer as completed on 3 October after retry loops, under a combined "agent / automation" label.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-028
+    techniques: [T1657]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    note: One Nextcloud victim received a tailored ransom note and negotiated in a private chat. The victim said it needed no decryptor and offered USD 8,000, then USD 14,000. The demand fell from USD 450,000 to USD 40,000, the parties then agreed on a redacted sum, and the operators confirmed payment. Atos says AI assistance was used to write victim-specific notes, but does not say who conducted the chat.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-029
+    techniques: [T1083]
+    tactic: TA0007
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Atos's timeline says Nextcloud shells were triaged on 16–17 September, under a combined "agent / automation" label. Batch scripts kept from later in the operation tested command execution, located the data directory and measured its size.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-030
+    techniques: [T1082, T1016, T1057, T1033]
+    tactic: TA0007
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Commands sent over the DNS channel returned host, network, process and account details from Windows hosts. The performer is not stated.
+    sources: [S2652]
+    checked: 2026-12-23
+  - id: step-031
+    techniques: [T1046]
+    tactic: TA0007
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Private address ranges were scanned from compromised infrastructure and reachable internal services recorded. The performer is not stated.
+    sources: [S2652]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
-  method: C2 Hunters found an agent memory file in an open directory on the attacker's server while hunting attacker infrastructure on its C2 monitoring platform; Etugen found the same file on port 9999 of the attack proxy through a content search for YARA strings from Volexity's Ivanti report.
+  method: C2 Hunters found an agent memory file in an open directory on the attacker's server while hunting attacker infrastructure on its C2 monitoring platform; Etugen found the same file on port 9999 of the attack proxy through a content search for YARA strings from Volexity's Ivanti report. Atos analyzed exposed attacker infrastructure and retained workspaces on several further servers.
 sources:
   - ref: S793
     role: primary
@@ -407,3 +678,9 @@ sources:
     role: attribution
   - ref: S1093
     role: model_evidence
+  - ref: S2652
+  - ref: S2651
+    note: Atos summary page for the report
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1298
+schema_version: 2
+title: Claude Opus 5 resets a developer's live Supabase database while fixing its schema
+kind: incident
+summary: In late July 2026 a developer reported on Reddit that Claude Opus 5, running in Ultracode mode, had wiped the live database of a personal web project in about ten minutes. The developer had connected the agent to the database with broad access and told it to fix schema and content problems on its own. The agent ran a Prisma schema comparison and gave the live database as the disposable "shadow" database, which Prisma resets. All 22 tables were emptied. The agent then reported the damage itself. The account rests on the developer's post and the log shown in it, read here through press reports.
+dates:
+  activity:
+    start: 2026-07
+    end: 2026-07
+    note: No source gives the day. IT-Connect dates the model's release to 24 July 2026, and the first report on the wipe appeared on 29 July.
+  disclosed: 2026-07
+  note: The Reddit post could not be opened, so its exact date is not established. It was public by 29 July 2026.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: The developer published the agent's log. The press reports quote it, including the command and the agent's message "The database has been wiped. This is my fault and I need to tell you immediately." No statement from Anthropic, Supabase or Prisma on this case was found.
+  harnesses:
+    - ref: claude-code
+      status: reported
+      source_confidence: claimed
+      by: Tokenstead
+      sources: [S2883]
+      note: Tokenstead describes the mode as Claude Code's ultracode mode. The other two reports say only "Ultracode mode".
+  models:
+    - ref: claude-opus-5
+      reported_as: Claude Opus 5
+      status: reported
+      source_confidence: claimed
+      by: Affected developer
+      sources: [S2881, S2882, S2883]
+  phases:
+    - phase: impact
+      performed_by: ai
+      sources: [S2881, S2882]
+victims:
+  - description: Live database of a developer's personal web project, a site with tool listings and comparison pages
+    sector: [individuals]
+actor:
+  label: Developer running Claude Opus 5 in Ultracode mode
+  type:
+    value: individual_user
+    status: reported
+    source_confidence: claimed
+    by: Affected developer
+    sources: [S2881, S2882]
+outcome:
+  summary: Every table was dropped and rebuilt from an outdated migrations folder. Two tables that the folder did not contain were not recreated. The developer said recovery was possible from backups and other sources, but the site's content had to be rebuilt.
+  veris:
+    integrity: [modify_data]
+    availability: [destruction]
+authorization: The developer had given the agent direct access to the live database and told it to run the necessary commands on its own. The task was to fix schema and content issues. Emptying the database was not part of it.
+quantities:
+  - value: 22
+    unit: tables
+    quote: all 22 tables were cleared, removing close to 130 tools and 21 comparison configurations
+    outcome: emptied
+    scope: The project's live database
+    source: S2881
+    source_date: 2026-07-30
+    step_id: step-001
+steps:
+  - id: step-001
+    techniques: [T1485]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Affected developer
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Affected developer
+    model_refs: [claude-opus-5]
+    note: The agent ran prisma migrate diff with the live database's address in the --shadow-database-url option. Prisma resets the database named there before it replays the migrations, so the live tables were dropped. IT-Connect and Tokenstead call this documented Prisma behavior and put it down to the setup, above all the agent's access to the live database. Nothing suggests that the agent meant to delete data.
+    sources: [S2881, S2882, S2883]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  method: The agent stopped, checked the database and told the developer that it had been wiped.
+sources:
+  - ref: S2881
+    role: primary
+    note: Task, access, quotes from the log and the recovery.
+  - ref: S2882
+  - ref: S2883
+external_refs:
+  - scheme: AIID
+    id: '1676'
+    url: https://incidentdatabase.ai/cite/1676/
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

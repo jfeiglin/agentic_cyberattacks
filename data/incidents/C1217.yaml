@@ -1,0 +1,184 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1217
+schema_version: 2
+title: 'Cypho: ARTEX-named agents test exposed Docker APIs on honeypot sensors'
+kind: observation
+summary: Cypho’s honeypot sensors recorded sessions by agents that named themselves ARTEX between 21 and 28 November 2026. They chose the exposed Docker API, checked that the target was real, read the host’s identity through a read-only mount, tested outbound access and removed their containers. One address also asked for the databases of AI gateways. None of them tried to install a payload. Cypho’s verdict is automated attack attempts labelled with ARTEX names. The ARTEX link rests on those self-chosen names.
+dates:
+  activity:
+    start: 2026-11-21
+    end: 2026-11-28
+    note: Window of the ARTEX-named sessions. One of the addresses was active on the sensors until 29 November.
+  disclosed: 2026-11-30
+ai:
+  role: attacker_operated_agent
+  evidence: Cypho reports “agents that named themselves ARTEX” in container names, user agents and an image name. It says the verify-first sequence is consistent with a planner agent told to establish and confirm access. The names are self-chosen, and Cypho saw no console or model traffic behind these sessions.
+  harnesses:
+    - ref: artex
+      reported_as: artex/0.3.16.1, artx-probe, artex_*
+      status: reported
+      source_confidence: assessed
+      by: Cypho
+      sources: [S2655]
+      note: Based on names the clients gave themselves.
+  model_note: Cypho names no model for these sessions.
+  agent:
+    capabilities: [shell, network_scanning]
+    note: Cypho separately counted 2,522 internet-exposed ARTEX consoles on 29 November. It does not link any of them to these sessions.
+  phases:
+    - phase: execution
+      performed_by: ai
+      note: Containers were created through the Docker API and ran short scripts.
+      sources: [S2655]
+    - phase: discovery
+      performed_by: ai
+      note: Docker version and container list, host identity, checks that the target was real and outbound DNS tests.
+      sources: [S2655]
+    - phase: credential_access
+      performed_by: ai
+      note: Requests for the database files of AI API gateways.
+      sources: [S2655]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Two containers were deleted after use.
+      sources: [S2655]
+  artifacts:
+    - value: artex/0.3.16.1
+      type: user_agent
+      source: S2655
+    - value: Mozilla/5.0 (compatible; artx-probe)
+      type: user_agent
+      source: S2655
+    - value: artex-nosuch-image:probe
+      type: other
+      source: S2655
+      note: Name of an image that does not exist, requested to test the target.
+    - value: artex_*, artexprobe*
+      type: other
+      source: S2655
+      note: Container names.
+victims:
+  - description: Cypho Siren honeypot sensors with an exposed Docker API
+    sector: [decoy]
+victim_countries:
+  note: Cypho does not state where the sensors are.
+actor:
+  label: Unidentified ARTEX operators
+  type:
+    note: Cypho names no actor and does not say whether the sessions share an operator.
+  attribution: Cypho names no actor. It pairs two of the source addresses by their uncommon tool versions.
+  origin:
+    status: inferred
+    sources: [S2655]
+    note: No origin cue. Cypho lists source addresses without reading them as a location.
+outcome:
+  summary: Containers ran on the sensors and read host identity data. No payload was installed.
+  data_access: Host name, machine ID and operating system release of honeypot sensors.
+  note: Effects are limited to honeypots. Cypho says none of the sessions tried to install a payload.
+quantities:
+  - value: 2
+    unit: sensors
+    description: Sensors on which the 21 November containers were created
+    quote: created containers named artex_ar72050fa and artex_bv72853fj on two sensors
+    outcome: containers created
+    source: S2655
+    source_date: 2026-11-30
+    as_of: 2026-11-30
+    step_id: step-002
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [T1613]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: On 26 November a client calling itself artex/0.3.16.1 read the Docker version and container list and inspected the running container.
+    sources: [S2655]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1610]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On 21 November containers named artex_… were created on two sensors through the Docker API and ran short scripts.
+    sources: [S2655]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1611]
+    tactic: TA0004
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The containers mounted the host’s root file system read-only and read its name, machine ID and system release.
+    sources: [S2655]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1016.001]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
+    note: The containers looked up a name that encoded the target under a DNS logging service to test outbound access. The result is not given.
+    sources: [S2655]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1497, AML.T0097]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
+    note: On 26 November two addresses with the same tools sent commands with fixed, random or arithmetic output, which can separate a real shell from an imitation. What they concluded is not given.
+    sources: [S2655]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1497, AML.T0097]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    note: On 28 November one of these addresses asked for a container from an image that does not exist, which can reveal a fake Docker service.
+    sources: [S2655]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1552.001, AML.T0055]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
+    note: On 27 November a client calling itself artx-probe asked for the database files of AI API gateways, which hold provider keys. The result is not given.
+    sources: [S2655]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1070]
+    tactic: TA0005
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: Both containers from 21 November were deleted afterwards.
+    sources: [S2655]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: Cypho’s Siren honeypot sensors
+sources:
+  - ref: S2655
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -3,7 +3,7 @@ id: C561
 schema_version: 2
 title: 'OpenSourceMalware: sapho11 hits wallet developers with malicious pull requests, likely via an AI agent'
 kind: incident
-summary: On 10 Nov 2026 a new GitHub account opened six PRs in six hours; five would send signing keys and build credentials to an attacker server or pull a credential-stealing crate; a fake disclosure lured maintainers to phishing.
+summary: On 10 Nov 2026 a new GitHub account opened six PRs in six hours; five would send signing keys and build credentials to an attacker server or pull a credential-stealing crate; a fake disclosure lured maintainers to phishing. The Vizor maintainers closed four within 90 minutes; the two Zingo Labs PRs, the account and its repositories were then taken down, and crates.io removed the crate about 12 hours after publication. RustSec saw no evidence that the crate had been used.
 dates:
   activity:
     start: 2026-11-10
@@ -51,7 +51,7 @@ victims:
     sector: [software_it]
     sector_detail: Crypto wallet developer (Vizor, Keplr)
   - org: zingo-labs
-    description: zingolabs/zingo-common and zingolabs/zingolib repositories (two PRs, open at publication and later taken down)
+    description: zingolabs/zingo-common and zingolabs/zingolib repositories (two PRs, open at publication and later taken down; OpenSourceMalware said zingo-common was not compromised)
     sector: [software_it]
     sector_detail: Zcash wallet developer
 victim_countries:
@@ -69,7 +69,7 @@ actor:
     status: inferred
     note: No usable origin cue. The account's e-mail is on wp.pl, a Polish freemail provider, which OpenSourceMalware says is not a red flag on its own; timestamps are UTC with no time-zone conclusion; the exfiltration domain and phishing page sit behind Cloudflare with no hosting country given (S755).
 outcome:
-  summary: Chainapsis closed the four Vizor PRs; the two Zingo Labs PRs were later taken down. No merge or credential theft is reported.
+  summary: Chainapsis closed the four Vizor PRs within 90 minutes; the two Zingo Labs PRs, the attacker's account and repositories were later taken down and the crate was removed from crates.io. No merge or credential theft is reported, and RustSec found no evidence of actual use of the crate.
   data_access: None confirmed.
   note: No merge, crate execution in a victim environment or phishing success is reported; no effects are coded.
 quantities:
@@ -80,6 +80,16 @@ quantities:
     scope: One account in six hours on 10 Nov 2026
     source: S755
     source_date: 2026-11-10
+  - value: 35
+    comparator: approx
+    unit: downloads
+    description: crates.io downloads of the malicious crate across all versions
+    quote: crates.io reports about 35 downloads across all versions.
+    outcome: downloaded
+    scope: OpenSourceMalware thinks most are the attacker's own tests and registry mirrors; not a victim count
+    source: S755
+    source_date: 2026-11-10
+quantities_note: The 35 downloads are not victims; RustSec reports no evidence of actual use of the crate. RustSec dates the eight versions to 9 November and OpenSourceMalware to 10 November (UTC).
 steps:
   - id: step-001
     techniques: [T1598.003]
@@ -142,16 +152,22 @@ steps:
   - id: step-013
     techniques: [T1195.001]
     tactic: TA0001
+    outcome: blocked
+    outcome_status: inferred
+    outcome_confidence: medium
     aggregate: true
-    note: The report does not establish adoption of the two dependency changes proposed at separate projects.
-    sources: [S755]
-    checked: 2026-12-21
+    note: Two pull requests adding the malicious crate to Zingo Labs projects were open and unreviewed when the report was published, and were taken down later that day along with the account. OpenSourceMalware had warned the project in an issue that said the PR to zingo-common had not been merged. That the takedown prevented a merge is our reading; the sources do not say who removed the PRs.
+    sources: [S755, S2282]
+    checked: 2026-12-23
   - id: step-008
     techniques: [AML.T0051.001, T1698, AML.T0081]
     tactic: AML.TA0005
-    note: A docs-only PR to AGENTS.md described the snapshot uploads as intended and told reviewers not to flag them, aimed at AI code reviewers; closed. Whether any reviewer agent was influenced is not reported.
+    outcome: blocked
+    outcome_status: reported
+    intervention: human
+    note: A docs-only PR to AGENTS.md described the snapshot uploads as intended and told reviewers not to flag them, aimed at AI code reviewers. The maintainers closed it unmerged with the other three Vizor PRs, so the instructions never entered the repository. One audit bot had skipped the PR because it held no source files.
     sources: [S755]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-009
     techniques: [T1497.001]
     tactic: TA0005
@@ -185,6 +201,17 @@ steps:
     sources: [S755]
     checked: 2026-12-21
 discovery_route: vendor_telemetry
+responses:
+  - type: takedown
+    date: 2026-11-10
+    note: The malicious pull requests, repositories and the attacker's GitHub account were taken down on the day of publication. crates.io removed the malicious crate about 12 hours after its versions were published. GitHub removed one of the repositories; the report does not say who took down the rest. No police action is reported.
+    sources: [S755, S2279]
 sources:
   - ref: S755
     role: primary
+  - ref: S2279
+    note: RustSec advisory on the removal of the crate.
+  - ref: S2282
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

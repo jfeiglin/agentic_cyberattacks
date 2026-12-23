@@ -1,0 +1,136 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1159
+schema_version: 2
+title: 'SoftDeluxe: pentestcode agent enters an employee application, account data copied'
+kind: incident
+parent: C1153
+summary: The operator’s files record SQL injection against a SoftDeluxe employee application on 20 December 2026. A database with 275 user accounts and password hashes and 7,249 access records was copied. A weak administrator password also gave access to the employee leave system.
+dates:
+  activity:
+    start: 2026-12-20
+    end: 2026-12-20
+    note: The employee database was copied at 20:38 UTC, the first recorded attack in the campaign.
+  disclosed: 2026-12-22
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Censys read the agent’s records on the operator’s server. It says the agent found a different way into each site, with SQL injection among the flaws. It attributes the copying of data to the operator.
+  harnesses:
+    - ref: pentestcode
+      reported_as: PentestCode
+      status: reported
+      source_confidence: confirmed
+      by: Censys
+      sources: [S2151]
+  model_note: Censys names no model.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: SQL injection in the employee application.
+      sources: [S2151]
+    - phase: collection
+      performed_by: unknown
+      note: Employee database copied.
+      sources: [S2151]
+    - phase: credential_access
+      performed_by: unknown
+      note: Password hashes copied. A weak administrator password was used.
+      sources: [S2151]
+victims:
+  - org: softdeluxe
+    sector: [software_it]
+actor:
+  label: Russian-language operator
+  attribution: Censys names no actor. It describes a Russian-language operator from the instructions left on the server.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2151]
+    note: 'Language only: the operator directed the agent in Russian. The server was rented in Stockholm and is not read as a location.'
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: Censys
+    sources: [S2151]
+outcome:
+  summary: Employee account data was copied, and the operator had administrator access to the leave system.
+  data_access: 275 user accounts with password hashes, 7,249 access records and administrator access to a system listing 276 employees.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, personal, internal]
+  note: No swapped downloads are reported for SoftDeluxe. No statement from the company was found. The cited source gives no country for it.
+quantities:
+  - value: 275
+    unit: accounts
+    description: User accounts copied with password hashes
+    quote: 275 user accounts with password hashes and 7,249 access records copied.
+    outcome: copied
+    scope: Employee application work.softdeluxe.com
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-002
+  - value: 7249
+    unit: records
+    description: Access records copied
+    quote: 275 user accounts with password hashes and 7,249 access records copied.
+    outcome: copied
+    scope: Employee application work.softdeluxe.com
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-002
+  - value: 276
+    unit: people
+    description: Employees listed in the leave system
+    quote: Administrator access to the employee leave system, which lists 276 employees.
+    outcome: listed in a system the operator could administer
+    scope: Employee leave system
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-003
+quantities_note: The 275 accounts and 276 employees probably describe largely the same people. Do not add them.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: SoftDeluxe employee application
+    note: SQL injection.
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent used SQL injection to get into the employee application.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1213.006]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: The employee database was copied through SQL injection. Censys attributes the copying to the operator.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1078]
+    outcome: succeeded
+    outcome_status: reported
+    note: A weak administrator password gave administrator access to the employee leave system. The report does not say how the password was obtained.
+    sources: [S2151]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S2151
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

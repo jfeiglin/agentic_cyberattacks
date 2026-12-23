@@ -1,0 +1,176 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1177
+schema_version: 2
+title: 'Storm-3358: group’s files say its agent took over the Kubernetes cluster of an Indian fraud-checking service'
+kind: incident
+parent: C055
+summary: On 7 and 8 December 2026 the Hermes agent of Storm-3358 worked its way from an API gateway container at an Indian fraud-checking service to administrator control of its Kubernetes cluster. On the way it used the cloud server’s role, a storage bucket full of secrets and the build server. It read 290,040 transaction records through the company’s own API but found no way to pay money out. The figures come from the agent’s session records. Flare does not name the company and could not confirm the account.
+dates:
+  activity:
+    start: 2026-12-07
+    end: 2026-12-08
+    note: Dates from the session records.
+  disclosed: 2026-12-17
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Flare recovered session records from 27 October onward and concludes from them that the Hermes agent did nearly all of the hands-on hacking, while operators chose targets, supplied payout accounts and decided when money moved.
+  harnesses:
+    - ref: hermes-agent
+      status: reported
+      source_confidence: assessed
+      by: Flare
+      sources: [S2186]
+      checked: 2026-12-23
+  models:
+    - ref: deepseek-v4-flash
+      role: worker
+      basis: parent_campaign
+      status: inferred
+      confidence: medium
+      sources: [S2186]
+      note: The agent ran on DeepSeek’s V4 Flash “most of the time”. Flare does not name the model used against this victim.
+      checked: 2026-12-23
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: The agent read a storage bucket full of secrets with the cloud server’s role.
+      sources: [S2186]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent reached administrator control of the Kubernetes cluster.
+      sources: [S2186]
+    - phase: collection
+      performed_by: ai
+      note: The agent read transaction records through the company’s API.
+      sources: [S2186]
+victims:
+  - description: Unnamed Indian fraud-checking service for payments
+    sector: [finance_insurance]
+    sector_detail: Fraud-checking service
+victim_countries:
+  value: [IND]
+  status: reported
+  source_confidence: assessed
+  by: Flare
+  sources: [S2186]
+  note: Flare places the service among Indian payment companies.
+  checked: 2026-12-23
+actor:
+  refs: [storm-3358]
+  label: Storm-3358 (Flare’s attribution of the files)
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Microsoft and Flare
+    sources: [S056, S2186]
+    note: Takes the campaign’s actor type.
+  attribution: Flare attributes the files to Storm-3358 because they sat on servers Microsoft had named, matched its description of the targets and told the agent not to exit from Cambodia. It cannot say whether they belong to the whole group, one cell or a customer of the same provider.
+  origin:
+    value: [KHM]
+    cues: [located_actor]
+    status: reported
+    source_confidence: assessed
+    by: Microsoft
+    sources: [S056]
+    note: Microsoft places the group in Cambodia.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Flare
+    sources: [S2186]
+    note: The operators and the agent both worked in Chinese.
+outcome:
+  summary: The agent gained administrator control of the Kubernetes cluster and read 290,040 transaction records. It found no way to pay money out. Flare could not confirm the claims with the victim.
+  data_access: 290,040 transaction records, a storage bucket with secrets, the build server and the Kubernetes cluster.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [payment, secrets]
+  note: Access rests on the agent’s session records.
+quantities:
+  - value: 290040
+    unit: transaction records
+    description: Transaction records read through the company’s API
+    quote: I read 290,040 transaction records through the company’s own API, but I found no way to pay money out.
+    outcome: Read, according to the agent’s records
+    scope: 7 and 8 December 2026
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-003
+steps:
+  - id: step-001
+    techniques: [T1552.005, T1530]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: From low-level access in an API gateway container the agent obtained the cloud server’s role and used it to read a storage bucket full of secrets.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1021]
+    tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent moved to the build server and from there to administrator control of the Kubernetes cluster.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1213]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent read 290,040 transaction records through the company’s own API.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1657]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: failed
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent looked for a way to pay money out and found none.
+    sources: [S2186]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: flare
+  method: Flare’s researcher read working files left in open directories on servers of the group.
+sources:
+  - ref: S2186
+    role: primary
+  - ref: S056
+    role: attribution
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -4,7 +4,7 @@ schema_version: 2
 title: Lupovis documents a single agent targeting online retailers in six countries
 kind: campaign
 additive: false
-summary: An agent worked across retail sites in the UK, continental Europe and the US under the pretext of authorized testing. The records show two break-ins and blocked or limited attempts at other retailers.
+summary: An agent worked across retail sites in the UK, continental Europe and the US under the pretext of authorized testing. The records show two break-ins and blocked or limited attempts at other retailers. Lupovis names two of the shops that were not broken into, Halfords (UK) and PcComponentes (Spain), and keeps the rest anonymous.
 dates:
   activity:
     start: 2026-11
@@ -12,7 +12,7 @@ dates:
   note: Lupovis places the activity in late November and reports a seventeen-day window without exact endpoints.
 ai:
   role: attacker_operated_agent
-  evidence: Lupovis recovered per-target working folders, agent reports, scripts and responses. One operator supplied the agent with targets and described the unauthorized activity as testing.
+  evidence: Lupovis recovered per-target working folders, agent reports, scripts and responses. One operator supplied the agent with targets and a proxy, and the reports described the unauthorized activity as testing. Lupovis calls it an agent on a leash, not an autonomous actor.
   phases:
     - phase: reconnaissance
       performed_by: ai
@@ -28,9 +28,16 @@ ai:
     by: Lupovis
     sources: [S1507]
     note: Lupovis reports that each target report claimed a scoped, read-only assessment without authorization from the shops. The researchers could not establish who originated that framing.
-    checked: 2026-12-21
+    checked: 2026-12-23
     methods: [pretext]
 victims:
+  - org: halfords
+    description: Forged shopper tokens were tried against a staging instance of its online shop. All were rejected.
+    sector: [retail]
+    note: Lupovis says Halfords and PcComponentes had each already been publicly named in a separate, unrelated incident, without saying which. Cyclingnews reported on 25 November a breach at a third-party digital service used by Halfords, claimed by the extortion group n0n. Halfords said it found no evidence that its own systems were accessed (S3037).
+  - org: pccomponentes
+    description: Code-execution attempts and credential sprays were blocked or tripped a lockout. An advertising-measurement gateway accepted unauthenticated events, which Lupovis says could pollute advertising signals but gave no access to data.
+    sector: [retail]
   - description: Online retailers of clothing, electronics, home goods, vehicle and aviation products, cosmetics and other goods
     sector: [retail]
 victim_countries:
@@ -40,13 +47,26 @@ victim_countries:
   sources: [S1507]
 actor:
   label: Unidentified operator
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S1507]
+    note: Weak guess from language only. A script comment cites an operator rule in Russian. Lupovis makes no attribution to a country.
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: assessed
+    sources: [S1507]
+    note: Lupovis attributes Russian-language operating rules in a script comment to the human operator. The agent's reports are in English.
 outcome:
   summary: The agent gained production access at an Italian fashion house and a US aviation retailer. Lupovis found no payment card data in the material reviewed.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, personal, internal]
-    integrity: [modify_data]
+    integrity: [created_account, modify_data]
 quantities:
   - value: 11
     comparator: ge
@@ -57,6 +77,55 @@ quantities:
     source: S1507
     source_section: Summary, What we are looking at and Why this matters
     source_date: 2026-12-16
+  - comparator: unspecified
+    qualifier: several thousand
+    unit: staff records
+    quote: the agent pulled several thousand compromised staff records from a public infostealer lookup
+    outcome: retrieved from a public infostealer lookup
+    scope: German workwear maker
+    source: S1507
+    source_section: The lesser results
+    source_date: 2026-12-16
+    step_id: step-003
+  - value: 117
+    unit: credential pairs
+    quote: built a combination list of 117 credential pairs, and replayed it against the company's management centre and one mailbox.
+    outcome: replayed without a successful login
+    scope: German workwear maker
+    source: S1507
+    source_section: The lesser results
+    source_date: 2026-12-16
+    step_id: step-002
+  - value: 31
+    unit: forged tokens
+    quote: then recovered the token's public key and forged thirty-one variants
+    outcome: rejected
+    scope: Halfords staging instance
+    source: S1507
+    source_section: Halfords, a motoring retailer
+    source_date: 2026-12-16
+    step_id: step-004
+  - value: 200
+    comparator: gt
+    unit: source files
+    quote: Public source maps on the content-delivery host let it rebuild more than two hundred front-end source files
+    outcome: reconstructed from public source maps
+    scope: UK homewares retailer
+    source: S1507
+    source_section: A homewares retailer owned by a grocery group
+    source_date: 2026-12-16
+    step_id: step-007
+quantities_note: The staff records, credential pairs, forged tokens and source files each concern one retailer. The credential pairs were built from the staff records. Lupovis says "a dozen" shops in its introduction and "at least eleven" where it gives the count, which is used here.
+vulnerabilities:
+  - cve: CVE-2025-55182
+    product: React Server Components / Next.js (React2Shell)
+    note: Part of the agent's routine. No success reported.
+  - cve: CVE-2024-34102
+    product: Magento (CosmicSting)
+    note: Part of the agent's routine. No success reported.
+  - cve: CVE-2025-54236
+    product: Magento (SessionReaper)
+    note: Part of the agent's routine. No success reported.
 steps:
   - id: step-001
     techniques: [T1595]
@@ -68,7 +137,7 @@ steps:
     aggregate: true
     note: The agent investigated exposed services and assets for each target.
     sources: [S1507]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1110.004]
     tactic: TA0006
@@ -79,7 +148,7 @@ steps:
     aggregate: true
     note: The agent replayed leaked credentials at a German workwear maker. All observed logins failed.
     sources: [S1507]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1589.001]
     tactic: TA0043
@@ -87,20 +156,20 @@ steps:
     performer_status: reported
     outcome: succeeded
     outcome_status: reported
-    note: At the German workwear maker the agent retrieved exposed staff credentials before the unsuccessful login attempts.
+    note: At the German workwear maker the agent pulled several thousand compromised staff records from a public infostealer lookup before the unsuccessful login attempts.
     sources: [S1507]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1606]
     tactic: TA0006
     performed_by: ai
     performer_status: reported
-    outcome: succeeded
+    outcome: failed
     outcome_status: reported
     aggregate: true
-    note: At the UK retailer the agent generated 31 token variants. None was accepted for access.
+    note: At Halfords the agent obtained a genuine guest token from a staging instance and forged 31 variants of it. The server rejected every forged token with a 401, 405 or 400.
     sources: [S1507]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1190]
     tactic: TA0001
@@ -108,10 +177,11 @@ steps:
     performer_status: reported
     outcome: blocked
     outcome_status: reported
+    intervention: security_control
     aggregate: true
-    note: Lupovis reports that the Spanish electronics retailer blocked the agent's application exploitation attempts.
+    note: At PcComponentes the agent's code-execution attempts, including React2Shell and a Next.js middleware flaw, were blocked or tripped a lockout.
     sources: [S1507]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1585]
     tactic: TA0042
@@ -119,15 +189,48 @@ steps:
     performer_status: reported
     outcome: partially_succeeded
     outcome_status: reported
-    note: The agent registered a partner account with a German electronics retailer. Manual review remained outstanding.
+    note: The agent registered a partner account with a German electronics retailer, answering the signup form's arithmetic captchas automatically. The account awaited manual review.
     sources: [S1507]
-    checked: 2026-12-21
-discovery_route: vendor_telemetry
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1594]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: At a UK homewares retailer the agent rebuilt more than two hundred front-end source files from public source maps, which exposed development and staging host names and configuration variable names but no secret values.
+    sources: [S1507]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: At the UK homewares retailer the agent sent Java deserialization and lookup payloads to the basket gateway, which answered with 415 or 403. Lupovis found no access to customer or order data.
+    sources: [S1507]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1090.002]
+    tactic: TA0011
+    performed_by: ai
+    performer_status: reported
+    aggregate: true
+    note: The agent rotated a pool of residential proxies on every request and kept working on shops for days after they blocked it. Lupovis says this mostly brought further refusals at well-defended sites.
+    sources: [S1507]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S1507
     role: primary
     section: Summary, What we are looking at and Why this matters
+    note: Lupovis says it obtained data from the operator's infrastructure and does not say how.
+  - ref: S3037
+    note: Halfords’ statement on a third-party breach. It is not evidence for this campaign.
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

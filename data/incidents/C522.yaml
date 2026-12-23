@@ -3,12 +3,17 @@ id: C522
 schema_version: 2
 title: 'Dragos: attacker tests canary AWS keys stolen from AI hosts, later with ARTEX'
 kind: incident
-summary: Dragos's canary prompts showed one attacker had compromised two AI hosting providers; the attacker used the canary AWS keys, switched tools twice and on 1 Nov 2026 brought in ARTEX to check access.
+relationships:
+  - type: possible_overlap
+    record: C1146
+    note: Together AI's notice of 21 Nov 2026 may describe the third provider mentioned here (breached from mid-July). Five of the credentials tested there were Dragos test keys. Neither company says so, and that breach is not tied to the attacker in this record.
+    sources: [S671, S2145]
+summary: Dragos's canary prompts showed one attacker had compromised two AI hosting providers. The attacker used the canary AWS keys, switched tools twice and on 1 Nov 2026 brought in ARTEX, which made a handful of calls to check that the keys still worked. Phala later published a report that closely matches one of the two breaches, and a notice from GMI Cloud may describe the other. Dragos does not say which providers it meant. No source ties AI to the break-ins at the providers themselves.
 dates:
   activity:
     start: 2026-10
     end: 2026-11
-    note: Corrected 21 Dec 2026 (previously from July). Dragos seeded the keys in this attacker's two-provider breach in "a few short windows in late October" and watched its tooling over three weeks, with ARTEX added on 1 November; one key seeded on 21 October was first used the next day and still in use three weeks later. The mid-July breach Dragos describes is at a different provider and is not tied to this attacker.
+    note: Corrected 21 Dec 2026 (previously from July). Dragos seeded the keys in this attacker's two-provider breach in "a few short windows in late October" and watched its tooling over three weeks, with ARTEX added on 1 November; one key seeded on 21 October was first used the next day and still in use three weeks later. The mid-July breach Dragos describes is at a different provider and is not tied to this attacker. If Phala and GMI Cloud are the two providers, their notices narrow this. Phala dates the first login to 20 October (S2146) and GMI Cloud last saw the intruder on 17 November (S2147).
   disclosed: 2026-11-19
 ai:
   role: attacker_operated_agent
@@ -73,16 +78,20 @@ ai:
       source: S671
       note: ARTEX user agent recorded by AWS CloudTrail; Dragos found it in no public indicator list.
 victims:
+  - org: phala
+    sector: [software_it]
+    sector_detail: AI model hosting and confidential-computing cloud
+    note: Register inference that Phala is one of the two providers. Dragos says one provider of the late-October pair had published a preliminary notice by 19 November; Phala's is dated 10 November, and Phala says a researcher's canary credentials sent on 21 October exposed the breach. The Cloud Security Alliance also finds Phala's canary evidence consistent with Dragos's late-October observations and notes that neither names the other (S2579). Phala mentions no AI use by the attacker.
   - description: Two AI model-hosting providers (plus a third breached provider)
     sector: [software_it]
     sector_detail: AI model hosting
-    note: Dragos found attackers stealing data from three hosting providers, none of which knew until notified; one adversary appears to have compromised two of them at the same time. The third provider's breach (from mid-July, internal credentials also compromised) is not tied to this adversary. One provider has published a preliminary security notice. Real customer requests processed alongside the bait were almost certainly copied too.
+    note: Dragos found attackers stealing data from three hosting providers, none of which knew until notified; one adversary appears to have compromised two of them at the same time. The third provider's breach (from mid-July, internal credentials also compromised) is not tied to this adversary. One provider had published a preliminary security notice by 19 November. GMI Cloud may be the second provider of the pair but is not listed as a victim here, because the match is weak. It reports access on 21 and 22 October and again from 27 October, and misuse of a security researcher's test keys, and mentions neither AI use nor Phala (S2147). Real customer requests processed alongside the bait were almost certainly copied too.
   - description: Customers of the providers whose prompts were copied
     sector: [unknown]
     sector_detail: AI inference customers, including requests flagged Zero Data Retention
     role: downstream
 victim_countries:
-  note: Victim and country are unnamed.
+  note: Dragos names neither the two providers nor their countries. The notices from Phala and GMI Cloud give no country either.
 actor:
   label: Unidentified attacker
   type:
@@ -92,13 +101,13 @@ actor:
     sources: [S671]
     note: Dragos traces the hosting-provider intrusions to a rented server. It links the French broadband connection to a different attacker who took passwords from canary prompts. The earlier origin estimate conflated the two actors.
 outcome:
-  summary: Canary keys used against empty logged accounts.
-  data_access: Real customer requests almost certainly taken at the providers.
+  summary: Canary keys used against empty logged accounts. Phala and GMI Cloud told customers to replace any secrets sent in the affected periods.
+  data_access: Real customer requests almost certainly taken at the providers. At Phala the same attacker also obtained the root key of its older key management service on 5 November (S2146).
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, internal]
-  note: The cited reporting describes credentials and internal data accessed or taken. Dragos's bait keys were used for tens of thousands of AWS API calls against empty, logged accounts; attempts to enable Bedrock models, create Bedrock API keys and add IAM users are reported as tried, and their success is not stated. Service effects are unreported.
+  note: The cited reporting describes credentials and internal data accessed or taken. Dragos's bait keys were used for tens of thousands of AWS API calls against empty, logged accounts; attempts to enable Bedrock models, create Bedrock API keys and add IAM users are reported as tried, and their success is not stated. Service effects are unreported by Dragos. Phala describes a rootkit that read request bodies, a changed launch script and attacker-made virtual machines (S2146); these are not coded here because the match to Dragos's two providers is an inference.
 quantities:
   - value: 2
     unit: hosting providers
@@ -107,6 +116,26 @@ quantities:
     scope: Providers identified through Dragos canary prompts
     source: S671
     source_date: 2026-11-19
+  - value: 152092
+    unit: requests
+    description: Customer requests that reached Phala's compromised deployment
+    quote: 152,092 requests reached it during the window, 0.45% of all requests our inference service handled in that time.
+    outcome: exposed to the attacker, not proven read
+    scope: Phala's DeepSeek V4 Flash 0731 deployment, 21 October to 1 November 2026
+    source: S2146
+    source_date: 2026-11-23
+    as_of: 2026-11-23
+  - value: 2169
+    unit: applications
+    description: Phala Cloud applications that relied on the old root key
+    quote: Phala Cloud applications that relied on the old root key | 2,169
+    outcome: keys had to be treated as exposed
+    scope: Snapshot of 6 November 2026
+    source: S2146
+    source_section: 'Appendix: incident figures'
+    source_date: 2026-11-23
+    as_of: 2026-11-06
+quantities_note: The Phala figures rest on the register's match of Phala to one of Dragos's two providers. Requests and applications are different populations.
 steps:
   - id: step-001
     techniques: [T1078.004]
@@ -185,7 +214,22 @@ detection:
 sources:
   - ref: S671
     role: primary
+  - ref: S2145
+    note: Dragos's follow-up. It lists the providers' public notices and quotes Phala's, without saying which providers its first report meant.
+  - ref: S2146
+    note: Phala's final report on the October and November intrusions.
+  - ref: S2147
+    note: GMI Cloud's notice.
+  - ref: S2579
+    role: attribution
+    note: Independent comparison of Dragos's findings with Phala's preliminary report.
+  - ref: S3000
+    note: OpenRouter's response, with a list of the providers' public notices.
   - ref: S1047
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: OpenRouter, which routes customer requests to many hosting providers, said on 22 November that the findings showed no breach of its own systems. It removed three providers, took 125 endpoints off its Zero Data Retention list, some only as a precaution, and notified all potentially affected customers. It does not name the three or say whether they are the providers in this record (S3000).

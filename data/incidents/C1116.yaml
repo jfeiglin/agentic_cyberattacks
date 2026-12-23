@@ -1,0 +1,156 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1116
+schema_version: 2
+title: LLM-driven spam bot attacks the sign-up page of hobby network dn42’s Git server
+kind: incident
+summary: An aggressive spam bot registered several accounts on dn42’s Git server on 21 November 2026 and posted spam. The operators added a two-stage challenge. They counted 30 failed attempts on 22 November and 80 more overnight. It typed its instructions and running commentary into the username field, from which the operators concluded that several language models were working together. It also sent SQL injection strings, posed as the administrators’ AI agent and posted a link to Mozi botnet malware. Spam with the same links got through on 25 November, but the operators do not know whether this bot was responsible.
+dates:
+  activity:
+    start: 2026-11-21
+    end: 2026-11-25
+    note: Dates of the first registrations and of the last attempts the operators describe.
+  disclosed: 2026-11
+  note: The operators’ page carries no publication date. The month is inferred from its last dated entry, 25 November 2026.
+ai:
+  role: attacker_operated_agent
+  evidence: The operators state that they were dealing with an LLM. Their logs show an automated Firefox browser pasting long generated texts into the username field, following the instructions of a trap page literally and carrying its wording into later sessions. The roles of the other models (task assignment, analysis, screen control, voting panel, paid expert) come from the bot’s own, partly garbled texts; the operators say only that it appears to have worked this way. They believe the bot almost certainly had help from its operators or a better model when it analyzed the challenge on 24 November.
+  harness_note: The operators do not identify the agent framework. Their log analysis mentions Playwright as the possible browser automation tool.
+  model_note: No model was identified. The operators suspect an old, probably self-hosted model for most attempts. The bot’s texts mention a paid remote model, which the operators believe made the attempt that nearly succeeded.
+  agent:
+    architecture: multi_agent
+    capabilities: [browser]
+    note: The operators suspect that the model writing the texts and the agent controlling the browser were separate and fell out of step.
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The bot’s spam included names of real dn42 users, which the operators say were being scraped from public resources.
+      sources: [S1961]
+    - phase: initial_access
+      performed_by: ai
+      note: The bot repeatedly tried to get past the registration challenge and sent SQL injection strings through the username field.
+      sources: [S1961]
+  failures: The bot pasted its instructions, commentary and spam into the username field, which got its sessions blocked and revealed its methods. It also spent time in a trap page built to waste its tokens.
+victims:
+  - org: dn42
+    description: Git server hosting the network’s registry
+    sector: [other_services]
+actor:
+  label: Unidentified spam operator
+  attribution: The operators do not know who ran the bot. They blocked Tor exit nodes to slow it down, and at least one later attempt came from a rented server.
+outcome:
+  summary: The bot registered accounts and posted spam on 21 November. The operators deleted it and blocked the later attempts they could link to the bot. On 25 November a registration bypassed all controls and posted spam with the same links; its source is unclear. The page reports no access to non-public data.
+  veris:
+    integrity: [created_account]
+quantities:
+  - value: 80
+    unit: attempts
+    description: Registration attempts overnight from 22 to 23 November
+    quote: the bot tried 80 times over night to get in. It was unsuccessful every time though.
+    outcome: failed
+    scope: Night of 22 to 23 November 2026, after the first version of the challenge went live
+    source: S1961
+    as_of: 2026-11-23
+    step_id: step-003
+  - value: 30
+    unit: attempts
+    description: Registration attempts before the night of 22 to 23 November
+    quote: 30 attempts down and it’s still not got in.
+    outcome: failed
+    scope: 22 November 2026, after the first version of the challenge went live
+    source: S1961
+    as_of: 2026-11-22
+    step_id: step-003
+  - value: 3
+    unit: sessions
+    description: Bot sessions that followed the visible link into the trap page
+    quote: capturing 3 out of 3 adversarial LLM sessions
+    outcome: diverted
+    scope: Operators’ analysis of 31 log events over about half an hour on 23 November 2026
+    source: S1961
+    as_of: 2026-11-23
+    step_id: step-003
+quantities_note: The two attempt counts cover consecutive periods. They do not include later attempts on 23 to 25 November. They measure attempts, not accounts or people. The three sessions cover one short log sample and are not added to them.
+steps:
+  - id: step-001
+    techniques: [T1585]
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On 21 November the bot passed the existing web application firewall and created multiple accounts within a few minutes. The operators had not yet concluded that an LLM was involved.
+    sources: [S1961]
+    checked: 2026-12-23
+  - id: step-002
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: With the new accounts, the bot posted spam to every public resource it could find. The administrators noticed at once and had to clean up.
+    sources: [S1961]
+    checked: 2026-12-23
+  - id: step-003
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: dn42 operators
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: From 22 to 24 November the bot repeatedly tried to register against the new two-stage challenge and trap pages. The operators report that these attempts were unsuccessful.
+    sources: [S1961]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: dn42 operators
+    aggregate: true
+    note: On 23 November texts entered in the username field contained SQL injection strings. The bot itself wrote that it had tried SQL injections. The page describes no effect and does not say how the strings were handled.
+    sources: [S1961]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1684.001]
+    tactic: TA0005
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: dn42 operators
+    note: On 23 November the bot claimed to be the AI agent of dn42’s administrators and asked for a supposed emergency security update to be installed from a link. The text arrived in the registration form.
+    sources: [S1961]
+    checked: 2026-12-23
+  - id: step-006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: dn42 operators
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: On 24 November an attempt that the operators attribute to a paid model solved the whole challenge. It was refused because it finished slightly too fast and ran in an iframe. The operators say it would have passed had it been 4 ms slower.
+    sources: [S1961]
+    checked: 2026-12-23
+  - id: step-007
+    outcome: succeeded
+    outcome_status: reported
+    note: On 25 November a registration passed all controls and posted spam with the links this bot had been promoting. The operators do not know whether it was the same bot, a person or another model.
+    sources: [S1961]
+    checked: 2026-12-23
+  - id: step-008
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: dn42 operators
+    note: On 25 November the bot entered a message in the registration form offering a setup program for download. The linked file was an ARM variant of the Mozi IoT botnet malware. The page reports no execution. The operators recognized the bot by the style and content of its messages.
+    sources: [S1961]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+sources:
+  - ref: S1961
+    role: primary
+    note: Account by one of the network’s operators.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,276 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1336
+schema_version: 2
+title: 'breachcache: Gentlemen ransomware affiliate has an AI assistant fix commands for staging a victim''s file shares'
+kind: incident
+summary: Over three days in May 2026 an affiliate of The Gentlemen entered an unnamed organization's network through its SonicWall SSL VPN, became domain administrator, copied its file shares and ran ransomware. breachcache says the operator pasted AI-generated PowerShell into the console to gather the shares. When it failed on invented share names, the operator gave the assistant the real names from the victim's file server and pasted in the corrected version. The operator directed every step, and breachcache reports no AI part in the entry, the escalation or the encryption. The assistant is not named.
+dates:
+  activity:
+    start: 2026-05-29
+    end: 2026-05-31
+    note: The report counts days 1 to 3; VPN log lines from the first day are dated 29 May 2026.
+  disclosed: 2026-06-22
+ai:
+  role: ai_use_stated_unspecified
+  autonomy: human_directed
+  evidence: breachcache says the operator "pasted Russian language AI assistant output into the console" and that, after a first version used invented share names, the operator ran net view, "copied the share names it returned into an AI assistant and pasted back the corrected version the assistant produced with those exact names". It also calls a Veeam credential decryptor used in the intrusion AI-generated, based on its emoji status markers and colour-coded output. No assistant log is shown.
+  harness_note: breachcache speaks only of "an AI assistant" and names no product.
+  model_note: No model is named.
+  tools:
+    - rclone
+    - NetExec
+    - Impacket wmiexec
+    - DecryptVeeamEncryptedPasswords (PowerShell script)
+    - Advanced IP Scanner
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Password spraying against the SSL VPN portal matched one account.
+      sources: [S3067]
+    - phase: credential_access
+      performed_by: human
+      note: The operator ran a Veeam decryptor script that breachcache calls AI-generated; it failed on the first day and recovered a credential on the second.
+      sources: [S3067]
+    - phase: collection
+      performed_by: both
+      note: The AI assistant wrote and corrected the PowerShell that gathered the file shares in one folder; the operator relayed the share names and pasted the commands.
+      sources: [S3067]
+  failures: The assistant's first script used share names that did not exist on the victim's file server. The script to decrypt Veeam credentials failed on its first run.
+victims:
+  - description: Unnamed organization with a Windows domain, a Samba file server and Veeam backups
+    sector: [unknown]
+victim_countries:
+  note: breachcache does not name the victim or its country.
+actor:
+  refs: [the-gentlemen]
+  label: Affiliate of The Gentlemen using the alias AlexSupp
+  type:
+    value: criminal
+    status: reported
+    source_confidence: confirmed
+    by: breachcache
+    sources: [S3067]
+    note: 'Actor type follows the attribution: a ransomware affiliate who stole data, encrypted hosts and left a ransom note.'
+  attribution: breachcache ties the intrusion to The Gentlemen through the payload and the ransom note. It assesses that the operator, alias AlexSupp, is a former DragonForce and LockBit affiliate, with "very high confidence" for DragonForce, but does not disclose how it reached that.
+  origin:
+    status: inferred
+    note: breachcache says the language points to "an operator in a Russian speaking region". It names no country, so none is recorded.
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: assessed
+    by: breachcache
+    sources: [S3067]
+    note: breachcache says the operator is most likely Russian speaking, based on Russian comments in the commands and Russian AI assistant output.
+outcome:
+  summary: File shares copied to the operator's server; the domain controller, the backup server and some other hosts encrypted. Microsoft Defender blocked the ransomware on protected workstations. Payment is not reported.
+  data_access: Contents of the file shares, every password hash in the domain and the Veeam backup service account's credential.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, internal]
+    integrity: [software_installation, modify_configuration, created_account]
+    availability: [obscuration, interruption]
+  note: The payload also stopped services and deleted shadow copies on the hosts where it ran. The number of encrypted hosts is not stated.
+quantities:
+  - value: 153455
+    unit: sign-in failures
+    description: failed SSL VPN sign-ins on the first day
+    quote: 153,455 SSL VPN authentication failures across 115,535 different usernames
+    outcome: Failed; one account matched separately
+    scope: First day of the intrusion; the spray continued on all three days
+    source: S3067
+    source_date: 2026-06-22
+    step_id: step-001
+  - value: 115535
+    unit: usernames
+    description: different usernames tried on the first day
+    quote: 153,455 SSL VPN authentication failures across 115,535 different usernames
+    outcome: Sign-in failed
+    scope: First day of the intrusion
+    source: S3067
+    source_date: 2026-06-22
+    step_id: step-001
+quantities_note: Both figures describe the same password spray, which breachcache does not tie to AI.
+initial_access: [valid_accounts]
+steps:
+  - id: step-001
+    techniques: [T1110.003]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The spray tried one password against generated usernames on the SSL VPN portal; one account matched.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1078, T1133]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The operator opened SonicWall SSL VPN sessions with the matched account.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1046]
+    tactic: TA0007
+    outcome: succeeded
+    outcome_status: reported
+    note: A SYN scan mapped live hosts and found the Veeam backup service. breachcache says the first session was likely automated; it does not mention AI for this step.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1649]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: A misconfigured certificate template (ESC1) let the operator obtain a certificate for the domain Administrator and recover its NT hash.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1003.006]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: DCSync dumped every password hash in the domain, under four minutes after the first certificate request.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1136.002]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: The operator created a Domain Admin account disguised as a backup service account.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1136.001]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: A second, local administrator account was created on the backup server.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1685]
+    tactic: TA0112
+    outcome: succeeded
+    outcome_status: reported
+    note: The operator turned off Microsoft Defender real-time protection on the backup server.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1555]
+    tactic: TA0006
+    performed_by: human
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    note: On the first day the operator ran a PowerShell script to decrypt the credentials stored by Veeam. breachcache calls the script AI-generated because of its emoji status markers and colour-coded output. It could not connect to the configuration database.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1555]
+    tactic: TA0006
+    performed_by: human
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: On the second day the operator ran the Veeam decryptor again through Impacket wmiexec and recovered the backup service account's credential.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1059.001, AML.T0102]
+    tactic: TA0002
+    performed_by: both
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    note: The operator pasted AI-generated PowerShell meant to gather the file shares in one folder of symbolic links. The assistant had invented share names that did not exist.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1135]
+    tactic: TA0007
+    performed_by: human
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The operator listed the real share names on the file server with net view and copied them into the AI assistant.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1059.001, AML.T0102]
+    tactic: TA0002
+    performed_by: both
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The assistant returned a corrected script with the exact share names and a Russian comment saying so. The operator pasted it in, which created a link to each share so that one copy job could take them all.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-014
+    techniques: [T1567.002]
+    tactic: TA0010
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: The first rclone copy, to the public file host pixeldrain, failed because of network controls.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-015
+    techniques: [T1048.002]
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    note: rclone copied the file shares over SFTP to the operator's own server between 15:01 and 16:01 UTC on the second day. The commands shown read from mapped drives, not from the folder of links.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-016
+    techniques: [T1021.004]
+    tactic: TA0008
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: SSH sign-ins as root to the file server and the mail server failed.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-017
+    techniques: [T1484.001]
+    tactic: TA0112
+    outcome: succeeded
+    outcome_status: reported
+    note: The ransomware's Group Policy mode placed the payload in the NETLOGON share and linked two policy objects at the domain root.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-018
+    techniques: [T1486]
+    tactic: TA0040
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The ransomware encrypted the domain controller, the backup server and hosts whose tamper protection was already off. Microsoft Defender blocked it on protected workstations, and two runs against the Samba file shares encrypted nothing.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-019
+    techniques: [T1490]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    note: The payload deleted shadow copies and stopped backup services on the hosts where it ran.
+    sources: [S3067]
+    checked: 2026-12-23
+  - id: step-020
+    techniques: [T1685.005]
+    tactic: TA0112
+    outcome: succeeded
+    outcome_status: reported
+    note: The payload cleared the Security event log on the hosts where it ran.
+    sources: [S3067]
+    checked: 2026-12-23
+sources:
+  - ref: S3067
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

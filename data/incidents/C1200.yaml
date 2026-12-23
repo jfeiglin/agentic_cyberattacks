@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1200
+schema_version: 2
+title: 'Cloudflare: AI agent uses error messages to adapt its requests during an exploitation sequence'
+kind: observation
+relationships:
+  - type: possible_overlap
+    record: C1074
+    note: Both come from the same Cloudflare report. Cloudflare does not say whether the activity in one belongs to the other.
+    sources: [S1834]
+  - type: possible_overlap
+    record: C1073
+    note: Both come from the same Cloudflare report. Cloudflare does not say whether the activity in one belongs to the other.
+    sources: [S1834]
+summary: Cloudflare says it observed an AI agent work through an exploitation sequence and change its techniques and payloads in response to errors. It publishes three excerpts. In them, a request to an internal documentation page was repeated through a relay, a blocked script posed as a Chrome browser, and a password update request was corrected until the server processed it and crashed. Cloudflare gives no victim, date, tool or model. It does not say whether the excerpts come from one target or whether a password was changed.
+dates:
+  disclosed: 2026-12-22
+ai:
+  role: attacker_operated_agent
+  evidence: Cloudflare writes that “We observed firsthand how an AI agent looped through an entire exploitation sequence, adapted its techniques, and then modified its payloads to achieve its objective.” It publishes request excerpts but does not explain how it recognized the agent.
+  model_note: Cloudflare names no model or agent framework for this activity.
+  phases:
+    - phase: defense_evasion
+      performed_by: ai
+      note: The agent changed its route and its claimed browser after a redirect and a block.
+      sources: [S1834]
+victims:
+  - description: Unnamed organization or organizations with an internal console and an identity API
+    sector: [unknown]
+actor:
+  label: Unidentified attacker
+outcome:
+  summary: One relayed request was blocked and one disguised request was served. The password update request ended in a server error. Cloudflare reports no account takeover or data access for these excerpts.
+quantities_note: The same Cloudflare report describes the cases in C1073 and C1074. It does not say whether these excerpts belong to either, so do not count this record as a separate victim.
+steps:
+  - id: step-001
+    techniques: [T1090]
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Cloudflare
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: One second after a request to an internal documentation page was redirected, the same client sent it again through a serverless relay to hide its origin. Cloudflare blocked the relayed request.
+    sources: [S1834]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1036.012]
+    tactic: TA0005
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Cloudflare
+    outcome: succeeded
+    outcome_status: reported
+    note: A request that identified itself as a Python script was blocked. Five seconds later the same path was requested with a Chrome user agent, and the origin server answered it.
+    sources: [S1834]
+    checked: 2026-12-23
+  - id: step-003
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Cloudflare
+    aggregate: true
+    note: Over 22 minutes and 35 rotating Tor addresses, requests to a password update endpoint were corrected from one server error to the next. The last one shown was accepted in structure and made the backend crash. No password change is reported.
+    sources: [S1834]
+    checked: 2026-12-23
+discovery_route: incident_response
+sources:
+  - ref: S1834
+    role: primary
+    section: How AI has weaponized error messages
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

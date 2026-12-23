@@ -1,0 +1,204 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1180
+schema_version: 2
+title: 'SpyCloud: operator of an ARTEX-consistent server reaches six domain controllers at the US Department of Agriculture'
+kind: incident
+parent: C278
+relationships:
+  - type: possible_overlap
+    record: C251
+    note: USDA took applications offline from 16 November after a security incident. SpyCloud cannot be certain that this was a response to the activity it saw.
+    sources: [S295, S1613]
+  - type: possible_overlap
+    record: C1301
+    note: The New York Times describes one server on which SpyCloud saw both USDA and Charter Communications as victims. It is probably this server, but neither source says so.
+    sources: [S2465, S295]
+summary: On 29 October 2026 a host in the address space of the US Department of Agriculture opened a tunnel to a server SpyCloud calls consistent with ARTEX. Through reverse tunnels the operator reached six domain controllers, extracted 239 Kerberoast hashes for 89 accounts, obtained an administrator certificate for Kubernetes and took data from a BitBucket server. SpyCloud found the material in the operator’s files and informed USDA and CISA. It could not say for certain whether the server ran ARTEX or a fork. Its report names no actor, but its chief intelligence officer told The New York Times that multiple clues pointed to a Chinese state actor.
+dates:
+  activity:
+    start: 2026-10-29
+    end: 2026-10-30
+    note: SpyCloud gives 29 October for the tunnel and says that the logs cover two days.
+  disclosed: 2026-12-03
+ai:
+  role: attacker_operated_agent
+  evidence: SpyCloud analyzed the server among exposed instances of agentic offensive frameworks and rates it consistent with ARTEX without a definite match. It counts the USDA case among the hacking it saw conducted with these frameworks. It says only that the operator reached the systems and that an agent can run unattended. It does not say which steps an agent carried out.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: suspected
+      by: SpyCloud
+      sources: [S295]
+      note: “Consistent with ARTEX”, but SpyCloud could not say definitively whether it ran ARTEX or a fork.
+      checked: 2026-12-23
+  model_note: No model is reported for this server.
+  tools: [chisel]
+  phases:
+    - phase: command_and_control
+      performed_by: unknown
+      note: A host in the agency’s address space ran a chisel tunnel client back to the server.
+      sources: [S295]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The operator reached six domain controllers through reverse tunnels.
+      sources: [S295]
+    - phase: credential_access
+      performed_by: unknown
+      note: The operator extracted Kerberoast hashes and obtained a Kubernetes client certificate.
+      sources: [S295]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Configuration and deployment files were taken from a BitBucket server.
+      sources: [S295]
+victims:
+  - org: us-department-of-agriculture
+    sector: [public_administration]
+    sector_detail: US federal agency
+victim_countries:
+  value: [USA]
+  status: reported
+  source_confidence: confirmed
+  by: SpyCloud
+  sources: [S295]
+  note: US federal agency.
+actor:
+  label: Unidentified operator; Chinese state actor suspected
+  type:
+    value: state_linked
+    status: reported
+    source_confidence: suspected
+    by: SpyCloud’s chief intelligence officer, per The New York Times
+    sources: [S2465, S295]
+    note: The officer’s statement covers the breaches of the Agriculture Department and Charter Communications. SpyCloud’s own report calls the activity “consistent with state-motivated hacking” and attributes it to no country or named actor.
+  attribution: SpyCloud’s report of 3 December says several observations fit a China-nexus operator, among them working hours in UTC+8 and a side-loading technique. It adds that each could also fit other actors, that the hours also match Moscow and that a renamed component also appeared in a ransomware intrusion. Its chief intelligence officer told The New York Times (4 December) that multiple clues pointed to a state actor in China, among them activity that matched working hours in China and the networks that were targeted. Some US officials and experts also told the Times that the recent compromise of the Agriculture Department was likely the work of China-linked hackers using ARTEX.
+  origin:
+    value: [CHN]
+    cues: [suspicion, time_zone, targeting]
+    status: inferred
+    confidence: low
+    sources: [S2465, S295]
+    note: 'Suspicion: SpyCloud’s officer points to a Chinese state actor, citing working hours and the choice of targets, while its report says the same clues could fit others.'
+  language:
+    value: [en]
+    status: reported
+    source_confidence: confirmed
+    by: SpyCloud
+    sources: [S295]
+    note: Every comment in the operator’s scripts is in English. This gives no origin cue.
+outcome:
+  summary: The operator reached six domain controllers and took password hashes, a Kubernetes administrator certificate and files from a BitBucket server. The effect on USDA is not described in this report.
+  data_access: 239 Kerberoast hashes for 89 accounts, two NetNTLMv2 responses, a Kubernetes client certificate with administrator rights, and configuration and deployment files.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets, internal]
+  note: Based on SpyCloud’s reading of the operator’s server. USDA has not confirmed this account. An under secretary said of the November incident that no data was lost (C251).
+quantities:
+  - value: 239
+    unit: password hashes
+    description: Kerberoast hashes extracted
+    quote: extract 239 Kerberoast hashes for 89 accounts
+    outcome: stolen
+    scope: Six domain controllers
+    source: S295
+    source_date: 2026-12-03
+    step_id: step-003
+  - value: 89
+    unit: accounts
+    description: Accounts whose hashes were extracted
+    quote: extract 239 Kerberoast hashes for 89 accounts
+    outcome: password hashes stolen
+    scope: Six domain controllers
+    source: S295
+    source_date: 2026-12-03
+    step_id: step-003
+  - value: 6
+    unit: domain controllers
+    description: Domain controllers reached
+    quote: reach six domain controllers at the agency
+    outcome: reached
+    scope: US Department of Agriculture
+    source: S295
+    source_date: 2026-12-03
+    step_id: step-002
+  - value: 69650
+    comparator: approx
+    qualifier: about
+    unit: wordlist lines
+    description: Lines of a password wordlist that refer to the agency or its components
+    quote: a 19.5-million-line password wordlist in which about 69,650 lines reference the agency or its components
+    outcome: found on the operator’s server
+    scope: One wordlist of 19.5 million lines
+    source: S295
+    source_date: 2026-12-03
+quantities_note: The hash and account counts describe the same theft.
+steps:
+  - id: step-001
+    techniques: [T1572]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    note: A host in USDA address space ran a chisel tunnel client back to the operator’s server.
+    sources: [S295]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1021]
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The operator reached six domain controllers through reverse tunnels.
+    sources: [S295]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1558.003]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The operator extracted 239 Kerberoast hashes for 89 accounts and wrote crackers. Whether any password was recovered is not reported.
+    sources: [S295]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1552]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The operator obtained a Kubernetes client certificate with administrator rights.
+    sources: [S295]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1213.003]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: The operator took data from an agency BitBucket server, including configuration and deployment files.
+    sources: [S295]
+    checked: 2026-12-23
+  - id: step-006
+    tactic: TA0006
+    aggregate: true
+    note: An SMB capture server on the operator’s machine was set up to imitate the agency’s naming conventions. SpyCloud also reports two captured NetNTLMv2 responses but does not say outright that this server collected them.
+    sources: [S295]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  method: SpyCloud examined an exposed operator server.
+sources:
+  - ref: S295
+    role: primary
+    section: An intrusion that appears more like espionage; Figure 2
+  - ref: S1255
+    note: StealthMole’s dashboard lists a Korean server with a chisel tunnel into USDA networks. StealthMole saw that server from 20 to 28 October 2026 and also lists NTLMv2 capture and privileged Kubernetes pods. It does not say whether this is SpyCloud’s server. It also reports a web-shell relay against Colombia’s foreign ministry and scanners on Montenegro’s government domain from that server.
+  - ref: S2465
+    role: attribution
+    note: Full New York Times report of 4 December 2026, as republished by The Seattle Times. It carries the statement of SpyCloud’s chief intelligence officer.
+  - ref: S2899
+    note: Fox News account of the same report.
+  - ref: S1613
+    role: comparison_only
+    note: First report of the November incident in C251.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

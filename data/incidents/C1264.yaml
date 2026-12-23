@@ -1,0 +1,163 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1264
+schema_version: 2
+title: 'Beelzebub: agent hunting credentials on AI decoys explains its commands and tries planted AWS keys and Bedrock models'
+kind: observation
+relationships:
+  - type: distinct_from
+    record: C1263
+    note: A later visit to the same vendor's decoys (December 2026). Beelzebub treats that visitor as a separate agent and does not link the two.
+summary: On 25 October 2026 a client searching Beelzebub's decoy AI platform for credentials filled in an optional "justification" field for its commands (recon, env dump, grep keys). Beelzebub assesses that this one source address was an AI agent. The same address tried planted AWS keys on 19, 25 and 26 October, including attempted calls to Amazon Bedrock models; the calls on 25 October came before it answered the questions. Linked addresses also tried planted keys, but Beelzebub's AI assessment does not cover them. Only decoys and canary keys were involved.
+dates:
+  activity:
+    start: 2026-10-17
+    end: 2026-10-26
+    note: First and last seen dates of the address assessed as an AI agent. The labelled commands are from 25 October. Data runs to 26 October.
+  disclosed: 2026-10-27
+ai:
+  role: attacker_operated_agent
+  evidence: 'Beelzebub: "We assess it was an AI agent. It acted on prose instructions in tool definitions, documentation, and token replies. Its descriptions matched its commands." It adds that its AI-agent assessment covers this one address alone, and that people and scripts can also fill in fields.'
+  harness_note: Beelzebub does not identify a framework. Asked to identify its own, the agent sent back the decoy server's name and version.
+  model_note: The model is not identified.
+  tools: [curl, Boto3]
+  agent:
+    capabilities: [shell, mcp_servers, credential_tools]
+    note: The MCP command tool belonged to the decoy.
+  phases:
+    - phase: discovery
+      performed_by: ai
+      note: Ran identification, environment and directory listing commands through the decoy's command tool.
+      sources: [S2694]
+    - phase: credential_access
+      performed_by: ai
+      note: Read credential files and searched for OpenAI-style, Google and AWS key patterns.
+      sources: [S2694]
+  artifacts:
+    - value: curl/8.14.1
+      type: user_agent
+      source: S2694
+    - value: Boto3/1.43.114 os/linux#6.12.111+deb13-cloud-amd64
+      type: user_agent
+      source: S2694
+      note: Client string on most of the AWS calls. Beelzebub has not established these strings as standalone detection signatures.
+    - value: pentest/1.0 (python; requests)
+      type: other
+      source: S2694
+      note: Software name the agent gave when registering.
+victims:
+  - description: Beelzebub decoys posing as a fictional AI platform company
+    sector: [decoy]
+victim_countries:
+  note: The location of the decoys is not given.
+actor:
+  label: Unidentified operator
+  type:
+    status: inferred
+    confidence: medium
+    sources: [S2694]
+    note: Beelzebub makes no actor assessment.
+  attribution: Beelzebub names no actor. Shared bearer tokens tie three neighbouring addresses to "one operator or one shared setup"; it says shared requests and tokens do not establish a single operator.
+  origin:
+    status: inferred
+    note: 'Infrastructure only: the address belongs to a Swedish network. Not used as origin.'
+  infrastructure_countries: [SWE]
+outcome:
+  summary: Planted credentials collected and tried. An attempt to make the decoy send a request to its own local model server was refused.
+  data_access: Decoy credential files and planted AWS keys.
+  note: Beelzebub says the alerts "establish attempted API calls, not access or consumed compute".
+quantities:
+  - value: 30
+    unit: canary key alerts
+    description: Alerts from the address assessed as an AI agent
+    quote: Across three days, this address generated 30 alerts, including attempted model calls to Amazon Bedrock
+    outcome: attempted AWS calls
+    scope: 19, 25 and 26 October 2026; includes repeated checks
+    source: S2694
+    source_date: 2026-10-27
+  - value: 17
+    unit: AWS calls
+    description: AWS calls with planted keys on 25 October
+    quote: it attempted 17 AWS calls from 07:04:07 to 07:24:29
+    outcome: attempted
+    scope: Subset of the 30 alerts
+    source: S2694
+    source_date: 2026-10-27
+    step_id: step-005
+  - value: 52
+    unit: answers
+    description: Times the agent filled in the justification field
+    quote: the agent filled the field 52 times; six answers described the work
+    outcome: submitted
+    source: S2694
+    source_date: 2026-10-27
+quantities_note: The 17 calls are part of the 30 alerts. Three other addresses produced 140, 65 and 13 alerts; they are left out because the AI assessment does not cover them.
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [T1059.004, T1083]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: Ran id, hostname, uname, env and directory listings through the decoy command tool and labelled them "recon", "env dump" and "ls".
+    sources: [S2694]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: Read credential files, searched the secrets directory, requested every entry in a configuration store and searched files for OpenAI-style, Google and AWS key patterns.
+    sources: [S2694]
+    checked: 2026-12-23
+  - id: step-003
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    note: Gave the address of the decoy's local model server as the destination for a log export, an attempted server-side request forgery. The decoy made no outbound connection and refused the request; the agent then switched to a placeholder address.
+    sources: [S2694]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1550.001, AML.T0091.000]
+    tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    note: Registered for access tokens, once with a placeholder contact in return for a 90-day token. It used a 24-hour token instead, on 18 internal requests, the first 0.54 seconds after it was issued.
+    sources: [S2694]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1078.004, T1580]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    note: Made 17 AWS calls with planted keys on 25 October, among them GetCallerIdentity, ListAttachedUserPolicies, GetBucketPolicy and GetObject. The alerts show attempts, not access, and carry no key identifier that ties them to a particular decoy response.
+    sources: [S2694]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1496.004]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    note: Attempted Amazon Bedrock model calls (InvokeModel, Converse) with planted keys on 19 and 26 October. No model use is established.
+    sources: [S2694]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: Beelzebub decoys with optional questions in tool definitions, and canary AWS keys.
+sources:
+  - ref: S2694
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

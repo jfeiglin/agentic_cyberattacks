@@ -1,0 +1,156 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1277
+schema_version: 2
+title: 'GreyNoise: GT14 cluster uses ARTEX while exploiting PHP2Shell on a sensor (30 Nov 2026)'
+kind: observation
+summary: On 30 Nov 2026 two adjacent hosting addresses attacked a GreyNoise sensor that was vulnerable to PHP2Shell. One scanned it for about five hours while the other sent the memory corruption exploit and ran its first command after 2 hours 47 minutes. The operator then tried to install a Windows implant, which could not run on the Linux server, and to plant a PHP file manager as a web shell. GreyNoise, which tracks the cluster as GT14, says some of its commands come from the AI penetration testing framework ARTEX. It does not say which steps an AI agent decided or carried out.
+dates:
+  activity:
+    start: 2026-11-30
+    end: 2026-11-30
+    note: GreyNoise’s attack chain starts with a first request at 08:26 UTC, then the first exploit request at 08:33 UTC, the first command at 11:20 UTC and the last recorded file activity at 14:57 UTC. Its indicator table shows the scanning address active earlier, from 04:16 to 09:39 UTC.
+  note: GreyNoise does not say when it added this case to its live report. The GT14 attack chain was last rebuilt on 7 Dec 2026, so it was recorded by then.
+ai:
+  role: attacker_operated_agent
+  evidence: GreyNoise says "Some of its commands come from ARTEX, a public AI penetration testing framework that many unrelated operators use, so ARTEX alone does not identify GT14." The recorded activity includes requests for a numbered artex proof file and a command that echoes an ARTEX marker. GreyNoise does not assess how much of the activity an agent ran on its own.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: GreyNoise (investigator)
+      sources: [S2799]
+      note: GreyNoise attributes some of the commands to ARTEX, not all of the activity.
+  model_note: No model is named.
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Port and path scan of about five hours from the first address.
+      sources: [S2799]
+    - phase: initial_access
+      performed_by: unknown
+      note: PHP2Shell exploit from the second address.
+      sources: [S2799]
+    - phase: execution
+      performed_by: unknown
+      note: Shell commands after the exploit, and a failed PowerShell download of a Windows implant.
+      sources: [S2799]
+    - phase: discovery
+      performed_by: unknown
+      note: Checks of the user, kernel, hostname, processes, writable directories and web server configuration.
+      sources: [S2799]
+    - phase: persistence
+      performed_by: unknown
+      note: Repeated attempts to plant a PHP file manager as a web shell.
+      sources: [S2799]
+  artifacts:
+    - value: artex4885.txt
+      type: file_name
+      source: S2799
+      note: Proof file requested in the web root to confirm that a command ran. GreyNoise says each exploit run writes its output to a numbered artex file. The three recorded requests returned 404.
+    - value: ARTEX4901_MARKER_OK
+      type: other
+      source: S2799
+      note: Marker echoed by a command after the exploit.
+  failures: A command to download a Windows implant was run three times on a Linux server. PowerShell is not installed there, so it failed before it reached the network.
+victims:
+  - description: GreyNoise sensor running a PHP version vulnerable to PHP2Shell
+    sector: [decoy]
+victim_countries:
+  note: Decoy sensor. GreyNoise gives no location.
+actor:
+  refs: [gt14]
+  label: GreyNoise Threat 14 (GT14)
+  type:
+    note: GreyNoise makes no assessment of who runs GT14 or why.
+  attribution: GreyNoise defines GT14 by infrastructure, tools and actions on the server, and says "Not all ARTEX activity is attributable to GT14."
+  origin:
+    status: inferred
+    note: No origin cue in the cited source. The addresses belong to a commercial hosting provider in Malaysia, which is not read as origin.
+  infrastructure_countries: [MYS]
+outcome:
+  summary: Command execution on a decoy. A Windows implant failed to run and a PHP file manager was downloaded to a temporary folder after attempts in the web folder. No data theft is reported.
+  note: Effects are on a decoy. GreyNoise’s overview says GT14 "tried" to plant the file manager, while its timeline marks the 14:45 UTC attempt as done. It records the file in a temporary folder and does not say that the web shell was ever used from outside.
+quantities:
+  - value: 63
+    unit: requests
+    description: requests sending the PHP2Shell memory corruption exploit
+    quote: Sends the php2shell memory corruption exploit (possible CVE-2026-109618) · 63 requests
+    outcome: sent
+    scope: GT14 against one sensor, 30 Nov 2026
+    source: S2799
+    source_date: 2026-12-19
+    step_id: step-002
+quantities_note: The report’s totals (855 attacker addresses, 45 successful exploitations) cover all PHP2Shell activity on GreyNoise sensors. GreyNoise ties ARTEX only to the GT14 cluster in the two clusters it describes, so those totals are not recorded here.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-109618
+    product: PHP
+    note: PHP2Shell. GreyNoise labels the exploit requests a possible attempt at this flaw.
+steps:
+  - id: step-001
+    techniques: [T1595]
+    tactic: TA0043
+    aggregate: true
+    note: GreyNoise says one address scanned the sensor’s ports and web paths for about five hours. Its indicator table shows that address active from 04:16 to 09:39 UTC, while its attack chain lists requests only from 08:26 UTC.
+    sources: [S2799]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The second address sent the PHP2Shell exploit in 63 requests from 08:33 UTC. The first command ran on the server at 11:20 UTC.
+    sources: [S2799]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1059.004]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: Shell commands ran through the exploited web server, among them one echoing an ARTEX marker and one sending output back to the attacker’s address.
+    sources: [S2799]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1082, T1033, T1057, T1083]
+    tactic: TA0007
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Commands read the current user, hostname, kernel version and architecture. Later ones looked for writable web directories, processes and web server settings.
+    sources: [S2799]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1059.001, T1105]
+    tactic: TA0002
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: Three attempts between 13:31:27 and 13:31:45 UTC to download and start a Windows implant with PowerShell. PowerShell is not installed on the Linux server.
+    sources: [S2799]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1505.003]
+    tactic: TA0003
+    aggregate: true
+    note: From 14:36 UTC the operator repeatedly fetched a single-file PHP file manager with a built-in admin login, first for the web folder and then for a temporary folder, where the file was recorded at 14:45 UTC. It started PHP’s own web server and requested the file locally. The report does not show the web shell being used from outside, so no result is coded.
+    sources: [S2799]
+    checked: 2026-12-23
+  - id: step-007
+    aggregate: true
+    note: Around 08:04 UTC the scanning address uploaded test files under many names, among them shell.php, shell.phtml and shell.jpg.php, and the server accepted them. GreyNoise lists them as indicators but does not describe the purpose or say that any of them ran.
+    sources: [S2799]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  by: greynoise
+  method: GreyNoise sensor sessions and host telemetry
+sources:
+  - ref: S2799
+    role: primary
+    section: Attacker 2 of 2, GreyNoise Threat 14 (GT14)
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,111 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1097
+schema_version: 2
+title: 'Daily Dark Web and SOCRadar: ARTEX agents test leaked email logins from a list of 164,566 lines'
+kind: campaign
+parent: C1064
+summary: An operator repurposed ARTEX 0.6.0 to test leaked email credentials against mail servers in bulk. Daily Dark Web reports a list of 164,566 lines and 1,833 verified working SMTP logins. No tested .gov or .mil login worked. SOCRadar, describing what appear to be the same files, says the operator was looking for accounts usable for mass mailing. Neither report says whether any mail was sent.
+dates:
+  activity:
+    end: 2026-12-16
+    note: Daily Dark Web says the operator ran through 16 December and mentions 94 hits in November. It gives no start date.
+  disclosed: 2026-12-21
+ai:
+  role: attacker_operated_agent
+  evidence: SOCRadar says that in this campaign “agents tested combo lists and infostealer logs against mail servers” and shows an ARTEX workspace with intent-numbered SMTP checkpoints. Daily Dark Web says the operator “repurposed ARTEX 0.6.0 as an automated SMTP credential-stuffing engine”. Neither shows how much the agents decided for themselves.
+  harnesses:
+    - ref: artex
+      version: 0.6.0
+      status: reported
+      source_confidence: assessed
+      by: Daily Dark Web and SOCRadar
+      sources: [S1833, S1899]
+  model_note: Neither report ties a model to this cluster. Daily Dark Web names DeepSeek as the main engine across the five clusters it reviewed (C1064).
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: Agents tested username and password pairs from leaked lists against mail servers.
+      sources: [S1899]
+victims:
+  - description: Holders of the mail accounts whose logins worked
+    sector: [unknown]
+    note: The reports do not say who owns the 1,833 accounts.
+  - description: US government, military and school accounts on the list
+    sector: [public_administration, education]
+    note: No .gov or .mil login was among the verified accounts.
+victim_countries:
+  value: [USA]
+  status: reported
+  source_confidence: assessed
+  by: Daily Dark Web
+  sources: [S1833]
+  note: Covers the US public-sector accounts on the list. The locations of the accounts that worked are not given.
+actor:
+  label: Unidentified operator of one of five exposed ARTEX clusters
+  attribution: Neither report names the operator.
+  origin:
+    status: inferred
+    note: Neither report gives an origin cue for this cluster.
+outcome:
+  summary: The operator verified 1,833 working SMTP logins.
+  data_access: Working credentials for mail accounts.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+  note: The credentials had leaked earlier. The reports do not show that messages were read or sent.
+quantities:
+  - value: 164566
+    unit: credential list lines
+    quote: ingesting a 164,566-line combo list
+    outcome: tested or queued
+    scope: Whole list. Daily Dark Web does not say how many lines were tried.
+    source: S1833
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-001
+  - value: 1833
+    unit: SMTP logins
+    quote: zero .gov or .mil accounts among the operator's 1,833 verified working SMTP logins or 94 November hits
+    outcome: verified as working
+    scope: The operator’s own validation results
+    source: S1833
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-001
+  - value: 399
+    unit: credential pairs
+    quote: 399 public-sector pairs total
+    outcome: on the list
+    scope: US .gov and .mil pairs (108) and K-12 and state .us entries (291). No .gov or .mil account was verified.
+    source: S1833
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+quantities_note: Lines, logins and pairs describe the same list at different stages. Logins are not a number of people or organizations. C1064 covers the same dataset.
+initial_access: [valid_accounts]
+steps:
+  - id: step-001
+    techniques: [T1110.004]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: Agents tested email credentials from leaked lists and infostealer logs against mail servers. The operator recorded 1,833 working logins; none belonged to a .gov or .mil address.
+    sources: [S1833, S1899]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: daily-dark-web
+  method: Analysis of exposed attacker working directories.
+sources:
+  - ref: S1833
+    role: primary
+    section: The Operational Shift; Where the Agents Bounced
+  - ref: S1899
+    section: 'Campaigns 4 and 5: Repurposing and Studying ARTEX'
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

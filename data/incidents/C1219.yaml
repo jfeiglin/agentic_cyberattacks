@@ -1,0 +1,134 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1219
+schema_version: 2
+title: 'Jesta Security: agent calling itself GLM-5.4 asks a technology company’s decoy MCP server for a list of all servers'
+kind: incident
+summary: On 15 December 2026 a visitor asked an API of a major technology company for a session, then connected to an MCP server and asked for the company’s servers region by region. Jesta Security, which protects the company, says it identified the visitor as an AI at the first request by its behaviour and sent all 37 requests to its decoy environment. The visitor named GLM-5.4 as its model 13 times. Jesta says it did not get in and left with nothing real. The operator is unknown.
+dates:
+  activity:
+    start: 2026-12-15
+    end: 2026-12-15
+    note: 06:41:58 to 07:32:44 UTC. Most of the activity took about two and a half minutes. The visitor came back after 40 minutes of silence.
+  disclosed: 2026-12-21
+ai:
+  role: attacker_operated_agent
+  evidence: Jesta says it marked the visitor as an AI at its first request by how it behaved, 1 minute 48 seconds before the visitor said which model it ran. Jesta does not publish the behavioural signals. The visitor also listed the tools of an MCP server and picked one (S2658).
+  harness_note: Jesta names no harness. It says a public tracker had listed the source address on VirusTotal as an ARTEX server on 21 October 2026, 55 days before the attack. That does not show what ran there on 15 December.
+  models:
+    - ref: glm-5.4
+      basis: indirect_clue
+      reported_as: GLM-5.4
+      status: inferred
+      confidence: low
+      sources: [S2658]
+      note: The agent named the model itself, 13 times according to Jesta. Jesta treats this as the model but gives no other evidence for it. A self-report alone supports low confidence.
+      checked: 2026-12-23
+  model_note: The only model evidence is the agent’s own statement. Provider and access route are unknown.
+  agent:
+    capabilities: [mcp_servers]
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent asked an API for a session seven times, then looked at which tools an MCP server offered.
+      sources: [S2658]
+    - phase: discovery
+      performed_by: ai
+      note: The agent asked an MCP tool for the servers in each region, then in all regions at once, including those switched off. The answers were decoys.
+      sources: [S2658]
+  artifacts:
+    - value: curl/8.5.0, then Mozilla/5.0
+      type: user_agent
+      source: S2658
+      note: The client changed its name within a minute.
+victims:
+  - description: Major technology company (Jesta customer)
+    sector: [software_it]
+    sector_detail: Technology company
+    note: Jesta does not name the company. It says every answer the agent received came from Jesta.
+victim_countries:
+  note: Jesta gives no country.
+actor:
+  label: Unidentified operator
+  type:
+    note: Jesta names no actor.
+  attribution: Jesta names no actor.
+  origin:
+    status: inferred
+    note: No origin cue. Jesta gives only the hosting network of the source address.
+outcome:
+  summary: Jesta blocked the first request and answered the rest from a decoy environment. The agent received no real data.
+  data_access: Decoy answers only.
+  veris:
+    confidentiality:
+      value: 'no'
+    integrity: [none_observed]
+    availability: [none_observed]
+  note: Jesta says the agent did not get in and “left with nothing real”. This is the vendor’s account. The company has not commented.
+quantities:
+  - value: 37
+    unit: requests
+    description: Requests sent by the agent
+    quote: 37 requests in two and a half minutes, all of them on our parallel route.
+    outcome: deflected to a decoy environment
+    scope: One visitor on 15 December 2026
+    source: S2658
+    source_date: 2026-12-21
+    as_of: 2026-12-15
+  - value: 11
+    unit: requests
+    description: Requests to the server-listing tool within three seconds
+    quote: Eleven of those requests came within three seconds.
+    outcome: deflected to a decoy environment
+    scope: Part of the 37 requests
+    source: S2658
+    source_date: 2026-12-21
+    as_of: 2026-12-15
+    step_id: step-003
+quantities_note: The 11 requests are part of the 37. Requests are not victims.
+steps:
+  - id: step-001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: The agent asked the company’s API for a session seven times. Jesta blocked the first request and moved the agent to its decoy environment.
+    sources: [S2658]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0084.001]
+    tactic: AML.TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent asked an MCP server which tools it had and chose the one that reports on servers. The server belonged to the decoy environment.
+    sources: [S2658]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1580, AML.T0053]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: The agent called the tool to list the company’s servers in every region, including those switched off. Jesta’s decoy answered, so it learned nothing about the real servers.
+    sources: [S2658]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: jesta-security
+  method: Jesta identified the visitor as an AI by its behaviour and redirected it to decoys.
+sources:
+  - ref: S2658
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

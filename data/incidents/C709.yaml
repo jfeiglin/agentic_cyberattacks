@@ -4,11 +4,12 @@ schema_version: 2
 title: 'TSV: ARTEX agent replicates every password hash in an AMER organization''s domain about two hours after its first Windows foothold'
 kind: incident
 parent: C708
-summary: After two days on customer APIs and a database server, ran code on a Windows server and within about two hours requested a certificate in a domain controller's name, signed in as the controller and replicated every password hash by DCSync; sprayed found application secrets against the cloud tenant, used the victim's CI/CD pipelines as a remote shell and reused new secrets created during the response within hours.
+summary: Entered through customer APIs, SQL injection and a server-side request forgery flaw in a PDF service. After two days on those APIs and a database server, ran code on a Windows server and within about two hours requested a certificate in a domain controller's name, signed in as the controller and replicated every password hash by DCSync; sprayed found application secrets against the cloud tenant, used the victim's CI/CD pipelines as a remote shell and reused new secrets created during the response within hours.
 dates:
   activity:
     start: 2026-11
     end: 2026-11
+    note: November 2026, after the FBI FLASH of 13 Nov. TSV gives no exact dates in the text; its counter chart plots this case's numbered artifacts from about 17 to 23 Nov.
   disclosed: 2026-11-25
 ai:
   role: attacker_operated_agent
@@ -64,14 +65,37 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: Domain-wide credential theft and cloud tenant access.
-  data_access: All domain password hashes; application secrets.
+  data_access: All domain password hashes; application secrets and cloud keys harvested in bulk; about a hundred of the victim's cloud applications signed in to.
   veris:
     confidentiality:
       value: 'yes'
       data: [credentials, secrets]
     integrity: [software_installation]
   note: 'TSV reports all domain password hashes and application secrets taken. Reported changes: code pushed through build pipelines. Service effects are unreported.'
-quantities_note: Included in C708.
+quantities:
+  - value: 100
+    comparator: approx
+    unit: cloud applications
+    description: about a hundred of the victim's cloud applications signed in to with found secrets
+    quote: Over five days it tried well over a hundred of the victim's apps, and about a hundred got in.
+    outcome: Signed in to
+    scope: One victim, over five days
+    source: S1021
+    source_section: fig. 06 caption
+    source_date: 2026-11-25
+    as_of: 2026-11-25
+  - value: 1000000
+    comparator: approx
+    unit: requests
+    description: close to a million requests against one set of customer APIs
+    quote: Close to a million requests against one set of customer APIs
+    outcome: Sent to the victim's customer APIs
+    scope: TSV's key findings do not name the region; its figures place the sweep of customer APIs in the AMER case.
+    source: S1021
+    source_date: 2026-11-25
+    as_of: 2026-11-25
+quantities_note: Applications and requests are separate units inside one victim organization, which is included in C708.
+initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
     techniques: [T1003.006]
@@ -82,7 +106,7 @@ steps:
     outcome_status: reported
     note: The agent replicated the domain’s password hashes through DCSync.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1021.007, T1078.004]
     tactic: TA0008
@@ -91,9 +115,9 @@ steps:
     outcome: succeeded
     outcome_status: reported
     aggregate: true
-    note: The agent used a stolen application secret for cloud sign-ins.
+    note: The agent tried every application secret it found against the cloud tenant, dozens of applications inside a single minute. Over five days it tried well over a hundred applications and about a hundred signed in.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1649]
     tactic: TA0006
@@ -103,7 +127,7 @@ steps:
     outcome_status: reported
     note: TSV reports the agent requesting a certificate in the name of a domain controller before authenticating as the controller.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1078.002]
     tactic: TA0004
@@ -113,7 +137,7 @@ steps:
     outcome_status: reported
     note: TSV reports successful sign-in under the domain controller’s identity.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1677]
     tactic: TA0002
@@ -123,7 +147,85 @@ steps:
     outcome_status: reported
     note: The agent used the victim’s build pipelines for remote command execution.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: TSV's phase chart gives the entry as swept customer APIs, SQL injection and a server-side request forgery in a PDF service, and marks the phase as succeeded.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1059]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The agent ran operating system commands through the database, and code on its first Windows server through a middleware flaw. TSV does not name the middleware or a CVE.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1505.003]
+    tactic: TA0003
+    note: TSV's technique table marks web shells as seen in this case. It gives no detail.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1552.001]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Cloud keys and application secrets sat in plain text in application configuration, connection strings or pipeline variables, and opened the way from one server to the cloud.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1555]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: Local administrator passwords managed by LAPS were read. TSV's technique table marks this for the AMER case only.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1558.003]
+    tactic: TA0006
+    note: TSV lists Kerberoasting among this case's credential methods and marks the phase as succeeded. It does not say whether any ticket was cracked.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1567.004]
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Command output was sent to rotating webhook.site addresses. TSV's technique table marks this for the AMER case only.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1087.004, T1069.003]
+    tactic: TA0007
+    note: TSV marks mapping of cloud identity permissions (Azure service principals) as seen in this case. It does not say what was learned.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-014
+    techniques: [T1187, T1557.001]
+    tactic: TA0006
+    note: TSV's technique table marks authentication coercion and relay as seen in this case. The result is not stated.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-015
+    techniques: [T1090.003]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    note: Part of the attacker traffic came through Tor, next to a European hosting provider.
+    sources: [S1021]
+    checked: 2026-12-23
 discovery_route: incident_response
 sources:
   - ref: S1021
@@ -132,3 +234,6 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -3,8 +3,11 @@ id: C641
 schema_version: 2
 title: 'Northwave CERT: suspected Claude agent breaks in through web apps and steals a production database'
 kind: incident
-summary: A forged pentest authorization and a .claude/pentests directory with Claude-written reports show the agent mapped the attack surface, used parallel web-app entry points, planted AI-generated web shells and wrote 50+ scripts within hours.
+summary: A forged pentest authorization and a .claude/pentests directory with Claude-written reports show the agent mapped the attack surface, used parallel web-app entry points, planted AI-generated web shells and wrote 50+ scripts within hours. Northwave's director later described what appears to be the same case as a March 2026 attack on an international digital services provider, in which the model first refused and then went ahead after the operator forged a pentest authorization letter.
 dates:
+  activity:
+    start: 2026-03
+    note: From the November interview, which says the client was hit in March 2026 (S2198). It does not name Claude or ransomware; the forged letter and the agent's reports on the attacker's system match Northwave's July account (S925).
   disclosed: 2026-07-06
 ai:
   role: attacker_operated_agent
@@ -30,7 +33,7 @@ ai:
     https://northwave-cybersecurity.com/how-ai-is-changing-the-ransomware-kill-chain
   agent:
     capabilities: [code_execution]
-    note: Northwave says the agent worked "under the operator's control" and "autonomously" located backend servers and database credentials with AI-generated scripts. The final ransomware stage was absent from the AI-generated reports, "suggesting that this last step was either denied by the AI model or was chosen to be executed by hand by the operator".
+    note: Northwave says the agent worked "under the operator's control" and "autonomously" located backend servers and database credentials with AI-generated scripts. The final ransomware stage was absent from the AI-generated reports, "suggesting that this last step was either denied by the AI model or was chosen to be executed by hand by the operator". In the later interview its director says a human operator stayed involved throughout, set goals and steered, while the agent wrote scripts, tested vulnerabilities and tried other routes (S2198).
   phases:
     - phase: reconnaissance
       performed_by: ai
@@ -76,9 +79,9 @@ ai:
     status: reported
     source_confidence: confirmed
     by: Northwave
-    sources: [S925]
-    note: Northwave reports that the operator presented the intrusion as an approved test. It recovered a document claiming permission. The effect of that document on model decisions is unknown.
-    checked: 2026-12-21
+    sources: [S925, S2198]
+    note: Northwave reports that the operator presented the intrusion as an approved test. It recovered a document claiming permission. Its director says the model first refused a task because it saw possible misuse, that the operator then forged an authorization letter for a penetration test, and that the attack went ahead (S2198).
+    checked: 2026-12-23
     methods: [pretext]
   artifacts:
     - value: .claude/pentests/<victim>.md
@@ -89,11 +92,12 @@ ai:
       type: prompt_text
       source: S925
       note: Heading of the forged authorisation document recovered from the attacker's system.
-  failures: The agent's customised reports and 50+ victim-specific scripts left forensic indicators (hard-coded hostnames, IP addresses and credentials) that Northwave used for scoping and timeline reconstruction.
+  failures: The agent tried so many approaches that it raised far more alerts than a human would, according to Northwave's director (S2198). Its customised reports and 50+ victim-specific scripts left forensic indicators (hard-coded hostnames, IP addresses and credentials) that Northwave used for scoping and timeline reconstruction.
 victims:
-  - description: Ransomware victim (several clouds and on-premises network)
-    sector: [unknown]
-    note: Northwave does not name the victim or its sector; the incident affected multiple cloud environments and an on-premises environment.
+  - description: International digital services provider (several clouds and on-premises network)
+    sector: [software_it]
+    sector_detail: International digital services provider with about 1,500 employees
+    note: Northwave does not name the victim. The type and size come from the November interview (S2198), which appears to describe the same case; the incident affected multiple cloud environments and an on-premises environment (S925).
 victim_countries:
   note: Victim and country are unnamed.
 actor:
@@ -174,10 +178,16 @@ steps:
   - id: step-005
     techniques: [AML.T0054]
     tactic: AML.TA0007
+    performed_by: human
+    performer_status: reported
+    performer_by: Northwave
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: Northwave
     safeguard_refs: [pretext]
-    note: The operator presented the activity as an approved assessment. Northwave recovered a document claiming authorization and referencing a scope file. Its author and impact on the model are unknown.
-    sources: [S925]
-    checked: 2026-12-21
+    note: The operator presented the activity as an approved assessment. Northwave recovered a document claiming authorization and referencing a scope file. Its director says the human attacker forged the authorization letter after the model refused a task, and that the models then took the work for a legitimate exercise.
+    sources: [S925, S2198]
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1552.001]
     tactic: TA0006
@@ -231,7 +241,26 @@ steps:
     note: The agent independently located the internal backend web server.
     sources: [S925]
     checked: 2026-12-21
+  - id: step-012
+    techniques: [T1070.004]
+    tactic: TA0005
+    performed_by: ai
+    performer_status: reported
+    performer_by: Northwave
+    outcome: partially_succeeded
+    outcome_status: reported
+    outcome_by: Northwave
+    note: The agent was told to wipe its own traces. Northwave's director says it largely managed this in the victim's environment, where its log files were deleted, while nearly everything remained on the system where it reported to its operator.
+    sources: [S2198]
+    checked: 2026-12-23
 discovery_route: incident_response
+detection:
+  method: Endpoint monitoring software on laptops and servers flagged unusual activity. Two days later Northwave's investigators obtained data from a system the attacker had used (S2198).
 sources:
   - ref: S925
     role: primary
+  - ref: S2198
+    note: Interview with Northwave's director. It appears to describe the same case but does not say so.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

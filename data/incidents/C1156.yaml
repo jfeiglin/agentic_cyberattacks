@@ -1,0 +1,148 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1156
+schema_version: 2
+title: 'MyRealGames: pentestcode agent replaces game executables and uses the site to host malware'
+kind: incident
+parent: C1153
+summary: The operator’s files record that a pentestcode agent bypassed authorization in the MyRealGames administration backend and uploaded a PHP webshell late on 20 December 2026. The next day 508 game executables were replaced and 474 download buttons pointed to malware. Copies of the malware on MyRealGames were also the target of the links changed on other sites.
+dates:
+  activity:
+    start: 2026-12-20
+    end: 2026-12-21
+    note: Webshell placed at 23:46 UTC on 20 December. Payload served from 13:56 UTC on 21 December and executables replaced at 21:37 UTC.
+  disclosed: 2026-12-22
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Censys read the agent’s records on the operator’s server. It says the agent placed a webshell on MyRealGames, ran commands and changed content so that download buttons returned the payload.
+  harnesses:
+    - ref: pentestcode
+      reported_as: PentestCode
+      status: reported
+      source_confidence: confirmed
+      by: Censys
+      sources: [S2151]
+  model_note: Censys names no model.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Authorization bypass in the administration backend, then PHP file upload.
+      sources: [S2151]
+    - phase: execution
+      performed_by: ai
+      note: Commands run as the web server user.
+      sources: [S2151]
+    - phase: resource_development
+      performed_by: unknown
+      note: Payload copies hosted on the site and linked from the other altered sites.
+      sources: [S2151]
+    - phase: impact
+      performed_by: ai
+      note: Executables replaced and download buttons redirected.
+      sources: [S2151]
+victims:
+  - org: myrealgames
+    sector: [media_internet]
+  - description: People who downloaded the altered files
+    sector: [individuals]
+    role: downstream
+    note: No source reports how many were affected.
+actor:
+  label: Russian-language operator
+  attribution: Censys names no actor. It describes a Russian-language operator from the instructions left on the server.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2151]
+    note: 'Language only: the operator directed the agent in Russian. The server was rented in Stockholm and is not read as a location.'
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: Censys
+    sources: [S2151]
+outcome:
+  summary: Game downloads returned the operator’s Windows executables, and the site hosted the malware used against the other sites.
+  data_access: Command execution as the web server user. The report does not describe data copied from this site.
+  veris:
+    confidentiality:
+      value: potentially
+    integrity: [modify_data, software_installation, repurpose]
+  note: No statement from MyRealGames was found.
+quantities:
+  - value: 508
+    unit: executables
+    description: Game executables replaced
+    quote: 508 game executables replaced with the payload.
+    outcome: replaced with the payload
+    scope: The operator’s files, as reported by Censys
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-003
+  - value: 474
+    unit: download buttons
+    description: Download buttons redirected
+    quote: 474 download buttons across 1,424 pages pointing to the payload.
+    outcome: redirected to the payload
+    scope: Across 1,424 pages
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-003
+quantities_note: The two counts overlap in scope and must not be added.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: MyRealGames administration backend
+    note: Authorization bypass, then unrestricted PHP file upload.
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent bypassed authorization in the administration backend and uploaded a PHP file.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1505.003]
+    tactic: TA0003
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent placed a PHP webshell and ran commands as the web server user.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1565.001]
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: Game executables were replaced, and download buttons were changed to return the payload.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1608.001]
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    note: Payload copies were stored on the site. Links on Vimm’s Lair, Ziperto, Windows10Download and ETS2World pointed to them.
+    sources: [S2151]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S2151
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

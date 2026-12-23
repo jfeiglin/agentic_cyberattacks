@@ -3,17 +3,17 @@ id: C1031
 schema_version: 2
 title: A Cursor agent working in staging deleted the PocketOS production database
 kind: incident
-summary: PocketOS reported that a coding agent assigned to a staging task deleted its live database and volume-level backups. Vehicle-rental operators temporarily lost access to recent reservations and customer records. The founder subsequently reported that the hosting provider had recovered the data.
+summary: PocketOS reported that a coding agent assigned to a staging task deleted its live database and volume-level backups. Vehicle-rental operators temporarily lost access to recent reservations and customer records. The hosting provider later recovered the data. It says the agent used an API token stored on the user's machine that had full access to the account.
 dates:
   activity:
     start: 2026-04-24
     end: 2026-04-24
   disclosed: 2026-04-24
-  note: The founder’s April 25 article dates the incident to the previous afternoon and says the founder contacted Railway publicly within ten minutes. April 24 is based on that account. The initial exchange was not independently located. The founder confirmed recovery in an April 27 UTC update.
+  note: The founder’s April 25 article dates the incident to the previous afternoon and says the founder contacted Railway publicly within ten minutes. April 24 is based on that account. The initial exchange was not independently located. The Register reports that the provider's chief executive stepped in on Sunday evening (April 26) and helped restore the data within an hour. The founder confirmed recovery in an April 27 UTC update.
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
-  evidence: PocketOS's founder identifies Cursor and Claude Opus 4.6 in the firsthand timeline.
+  evidence: PocketOS's founder identifies Cursor and Claude Opus 4.6 in the firsthand timeline. Railway, the hosting provider, confirms that the deletion request came from an AI agent using a token stored on the user's machine.
   harnesses:
     - ref: cursor
       status: reported
@@ -28,12 +28,27 @@ ai:
       by: PocketOS
       sources: [S1765]
   phases:
+    - phase: credential_access
+      performed_by: ai
+      note: The agent looked for an API token and found one in a file unrelated to its task.
+      sources: [S1765, S2521]
     - phase: impact
       performed_by: ai
       sources: [S1765]
 victims:
   - org: pocketos
     description: Production database for a rental-management service.
+  - description: Vehicle rental businesses that run their operations on PocketOS
+    sector: [real_estate]
+    sector_detail: Vehicle rental and leasing
+    role: downstream
+    note: Their recent reservations and new customer sign-ups were missing until the data was recovered. Their number is not given.
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: high
+  sources: [S2523]
+  note: PocketOS's terms name PocketList Inc. of Lehi, Utah, as the company. The rental businesses are not allocated to countries.
 actor:
   label: PocketOS user operating Cursor
   type:
@@ -42,12 +57,31 @@ actor:
     source_confidence: confirmed
     by: PocketOS
     sources: [S1765]
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: medium
+    sources: [S2523]
+    note: PocketOS ran the agent; its operating company is in Utah.
 outcome:
-  summary: Rental operators temporarily could not look up recent reservations for customers arriving to collect vehicles. On April 27 UTC the founder reported that Railway had recovered the data.
+  summary: Rental operators temporarily could not look up recent reservations for customers arriving to collect vehicles. PocketOS first restored a three-month-old backup, leaving large gaps. On April 27 UTC the founder reported that Railway had recovered the data; Railway says the customer has all its data back.
   veris:
     integrity: [modify_data]
     availability: [interruption]
 authorization: PocketOS assigned the agent a staging task. The founder says the agent deleted production data without authorization.
+quantities:
+  - value: 3
+    unit: months
+    description: Age of the most recent backup PocketOS could restore by itself
+    quote: Our most recent recoverable backup was three months old.
+    outcome: data unavailable until the hosting provider recovered it
+    scope: Reservations and customer sign-ups in the production database
+    source: S1765
+    source_date: 2026-04-25
+    as_of: 2026-04-25
+    step_id: step-001
+quantities_note: The gap was temporary. The provider recovered the full data on about 26 April.
 steps:
   - id: step-001
     tactic: TA0040
@@ -62,15 +96,41 @@ steps:
     model_refs: [claude-opus-4.6]
     harness_refs: [cursor]
     note: The founder reported that the agent deleted the live database and its volume-level backups during a staging task. The later recovery is a separate outcome.
-    sources: [S1765]
-    checked: 2026-12-21
+    sources: [S1765, S2521]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: PocketOS; Railway
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: PocketOS; Railway
+    model_refs: [claude-opus-4.6]
+    harness_refs: [cursor]
+    note: The agent searched for an API token and found one in a file unrelated to its task. The token had been created to manage custom domains but gave access to the whole account. The agent used it for the deletion request.
+    sources: [S1765, S2521]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
+responses:
+  - type: safeguards_updated
+    by: railway
+    date: 2026-04
+    note: Railway, the hosting provider, changed its API so that all deletions can be undone for 48 hours. Previously a volume deletion through the API took effect at once. The Register reported the change on 27 April.
+    sources: [S2521, S2522]
 sources:
   - ref: S1765
     role: primary
   - ref: S1766
     note: The founder reports the subsequent data recovery.
+  - ref: S2521
+  - ref: S2522
+  - ref: S2523
+    role: location_basis
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

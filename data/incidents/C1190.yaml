@@ -1,0 +1,193 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1190
+schema_version: 2
+title: Julia says an apparently AI-assisted attacker stole CI secrets of its package ecosystem
+kind: incident
+summary: An attacker found a key in published benchmark output and used it to decrypt CI secrets of Julia ecosystem packages. The Julia security team attributes the theft to "what appears to be an AI-assisted malicious threat actor". On 7 December 2026 the attacker used a stolen deploy key to run probe workflows in a SciML repository, and tried the stolen AWS keys. Julia thinks the final aim was to run AI inference on Amazon Bedrock. It says those AWS calls failed and it found no altered artifacts. No agent or model is identified.
+dates:
+  activity:
+    start: 2026-12-07
+    end: 2026-12-07
+    note: Date of the workflow runs that SafeDep rebuilt from public records. Julia does not date the theft of the key or the AWS calls. It learned of the attack on the day it posted the advisory, 15 or 16 December depending on the time zone.
+  disclosed: 2026-12-16
+ai:
+  role: ai_use_stated_unspecified
+  evidence: The Julia security team says "several live secrets were nonetheless compromised by what appears to be an AI-assisted malicious threat actor". It adds that the workflow scripts match in structure and behavior an earlier, unsuccessful, AI-assisted campaign against its hosted CI. SafeDep says the branch names fit the ARTEX agent's numbering but do not prove its use.
+  harness_note: SafeDep found branch names made of the letter i and a number, as ARTEX uses for its intents, but no ARTEX workspace path. It says the evidence fits ARTEX without proving it, so no harness is linked.
+  model_note: No source names the attacker's model. Julia names a model only for its own investigation.
+  phases:
+    - phase: credential_access
+      performed_by: unknown
+      note: The attacker used a leaked key to decrypt stored CI secrets.
+      sources: [S2343, S2344]
+    - phase: execution
+      performed_by: unknown
+      note: The attacker pushed branches with GitHub Actions workflows using a stolen deploy key.
+      sources: [S2343, S2344]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: The workflows tried to assume AWS roles and to reach the Kubernetes node under the self-hosted runners.
+      sources: [S2343, S2344]
+    - phase: exfiltration
+      performed_by: unknown
+      note: One repository's code coverage upload token was sent out.
+      sources: [S2343, S2344]
+victims:
+  - org: julia-project
+    sector: [software_it]
+    note: The stolen secrets belonged to CI of ecosystem packages. Julia says its base CI was probed but not breached this time.
+  - description: SciML, the Julia scientific computing project whose repository was used for the probe workflows
+    sector: [software_it]
+victim_countries:
+  note: The sources give no country for the project.
+actor:
+  label: AI-assisted malicious threat actor
+  attribution: Julia thinks the attacker is likely the one behind an earlier unsuccessful campaign against its CI, or shares its tools. SafeDep sees shared methods with the HashiCorp attack of 5 December but says the evidence does not prove one operator.
+  origin:
+    status: inferred
+    sources: [S2344]
+    note: The attacker's commits carry a UTC+8 time zone, along with fake author names. A time zone alone supports no country, and Julia saw rotating addresses from what appear to be compromised home routers.
+    cues: [time_zone]
+outcome:
+  summary: Julia revoked the stolen secrets, along with one signing key, and requested revocation of an Apple code signing certificate. It found no use of the PyPI tokens and no altered package artifacts. It cannot rule out that package server access logs were read, but thinks it unlikely.
+  data_access: Four AWS access keys, two PyPI publishing tokens, one SSH deploy key, one Cloudflare R2 key, the key used to hash IP addresses in package server logs and a code coverage upload token, plus secrets that had already been revoked.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets]
+    integrity: [modify_data]
+  note: The integrity entry covers the branches and workflows the attacker added to one repository.
+quantities:
+  - value: 4
+    unit: credentials
+    description: AWS IAM access keys stolen
+    quote: 4 AWS IAM access keys
+    outcome: stolen
+    scope: Live secrets listed in the advisory
+    source: S2343
+    source_date: 2026-12-16
+    as_of: 2026-12-16
+    step_id: step-001
+  - value: 2
+    unit: credentials
+    description: PyPI publishing tokens stolen
+    quote: 2 PyPI publishing tokens
+    outcome: stolen
+    scope: Live secrets listed in the advisory. Logs show they were not used.
+    source: S2343
+    source_date: 2026-12-16
+    as_of: 2026-12-16
+    step_id: step-001
+  - value: 21
+    unit: workflow runs
+    description: GitHub Actions runs started by the attacker
+    quote: The attacker started 21 workflow runs, and 18 succeeded.
+    outcome: started
+    scope: SciML/SciMLBenchmarksOutput on 7 December 2026
+    source: S2344
+    source_date: 2026-12-17
+    as_of: 2026-12-17
+    step_id: step-002
+  - value: 18
+    unit: workflow runs
+    description: GitHub Actions runs that completed successfully
+    quote: The attacker started 21 workflow runs, and 18 succeeded.
+    outcome: succeeded
+    scope: Subset of the 21 runs on 7 December 2026. A successful run does not mean that its probe reached its aim.
+    source: S2344
+    source_date: 2026-12-17
+    as_of: 2026-12-17
+    step_id: step-002
+  - value: 40
+    comparator: gt
+    qualifier: more than
+    unit: AWS roles
+    description: AWS roles the workflows tried to assume with GitHub identity tokens
+    quote: The attacker sprayed GitHub OIDC tokens at more than 40 AWS roles.
+    outcome: targeted
+    scope: Two Julia accounts and six unrelated accounts on 7 December 2026
+    source: S2344
+    source_date: 2026-12-17
+    as_of: 2026-12-17
+quantities_note: The credential counts cover part of Julia's list. The 18 successful runs are part of the 21. Julia also counted 154 to 205 attempted API calls for each AWS key.
+initial_access: [exposed_credentials]
+steps:
+  - id: step-001
+    techniques: [T1552.001]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker obtained the ecosystem's CI secrets with a key that had been leaked in the published output of the SciML benchmarks. Julia also found a copy of another such key checked in by accident in a repository used to test CI scripts.
+    sources: [S2343, S2344]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1677]
+    tactic: TA0002
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The attacker used the stolen deploy key to push branches with workflows to a SciML repository. SafeDep counted 21 runs, of which 18 succeeded.
+    sources: [S2343, S2344]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1078.004]
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: The attacker tried the stolen AWS keys, mostly to collect data or run inference on Amazon Bedrock. Julia's logs show that all calls failed apart from those about the key itself.
+    sources: [S2343]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1078.004]
+    tactic: TA0004
+    outcome: failed
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Julia security team
+    aggregate: true
+    note: The workflows tried to assume AWS roles in two Julia accounts with GitHub identity tokens. Julia does not believe this succeeded, because each role has a narrow scope.
+    sources: [S2343, S2344]
+    checked: 2026-12-23
+  - id: step-005
+    aggregate: true
+    note: The workflows also tried role names in six AWS accounts that have nothing to do with Julia. Public data does not show the results.
+    sources: [S2344]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1611]
+    tactic: TA0004
+    note: One probe started a privileged container to mount the host disk of a self-hosted runner and look for Kubernetes tokens. The run completed, but its output is not public.
+    sources: [S2344]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1567]
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    note: Julia confirms that the repository's code coverage upload token was exfiltrated. SafeDep found that the probes posted their output to public topics of a notification service.
+    sources: [S2343, S2344]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1078]
+    outcome: failed
+    outcome_status: reported
+    note: The attacker tried a leaked JuliaHub token, which had already expired.
+    sources: [S2343]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1078.004]
+    note: An AWS user tied to Julia's account tried to reach the systems of the database company turbopuffer. The advisory does not say what came of it.
+    sources: [S2343]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  method: The security team of the database company turbopuffer told Julia that one of its AWS users had tried to access turbopuffer's systems.
+sources:
+  - ref: S2343
+    role: primary
+  - ref: S2344
+    note: Reconstruction of the leak and the workflow runs from public records.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

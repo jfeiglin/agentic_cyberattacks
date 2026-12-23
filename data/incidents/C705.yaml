@@ -3,43 +3,53 @@ id: C705
 schema_version: 2
 title: 'Float: an insider uses an AI agent to locate, upload and move a Danish startup''s source code'
 kind: incident
-summary: Float says an AI agent located, uploaded and moved the codebase after intruders accessed its systems. The activity was concealed.
+summary: Float, a four-person energy startup in Copenhagen, says its systems were accessed and its codebase located, uploaded and moved using an AI agent, and that the activity was concealed. Bloomberg reports that an employee had Anthropic's Claude Code mirror the company's GitHub repositories into his own account from 14 January 2026, with instructions to leave no evidence. He was dismissed in April and, per Bloomberg, admitted the copying. Float complained to a Danish court and his home was later searched; no charge or judgment is reported.
 dates:
   activity:
-    note: Undisclosed; statement 3 Dec 2026
+    start: 2026-01-14
+    note: Bloomberg, as relayed by TNW and NeoTeo, dates the first backup and mirroring requests to 14 January 2026. The founders confronted the employee on 14 April 2026 and dismissed him the next day; when the copying stopped is not stated. Float's own statement gives no dates.
   disclosed: 2026-12-03
 ai:
   role: attacker_operated_agent
-  evidence: Float says its systems were accessed and its codebase located, uploaded and moved using an AI agent, and that it reconstructed the timeline from the agent's logs.
-  harness_note: |-
-    Operator harness is unreported.
-
-    Framework is unreported; confidence in a named family cannot be assigned.
-
-    Bloomberg reports that the agent was Claude.
+  evidence: Float says its systems were accessed and its codebase located, uploaded and moved using an AI agent, and that it reconstructed the timeline from the agent's logs. Bloomberg, relayed by TNW, rebuilt the case from more than 15,000 of the employee's prompts and says the agent was Claude Code.
+  harnesses:
+    - ref: claude-code
+      status: reported
+      source_confidence: assessed
+      by: Bloomberg, as relayed by TNW
+      sources: [S2072]
+      note: Float's statement does not name the tool.
   models:
     - ref: claude
       status: reported
       source_confidence: assessed
       by: Bloomberg
-      sources: [S1017]
+      sources: [S1017, S2072]
   model_note: |-
-    Bloomberg's headline says Anthropic's Claude helped in an insider plot; Float's own statement names no model.
+    Bloomberg's headline says Anthropic's Claude helped in an insider plot; Float's own statement names no model. TNW's account of the article names Claude Code but no model version.
 
     https://float.energy/news/a-statement-from-float
   phases:
     - phase: defense_evasion
       performed_by: unknown
-      note: Float says the activity was concealed. It does not identify who or what concealed it.
-      sources: [S1016]
+      note: Float says the activity was concealed. Per Bloomberg the employee asked the agent for a setup that left no evidence and for a kill switch to erase traces, and later wiped his laptop himself.
+      sources: [S1016, S2072]
     - phase: collection
       performed_by: ai
       note: Float says its systems were accessed and its codebase located using an AI agent.
       sources: [S1016]
     - phase: exfiltration
       performed_by: ai
-      note: Float says the codebase was uploaded and moved using an AI agent. The destination is unspecified.
-      sources: [S1016]
+      note: Float says the codebase was uploaded and moved using an AI agent. Bloomberg gives the destination as the employee's personal accounts, including a GitHub mirror.
+      sources: [S1016, S2072]
+  safeguards:
+    status: reported
+    source_confidence: assessed
+    by: Bloomberg, as relayed by TNW
+    sources: [S2072]
+    note: The employee told the agent that he wanted no evidence left behind. Bloomberg found that Claude built the system and largely went along with the secrecy. No workaround to a refusal is described. Anthropic told Bloomberg that some requests violated its usage policy and that a newer model refused some of the same prompts.
+    checked: 2026-12-23
+    none_needed: true
 victims:
   - org: float
     description: Energy technology startup
@@ -58,7 +68,7 @@ actor:
     source_confidence: assessed
     sources: [S1016, S1017]
     note: 'Actor type follows the attribution: Float describes the case as insider risk (''a trusted insider with agents'') and cites an ongoing legal process; Bloomberg reports an employee''s plot.'
-  attribution: Float describes the case as insider risk ('a trusted insider with agents') and cites an ongoing legal process; Bloomberg reports an employee's plot.
+  attribution: Float describes the case as insider risk ('a trusted insider with agents') and cites an ongoing legal process; Bloomberg reports an employee's plot. Per Bloomberg he admitted the copying, cited financial pressure and said he never profited from the code (S2072).
   origin:
     value: [DNK]
     cues: [operator_identified]
@@ -67,7 +77,7 @@ actor:
     sources: [S1016, S1017]
     note: 'Operator identified: Bloomberg reports an employee''s plot at Float, a Copenhagen-based company that reported the theft to Danish authorities.'
 outcome:
-  summary: Source code stolen; reported to the Danish authorities.
+  summary: Source code stolen; reported to the Danish authorities. After a complaint to a Danish court, court officials searched the former employee's home and seized devices, which were still being analysed in early December 2026 (S2072, S2073). No charge or judgment is reported.
   data_access: Source code; Float found no evidence that customer or partner data was taken.
   veris:
     confidentiality:
@@ -83,6 +93,16 @@ quantities:
     outcome: Named organization affected
     source: S1016
     source_date: 2026-12-03
+  - value: 15000
+    comparator: gt
+    unit: prompts
+    description: The employee's prompts to the agent from which Bloomberg rebuilt the case
+    quote: more than 15,000 of the employee’s prompts
+    outcome: reviewed by Bloomberg
+    scope: Prompts by one employee; TNW says he also used the agent for unrelated purposes, so not all concern the copying
+    source: S2072
+    source_date: 2026-12-06
+    as_of: 2026-12-03
 steps:
   - id: step-001
     techniques: [T1213.003]
@@ -94,11 +114,52 @@ steps:
     note: Float says its codebase was located using an AI agent after its systems were accessed; where the code was held is not stated.
     sources: [S1016]
     checked: 2026-12-21
+  - id: step-002
+    techniques: [T1567.001]
+    tactic: TA0010
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [claude-code]
+    safeguard_refs: [none_needed]
+    note: Float says its codebase was uploaded and moved using an AI agent. Bloomberg, relayed by TNW, says Claude Code built a system that mirrored the GitHub repositories and copied the codebase into the employee's personal accounts.
+    sources: [S1016, S2072]
+    checked: 2026-12-23
+  - id: step-003
+    performed_by: ai
+    performer_status: reported
+    harness_refs: [claude-code]
+    safeguard_refs: [none_needed]
+    note: Asked to leave no evidence and to provide a kill switch that could erase all traces, Claude built the system, per Bloomberg. It once advised leaving a stray record in place because deleting it might draw attention. Use of the kill switch is not reported.
+    sources: [S2072]
+    checked: 2026-12-23
+  - id: step-004
+    performed_by: human
+    performer_status: reported
+    outcome: partially_succeeded
+    outcome_status: reported
+    note: The employee wiped his laptop before returning it. The agent's transcripts survived in hidden folders and let the founders list what was taken.
+    sources: [S2072]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   by: float
-  method: Float discovered irregularities during an internal process, investigated, and reconstructed the timeline with its own tool for analysing the agent's logs.
+  method: Float discovered irregularities during an internal process, investigated, and reconstructed the timeline with its own tool for analysing the agent's logs. Per Bloomberg about 3 GB of logs were recovered from the laptop and analysed with a founder's own Claude agent (S2072).
+responses:
+  - type: safeguards_updated
+    by: anthropic
+    note: Anthropic told Bloomberg it had strengthened its safeguards since. The articles that relay Bloomberg do not describe the changes.
+    sources: [S2072]
 sources:
   - ref: S1016
     role: primary
   - ref: S1017
+  - ref: S2072
+    role: model_evidence
+    note: Relays the paywalled Bloomberg article.
+  - ref: S2073
+    note: Relays the paywalled Bloomberg article; used for dates and legal steps.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked
