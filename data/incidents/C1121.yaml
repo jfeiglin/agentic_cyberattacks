@@ -1,0 +1,215 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1121
+schema_version: 2
+title: ARTEX agent breaks into two MeileDVPN servers and drains two crypto wallets
+kind: incident
+summary: MeileDVPN reported that an attacker used the ARTEX agent against its main RPC server on 11 December. The agent found a weak password for the M/Monit monitoring service, ran code through its API, took SSH keys and replaced the authorized keys. Two small wallets were drained, one on a second server reached with the stolen keys. The service said customer records were not compromised. It has not explained how it identified ARTEX.
+dates:
+  activity:
+    start: 2026-12-11
+    note: The service dates the first probes to 6 pm EST on 11 December. It gives no end time.
+  discovered: 2026-12-12
+  disclosed: 2026-12-12
+ai:
+  role: attacker_operated_agent
+  evidence: MeileDVPN says the attacker probed its server with “the AI autonomous agent called ARTEX” and describes the password finding, code execution, key theft, lockout and wallet theft as actions of the agent. Its first notice named ARTEX on initial inspection. The update of 14 December repeated this and said the service then had “the full picture”.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: MeileDVPN
+      sources: [S1974, S1975]
+      note: The basis for the identification is not given.
+  model_note: No model was identified.
+  agent:
+    capabilities: [shell, credential_tools]
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent probed the RPC server and its M/Monit service.
+      sources: [S1974]
+    - phase: initial_access
+      performed_by: ai
+      note: The agent found a weak M/Monit password.
+      sources: [S1974]
+    - phase: execution
+      performed_by: ai
+      note: The agent ran code through the M/Monit API.
+      sources: [S1974]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent took SSH keys from the server.
+      sources: [S1974]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The stolen keys were tried on seven more servers. The account describes these attempts partly as the attacker’s and partly as the agent’s.
+      sources: [S1974]
+    - phase: impact
+      performed_by: ai
+      note: The agent locked the team out and drained two wallets.
+      sources: [S1974]
+victims:
+  - org: meiledvpn
+    description: Main RPC server and one dVPN node of MeileDVPN
+    sector: [software_it]
+actor:
+  label: Unidentified attacker
+outcome:
+  summary: Two servers were accessed and two small wallets were drained. MeileDVPN took its Firo and PIVX services offline and rotated encryption and access keys.
+  data_access: SSH keys on the main RPC server. MeileDVPN said customer records were on a server that was not accessed.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [modify_configuration, fraudulent_transaction]
+    availability: [interruption]
+quantities:
+  - value: 3
+    comparator: approx
+    unit: FIRO
+    description: Firo coins taken from the receiving wallet
+    quote: They also swept the Firo wallet of the ~3 $FIRO we left there
+    outcome: stolen
+    scope: Wallet on the main RPC server
+    source: S1975
+    source_date: 2026-12-12
+    as_of: 2026-12-12
+    step_id: step-006
+  - value: 8000
+    comparator: approx
+    unit: P2P tokens
+    description: P2P tokens taken from a test wallet
+    quote: drained the 8K $P2P from the test wallet
+    outcome: stolen
+    scope: Test wallet on a dVPN node
+    source: S1974
+    source_date: 2026-12-14
+    as_of: 2026-12-14
+    step_id: step-008
+  - value: 7
+    unit: servers
+    description: Further servers on which the stolen keys were tried
+    quote: 7 servers were knocked on, 1 of them the agent got in
+    outcome: attempted access
+    scope: MeileDVPN infrastructure other than the main RPC server. Seven additional servers had no logs of attempted access.
+    source: S1974
+    source_date: 2026-12-14
+    as_of: 2026-12-14
+    step_id: step-007
+  - value: 1
+    unit: servers
+    description: Further server accessed with the stolen keys
+    quote: 7 servers were knocked on, 1 of them the agent got in
+    outcome: accessed
+    scope: Subset of the seven servers on which the keys were tried
+    source: S1974
+    source_date: 2026-12-14
+    as_of: 2026-12-14
+    step_id: step-007
+quantities_note: The one accessed server is among the seven that were tried and excludes the main RPC server.
+initial_access: [valid_accounts]
+steps:
+  - id: step-001
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_by: MeileDVPN
+    harness_refs: [artex]
+    note: The attacker probed the main RPC server with ARTEX, and the agent then probed the M/Monit service.
+    sources: [S1974]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1078]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: MeileDVPN
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent found that the M/Monit password was weak and used it. The way the password was found is not described.
+    sources: [S1974]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1059]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    performer_by: MeileDVPN
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent ran code on the server through the M/Monit API endpoint.
+    sources: [S1974]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1552.004]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_by: MeileDVPN
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent harvested SSH keys from the main RPC server.
+    sources: [S1974]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1098.004, T1531]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_by: MeileDVPN
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent rewrote the authorized SSH keys. The team noticed the breach when it could no longer log in.
+    sources: [S1974, S1975]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1657]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_by: MeileDVPN
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent drained the small Firo balance on the main RPC server.
+    sources: [S1974, S1975]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1021.004]
+    tactic: TA0008
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The stolen SSH keys were tried on seven more servers and worked on one. The report attributes the attempts to the attacker and the successful login to the agent, so the performer of the whole set is left open.
+    sources: [S1974]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1657]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_by: MeileDVPN
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: MeileDVPN says the agent got into a dVPN node and drained the P2P tokens from a test wallet there.
+    sources: [S1974]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  by: meiledvpn
+  method: The team could no longer log in to the server over SSH.
+sources:
+  - ref: S1974
+    role: primary
+  - ref: S1975
+    note: First notice, written while the forensic report was still in progress.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

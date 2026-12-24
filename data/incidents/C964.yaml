@@ -3,7 +3,7 @@ id: C964
 schema_version: 2
 title: BitFolk suspects ARTEX in intrusion affecting its servers and customer systems
 kind: incident
-summary: BitFolk reported a probing campaign followed by unauthorized access to a management system and hypervisors. The intruders also reached customer systems.
+summary: BitFolk reported a probing campaign followed by unauthorized access to a management system and hypervisors. The intruders also reached customer systems. From the Ansible controller, which held a root SSH key without a passphrase, they entered the hypervisors and briefly mounted customer disks. The BitFolk website and wiki were still shut down on 21 December.
 dates:
   activity:
     start: 2026-11-24
@@ -32,13 +32,33 @@ victims:
   - org: bitfolk
     description: Virtual private server hosting company
     sector: [software_it]
+victim_countries:
+  value: [GBR]
+  status: inferred
+  confidence: high
+  sources: [S2549]
+  note: The notice is signed by BitFolk Ltd, a company registered in the United Kingdom. Customer locations are not reported.
 actor:
   label: Unidentified attacker
+  attribution: BitFolk names no actor. It says the attackers "seem to have known BitFolk quite well and could even have been prior customers" (S1469).
 outcome:
-  summary: The operator reports root-level access to BitFolk systems and access to customer virtual disks. Several customer servers were compromised.
+  summary: The operator reports root-level access to BitFolk systems and access to customer virtual disks. Several customer servers were compromised and used to attack BitFolk and other customers. The monitoring service was down from 1 December until it was rebuilt around 19 December, and the website and wiki were still offline on 21 December.
   veris:
     confidentiality:
       value: 'yes'
+    availability: [interruption]
+  note: BitFolk does not say how many customers were affected. It counted 13 customer servers down on 19 December, which it links to customers having shut systems down, not to a count of compromised servers (S2547). The December notices do not name the intrusion as the reason for rebuilding the monitoring service, website and wiki; the register infers the link from the timing and from the regenerated keys and customer shutdowns they mention.
+quantities:
+  - value: 13
+    comparator: approx
+    unit: servers
+    description: Customer virtual servers offline in BitFolk's monitoring
+    quote: 13 VPSes are down, and 91 services are failing checks
+    outcome: offline
+    scope: Servers covered by BitFolk monitoring on 19 December. BitFolk says many customers had shut down their servers; this is not a count of compromised servers.
+    source: S2547
+    source_date: 2026-12-19
+    as_of: 2026-12-19
 steps:
   - id: step-001
     techniques: [T1595]
@@ -72,13 +92,41 @@ steps:
     note: BitFolk reports use of customer SSH keys to access customer services. The origin of each key is uncertain.
     sources: [S1469]
     checked: 2026-12-21
+  - id: step-005
+    outcome: succeeded
+    outcome_status: reported
+    note: The attackers gained access to the Ansible controller on 25 November. BitFolk does not say how.
+    sources: [S1469]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1021.004, T1552.004]
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The controller held an SSH key without a passphrase that could log in as root to any system. BitFolk says the attackers went from the controller into the hypervisors.
+    sources: [S1469]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1110.001]
+    tactic: TA0006
+    aggregate: true
+    note: BitFolk received probes and dictionary attacks from customer servers it considers almost certainly compromised. It does not report the result of these attempts.
+    sources: [S1469]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   method: The operator noticed serious anomalous activity after earlier probes.
 sources:
   - ref: S1469
     role: primary
+  - ref: S2547
+    note: Monitoring rebuild and customer servers offline as of 19 December.
+  - ref: S2548
+    note: Website and wiki still shut down on 21 December.
+  - ref: S2549
+    role: location_basis
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

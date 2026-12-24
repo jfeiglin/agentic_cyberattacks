@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1074
+schema_version: 2
+title: 'Cloudflare: attack presented as agentic framework activity takes test reports and 141 user sessions through preview sites'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C1200
+    note: Both come from the same Cloudflare report. Cloudflare does not say whether the activity in one belongs to the other.
+    sources: [S1834]
+summary: Cloudflare published an anonymized compromise to show how agentic offensive frameworks attack non-production environments. The attacker failed at the company’s protected site, then enumerated public preview sites and found thousands of test reports. It scraped 141 user sessions through an unprotected default platform address and later spent ten hours in the company’s account with a valid API token. The account of the steps speaks only of the attacker. It names no tool, model or trace of AI, and does not say how the token was obtained.
+dates:
+  disclosed: 2026-12-22
+  note: Cloudflare calls the compromise recent and gives times of day without dates.
+ai:
+  role: ai_use_stated_unspecified
+  evidence: Cloudflare introduces the case under the heading “Agentic offensive frameworks are actively targeting non-production environments” as an example of “how such attacks are carried out”. It adds that numbered preview addresses made enumeration trivial for an automated framework. It ties no individual step to AI.
+  model_note: Cloudflare names no model or agent framework for this case.
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The attacker probed for common weaknesses and enumerated numbered preview addresses.
+      sources: [S1834]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker downloaded test reports and scraped user sessions.
+      sources: [S1834]
+    - phase: credential_access
+      performed_by: unknown
+      note: With a valid API token the attacker tried to validate usernames, passwords and tokens.
+      sources: [S1834]
+victims:
+  - description: Unnamed company with a web application on Cloudflare’s developer platform
+    sector: [unknown]
+actor:
+  label: Unidentified attacker
+outcome:
+  summary: The attacker obtained test reports, internal documentation and user sessions and used a valid API token. Cloudflare says the access was never revoked. What the ten hours in the account yielded is not stated.
+  data_access: Compressed test reports (about 200 MB), internal SDK documentation and 141 user sessions
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [internal]
+quantities:
+  - value: 141
+    unit: user sessions
+    quote: allowing them to scrape 141 user sessions without authentication
+    outcome: scraped
+    scope: One unnamed company
+    source: S1834
+    source_section: 'Phase 3: The unprotected twin (5 hours)'
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-003
+  - value: 4200
+    comparator: gt
+    unit: test reports
+    quote: The previews contained 4,200+ compressed test reports (about 200 MB) and internal SDK documentation.
+    outcome: exposed
+    scope: Public preview sites of one unnamed company
+    source: S1834
+    source_section: 'Phase 2: Pull-request previews (6 hours)'
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-002
+  - value: 10
+    unit: hours
+    description: Time spent inside the account
+    quote: The attacker spent a full ten hours inside the account, attempting to validate usernames, passwords, and tokens.
+    outcome: attacker access
+    scope: Cloudflare account of one unnamed company
+    source: S1834
+    source_section: 'Phase 4: Inside the account (10 hours)'
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-004
+quantities_note: The post also mentions a read-only token used to take more than 28 GB in roughly 10 hours, slowed by a rate limit. Cloudflare does not say whether that is this case, so the figure is not counted here. The request log for the session scraping reads “200 sessions, 100 MB”, while the text gives 141 sessions. The text figure is used. C1200 covers other AI agent activity from the same report, and Cloudflare does not say whether it belongs to this case.
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [T1595]
+    tactic: TA0043
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: For 3.5 hours the attacker tried SQL injection, secret files, source maps and about 100 debug paths. Cloudflare says the perimeter held.
+    sources: [S1834]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1595.003]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The attacker guessed 3,000 numbered preview addresses, of which 800 answered, and downloaded test reports.
+    sources: [S1834]
+    checked: 2026-12-23
+  - id: step-003
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The application was also reachable at its default platform address without the company’s protections. The attacker scraped 141 user sessions there without authentication.
+    sources: [S1834]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1078.004]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker returned less than five hours later with a valid account-owned API token. Its origin is not stated. Cloudflare says the access was never revoked.
+    sources: [S1834]
+    checked: 2026-12-23
+  - id: step-005
+    tactic: TA0006
+    aggregate: true
+    note: The attacker attempted to validate usernames, passwords and tokens for ten hours. The log shows about 10,000 rate-limit responses. Requests for temporary storage credentials and a token list returned errors. The overall result is not reported.
+    sources: [S1834]
+    checked: 2026-12-23
+discovery_route: incident_response
+sources:
+  - ref: S1834
+    role: primary
+    section: Agentic offensive frameworks are actively targeting non-production environments
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

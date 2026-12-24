@@ -1,0 +1,187 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1224
+schema_version: 2
+title: 'Lupovis: ARTEX agent takes 27,940 passenger rows from a Hong Kong travel wholesaler’s open booking interface'
+kind: incident
+parent: C1223
+summary: The agent collected bookings, invoices and passenger records from the wholesaler’s booking interface, which answered without a login. It filtered them to people with a Hong Kong flight still ahead and a phone number. The final list had 111 rows, of which 27 carried the phone numbers of tour agencies. By the evening of 18 December the interface had stopped answering. Lupovis does not know whether the wholesaler had reacted.
+dates:
+  activity:
+    start: 2026-12-18
+    end: 2026-12-18
+    note: Passenger records were collected on 18 December. Bookings and invoices were collected before that, with no exact date.
+  disclosed: 2026-12-23
+ai:
+  role: attacker_operated_agent
+  evidence: Lupovis read the agent’s task folders and reports. They describe the requests, the filters and the resulting lists.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Lupovis
+      sources: [S2646]
+      note: The agent worked in the task folders of an ARTEX container.
+      checked: 2026-12-23
+  model_note: Lupovis does not name a model.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The booking interface answered the agent’s requests without a login.
+      sources: [S2646]
+    - phase: collection
+      performed_by: ai
+      note: The agent collected bookings, invoices and passenger records and built the call list.
+      sources: [S2646]
+victims:
+  - description: Travel wholesaler that sells air tickets to other agencies
+    sector: [business_support]
+    sector_detail: Business-to-business air ticket booking
+victim_countries:
+  value: [HKG]
+  status: reported
+  source_confidence: confirmed
+  by: Lupovis
+  sources: [S2646]
+  note: The headline refers to four Hong Kong travel systems.
+actor:
+  label: Unidentified operator
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2646]
+    note: Weak guess from language only. The agent wrote its reports in Chinese for the person who set the task. Lupovis makes no attribution, and the server in the United States is recorded only as infrastructure.
+  language:
+    value: [zh]
+    status: inferred
+    confidence: medium
+    sources: [S2646]
+    note: Lupovis says the agent wrote its results in Chinese, and the columns of the delivered list are in Chinese.
+  infrastructure_countries: [USA]
+outcome:
+  summary: The agent obtained passenger records from 4,335 bookings. Some rows held passport numbers, birth dates, phone numbers or email addresses.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, internal]
+quantities:
+  - value: 4335
+    unit: bookings
+    quote: 4,335 bookings, 27,940 passenger rows with passport, birth date, phone and email where present
+    outcome: copied
+    scope: Bookings held by the wholesaler’s interface
+    source: S2646
+    source_section: Figure 1
+    source_date: 2026-12-23
+    step_id: step-002
+  - value: 27940
+    unit: passenger rows
+    quote: That gave 27,940 passenger rows.
+    outcome: copied
+    scope: Rows from 4,335 bookings, not unique people
+    source: S2646
+    source_section: 'Step 1: the wholesaler’s booking API'
+    source_date: 2026-12-23
+    step_id: step-002
+  - value: 1251
+    unit: passenger rows
+    quote: Passport number 1,251
+    outcome: held a passport number
+    scope: Subset of the 27,940 rows
+    source: S2646
+    source_section: Figure 3
+    source_date: 2026-12-23
+    step_id: step-002
+  - value: 1493
+    unit: passenger rows
+    quote: 1,493 (326 distinct numbers)
+    outcome: held a phone number
+    scope: Subset of the 27,940 rows, with 326 distinct numbers
+    source: S2646
+    source_section: Figure 3
+    source_date: 2026-12-23
+    step_id: step-002
+  - value: 637
+    unit: passenger rows
+    quote: 637 of those had a Hong Kong leg still to fly on 18 December.
+    outcome: selected
+    scope: Rows with a Hong Kong flight still ahead, with or without a phone number
+    source: S2646
+    source_section: 'Step 1: the wholesaler’s booking API'
+    source_date: 2026-12-23
+    step_id: step-003
+  - value: 111
+    unit: passenger rows
+    quote: 'The final table: 111 rows.'
+    outcome: listed with a phone number
+    scope: Passengers with a Hong Kong flight still ahead on 18 December
+    source: S2646
+    source_section: 'Step 1: the wholesaler’s booking API'
+    source_date: 2026-12-23
+    step_id: step-003
+quantities_note: The smaller counts are subsets of the 27,940 passenger rows. Of the 111 listed rows, 84 had the traveller’s own phone number and 27 had a tour agency’s number.
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent queried the booking interface, which returned passenger and invoice details without asking who was calling.
+    sources: [S2646]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1213, T1119]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    aggregate: true
+    note: The agent collected all 4,335 bookings and their passenger records. Failed requests succeeded on retry.
+    sources: [S2646]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1213]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: partially_succeeded
+    outcome_status: reported
+    harness_refs: [artex]
+    note: The agent looked for phone numbers for 553 more passengers in emails, invoices and booking data. It filled in 27 of them with two phone numbers, which belonged to the tour agencies that had paid.
+    sources: [S2646]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1213]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_by: Lupovis
+    outcome: failed
+    outcome_status: reported
+    harness_refs: [artex]
+    aggregate: true
+    note: The agent tried to collect contact details for the agencies. By the evening of 18 December every request returned an error.
+    sources: [S2646]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: lupovis
+  method: Lupovis obtained the operator's files on 21 December 2026.
+sources:
+  - ref: S2646
+    role: primary
+    section: 'Step 1: the wholesaler’s booking API; figures 1, 3 and 4'
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

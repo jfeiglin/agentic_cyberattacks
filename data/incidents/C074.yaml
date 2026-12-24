@@ -10,13 +10,13 @@ dates:
   disclosed: 2026-10-12
 ai:
   role: attacker_operated_agent
-  evidence: AhnLab inspected a second exposed working directory associated with ARTEX; English companion report dated 14 October.
+  evidence: AhnLab inspected a second exposed working directory associated with ARTEX; English companion report dated 14 October. Its November report says both directories were on hosts where ARTEX was deployed or ARTEX-related content was exposed, and that this does not prove ARTEX generated all the files (S2993). For this directory it cites no ARTEX task path.
   harnesses:
     - ref: artex
       status: reported
-      source_confidence: confirmed
+      source_confidence: suspected
       by: AhnLab
-      sources: [S078]
+      sources: [S078, S2993]
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -44,7 +44,7 @@ ai:
     - phase: discovery
       performed_by: unknown
       note: Recorded scans found 85 active systems on a Kubernetes pod network and eight on a separate private network; some services were recorded as reachable without authentication.
-      sources: [S078, S079]
+      sources: [S078, S079, S2993]
     - phase: lateral_movement
       performed_by: unknown
       note: A script attempted root SSH access and restarted Docker-related processes. AhnLab does not confirm that authentication succeeded.
@@ -60,7 +60,7 @@ ai:
 victims:
   - description: Kubernetes pod network and a separate private network scanned from the exposed workspace
     sector: [unknown]
-    note: AhnLab names no owner, sector or country.
+    note: AhnLab names no owner, sector or country. Its November report says the files fit attack activity against real systems or systems configured to resemble them (S2993).
 victim_countries:
   note: Affected organization is unnamed; No target country assigned from nationality, publisher location, hosting or regional context.
 actor:
@@ -116,15 +116,15 @@ steps:
     outcome: succeeded
     outcome_status: reported
     aggregate: true
-    note: Recorded scans identified 85 active systems on a Kubernetes pod network and eight on a separate private network, with services listed.
-    sources: [S078]
-    checked: 2026-12-21
+    note: Recorded scans identified 85 active systems on a Kubernetes pod network and eight on a separate private network, with services listed. The scan flagged MongoDB and Memcached instances open without a login, an ActiveMQ console with default credentials and exposed Spring heap dump endpoints. AhnLab did not verify access to each service.
+    sources: [S078, S2993]
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1021.004]
     tactic: TA0008
-    note: A script attempted root SSH access and restarted Docker-related processes. Successful authentication is unconfirmed.
-    sources: [S079]
-    checked: 2026-12-21
+    note: A script was written to log in to the Kubernetes master as root over SSH with a hard-coded password and restart a program there. AhnLab reads this as strong support for the operator holding likely root credentials. No SSH log survives, so a successful login is unconfirmed.
+    sources: [S079, S2993]
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1105]
     tactic: TA0011
@@ -137,6 +137,12 @@ steps:
     note: A Reverse SOCKS worker and the Rust implant's tunneling were built to link internal systems to external C2. Deployment is unconfirmed.
     sources: [S079]
     checked: 2026-12-21
+  - id: step-006
+    techniques: [T1036.005]
+    tactic: TA0005
+    note: The same script was written to stop and restart a program whose name and path imitate a Docker component on the Kubernetes master. AhnLab says this strongly supports the assumption that a disguised, unauthorized program was running there. It could not confirm the restart.
+    sources: [S2993]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: AhnLab found internal scan results in an exposed working directory.
@@ -144,7 +150,12 @@ sources:
   - ref: S078
     role: primary
   - ref: S079
+  - ref: S2993
+    section: Part 1, Case Study 2
+    note: Later, fuller AhnLab account of the same directory.
   - ref: S1047
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23

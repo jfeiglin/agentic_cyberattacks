@@ -12,7 +12,7 @@ dates:
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: Microsoft says Storm-0940 used ARTEX "to accelerate scanning and reconnaissance, password spraying, and OAuth application abuse", attributes the application credential modification to the actor's "associated agents", and says the AI agents operating on behalf of the actor kept authenticating from the same IP range (S040). Wiz describes ARTEX planner and worker agents chaining reconnaissance and sign-in probing against IT and software vendors, with sessions of 24–30 hours (S043). Huntress describes the 15 October app sign-ins as a script working from a target list and says a later sweep that day appeared manual (S041); GCIT's author does not think AI ran the attack on its own, as the decisions look human to him (S044).
+  evidence: Microsoft says Storm-0940 used ARTEX "to accelerate scanning and reconnaissance, password spraying, and OAuth application abuse", attributes the application credential modification to the actor's "associated agents", and says the AI agents operating on behalf of the actor kept authenticating from the same IP range (S040). Wiz describes ARTEX planner and worker agents chaining reconnaissance and sign-in probing against IT and software vendors, with sessions of 24–30 hours (S043). Huntress describes the 15 October app sign-ins as a script working from a target list and says a later sweep that day appeared manual (S041); GCIT's author does not think AI ran the attack on its own, as the decisions look human to him (S044). In a 26 October analysis Huntress says "Our working hypothesis points to an AI agent leveraging scripted tooling, with occasional human intervention"; it puts its confidence that an LLM was involved at low to medium on its own telemetry and medium to high with Microsoft's attribution (S2129). Sophos assesses with high confidence that a script ran the 15 October token sweep and saw no hands-on-keyboard activity (S2130).
   harnesses:
     - ref: artex
       status: reported
@@ -204,6 +204,14 @@ quantities:
     source: S041
     source_section: 16 October update
     source_date: 2026-10-16
+  - value: 100
+    unit: tenants
+    description: Huntress saw the actor's thread-pool tool run a second time against 100 tenants, replaying application secrets that belong to a single tenant.
+    quote: The same thread-pool tool then ran a second time against 100 tenants
+    outcome: Attempted sign-ins, all failed
+    scope: Huntress visibility; overlaps the wider tenant counts
+    source: S2129
+    source_date: 2026-10-26
 quantities_note: Keep tenant attempts, token issuance, resource permissions, confirmed access and post-compromise actions as separate outcome units. Huntress, Inforcer, GCIT, Microsoft and Okta observe overlapping campaign populations. Theom's white paper (4 Nov 2026) describes a Microsoft 365 case through a vendor's backup application that may belong to this campaign; it is not recorded separately (see C713).
 initial_access: [supply_chain, valid_accounts]
 steps:
@@ -298,6 +306,15 @@ steps:
     note: In a separate provider's sample of 28 tenants, 21 issued tokens conveyed no permissions despite logged sign-in success. The other seven tokens carried the application's existing permissions.
     sources: [S040, S042]
     checked: 2026-12-21
+  - id: step-022
+    techniques: [T1078.004]
+    tactic: TA0001
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: A thread-pool tool replayed application secrets across a tenant list, including a second run against 100 tenants. The secrets belonged to a single tenant and could not authenticate elsewhere. Huntress cannot tell whether a person or an LLM adapted the tooling between runs.
+    sources: [S2129]
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1098.001]
     tactic: TA0003
@@ -420,6 +437,10 @@ sources:
   - ref: S044
   - ref: S042
   - ref: S041
+  - ref: S2129
+    note: Huntress analysis of how far AI was involved.
+  - ref: S2130
+    note: Sophos timeline of the 15 October token sweep.
   - ref: S045
   - ref: S046
     role: attribution
@@ -433,3 +454,6 @@ sources:
     role: model_evidence
   - ref: S1551
     note: Todyl's investigation of Cloud Backup app sign-ins in its monitored tenants.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

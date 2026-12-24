@@ -1,0 +1,185 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1188
+schema_version: 2
+title: Parking.sg says an attacker using ARTEX read 47,820 parking session records
+kind: incident
+summary: An attacker created an account on the internal admin portal of Singapore's Parking.sg app on 12 December 2026 and read 47,820 parking session records. The operator, Open Government Products, lists the AI penetration testing tool ARTEX as the tool used in the attack. The portal's login service had an unused sign-in method that let anyone register, and some read-only endpoints accepted any valid token. The operator does not say how it identified ARTEX or which steps the tool carried out.
+dates:
+  activity:
+    start: 2026-12-12
+    end: 2026-12-12
+    note: Scanning began at 12:11 Singapore time. Authenticated access ran from 19:47 to 20:07, and attempts to return were recorded until 21:53.
+  discovered: 2026-12-12
+  disclosed: 2026-12-14
+  contained: 2026-12-12
+ai:
+  role: attacker_operated_agent
+  evidence: Open Government Products lists "ARTEX, an openly available AI tool that automates penetration testing" under "Tool" in its indicators of compromise, and refers to it as "the tool used in this attack". It gives no artifacts that show how it identified the tool.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Open Government Products (victim)
+      sources: [S2339]
+      checked: 2026-12-23
+  model_note: The operator does not name a model.
+  tools: [curl]
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: The attacker scanned the Parking.sg APIs from one IP address.
+      sources: [S2339]
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker registered an account through a misconfigured sign-in method and obtained a valid access token.
+      sources: [S2339]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker read parking session records and car park schedules.
+      sources: [S2339]
+victims:
+  - org: open-government-products
+    description: Parking.sg, the parking app for Singapore public car parks
+    sector: [public_administration]
+    sector_detail: Government parking payment app and its internal admin portal
+victim_countries:
+  value: [SGP]
+  status: reported
+  source_confidence: confirmed
+  by: Open Government Products
+  sources: [S2339]
+  note: The portal serves Singapore agencies that manage public car parks.
+actor:
+  label: Unidentified threat actor
+outcome:
+  summary: The attacker read 47,820 parking session records and the past sessions of one vehicle. The operator blocked the address, then rejected all access tokens and took the admin portal offline. The app kept working for motorists.
+  data_access: Vehicle number and type, car park, start and end time and cost of each session, plus payment records for one session and car park schedules. The operator says no names, contact details, identity numbers, card details or officer accounts were accessed.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, internal]
+    integrity: [created_account]
+    availability: [interruption]
+  note: The operator says every request to a route that changes data was refused. The interruption entry covers the admin portal, which the operator itself took offline for officers. The motorist app was not interrupted.
+quantities:
+  - value: 47820
+    unit: records
+    description: Parking session records retrieved
+    quote: During that period, they retrieved 47,820 parking session records.
+    outcome: accessed
+    scope: Sessions ending on or after 12 December 2026, read between 19:47 and 20:06 Singapore time
+    source: S2339
+    source_date: 2026-12-15
+    as_of: 2026-12-15
+    step_id: step-004
+  - value: 38679
+    unit: vehicle numbers
+    description: Distinct vehicle numbers in the retrieved session records
+    quote: 47,820 sessions, 38,679 vehicle numbers
+    outcome: accessed
+    scope: The same 47,820 session records
+    source: S2339
+    source_section: What was accessed
+    source_date: 2026-12-15
+    as_of: 2026-12-15
+    step_id: step-004
+  - value: 17
+    unit: API calls
+    description: Calls that returned data, across three routes
+    quote: The threat actor made 17 API calls that returned data, across three routes.
+    outcome: succeeded
+    scope: Authenticated access on 12 December 2026
+    source: S2339
+    source_section: What was accessed
+    source_date: 2026-12-15
+    as_of: 2026-12-15
+  - value: 20
+    unit: minutes
+    description: Time from the first unauthorized access to the block of the attacker's address
+    quote: 'Time to Contain: 20 minutes.'
+    outcome: contained
+    scope: From 19:47 to 20:07 Singapore time
+    source: S2339
+    source_section: Timeline
+    source_date: 2026-12-15
+    as_of: 2026-12-15
+quantities_note: The vehicle numbers come from the same records as the sessions. Neither figure counts people. The 17 calls include five for car park schedules, which hold no motorist data.
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [T1595]
+    tactic: TA0043
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The attacker scanned the APIs from 12:11. Requests to protected endpoints were rejected and only public car park information came back.
+    sources: [S2339]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1136.003]
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker registered an account with a throwaway email address through an unused passwordless sign-in method that was misconfigured to let anyone sign up. The operator counted two accounts made by the attacker.
+    sources: [S2339]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1078.004]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker used the new account's valid access token to reach protected endpoints from 19:47.
+    sources: [S2339]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1213]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker downloaded the full session list five times, which returned 47,820 records.
+    sources: [S2339, S2340]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1213]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The attacker looked up the past sessions of one vehicle and the details of single sessions, and read car park schedules. The vehicle was the first in the list, so the operator reads the lookup as exploratory.
+    sources: [S2339]
+    checked: 2026-12-23
+  - id: step-006
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: Requests to routes that change data or need a permission were refused by the portal's access checks.
+    sources: [S2339]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1550.001]
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: The attacker came back with the same token from three other addresses from 20:51. Servers with the hotfix rejected the requests.
+    sources: [S2339]
+    checked: 2026-12-23
+  - id: step-008
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: The same attacker targeted other Open Government Products services. Product teams searched their logs and found no other signs of compromise.
+    sources: [S2339]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  by: open-government-products
+  method: A monitor raised an alert on a rise in API error responses two minutes after the first unauthorized access. The team had closed an alert about the scan at midday as routine internet scanning.
+sources:
+  - ref: S2339
+    role: primary
+  - ref: S2340
+    note: First public statement. It does not mention AI.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

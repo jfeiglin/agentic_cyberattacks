@@ -4,11 +4,12 @@ schema_version: 2
 title: 'TSV: suspected ARTEX agent pages out a user table and bulk-exports CRM data at a Middle Eastern organization'
 kind: incident
 parent: C708
-summary: Within half an hour of its first request paged out the user table, password hashes included, through SQL injection; about three hours in used integration credentials from a configuration file to run bulk exports through the CRM API; EDR quarantined its privilege-escalation tools on one server, so it tunnelled through further web shells to a build server.
+summary: Within half an hour of its first request paged out the user table, password hashes included, through SQL injection; about three hours in used integration credentials from a configuration file to run a dozen bulk export jobs in ten minutes through the CRM API, after listing every cloud storage bucket; EDR quarantined its privilege-escalation tools on a test server, so it tunnelled through further web shells to a build server. TSV saw the last activity about twelve and a half hours after the first request.
 dates:
   activity:
     start: 2026-11
     end: 2026-11
+    note: November 2026; about twelve and a half hours from the first to the last activity seen. TSV gives no exact date in the text; its counter chart plots the case around 24 Nov.
   disclosed: 2026-11-25
 ai:
   role: attacker_operated_agent
@@ -62,14 +63,26 @@ actor:
     note: No origin cue in the cited sources.
 outcome:
   summary: User and CRM data exported.
-  data_access: User table with password hashes; CRM data; integration credentials.
+  data_access: User table with password hashes; CRM data; cloud and CRM integration credentials; names of all cloud storage buckets.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, credentials]
     integrity: [software_installation]
   note: 'TSV reports user data, password hashes and CRM data exported. Reported changes: web shells installed. Service effects are unreported.'
-quantities_note: Included in C708.
+quantities:
+  - value: 12
+    comparator: approx
+    unit: CRM export jobs
+    description: a dozen bulk CRM export jobs in ten minutes
+    quote: a dozen jobs in ten minutes
+    outcome: Run through the CRM's own API
+    scope: One victim; the number of records is not given
+    source: S1021
+    source_section: fig. 08
+    source_date: 2026-11-25
+    as_of: 2026-11-25
+quantities_note: Export jobs inside one victim organization, which is included in C708.
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
@@ -80,9 +93,9 @@ steps:
     performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
-    note: The attacker exploited SQL injection at the web application.
+    note: The attacker exploited SQL injection and a file upload in a web API. The first request fuzzed a mobile backend.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1552.001]
     tactic: TA0006
@@ -93,7 +106,7 @@ steps:
     outcome_status: reported
     note: The intruder found integration credentials in a configuration file.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1213.006]
     tactic: TA0009
@@ -104,7 +117,7 @@ steps:
     outcome_status: reported
     note: The intruder paged the user table, password hashes included, out of the database through SQL injection.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1213.004]
     tactic: TA0009
@@ -113,25 +126,91 @@ steps:
     performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
-    note: The intruder used integration credentials from a configuration file to run bulk exports through the CRM API.
+    note: The intruder used integration credentials from a configuration file to run bulk exports through the CRM API, a dozen jobs in ten minutes starting three hours after the first request.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1505.003]
     tactic: TA0003
-    note: TSV records web shells after the initial database access in the Middle East case.
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Web shells in numbered folders were uploaded through the application's own file upload, hundreds of files, and ran on a Windows test web server about seven hours after the first request.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1105]
     tactic: TA0011
     performed_by: ai
     performer_status: reported
+    performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
     note: TSV reports that the agent placed additional software on one server. Endpoint protection quarantined it before further use.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1046, T1018, T1059.001]
+    tactic: TA0007
+    aggregate: true
+    note: PowerShell scripts for reconnaissance, enumeration, domain controller scanning and harvesting ran on the test server. They map the network and domain controllers and look for passwords and cloud keys; TSV does not say what any of them found.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1134.001]
+    tactic: TA0004
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: The agent dropped GodPotato to become SYSTEM. The endpoint protection quarantined it.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1134.001]
+    tactic: TA0004
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: OXID, EFS and named pipe probes tried other routes to SYSTEM. The process stayed on the web application's own account.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1572]
+    tactic: TA0011
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The agent used relay web shells to open TCP and TLS tunnels to an internal build server, going around the endpoint protection.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1110.003]
+    tactic: TA0006
+    aggregate: true
+    note: Logins of a partner portal were sprayed about an hour after the first request. The result is not stated.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1619]
+    tactic: TA0007
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Cloud storage was swept and every bucket listed about two and a half hours after the first request.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1087.004, T1069.003]
+    tactic: TA0007
+    note: TSV's technique table marks mapping of cloud identity permissions as seen in this case. It does not say what was learned.
+    sources: [S1021]
+    checked: 2026-12-23
 discovery_route: incident_response
 sources:
   - ref: S1021
@@ -140,3 +219,6 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

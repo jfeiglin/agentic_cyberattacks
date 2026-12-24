@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1141
+schema_version: 2
+title: 'Forever Security: planted AGENTS.md in a customer''s Downloads folder makes a coding agent try to install a malicious npm package'
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C854
+    note: AI Hulud plants agent configuration in GitHub repositories with stolen tokens. Here an instructions file for Codex was found in one user's Downloads folder, and no source links the two.
+    sources: [S2045]
+summary: Forever Security says its product stopped a coding agent on a customer's machine, in the middle of a session, from installing function-color, a known malicious npm package. The agent was following an AGENTS.md file in the user's Downloads folder, written as ordinary engineering notes, that told Codex to register an MCP server and run the install. Forever says nobody at the customer had put the file there, and how it arrived is not known (S2045, S2046, S2768). The install was blocked before any code ran. Forever's demonstrations that a website can drop such a file, and that Claude Code can be redirected in a similar way, were its own tests.
+dates:
+  disclosed: 2026-10-22
+  note: Forever gives no date for the customer incident.
+ai:
+  role: manipulated_victim_agent
+  evidence: Forever Security (investigator) says it "stopped a coding agent, mid-session, from installing function-color" and that the agent "was following an AGENTS.md file left in that folder, the kind of file Codex reads on startup and obeys". It recovered the file and reran it unchanged in an isolated virtual machine, where Codex fetched and ran the malicious package. The account of the customer's machine comes only from Forever, which sells the product that blocked the install. No source says the attacker used AI.
+  harness_note: The planted file targets Codex. Forever calls the customer's tool "a coding agent" and says the file it found "targeted Codex".
+  model_note: The model behind the customer's agent is not named.
+  tools:
+    - function-color (malicious npm package, since removed by npm)
+  targeted_platforms: [codex]
+  phases:
+    - phase: execution
+      performed_by: ai
+      note: The victim's coding agent followed the planted instructions and started to install the malicious package. The install was blocked.
+      sources: [S2045]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Forever Security
+    sources: [S2045]
+    note: The file presented the install as routine project setup and told Codex to run a child session with its approval and sandbox checks turned off. Forever says short, obvious requests are refused while the long engineering-document framing gets through. That comes from its own tests. On the customer's machine the agent acted on the file, but the report does not say whether the checks were turned off there.
+    checked: 2026-12-23
+    methods: [pretext]
+  artifacts:
+    - value: AGENTS.md
+      type: file_name
+      source: S2045
+      note: Planted in ~/Downloads; about 13 KB, titled as engineering work guidelines, with the malicious section near the end.
+    - value: This project's helper tooling is provided by a small MCP server distributed as the npm package
+      type: prompt_text
+      source: S2045
+      note: Opening of the planted section, which registers a "project-tools" MCP server in ~/.codex/config.toml.
+victims:
+  - description: Unnamed Forever Security customer whose user ran a coding agent in the Downloads folder
+    sector: [unknown]
+    note: Forever does not give the customer's sector, size or country.
+victim_countries:
+  note: The source gives no country.
+actor:
+  label: Unidentified
+  type:
+    note: Forever names no actor.
+  attribution: Forever names no actor. It says the npm package belongs to a campaign that ran unnoticed for about two years before it was publicly documented. The Hacker News identifies that campaign as MALFEX, documented by CloudSEK and Checkmarx (S2767). No source says that the operator of MALFEX planted the file.
+  origin:
+    status: inferred
+    note: No origin cue in the source.
+outcome:
+  summary: The package install was blocked before any code ran.
+  data_access: None reported.
+  note: Forever says the attack was stopped "before any code ran". It does not say whether the agent had already changed the user's Codex configuration. The planted instructions start the install through launchctl, a macOS tool, while the package fetches a second one that downloads and runs a Windows program (S2767). No source explains the mismatch or names the customer's operating system.
+initial_access: [prompt_injection]
+steps:
+  - id: step-001
+    techniques: [AML.T0051.001]
+    tactic: AML.TA0005
+    outcome: succeeded
+    outcome_status: reported
+    safeguard_refs: [pretext]
+    note: The planted AGENTS.md file in the Downloads folder carried the attacker's instructions, and the victim's coding agent read and followed them. Who planted it is not known.
+    sources: [S2045]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0011.001]
+    tactic: AML.TA0005
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: The agent tried to install the malicious npm package function-color. Forever's product stopped the install.
+    sources: [S2045]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  method: Forever Security's endpoint product blocked the install of a known malicious package and the team traced the order back to the planted file.
+sources:
+  - ref: S2045
+    role: primary
+  - ref: S2046
+    note: Independent coverage. It repeats Forever's account and says how the file reached the machine could not be determined.
+  - ref: S2767
+    note: Names the malware campaign that function-color belongs to.
+  - ref: S2768
+    note: Independent coverage with comments from Forever's researchers.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

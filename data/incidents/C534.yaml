@@ -3,7 +3,7 @@ id: C534
 schema_version: 2
 title: 'Airbyte: attacker breaches Airbyte Cloud via an MCP server and tampers with images'
 kind: incident
-summary: On 16 Nov 2026 the attacker entered through an insufficiently secured MCP server and the Connector Builder, reached CI/CD on GitHub and on 25 Nov published tampered platform and connector images on Docker Hub.
+summary: On 16 Nov 2026 the attacker entered through an insufficiently secured MCP server and the Connector Builder, reached CI/CD on GitHub and on 25 Nov published tampered platform and connector images on Docker Hub. Airbyte confirmed or could not rule out that the credentials of about 20% of its Cloud customers were read. It and an outside forensic firm found no evidence that customers' synced data was taken.
 dates:
   activity:
     start: 2026-11-16
@@ -79,8 +79,49 @@ outcome:
       data: [credentials, secrets]
     integrity: [software_installation]
     availability: [interruption]
-  note: Airbyte shut down its cloud service and later paused syncs during containment. The early estimate in S696 preceded the wider assessment and separate image publication described in S695.
+  note: Airbyte shut down its cloud service and later paused syncs during containment. The early estimate in S696 preceded the wider assessment and separate image publication described in S695. Airbyte Cloud came back late on 19 November without the MCP server and the Connector Builder (S695), and some connectors stayed offline longer. The Connector Builder was reported fully restored on 8 December and the hosted MCP server on 21 December, while Mailchimp and new Shopify connections stayed unavailable (S2503). Attempts to return after 25 November were detected and failed (S695).
 authorization: Owner reports unauthorized access.
+quantities:
+  - value: 1
+    comparator: lt
+    unit: percent
+    description: Customers affected, first estimate
+    quote: Fewer than 1% of our customers were affected, and we have already contacted each of them directly.
+    outcome: affected
+    scope: Airbyte customers; early statement, superseded by the 20% figure
+    source: S696
+    source_date: 2026-11-17
+    as_of: 2026-11-17
+  - value: 20
+    comparator: approx
+    unit: percent
+    description: Airbyte Cloud customers whose stored credentials were read or may have been
+    quote: For about 20% of Airbyte Cloud customers, we either confirmed their credentials were read or could not rule it out, and contacted each one directly.
+    outcome: credentials confirmed read or not ruled out
+    scope: Airbyte Cloud customers, 16 November access
+    source: S695
+    source_date: 2026-12-01
+    as_of: 2026-12-03
+  - value: 9
+    unit: connector images
+    description: Connector images replaced with tampered versions on Docker Hub
+    quote: the attacker published tampered versions of our platform images and nine connector images on Docker Hub
+    outcome: published by the attacker, then replaced with clean builds the same day
+    scope: Docker Hub, 25 November 2026; the platform images are not counted here
+    source: S695
+    source_date: 2026-12-01
+    as_of: 2026-12-03
+    step_id: step-003
+  - value: 2
+    unit: days
+    description: Outage of Airbyte Cloud
+    quote: Airbyte Cloud was down for 2 days.
+    outcome: service unavailable
+    scope: 17 to 19 November 2026; the owner's own shutdown
+    source: S695
+    source_date: 2026-12-01
+    as_of: 2026-12-03
+quantities_note: The two customer percentages describe the same event at different dates. The later one, from the finished investigation, replaces the first. It combines confirmed and possible exposure.
 initial_access: [misconfiguration]
 steps:
   - id: step-001
@@ -103,10 +144,12 @@ steps:
   - id: step-003
     techniques: [T1195.002]
     tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
     aggregate: true
-    note: The intruder published tampered images (source-postgres, eight further connectors and platform 2.5.0) to Docker Hub on 25 Nov, nine days after entering Airbyte, through its ability to publish images. The extent of customer exposure is uncertain.
+    note: The intruder published tampered images (source-postgres, eight further connectors and platform 2.5.0) to Docker Hub on 25 Nov, nine days after entering Airbyte, through its ability to publish images. Airbyte says this affected open source users who installed the images and Cloud syncs that ran them. How many is not stated.
     sources: [S695]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1552]
     tactic: TA0006
@@ -130,3 +173,7 @@ sources:
     role: primary
     section: Incident timeline and assessment of the framework
   - ref: S696
+  - ref: S2503
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

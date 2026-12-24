@@ -3,7 +3,7 @@ id: C284
 schema_version: 2
 title: 'GIL: Hermes-agent operator — code execution on a cloud-hosted application in China'
 kind: incident
-summary: A solo, agent-assisted Chinese operator running the Hermes agent on Xiaomi's mimo-v2.5-pro built his own DNSLog, DNS-rebinding and out-of-band tooling. On 17 November 2026 a self-written bash beacon impersonating nginx delivered a curl-pipe reconnaissance script that a cloud-hosted (likely Spring Boot) application host in China fetched and ran. In parallel he aimed DNS rebinding at a European hosting provider's internal addresses, including an XXL-JOB scheduler, held cracked credentials for five of its hosts, and probed large Chinese consumer platforms.
+summary: A solo, agent-assisted Chinese operator running the Hermes agent on Xiaomi's mimo-v2.5-pro built his own DNSLog, DNS-rebinding and out-of-band tooling. On 17 November 2026 a self-written bash beacon impersonating nginx delivered a curl-pipe reconnaissance script that a cloud-hosted (likely Spring Boot) application host in China fetched and ran. In parallel he aimed DNS rebinding at a European hosting provider's internal addresses, including an XXL-JOB scheduler, held cracked credentials for five of its hosts, and probed large Chinese consumer platforms. GIL's index also lists a national retailer among his targets and says he steals OAuth tokens and loyalty-account sessions; the full profile does not mention either.
 dates:
   activity:
     start: 2026-04-01
@@ -87,6 +87,10 @@ victims:
     sector: [software_it]
     sector_detail: Hosting provider
     note: Target lists of the provider's web properties and address ranges, DNS rebinding towards an internal address and an IPv6 virtual-host / SNI matrix; status "Active · creds held".
+  - description: A national retailer (unnamed), probably the European retailer in a separate GIL notice
+    sector: [retail]
+    sector_detail: National retailer with a loyalty programme
+    note: GIL's profile listing says the operator was seen against a national retailer and steals loyalty-account sessions. A GIL notice of 17 Nov 2026 describes authenticated customer sessions stolen from a European retailer's loyalty programme, reported to the retailer directly. The notice does not name the operator, and the full profile (S296) does not mention a retailer; the match rests on the shared description and date.
   - description: Large consumer platforms in China (unnamed)
     sector: [media_internet]
     sector_detail: Large consumer platforms
@@ -98,7 +102,7 @@ victim_countries:
   source_confidence: confirmed
   by: GIL
   sources: [S296]
-  note: GIL says "a host in China fetched and ran" the script and names "large consumer platforms in China"; the hosting provider is described only as European.
+  note: GIL says "a host in China fetched and ran" the script and names "large consumer platforms in China"; the hosting provider is described only as European. The retailer's region is inferred from GIL's notice list (S305).
 actor:
   label: Unidentified Hermes-agent operator ("the SSRF harness builder", GIL)
   type:
@@ -123,7 +127,7 @@ actor:
     note: GIL infers a Chinese operator from a QQ mailbox, Chinese command strings and model access through a Chinese endpoint.
   infrastructure_countries: [USA]
 outcome:
-  summary: Code execution on one cloud-hosted application host in China; cracked credentials held for five hosts of a European hosting provider; other targets probed.
+  summary: Code execution on one cloud-hosted application host in China; cracked credentials held for five hosts of a European hosting provider; other targets probed. GIL's index separately says the operator steals OAuth tokens and loyalty-account sessions.
   data_access: Cracked credentials for five servers of the European hosting provider; a nine-byte first reply ("localtest") from the reconnaissance script on the Chinese host.
   veris:
     confidentiality:
@@ -283,10 +287,31 @@ steps:
     note: GIL identified installation of the Hermes framework from a software mirror and a configured provider in the operator's files.
     sources: [S296]
     checked: 2026-12-21
+  - id: step-020
+    techniques: [T1539]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    note: GIL's profile listing says the operator steals loyalty-account sessions. A separate retailer notice reports authenticated customer sessions stolen from several loyalty accounts but does not name the operator, so the success is inferred from matching the two.
+    sources: [S305]
+    checked: 2026-12-23
+  - id: step-021
+    techniques: [T1528]
+    tactic: TA0006
+    note: GIL's profile listing says the operator steals OAuth tokens. It names no target and describes no particular theft, so no outcome is recorded.
+    sources: [S305]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   by: global-intelligence-laboratory
   method: GIL found the operator's server and collected from it passively and read-only, inspecting configuration, shell history, task directories and beacon logs.
+  note: GIL's index lists private notices for a hosting provider, a retailer and a cloud-hosted application that match this operator's targets. The first two went to the companies directly and the third to a national CSIRT.
 sources:
   - ref: S296
     role: primary
+  - ref: S305
+    note: Profile listing and private-notice list that add the national retailer and the session and token theft.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

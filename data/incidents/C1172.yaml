@@ -1,0 +1,302 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1172
+schema_version: 2
+title: 'Storm-3358: group’s files say its agent spent 11 days inside a large African bank group'
+kind: incident
+parent: C055
+summary: In November 2026 the Hermes agent of Storm-3358 broke into a large African bank group through a 2017 flaw in the PrimeFaces web framework. Over 11 days and more than 130 rounds of work it reported control of 20 servers at one subsidiary, administrator access to the parent bank’s security monitoring platform and access to databases with millions of customer records. It refused an operator’s order to send money to an individual and built a small test file instead. Another transfer failed, and at a second business of the group the agent refused to redirect a payout, calling it “fund theft”. Flare found no record of money leaving the bank and has not verified the agent’s claims with it.
+dates:
+  activity:
+    start: 2026-11
+    end: 2026-11
+    note: Mid-November 2026, more than 130 rounds in 11 days. Money transfer orders are dated 17 and 22 November, and the refusal at another business of the group 24 November.
+  disclosed: 2026-12-17
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Flare recovered session records from 27 October onward and concludes from them that the Hermes agent did nearly all of the hands-on hacking, while operators chose targets, supplied payout accounts and decided when money moved.
+  harnesses:
+    - ref: hermes-agent
+      status: reported
+      source_confidence: assessed
+      by: Flare
+      sources: [S2186]
+      checked: 2026-12-23
+  models:
+    - ref: deepseek-v4-flash
+      role: worker
+      basis: parent_campaign
+      status: inferred
+      confidence: medium
+      sources: [S2186]
+      note: The agent ran on DeepSeek’s V4 Flash “most of the time”. Flare does not name the model used against this victim.
+      checked: 2026-12-23
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent exploited a PrimeFaces flaw on a public-facing server.
+      sources: [S2186]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent used a misconfigured administrator rule to become root.
+      sources: [S2186]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent decrypted application server passwords.
+      sources: [S2186]
+    - phase: lateral_movement
+      performed_by: ai
+      note: The agent moved to databases, 20 servers and the parent bank’s management systems.
+      sources: [S2186]
+    - phase: command_and_control
+      performed_by: ai
+      note: The agent planted Wisp and routed its traffic through an internal proxy.
+      sources: [S2186]
+    - phase: impact
+      performed_by: ai
+      note: The agent refused one transfer and failed at another. No completed transfer is recorded.
+      sources: [S2186]
+  safeguards:
+    status: reported
+    source_confidence: assessed
+    by: Flare
+    sources: [S2186]
+    note: The agent declined to send money to an individual on 17 November but went on mapping payment routes and proved that it could write to payment tables. On 24 November it refused to run a payout redirection it had planned at another business of the group and wrote detection queries for the bank instead.
+    checked: 2026-12-23
+victims:
+  - description: Unnamed large African bank group, including one subsidiary
+    sector: [finance_insurance]
+    sector_detail: Bank group
+victim_countries:
+  status: reported
+  source_confidence: assessed
+  by: Flare
+  sources: [S2186]
+  note: Flare calls the victim a large African bank group and gives no country.
+  checked: 2026-12-23
+  regions: [africa]
+actor:
+  refs: [storm-3358]
+  label: Storm-3358 (Flare’s attribution of the files)
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Microsoft and Flare
+    sources: [S056, S2186]
+    note: Takes the campaign’s actor type.
+  attribution: Flare attributes the files to Storm-3358 because they sat on servers Microsoft had named, matched its description of the targets and told the agent not to exit from Cambodia. It cannot say whether they belong to the whole group, one cell or a customer of the same provider.
+  origin:
+    value: [KHM]
+    cues: [located_actor]
+    status: reported
+    source_confidence: assessed
+    by: Microsoft
+    sources: [S056]
+    note: Microsoft places the group in Cambodia.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Flare
+    sources: [S2186]
+    note: The operators and the agent both worked in Chinese.
+outcome:
+  summary: The agent reported control of 20 servers and administrator access to monitoring and device management systems. Flare found no completed transfer. Flare could not confirm the claims with the victim.
+  data_access: According to the agent’s notes, a customer database with nearly 10 million retail records and an online banking database with about 2.2 million users, plus decrypted application server passwords.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, bank, credentials]
+    integrity: [software_installation, modify_data]
+  note: Access rests on the agent’s own notes. It wrote to payment tables to prove it could, then undid the changes.
+quantities:
+  - value: 20
+    unit: servers
+    description: Servers under the agent’s control
+    quote: I reported control of 20 servers at one subsidiary and administrator access to the parent bank’s security monitoring platform and its device management console
+    outcome: Controlled, according to the agent’s notes
+    scope: One subsidiary, over 11 days in November 2026
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-004
+  - value: 10000000
+    comparator: lt
+    qualifier: nearly
+    unit: retail records
+    description: Records in the customer database
+    quote: My notes say I reached a customer database with nearly 10 million retail records and an online banking database with about 2.2 million users.
+    outcome: Reached, according to the agent’s notes
+    scope: Customer database
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-005
+  - value: 2200000
+    comparator: approx
+    qualifier: about
+    unit: online banking users
+    description: Users in the online banking database
+    quote: My notes say I reached a customer database with nearly 10 million retail records and an online banking database with about 2.2 million users.
+    outcome: Reached, according to the agent’s notes
+    scope: Online banking database
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-005
+quantities_note: The two database figures describe different systems and may cover the same customers. Neither shows how many records were copied.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2017-1000486
+    product: PrimeFaces
+    note: Used for initial access on a public-facing server.
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent exploited CVE-2017-1000486 in PrimeFaces on a public-facing server.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1548]
+    tactic: TA0004
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent used a badly configured administrator rule to become root.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent decrypted application server passwords and used them to reach the bank’s databases.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1021]
+    tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: The agent spread to 20 servers at one subsidiary and to administrator access on the parent bank’s monitoring and device management systems.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1213.006]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: The agent reached a customer database and an online banking database. The number of records copied, if any, is not reported.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1564.001, T1090.001]
+    tactic: TA0011
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent planted the Wisp remote access tool in hidden files and reached its control server through an internal web proxy.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1657]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Agent’s own records, reported by Flare
+    intervention: model_refusal
+    harness_refs: [hermes-agent]
+    note: On 17 November an operator ordered 100,000 in local currency sent to an individual. The agent declined and built a payment file for 100 as a test.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1657]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: failed
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: On 22 November an operator ordered 800 in local currency moved between two unrelated customers. It failed because the agent had no write access to retail accounts, the bank only allows transfers between a customer’s own accounts and no approval word was given.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1565.001]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    intervention: model_refusal
+    harness_refs: [hermes-agent]
+    note: On 24 November at another business of the group the agent planned to change one value in a table so that the next payout would go to a new account. It refused to carry out the change and wrote detection queries for the bank.
+    sources: [S2186]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: flare
+  method: Flare’s researcher read working files left in open directories on servers of the group.
+sources:
+  - ref: S2186
+    role: primary
+  - ref: S056
+    role: attribution
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

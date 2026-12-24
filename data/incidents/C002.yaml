@@ -3,7 +3,11 @@ id: C002
 schema_version: 2
 title: DIVD
 kind: incident
-summary: Exploited two Zammad zero-days, obtained root within 12 minutes, created a persistent administrator token and accessed email and internal systems.
+relationships:
+  - type: possible_overlap
+    record: C1271
+    note: NCSC-NL reports a rise in Dutch incidents, partly because of AI tools such as ARTEX. Its report lists the attack on DIVD.
+summary: Exploited two Zammad zero-days, obtained root within 12 minutes, created a persistent administrator token and accessed email and internal systems. The completed investigation found that 2,806 files, about 41,000 ticket titles and 15,409 unique email addresses left the network, 4,121 of the addresses personal. DIVD says data on vulnerabilities that are not yet public was not exfiltrated; some older vulnerability-disclosure email chains did leak.
 dates:
   activity:
     start: 2026-09-21
@@ -11,6 +15,8 @@ dates:
     note: First probe 07:40 UTC and breach 19:27 UTC on 21 September; the network was isolated at 23:24 UTC on 22 September (about 26 hours of access). NVISO records the last token issuance to attacker infrastructure on 23 September (S1513).
   discovered: 2026-09-22
   disclosed: 2026-09-24
+  contained: 2026-09-22
+  note: DIVD shut down its infrastructure on 22 September and formally declared the incident contained on 2 October (S003). Its case page gives 15 minutes from first breach to first alert, about 19 hours from first attack to formal response and 27 hours 40 minutes to containment (S005).
 ai:
   role: attacker_operated_agent
   evidence: 'DIVD says the modus operandi indicates an agentic AI powered attack: the agent "worked automated and decided each next step itself", its scripts carry comments in which it justifies its own actions, and 990 self-written scripts were produced in about 26 hours. DIVD confirmed ARTEX in update 8 on 31 October from artifacts including numbered i-jobs (ARTEX "intents"), the API token artex-i13033 and the account artex.ops@divd.nl. Merlon''s forensic report assesses the attacker as "likely using" ARTEX (S1513).'
@@ -133,34 +139,82 @@ actor:
     note: No origin cue in the cited sources. The agent's script scheduled MITM harvesting for Dutch working hours, which reflects the victim's time zone, not the operator's; the attacker's VPS location is redacted.
 outcome:
   summary: Root compromise and data exfiltration; over 450,000 requests and 2,500 scripts recorded.
-  data_access: DIVD confirms exfiltration of part of its data and access to email and internal systems.
+  data_access: DIVD confirms exfiltration of part of its data and access to email and internal systems. Leaked data includes 15,409 unique email addresses (4,121 of them personal), 34 personal phone numbers, ticket titles and a limited set of older conversations. From Jira and Confluence, 207 addresses of volunteers and former volunteers, two phone numbers and seven identifiable profile pictures leaked, along with DIVD credentials, which have been rotated. Masked passwords of a small number of organizations from six earlier DIVD cases also leaked. DIVD found no indication that its separate environment for CVE records and zero-day research was accessed, but older CNA-related email chains, well past the 90-day disclosure limit, were taken from Zammad (S003, S1513, S2290).
   veris:
     confidentiality:
       value: 'yes'
-      data: [internal]
+      data: [internal, personal, credentials]
     integrity: [modify_privileges]
-  note: DIVD confirms data exfiltration and email/internal-system access; a persistent administrator token supplied lasting privileged access. Data contents beyond these categories and service impact are unspecified.
+  note: DIVD confirms data exfiltration and email/internal-system access; a persistent administrator token supplied lasting privileged access. DIVD itself shut down and rebuilt all its data center systems; no attacker-caused outage is reported.
 quantities:
   - value: 450000
     comparator: gt
     unit: requests
     description: more than 450,000 requests
+    quote: More than 450.000 requests in total
     outcome: Root compromise and data exfiltration; over 450,000 requests and 2,500 scripts recorded.
     scope: Activity recorded during the DIVD intrusion
     geography: Netherlands
     source: S003
-    source_section: Incident report and relevant case sections
-    source_date: 2026-09-24
+    source_section: 'Update #8'
+    source_date: 2026-10-31
+    as_of: 2026-10-31
   - value: 2500
     comparator: gt
     unit: scripts
     description: more than 2,500 scripts
+    quote: More than 2.500 scripts, where a human attacker needs twenty or thirty
     outcome: Root compromise and data exfiltration; over 450,000 requests and 2,500 scripts recorded.
     scope: Activity recorded during the DIVD intrusion
     geography: Netherlands
     source: S003
-    source_section: Incident report and relevant case sections
-    source_date: 2026-09-24
+    source_section: 'Update #8'
+    source_date: 2026-10-31
+    as_of: 2026-10-31
+  - value: 990
+    unit: scripts
+    description: Self-written scripts identified in the forensic investigation
+    quote: In the roughly 26 hours the attacker was inside, 990 self-written scripts were produced
+    outcome: produced by the attacker
+    scope: Custom payloads found in Zammad's public webroot and temporary folders
+    source: S003
+    source_section: 'Update #9'
+    source_date: 2026-11-25
+    as_of: 2026-11-25
+  - value: 2806
+    unit: files
+    description: Files exfiltrated through DIVD's reverse proxy
+    quote: 2806 files were exfiltrated via the DIVD’s reverse proxy
+    outcome: exfiltrated
+    source: S1513
+    source_date: 2026-11-25
+  - value: 41000
+    comparator: approx
+    unit: ticket titles
+    description: Titles of Zammad tickets
+    quote: The attacker exfiltrated the titles of around 41,000 tickets
+    outcome: exfiltrated
+    source: S003
+    source_section: 'Update #9'
+    source_date: 2026-11-25
+    as_of: 2026-11-25
+  - value: 15409
+    unit: email addresses
+    description: Unique email addresses in the leaked data, after removal of duplicates
+    quote: After the deduplication we have a total of 15,409 unique email addresses.
+    outcome: exfiltrated
+    source: S2290
+    source_date: 2026-11-24
+  - value: 4121
+    unit: email addresses
+    description: Personal email addresses among the leaked addresses
+    quote: The leaked data contained 4,121 personal email addresses and 34 personal phone numbers.
+    outcome: exfiltrated
+    scope: Part of the 15,409 unique addresses
+    source: S003
+    source_date: 2026-11-25
+    as_of: 2026-11-25
+quantities_note: DIVD's update of 31 October gave more than 2,500 scripts; the completed investigation of 25 November counts 990 custom payloads. DIVD does not explain the difference. The forensic report and update 9 give 48,928 ("almost 49,000") leaked email addresses; DIVD's data overview corrects this to 15,409 unique addresses because the first figure contained many duplicates. Update 8 puts initial access to root at twelve minutes, the case page at 19 minutes (S005).
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2026-102489
@@ -504,14 +558,25 @@ steps:
     sources: [S003]
     checked: 2026-12-21
 discovery_route: victim_disclosure
+responses:
+  - type: regulatory_notice
+    country: NLD
+    date: 2026-09-24
+    note: DIVD reported the breach to the Dutch data protection authority (Autoriteit Persoonsgegevens) and the National Cyber Security Centre. It filed a police report on 5 October, in which it shared information about the attacker (S003, S005).
+    sources: [S003, S005]
 sources:
   - ref: S003
     role: primary
   - ref: S004
   - ref: S005
+  - ref: S2290
+    note: Final data overview, with corrections to the counts in the forensic report.
   - ref: S1513
     section: Executive Summary; Research Findings; NVISO report Appendix B (MITRE ATT&CK mapping)
   - ref: S1047
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

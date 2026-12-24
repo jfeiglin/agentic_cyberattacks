@@ -1,0 +1,322 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1215
+schema_version: 2
+title: 'CounterCraft: AI-assisted operator Gh0stOp breaks into Docker and GeoServer decoys and writes a SharePoint exploit'
+kind: observation
+relationships:
+  - type: possible_overlap
+    record: C185
+    note: CounterCraft says the naming, reverse tunnels, interest in AI API keys and Spanish-speaking operator resemble ThreatDown’s CARBONATO report. It has no shared hard indicator and does not attribute the activity.
+    sources: [S2654, S746]
+summary: CounterCraft followed an operator it calls Gh0stOp through its decoy servers in October 2026. The operator entered through an exposed Docker API, became root on a GeoServer, opened a reverse SSH tunnel, took stored keys from an AI workflow server and read bait HR documents. After CounterCraft rebuilt the Docker host, the operator was back in less than four hours. It also spent about 90 minutes building a SharePoint exploit that never ran code. CounterCraft’s reading is that a person chose the targets while an AI model wrote and read most of the commands. All targets were decoys.
+dates:
+  activity:
+    start: 2026-10-06
+    end: 2026-10-28
+    note: A first visit on 6 October, then activity from 26 to 28 October. The AI evidence comes from the second period.
+  disclosed: 2026-11-25
+ai:
+  role: attacker_operated_agent
+  autonomy: human_directed
+  evidence: CounterCraft assesses that “a person chooses the targets, and an AI model writes and reads most of the commands”. It measured 285 hands-on command batches with a median gap of about 22 seconds, a pace held for a 56-command run of over an hour, with almost every command depending on the previous output. It also cites unfilled template code, files rewritten from scratch after each failure, machine-readable output markers and a target address copied with a digit missing. No model or agent framework was recovered.
+  model_note: CounterCraft names no model or harness.
+  agent:
+    capabilities: [shell, code_execution]
+    note: 'CounterCraft classes the case as an AI-assisted operator: a human picks targets and sets the plan while AI handles much of the execution (S746). A near-silent nine-hour window every day points to a person.'
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Unauthenticated Docker API on port 2375, on 6 October, and on 26 October both before and after the host was rebuilt.
+      sources: [S2654]
+    - phase: persistence
+      performed_by: unknown
+      note: SSH keys for root and service accounts, and a cron job that restores the key every 15 minutes.
+      sources: [S2654]
+    - phase: credential_access
+      performed_by: unknown
+      note: Database passwords and key files on the GeoServer, keys from a low-code AI app, the workspace of another party’s OpenClaw agent, and password spraying against the domain controller.
+      sources: [S2654, S746]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: From the Docker host to the GeoServer through CVE-2024-36401.
+      sources: [S2654]
+    - phase: collection
+      performed_by: unknown
+      note: HR documents read over FTP.
+      sources: [S2654]
+    - phase: command_and_control
+      performed_by: unknown
+      note: One reverse SSH tunnel exposed both servers’ SSH services on the operator’s machine.
+      sources: [S2654]
+    - phase: resource_development
+      performed_by: both
+      note: A SharePoint exploit was written and debugged live. CounterCraft counts the rewritten helpers and the address slip among its signs of a model at work.
+      sources: [S2654]
+  artifacts:
+    - value: gh0st_*
+      type: file_name
+      source: S2654
+      note: Prefix on almost every file the operator left.
+    - value: ===SECTION===, SUBSHELL_DONE
+      type: other
+      source: S2654
+      note: Output markers.
+    - value: 'PRUEBA 1: pedirle un MAPA DIBUJADO'
+      type: other
+      source: S2654
+      note: 'Comment on a test of whether the GeoServer was real (“TEST 1: ask it for a drawn map”).'
+    - value: 0systemd-crypto
+      type: file_name
+      source: S2654
+      note: Cron file that keeps the tunnel running.
+  failures: The SharePoint exploit never ran code after eight requests. One script contained an unfilled %s placeholder, and three requests carried the target’s address with a digit missing.
+victims:
+  - description: 'CounterCraft decoy servers: a Docker host, a GeoServer, an AI workflow server, an FTP file share, a domain controller and a SharePoint server'
+    sector: [decoy]
+    note: CounterCraft says no customer or production data was at risk.
+victim_countries:
+  note: CounterCraft does not state where the decoys are.
+actor:
+  refs: [gh0stop]
+  label: Gh0stOp (CounterCraft designation)
+  type:
+    note: CounterCraft makes no assessment of motive. The possible link to CARBONATO is unconfirmed, so its actor type is not carried over.
+  attribution: CounterCraft tracks one operator by a private SSH key used in every session. On its first visit the operator planted a false actor name. CounterCraft calls a link to CARBONATO possible and says “We are not attributing it”.
+  origin:
+    status: inferred
+    sources: [S2654]
+    note: No country is given. Comments are in Spanish, which alone does not identify a country. Activity ran from about 15:00 to 05:00 UTC. One password candidate began with the Chinese word for “password”, which is not used as a cue.
+  language:
+    value: [es]
+    status: reported
+    source_confidence: confirmed
+    by: CounterCraft
+    sources: [S2654, S746]
+    note: Comments and labels in the operator’s code.
+  infrastructure_countries: [FRA]
+outcome:
+  summary: The operator gained root on two decoy servers, took stored keys and read bait documents. The SharePoint exploit failed. No further activity was seen after 28 October, when a rival intruder closed the Docker API.
+  data_access: 'Bait only: database passwords, key files, an AI app’s stored keys and HR documents.'
+  veris:
+    integrity: [modify_configuration, software_installation]
+  note: 'All data was planted, so no confidentiality effect is coded. Reported changes on the decoys: SSH keys, cron jobs and tunnel processes.'
+quantities:
+  - value: 285
+    unit: command batches
+    description: Hands-on command batches between 26 and 28 October
+    quote: We measured 285 hands-on command batches between October 26 and 28.
+    outcome: carried out
+    source: S2654
+    source_date: 2026-11-25
+    as_of: 2026-11-25
+  - value: 8
+    unit: requests
+    description: Exploit requests sent to the SharePoint decoy
+    quote: Eight POSTs in all, but no code ran on the SharePoint asset.
+    outcome: failed
+    source: S2654
+    source_date: 2026-11-25
+    as_of: 2026-11-25
+    step_id: step-016
+initial_access: [misconfiguration]
+vulnerabilities:
+  - cve: CVE-2024-36401
+    product: GeoServer
+    note: Used to move from the Docker host to the GeoServer decoy.
+steps:
+  - id: step-001
+    techniques: [T1133]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: On 6 October the operator first took the Docker host through its unauthenticated API.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1133, T1610]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: On 26 October at 18:05 UTC, less than four hours after the host was rebuilt, the operator started a container through the same API.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1611]
+    tactic: TA0004
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The operator ran commands on the host by switching into its mounted file system.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1046]
+    tactic: TA0007
+    note: On 26 October the operator probed every reachable asset on the network in the same second. One was the GeoServer.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1210]
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
+    note: The GeoServer ran the operator’s commands after exploitation of CVE-2024-36401.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1098.004]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: The operator planted its SSH key for two GeoServer accounts and logged in as root seven minutes later.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1053.003]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: A cron job checked the planted key every 15 minutes and restored it if it was removed.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1552.001]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Within four minutes of becoming root the operator read the database passwords, master password digest, user database and authorized_keys files.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1497]
+    tactic: TA0007
+    aggregate: true
+    note: The operator tested whether the GeoServer was real, for example by asking it to draw a map. Its conclusion is not stated.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1572]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    note: A reverse SSH tunnel published the SSH services of both servers on the operator’s machine.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1036.004]
+    tactic: TA0005
+    outcome: succeeded
+    outcome_status: reported
+    note: The tunnel process and its cron file had names that imitate systemd components.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1552, AML.T0055]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The operator read the credential store of a low-code AI app without logging in and took its stored keys.
+    sources: [S2654, S746]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1552.005]
+    tactic: TA0006
+    performed_by: both
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
+    note: Seven successive chatflows made the AI app request cloud metadata for the operator. CounterCraft cites the full rewrites after each failure as a sign of a model. The final result is not given.
+    sources: [S2654, S746]
+    checked: 2026-12-23
+  - id: step-014
+    techniques: [T1110.003]
+    tactic: TA0006
+    aggregate: true
+    note: The operator sprayed passwords against the domain controller. The result is not given.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-015
+    techniques: [T1587.004]
+    tactic: TA0042
+    performed_by: both
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    note: On 27 October the operator spent about 90 minutes writing a SharePoint exploit for the “ToolShell” chain, with four helper scripts rewritten from scratch. It never worked.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-016
+    techniques: [T1210]
+    tactic: TA0008
+    performed_by: both
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: Eight exploit requests went from the compromised GeoServer to the SharePoint decoy. No code ran.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-017
+    techniques: [T1057]
+    tactic: TA0007
+    performed_by: both
+    performer_status: reported
+    performer_source_confidence: assessed
+    note: A script followed a rival miner’s network connection to its process. It contained an unfilled placeholder, which CounterCraft reads as a template slip by a model.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-018
+    techniques: [T1039]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The operator read bait HR documents over FTP.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-019
+    techniques: [T1070]
+    tactic: TA0005
+    outcome: succeeded
+    outcome_status: reported
+    note: At the end of the 6 October visit the operator cleaned up and planted a false actor name.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-020
+    techniques: [T1552.001, AML.T0055]
+    tactic: TA0006
+    note: The operator went through the ~/.openclaw folder of someone else’s AI agent on a hijacked server. CounterCraft describes this as robbing that agent and does not say what was found.
+    sources: [S746]
+    checked: 2026-12-23
+  - id: step-021
+    techniques: [T1552.005]
+    tactic: TA0006
+    note: On the 6 October visit the operator probed the cloud metadata service. The result is not given.
+    sources: [S2654]
+    checked: 2026-12-23
+  - id: step-022
+    techniques: [T1098.004, T1053.003]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: On 6 October the operator planted an SSH key for root on the Docker host and added a cron job. None of this survived the rebuild on 26 October.
+    sources: [S2654]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: CounterCraft’s internet-facing deception environment, The Pulse
+sources:
+  - ref: S2654
+    role: primary
+  - ref: S746
+    section: Four more intrusions, briefly
+  - ref: S101
+    role: comparison_only
+    note: ThreatDown’s CARBONATO report, which CounterCraft compares
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

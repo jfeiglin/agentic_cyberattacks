@@ -1,0 +1,172 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1051
+schema_version: 2
+title: 'Okta: agentic framework pentest2browser used to probe dozens of Auth0 tenants, with at least one taken over'
+kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C065
+    note: Both reports cover agentic registration and probing of Auth0 tenants from October into November 2026. Okta links the earlier report for comparison and does not say whether the tenants or operators overlap.
+    sources: [S1812]
+summary: Okta observed one or more threat actors registering accounts across dozens of Auth0 tenants to learn how each was configured. It assesses that this was almost certainly done with the agentic framework pentest2browser. At least one tenant was compromised through several misconfigurations, which gave the attacker administrative control over nearly every core component. Okta calls the intrusion very likely linked to pentest2browser and does not say which of its steps agents carried out. The victim, the date and any data theft are not reported.
+dates:
+  activity:
+    start: 2026-10
+    note: Okta observed the aggressive reconnaissance of Auth0 tenants from late October 2026. It does not date the tenant compromise.
+  disclosed: 2026-12-16
+  note: Okta sent the advisory to its customers on 17 November and made it public on 16 December.
+ai:
+  role: attacker_operated_agent
+  evidence: Okta says the wider reconnaissance against Auth0 tenants is “almost certainly executed by AI agents guided by multi-agent autonomous penetration testing frameworks”. It assesses that the account reconnaissance was “almost certainly conducted using pentest2browser”, because the domain of the sign-up email addresses had previously hosted the tool. It also points to terms in those addresses seen in earlier agentic attacks, and to the way every available path was tried even when this did not help the actor. It calls the intrusion activity “very likely linked” to the framework.
+  harnesses:
+    - ref: pentest2browser
+      status: reported
+      source_confidence: assessed
+      by: Okta
+      sources: [S1812]
+    - ref: artex
+      reported_as: testing frameworks such as ARTEX
+      status: reported
+      source_confidence: assessed
+      by: Okta
+      sources: [S1812]
+      note: Okta names ARTEX as an example of the other frameworks used by the threat actor or actors.
+  model_note: No model was identified.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Okta assesses that agents registered accounts and worked through all available authentication flows to learn tenant settings.
+      sources: [S1812]
+    - phase: initial_access
+      performed_by: unknown
+      note: In at least one tenant the actor used its own account and an application’s compromised client credentials to obtain tokens for the Management API.
+      sources: [S1812]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The accounts were deleted with curl after registration, which Okta reads as a likely attempt to evade detection.
+      sources: [S1812]
+  artifacts:
+    - value: probe, nonexistent, zzz, audit, otp, bola
+      type: other
+      source: S1812
+      note: Terms in the local part of sign-up email addresses that Okta says agentic frameworks commonly generate.
+victims:
+  - description: Operators of dozens of Auth0 tenants in which accounts were registered
+    sector: [unknown]
+  - description: Operator of at least one compromised Auth0 tenant
+    sector: [unknown]
+actor:
+  label: One or more unidentified threat actors
+  attribution: Okta says the threat actor also advertised and sold access to pentest2browser through a Telegram bot. It does not name the actor.
+outcome:
+  summary: Okta reports the compromise of at least one tenant, with comprehensive administrative control over nearly every core component.
+  data_access: Tokens for the tenant’s Management API. Okta does not report whether data was taken.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [created_account]
+quantities:
+  - comparator: unspecified
+    qualifier: dozens
+    unit: tenants
+    description: Auth0 tenants in which accounts were created
+    quote: to create accounts across dozens of targeted Auth0 tenants
+    outcome: accounts registered
+    scope: Campaign observed by Okta since late October 2026
+    source: S1812
+    source_date: 2026-12-16
+    as_of: 2026-12-16
+    step_id: step-002
+  - value: 1
+    comparator: ge
+    unit: tenants
+    description: Auth0 tenants compromised
+    quote: In at least one tenant, multiple misconfigurations enabled the compromise
+    outcome: compromised
+    scope: Campaign observed by Okta since late October 2026
+    source: S1812
+    source_date: 2026-12-16
+    as_of: 2026-12-16
+quantities_note: The compromised tenant is one of the tenants in which accounts were registered. Do not add these counts to the tenants in C065.
+initial_access: [misconfiguration, valid_accounts]
+steps:
+  - id: step-001
+    techniques: [T1583.001]
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    note: The actors used email addresses on a domain that belonged to the campaign and had earlier hosted the pentest2browser tool.
+    sources: [S1812]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1136.003]
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Okta
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [pentest2browser]
+    aggregate: true
+    note: Accounts were registered across dozens of Auth0 tenants. Okta assesses with near certainty that pentest2browser did this.
+    sources: [S1812]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1595.002]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Okta
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [pentest2browser]
+    aggregate: true
+    note: By working through all available authentication flows, the actors learned tenant settings such as responses to invalid credentials, email verification, the Implicit Grant and bot detection.
+    sources: [S1812]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1070.009]
+    tactic: TA0005
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The accounts were deleted with curl after registration. Okta calls this a likely attempt to evade detection.
+    sources: [S1812]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1528]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: In a compromised tenant, the enabled Implicit Grant let the operator use a newly created account to obtain a token for the Management API, and to modify and later delete its accounts.
+    sources: [S1812]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1078.004]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The actor used an application’s compromised client credentials to obtain another Management API token. Okta does not establish how the credentials were obtained.
+    sources: [S1812]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1090.002]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Most traffic came from addresses associated with Webshare Proxies.
+    sources: [S1812]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: okta
+sources:
+  - ref: S1812
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

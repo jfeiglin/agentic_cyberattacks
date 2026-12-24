@@ -1,0 +1,142 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1276
+schema_version: 2
+title: 'GIL: ARTEX server holds payment records from a leisure business’s booking interface and 318 gift-voucher codes'
+kind: incident
+summary: GIL found payment records from a tourism and leisure business on an attacker’s server. They came from the payment-status search of the business’s booking interface and were collected through changing proxies on 25 November 2026. The server also held 318 gift vouchers with redeemable codes and buyer emails, whose issuer is not named. The server runs ARTEX and had an ARTEX gateway script with a proxy pool. GIL does not say that the agents made the lookups, and the way in is unknown.
+dates:
+  activity:
+    start: 2026-11-25
+    end: 2026-11-25
+    note: File times of the payment lookups and the voucher list on the attacker’s server. The start of the activity is unknown.
+  discovered: 2026-11-27
+  disclosed: 2026-11-30
+  note: GIL collected the files on 27 November. The report is dated 27 November, and GIL’s index gives 30 November as the publication date.
+ai:
+  role: attacker_operated_agent
+  evidence: GIL observed that the attacker’s server runs ARTEX, which it describes as an AI-driven offensive-testing platform, and that it held an ARTEX gateway script with a proxy pool console, last edited on 17 November. Archives of task folders and databases, one named artex.dump, were written there on 27 November. The link between ARTEX and this theft rests on the shared server. GIL found no shell history and does not state who or what ran the lookups.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: GIL
+      sources: [S2797]
+      note: GIL observed ARTEX on the server. It does not tie a particular lookup to it.
+  model_note: No model is named.
+  phases:
+    - phase: collection
+      performed_by: unknown
+      note: Scripted lookups of payment and booking references, saved line by line with a hit flag.
+      sources: [S2797]
+  artifacts:
+    - value: artex-gateway.py
+      type: file_name
+      source: S2797
+      note: ARTEX gateway script with a proxy pool console, found on the attacker’s server.
+victims:
+  - description: Tourism and leisure business whose booking interface returned payment records
+    sector: [arts_entertainment]
+    sector_detail: Tourism and leisure
+    note: GIL withholds the name.
+  - description: Issuer of 318 gift vouchers, not named in the files
+    sector: [unknown]
+    note: It may be the same business. GIL does not say.
+  - description: People whose payment data or email addresses were in the files
+    sector: [individuals]
+    role: downstream
+victim_countries:
+  note: GIL withholds the victim and gives no country. Its index lists the report as “Global”.
+actor:
+  label: Unidentified attacker
+  attribution: GIL names no actor. It saw no scope, contract or client report for an authorized test.
+outcome:
+  summary: Payment records and redeemable gift-voucher codes were taken. GIL does not report fraudulent payments or redeemed vouchers.
+  data_access: Settled payments with masked card numbers (first six and last four digits), card issuer and payer IP address, and 318 voucher codes with buyer emails.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [payment, personal]
+  note: Six large archives of about 18 GB in total were not collected, so the full extent is unknown. Four of them, written on 27 November, are named artex.dump, core, pgdata and traffic. An uncollected spreadsheet has a name that points to a second leisure business, which GIL calls a possible further victim.
+quantities:
+  - value: 318
+    unit: gift vouchers
+    description: Issued gift vouchers with codes and buyer emails in one file
+    quote: FINAL_ALL_119.csv lists 318 gift vouchers, all "issued", with codes and buyer emails.
+    outcome: stolen
+    scope: One file on the attacker’s server, dated 25 November 2026
+    source: S2797
+    source_date: 2026-11-30
+    as_of: 2026-11-27
+    step_id: step-003
+  - value: 70
+    unit: lookups
+    description: Payment reference lookups in one harvest log; 5 returned data
+    quote: 70 payment-reference lookups via proxies; 5 returned data.
+    outcome: attempted; 5 returned data
+    scope: One harvest log, 25 November 2026
+    source: S2797
+    source_date: 2026-11-30
+    as_of: 2026-11-27
+    step_id: step-001
+  - value: 7
+    unit: lookups that returned a settled payment
+    description: Booking reference lookups that returned a settled payment, of 10 made
+    quote: 10 booking-reference lookups (ascending, not consecutive); 7 returned a settled payment.
+    outcome: data returned
+    scope: First booking reference series, 25 November 2026
+    source: S2797
+    source_date: 2026-11-30
+    as_of: 2026-11-27
+    step_id: step-001
+  - value: 27
+    unit: lookups that returned a settled payment
+    description: Reference lookups that returned a settled payment with masked card data, of 35 made
+    quote: 35 reference lookups; 27 returned a settled payment with masked card data, same merchant.
+    outcome: data returned
+    scope: Second booking reference series, 25 November 2026
+    source: S2797
+    source_date: 2026-11-30
+    as_of: 2026-11-27
+    step_id: step-001
+quantities_note: The lookup counts come from three separate files. GIL does not say whether they overlap, so they are not added together. None of them is a number of people.
+steps:
+  - id: step-001
+    techniques: [T1119, T1213]
+    tactic: TA0009
+    outcome: mixed
+    outcome_status: reported
+    outcome_by: GIL
+    aggregate: true
+    note: Scripted lookups went through payment references and ascending booking references in the payment-status search of the booking interface. Some returned settled payments, in part with masked card data, and others returned nothing.
+    sources: [S2797]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1090.002]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: GIL
+    note: Each lookup in the harvest log records the proxy it was sent through. The proxies rotated, and one carried most of the later lookups.
+    sources: [S2797]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1074.002]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: GIL
+    note: The payment records and the list of 318 gift vouchers were kept on the attacker’s server. How the voucher list was obtained is not known.
+    sources: [S2797]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: global-intelligence-laboratory
+  method: GIL read files on the attacker’s server without logging in and did not connect to any victim system.
+sources:
+  - ref: S2797
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: GIL merged two reports on the same server, which answers on two addresses, into this edition.

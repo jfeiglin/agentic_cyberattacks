@@ -3,7 +3,7 @@ id: C915
 schema_version: 2
 title: Apify identifies ARTEX in the compromise of staff credentials and customer accounts
 kind: incident
-summary: Apify traced unauthorized access to an exposed staff token and activity in its internal systems. The company revoked sessions, rotated at-risk credentials and notified affected customers.
+summary: Apify traced unauthorized access to an exposed staff token and activity in its internal systems. The company revoked sessions, rotated at-risk credentials and notified affected customers. Its postmortem says the attacker used the tokens of 4,432 accounts and made changes in a few accounts to extend its access.
 dates:
   activity:
     start: 2026-11-09
@@ -13,12 +13,13 @@ dates:
   note: The status notice on 11 November dates unauthorized access to 9 and 10 November. The detailed ARTEX attribution appeared in the 14 December postmortem.
 ai:
   role: attacker_operated_agent
-  evidence: Apify reports ARTEX identifiers in failed logins, test entries in the logging service and source code associated with the intruder. The company expresses confidence in identifying ARTEX. Models used for Apify’s subsequent tests are separate.
+  evidence: Apify reports ARTEX identifiers in failed logins, test entries in the logging service and source code associated with the intruder. The company expresses confidence in identifying ARTEX. Models used for Apify’s subsequent tests are separate. Its indicators include 68 refused logins whose user agent named ARTEX.
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
       sources: [S1398]
+  model_note: Apify says it could not establish who operated the tool or which AI model drove its agents.
   phases:
     - phase: credential_access
       performed_by: unknown
@@ -50,6 +51,8 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [personal, credentials, internal]
+    integrity: [modify_configuration]
+  note: Apify corrected an earlier report to some customers that nothing had been changed. The attacker created webhooks and Actors in a few accounts and edited one schedule. Apify has seen no successful activity since 12 November.
 quantities:
   - value: 476551
     unit: accounts
@@ -72,6 +75,37 @@ quantities:
     scope: Accounts with at-risk credentials
     source: S1398
     source_date: 2026-12-14
+  - value: 4432
+    unit: accounts
+    quote: The attacker had used the tokens of 4,432 of the 165,438 potentially affected accounts.
+    outcome: tokens used by the attacker
+    scope: Subset of the accounts with at-risk credentials
+    source: S1398
+    source_date: 2026-12-14
+  - value: 5051
+    unit: accounts
+    quote: '5,051: the attacker listed the account datasets and key-value stores metadata'
+    outcome: storage metadata listed
+    scope: Affected Apify accounts
+    source: S1398
+    source_date: 2026-12-14
+    step_id: step-014
+  - value: 627
+    unit: accounts
+    quote: for 627 of these, it read dataset contents
+    outcome: dataset contents read
+    scope: Subset of the 5,051 accounts with listed metadata
+    source: S1398
+    source_date: 2026-12-14
+    step_id: step-015
+  - value: 4006
+    unit: creators
+    quote: That evening, the attacker read the payout records of 4,006 creators.
+    outcome: payout records read
+    scope: Apify creators
+    source: S1398
+    source_date: 2026-12-14
+    step_id: step-011
 quantities_note: The categories overlap. Precautionary rotation does not establish access.
 initial_access: [exposed_credentials, valid_accounts]
 steps:
@@ -102,7 +136,7 @@ steps:
     tactic: TA0043
     note: Apify detected automated probes from several addresses at the start of the November 9 activity.
     sources: [S1398]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1110.004]
     tactic: TA0006
@@ -118,7 +152,7 @@ steps:
     aggregate: true
     note: Apify observed the use of previously leaked customer tokens before the first internal access. It gives no result for these early requests.
     sources: [S1398]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1190]
     tactic: TA0001
@@ -138,9 +172,11 @@ steps:
   - id: step-008
     techniques: [T1552.005]
     tactic: TA0006
-    note: Apify records a request for instance metadata. It also records retrieval of monitoring credentials at that time without specifying which credentials came from metadata.
+    outcome: succeeded
+    outcome_status: reported
+    note: At 15:39 the attacker queried the instance metadata address and read a secret holding metrics-service credentials and a write-only logging key. Apify does not spell out whether the metadata response itself supplied the access to the secret.
     sources: [S1398]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-009
     techniques: [T1572]
     tactic: TA0011
@@ -157,7 +193,7 @@ steps:
     aggregate: true
     note: Apify then observed token use for additional accounts and access to administration tools with several staff sessions.
     sources: [S1398]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-011
     techniques: [T1213]
     tactic: TA0009
@@ -165,7 +201,7 @@ steps:
     outcome_status: reported
     note: That evening the intruder read payout records for 4,006 creators.
     sources: [S1398]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-012
     techniques: [T1213]
     tactic: TA0009
@@ -189,7 +225,7 @@ steps:
     outcome_status: reported
     note: Apify reports that the intruder listed cloud dataset and key-value storage metadata for 5,051 accounts.
     sources: [S1398]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-015
     techniques: [T1530]
     tactic: TA0009
@@ -197,7 +233,7 @@ steps:
     outcome_status: reported
     note: Apify confirms a distinct read of dataset contents for 627 accounts within that population.
     sources: [S1398]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-016
     techniques: [T1594]
     tactic: TA0043
@@ -206,13 +242,30 @@ steps:
     note: Before finding the staff credential, the attacker enumerated the public programs in Apify Store and opened one program’s published source.
     sources: [S1398]
     checked: 2026-12-21
+  - id: step-017
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: During the early probing on November 9, before the internal network was reached, server-side request forgery and other attempts against several internal systems failed.
+    sources: [S1398]
+    checked: 2026-12-23
+  - id: step-018
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The attacker created webhooks and Actors in a few customer accounts and edited one schedule. Apify says each change served to extend its access to the platform.
+    sources: [S1398]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   method: Apify identified use of stolen staff sessions in its administrative tools. Earlier alerts had covered failed logins.
 responses:
   - type: regulatory_notice
     country: CZE
-    note: Apify notified the data protection office and the national cybersecurity agency.
+    note: Apify notified the data protection office and the national cybersecurity agency. It also notified the police.
     sources: [S1398]
 sources:
   - ref: S1398
@@ -222,5 +275,5 @@ sources:
     role: location_basis
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

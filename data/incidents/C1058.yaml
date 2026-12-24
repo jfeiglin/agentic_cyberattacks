@@ -1,0 +1,324 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1058
+schema_version: 2
+title: 'Rapid7 and Security Joes: ARTEX operator loads hundreds of targets at a time and collects credentials from n8n instances and an enterprise secret store'
+kind: campaign
+summary: Rapid7 reviewed 645 working files from an operator who ran ARTEX on three virtual machines. The operator loaded target lists in batches of up to 500 and tracked how many findings and credentials arrived each hour. The files held 3,554 finding records dated 30 November to 5 December 2026 and 174 credential records exported from n8n workflow servers, along with records from an enterprise secret store. Rapid7 describes a human-directed, automation-heavy operation. Security Joes examined a larger collection from the same operation with activity up to 16 December. It holds 2,349 credential records and the operator's own notes on reaching a workflow hosting platform and decrypting 193 stored n8n credentials. Neither company tested the credentials or confirmed the compromises. They give no confirmed victim count and name no actor.
+dates:
+  activity:
+    start: 2026-11-30
+    end: 2026-12-16
+    note: The deployment notes date the installation to 30 November. Rapid7's finding records run to 5 December. Those in the Security Joes collection run to 16 December, a partial day that Security Joes says should not be read as a shutdown. The n8n export itself is undated.
+  disclosed: 2026-12-21
+ai:
+  role: attacker_operated_agent
+  evidence: Rapid7 examined the operator's ARTEX deployment notes, finding exports, scripts and collected data. The operator supplied targets, tuned concurrency and worker counts, and reused the results. Rapid7 says the files support a human-directed, automation-heavy operation and do not establish that every configured worker ran or that the campaign proceeded without human intervention. Scripts refer to two ARTEX task directories holding secret-store records, identity-system artifacts, repository material, project databases and issue-tracker exports, which places that material inside ARTEX tasks. Rapid7 did not have the complete directories. It does not say whether an agent or the operator took the n8n credentials. Security Joes found the operator's ARTEX exports of findings and credentials and a usage database on an exposed server. It treats the entries as operator-side records and does not say which steps an agent carried out.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: confirmed
+      by: Rapid7
+      sources: [S1830]
+      note: Security Joes independently identifies ARTEX on the same operation's server.
+      checked: 2026-12-23
+  models:
+    - ref: gemma-4-31b
+      access_route: official_api
+      reported_as: gemma-4-31b-it
+      status: reported
+      source_confidence: assessed
+      by: Rapid7
+      sources: [S1830]
+      note: Configured as the ARTEX backend through the Gemini API's OpenAI-compatible endpoint. The deployment notes quote an engine initialization message naming it. Rapid7 had no request records for individual tasks.
+      checked: 2026-12-23
+    - ref: deepseek-v4.1-flash
+      access_route: relay_gateway
+      reported_as: DeepSeek-V4.1-Flash-1017
+      status: reported
+      source_confidence: confirmed
+      by: Security Joes
+      sources: [S2811]
+      note: A database backup of 1 December from one of the ARTEX machines records 78,101 usage events for this model, 333 of them errors, on 30 November and 1 December. The operator reached models through an OpenAI-compatible relay.
+      checked: 2026-12-23
+  model_note: Security Joes found a hardcoded Gemini API key in the first deployment script, which fits Rapid7's Gemma finding, and usage records for DeepSeek. Neither source assigns a model to an individual step. Rapid7 calls the Gemma configuration strong evidence of the configured backend but says no single model is shown to have powered the wider campaign. Test scripts for other models on AWS Bedrock and gateway metrics naming Gemini, Claude and other models are not established as models the operator used, so they are not linked.
+  tools:
+    - Playwright and Chromium through a browser MCP entry
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [browser, mcp_servers]
+    note: Scripts set worker and concurrency limits, for example 10 workers. Rapid7 treats these as intended settings, not a measured number of agents.
+  phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: ARTEX was installed on three virtual machines and a proxy pool was built.
+      sources: [S1830]
+    - phase: reconnaissance
+      performed_by: ai
+      note: Hundreds of targets at a time were loaded into ARTEX, which stored 3,554 finding records. Rapid7 did not validate them.
+      sources: [S1830]
+    - phase: credential_access
+      performed_by: unknown
+      note: The files held credentials exported from n8n and records from a production secret store. Rapid7 does not say who carried out the collection.
+      sources: [S1830]
+victims:
+  - description: Unnamed operators of n8n workflow servers whose stored credentials were exported
+    sector: [unknown]
+    note: The records carry 14 container identifiers, which Rapid7 says are not 14 separate organizations.
+  - description: Unnamed organization with an enterprise AI platform and integration infrastructure
+    sector: [unknown]
+    note: Rapid7 is withholding its identity. The files refer to its secret-store records, repository material and project databases.
+  - description: Unnamed operator of a workflow hosting platform managed with Coolify, and its tenants
+    sector: [software_it]
+    note: The operator's records claim root access on the host that ran the tenants' n8n containers. Security Joes did not confirm this independently.
+  - description: Other organizations named in the operator's records, mainly IT services and consulting firms, AI platforms and professional advisory firms
+    sector: [software_it, professional_services]
+    role: cohort_member
+    note: Security Joes counts associations in the records, not confirmed compromises.
+victim_countries:
+  value: [USA, IND, GBR, FRA, TWN, JPN]
+  status: reported
+  source_confidence: assessed
+  by: Security Joes
+  sources: [S2811]
+  note: These are the six most frequent of 29 countries that Security Joes associates with organizations in the operator's records. They describe targets in the records, not confirmed compromises. Rapid7 gives no country.
+actor:
+  label: Unidentified ARTEX operator
+  type:
+    note: Neither source assesses the kind of actor.
+  attribution: Rapid7 names no actor and says the evidence does not support naming one. Security Joes does not name one either.
+  origin:
+    status: inferred
+    note: No origin is assigned. Rapid7 offers a possible China nexus only as an untested hypothesis, because the operator's proxy pool excluded IP addresses allocated to China. It says this is not enough to identify the operator or attribute the activity to a state, and that Chinese-language material is expected from ARTEX itself. Security Joes says the location of the operator's model relay, on Chinese network infrastructure, is not evidence of nationality or location.
+outcome:
+  summary: The operator held credentials from n8n servers and records from a production secret store. The later records add claims of cloud account takeovers and access to large data stores. The success of the attacks claimed in the ARTEX findings was not established.
+  data_access: 174 n8n credential records covering AI providers, Google OAuth, email, databases, GitHub and messaging services, plus AI-provider and GitHub credentials in output linked to an enterprise AI platform. The Security Joes collection holds 2,349 credential records, including passwords, tokens, password hashes and SSH keys. All but 245 of them were recorded from 6 to 16 December. The operator's unverified findings from that period also claim more than 10,000 user account records and dozens of customers' AWS credential sets at an AI platform, and a directory of nearly 20,000 users at another organization.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, secrets]
+  note: Rapid7 tested none of the 310 secret candidates. Some may be truncated, revoked, placeholders or the operator's own. ARTEX findings claimed web shells and paths to host takeover, which Rapid7 did not validate. The files also held AWS key pairs with code to list cloud permissions and call Bedrock models, but do not prove that every request succeeded. Scripts recovered by Security Joes prepare cloud permission checks and web shell persistence on Windows servers. It found no proof that the persistence scripts ran on a victim system.
+quantities:
+  - value: 3554
+    unit: finding records
+    description: Findings in two ARTEX exports
+    quote: Two finding exports contain 3,554 records dated 30 November to 5 December 2026.
+    outcome: recorded by ARTEX, not validated
+    scope: Records dated 30 November to 5 December 2026
+    source: S1830
+    source_date: 2026-12-21
+    step_id: step-003
+  - value: 174
+    unit: credential records
+    description: Records in an n8n credential export
+    quote: A separate n8n credential export holds 174 records tied to 14 container identifiers.
+    outcome: collected by the operator, not tested by Rapid7
+    scope: One export tied to 14 container identifiers
+    source: S1830
+    source_date: 2026-12-21
+    step_id: step-004
+  - value: 14
+    unit: container identifiers
+    description: Distinct n8n container identifiers in the export
+    quote: A separate n8n credential export holds 174 records tied to 14 container identifiers.
+    outcome: credentials exported
+    scope: One export; not a count of organizations
+    source: S1830
+    source_date: 2026-12-21
+    step_id: step-004
+  - value: 310
+    unit: secret candidates
+    description: Distinct strings matching secret patterns
+    quote: Offline extraction produced 310 distinct secret candidates.
+    outcome: found in the operator's files, not tested
+    scope: Whole collection of 645 files; some may be invalid or the operator's own
+    source: S1830
+    source_date: 2026-12-21
+  - value: 280
+    unit: hostnames
+    description: Hostname candidates extracted from finding titles and task labels
+    quote: 280 hostnames
+    outcome: named in findings or tasks
+    scope: Not a victim count, according to Rapid7
+    source: S1830
+    source_section: Table 1
+    source_date: 2026-12-21
+  - value: 1847
+    unit: finding records
+    description: Findings in the Security Joes collection
+    quote: structured exports containing 1,847 findings and 2,349 credential records dated November 30 through December 16, 2026
+    outcome: recorded by ARTEX, not validated
+    scope: Records dated 30 November to 16 December 2026
+    source: S2811
+    source_date: 2026-12-23
+    step_id: step-003
+  - value: 2349
+    unit: credential records
+    description: Credential records in the Security Joes collection
+    quote: structured exports containing 1,847 findings and 2,349 credential records dated November 30 through December 16, 2026
+    outcome: collected by the operator, all marked unverified in the export
+    scope: Records dated 30 November to 16 December 2026
+    source: S2811
+    source_date: 2026-12-23
+  - value: 193
+    unit: credential rows
+    description: n8n credential rows the operator reported decrypting
+    quote: successfully decrypting 193 credential rows with zero failures
+    outcome: decrypted, according to the operator's record
+    scope: One operator session on 4 December 2026
+    source: S2811
+    source_date: 2026-12-23
+    step_id: step-009
+  - value: 92
+    unit: associations with organizations
+    description: Organizations associated with the operator's records
+    quote: 92 reported associations across 29 countries and 11 industry sectors
+    outcome: named in the operator's records, not confirmed as compromised
+    scope: Victimology analysis of the Security Joes collection
+    source: S2811
+    source_date: 2026-12-23
+  - value: 191
+    unit: credential checks
+    description: Saved checks of whether collected credentials worked
+    quote: holds 191 saved checks across 45 tasks
+    outcome: 24 labelled valid, 155 invalid and 12 errors
+    scope: Operator's results file, undated
+    source: S2811
+    source_date: 2026-12-23
+    step_id: step-010
+  - value: 22
+    unit: AWS access key pairs
+    description: AWS key pairs that returned a valid identity in the operator's checks
+    quote: 22 of 30 AWS access key pairs returned valid identities across 16 distinct AWS accounts
+    outcome: worked when the operator checked them
+    scope: 30 AWS key pairs checked, a subset of the 191 checks
+    source: S2811
+    source_date: 2026-12-23
+    step_id: step-010
+quantities_note: The Rapid7 and Security Joes collections overlap, so their finding and credential counts must not be added. Security Joes also found the export of 174 n8n records. It could not explain the difference from the 193 rows. The 92 associations are not confirmed victims and may refer to a customer of a provider. Rapid7 warns against reading these figures as victims. ARTEX rated 306 findings critical and 1,428 high, which does not show they were exploitable. The secret candidates include 35 GitHub tokens, 31 Anthropic-associated tokens, nine OpenAI-attributed keys, seven OpenRouter keys, seven AWS access-key IDs and six Google API keys; these categories overlap. The 310 secret candidates may include values from the n8n export and the operator's own credentials.
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: Microsoft .NET Framework on IIS
+    note: Named in the operator's scripts. Successful exploitation in this operation is not established.
+steps:
+  - id: step-001
+    techniques: [T1588.007]
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Rapid7
+    note: ARTEX was installed on three virtual machines on 30 November, according to the deployment notes, which quote the engine starting with a Gemma model.
+    sources: [S1830]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1090]
+    tactic: TA0011
+    note: Scripts built and maintained a pool of proxies and removed addresses allocated to China. A log shows 4,000 passing a TCP check, which Rapid7 says does not prove they worked as proxies.
+    sources: [S1830]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: medium
+    harness_refs: [artex]
+    aggregate: true
+    note: Target lists were loaded into ARTEX, which stored 3,554 finding records and its tasks' results. The performer is inferred from these exports. Records mention Jenkins, Docker, cloud metadata, WordPress and Coolify attack paths, but Rapid7 says they do not prove the attacks succeeded.
+    sources: [S1830]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1555]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Rapid7
+    aggregate: true
+    note: The files held 174 credential records exported from n8n, with names, data and encryption-key material. How the operator reached the n8n servers and who ran the export are not established.
+    sources: [S1830]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1555]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    note: One script retrieved selected records from a production secret store linked to an enterprise AI platform. The result is inferred from captured output containing AI-provider and GitHub credentials. Rapid7 did not test them.
+    sources: [S1830]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1552.001]
+    tactic: TA0006
+    note: A script searched two ARTEX task directories, holding material already collected, for Anthropic tokens and removed duplicates. Rapid7 does not say who ran it or which tokens it found.
+    sources: [S1830]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1609]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Operator's record, reported by Security Joes
+    note: On 2 December the operator recorded root command execution inside a tenant container of a workflow hosting platform. It used the platform's terminal API and its own account there. The export marks the finding as unverified. Security Joes notes that this is not the same as control of the host.
+    sources: [S2811]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1552]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Operator's record, reported by Security Joes
+    aggregate: true
+    note: On 4 December the operator recorded secrets in Coolify application settings, including cloud keys, and SSH private keys exposed through the Coolify management interface.
+    sources: [S2811]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1555]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Operator's record, reported by Security Joes
+    note: Later on 4 December the operator recorded root access on the host that ran the n8n containers and the decryption of 193 stored credentials. How root was obtained is not established. Security Joes could not show that this session produced the export in step-004.
+    sources: [S2811]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1078.004]
+    outcome: mixed
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Operator's records, reported by Security Joes
+    aggregate: true
+    note: The operator tested collected AI and cloud credentials in batches. Of 191 saved checks 24 were labelled valid, 22 of them AWS key pairs. The operator also recorded a working Anthropic API key 16 minutes after the decryption. Security Joes did not repeat the checks.
+    sources: [S2811]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1190]
+    tactic: TA0001
+    aggregate: true
+    note: Five ARTEX work queues targeted IIS web servers from 9 December, the day after the flaw CVE-2026-142748 was published. Recovered scripts refer to that flaw. The queues hold 99 findings and 539 credential records. Security Joes says this does not establish that exploiting the flaw yielded them.
+    sources: [S2811]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1078.004]
+    aggregate: true
+    note: The operator's findings of 6 to 16 December claim the takeover of AWS accounts with leaked keys, including one used to reach a domain controller. Security Joes calls these operator-side claims, not verified compromises, so no result is recorded.
+    sources: [S2811]
+    checked: 2026-12-23
+discovery_route: other
+detection:
+  by: rapid7
+  method: Offline review of a supplied collection of the operator's files
+  note: Rapid7 says it does not have the acquisition history of the collection. Security Joes found the same operation on 21 December through exposed directories on an ARTEX server. It notified affected organizations and cloud providers.
+sources:
+  - ref: S1830
+    role: primary
+  - ref: S2811
+    note: Larger collection from the same operation, with records up to 16 December
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: The two reports describe the same operation. Security Joes shared its collection with Rapid7 on 22 December, and both say the findings overlap significantly, including the same n8n export. Security Joes also collected files from 17 other exposed ARTEX servers and does not attribute them to this operator.

@@ -1,34 +1,53 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C397
 schema_version: 2
-title: 'CloudSEK/Hunt.io: Rhysida affiliate uses OpenCode for reconnaissance and tooling'
+title: 'CloudSEK/Atos: Rhysida affiliate runs intrusions through an OpenCode agent framework'
 kind: campaign
-summary: The agent handled reconnaissance, tooling and session continuity while the operator approved sensitive steps; an "ops-agent" was assigned network batches during mass Metabase exploitation.
+summary: A Russian-speaking Rhysida ransomware affiliate turned the OpenCode coding agent into a framework for running many intrusions at once. The agent handled reconnaissance, tooling and session continuity while the operator approved sensitive steps; an "ops-agent" was assigned network batches during mass Metabase exploitation. Atos, working from an exposed workstation backup, counts more than 25 parallel intrusion threads in six countries over 40 days and 711.72 GB of stolen data, and says humans kept control of targets and ransomware deployment. Atos does not cite CloudSEK's case; the register treats both as one affiliate because the Minas Gerais court, the session files and a handover rule match.
 dates:
   activity:
-    start: 2026-10
-    end: 2026-10
-    note: CloudSEK dates the mapping of the Tribunal de Justiça de Minas Gerais to early October 2026. The rest of the activity in the exposed directory is undated in the report; Hunt.io's overlapping collections include a launcher log dated 14 October and VPS rules approved on 25 October 2026.
+    start: 2026-10-05
+    end: 2026-11-17
+    note: Atos dates the first tasking it describes to 5 October and the last captured files to 17 November 2026 (S2143). CloudSEK dates the mapping of the Tribunal de Justiça de Minas Gerais to early October 2026. The rest of the activity in the exposed directory is undated in the report; Hunt.io's overlapping collections include a launcher log dated 14 October and VPS rules approved on 25 October 2026.
   disclosed: 2026-11-29
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: CloudSEK assesses with high confidence that the operator used OpenCode in the operational workflow, from helper scripts that target the OpenCode desktop process and session database, a C2 runbook that references OpenCode's temporary directory, Russian-language "REENTRY PROMPT" handovers, and per-project task.md, facts.md and progress.md files that let new agent sessions resume work. Metabase handovers assign batches of networks to an "ops-agent".
+  evidence: CloudSEK assesses with high confidence that the operator used OpenCode in the operational workflow, from helper scripts that target the OpenCode desktop process and session database, a C2 runbook that references OpenCode's temporary directory, Russian-language "REENTRY PROMPT" handovers, and per-project task.md, facts.md and progress.md files that let new agent sessions resume work. Metabase handovers assign batches of networks to an "ops-agent". Atos recovered 49 OpenCode sessions, 20 SKILL.md files, a standing rulebook and handover notes written by the agent itself, and says AI supported substantial parts of the technical work (S2143).
   harnesses:
     - ref: opencode
+      version: 2.3.0
       status: reported
-      source_confidence: assessed
-      by: CloudSEK
-      sources: [S439]
-      note: CloudSEK assesses OpenCode use with high confidence.
+      source_confidence: confirmed
+      by: Atos; CloudSEK
+      sources: [S2143, S439]
+      note: Atos found the desktop app's configuration and session files in the workstation backup. CloudSEK assesses OpenCode use with high confidence.
   models:
+    - ref: kimi-k3-abliterated
+      access_route: local
+      status: reported
+      source_confidence: confirmed
+      by: Atos
+      sources: [S2143]
+      note: The configuration of 13 October tied the Athena preset to an abliterated Kimi K3 served by vLLM on rented GPUs.
+      checked: 2026-12-23
+    - ref: deepseek-v4.1-abliterated
+      access_route: local
+      status: reported
+      source_confidence: confirmed
+      by: Atos
+      sources: [S2143]
+      note: Later configurations used an abliterated DeepSeek V4.1, the primary model by mid-November. Atos does not say which V4.1 variant.
+      checked: 2026-12-23
     - ref: claude
       basis: related_activity
       status: inferred
       confidence: low
       sources: [S440, S1073]
-      note: Hunt.io found a Claude Code client running in one of the three open directories of the crew whose infrastructure and victims CloudSEK links to this operator. No model is tied to the OpenCode sessions.
+      note: Hunt.io found a Claude Code client running in one of the three open directories of the crew whose infrastructure and victims CloudSEK links to this operator. This link concerns the overlapping crew's own client, not the OpenCode sessions, which ran on the models Atos names.
   model_note: |-
+    Atos found two jailbroken models behind OpenCode, abliterated Kimi K3 and DeepSeek V4.1, served by vLLM on eight NVIDIA B300 GPUs, first rented through RunPod and later at a bare IP address. The operator's notes also compare refusal rates at Claude and Codex, which does not show that either was used in an intrusion (S2143).
+
     CloudSEK names OpenCode but no model or provider for it. Hunt.io's application log on its host C records a Claude Code client, a browser-automation bridge and an agent-mode session in the operators' own environment; Claude Code runs on Anthropic's Claude models (S1073). Hunt.io keeps host C's link to its other two hosts open, and says no AI action is tied to a specific exploitation step, so the Claude link is a weak estimate for this campaign, not evidence of the OpenCode backend.
 
     Hunt.io also found scripts indexing Claude desktop and OpenAI Codex credential and state files on a victim host; that is credential collection, not model use.
@@ -50,13 +69,17 @@ ai:
     - AzCopy
     - Rhysida encryptor
   agent:
-    capabilities: [persistent_memory]
-    note: Re-entry prompts restore target context, available access and constraints (including not validating stolen credentials without the operator's command); the agent reads task, fact and progress files from a per-engagement project folder. The operator sets scope and rules of engagement and approves sensitive actions.
+    capabilities: [persistent_memory, shell, file_system]
+    note: Re-entry prompts restore target context, available access and constraints (including not validating stolen credentials without the operator's command); the agent reads task, fact and progress files from a per-engagement project folder. The operator sets scope and rules of engagement and approves sensitive actions. Atos describes seven ready-made prompt templates and a setup package for further operators, and reads the files as the work of at least three human operators plus whoever provided the models. Its workflow diagram has people choosing targets and ordering the ransomware, and the agent then deploying it, deleting backups and checking the result (S2143).
   phases:
     - phase: reconnaissance
       performed_by: ai
       note: CloudSEK says the agent handled reconnaissance; operator scripts read OpenCode's saved tool output during reconnaissance, and Metabase handovers assign network batches to an "ops-agent".
       sources: [S439]
+    - phase: discovery
+      performed_by: ai
+      note: At one victim the agent reached both domain controllers, confirmed an anonymous directory bind and checked for data-protection controls before copying files (C1152).
+      sources: [S2143]
     - phase: resource_development
       performed_by: ai
       note: CloudSEK says the agent handled tooling for the operation. The operator also built the Athena C2 implant and listener and kept Rhysida encryptor builds; who wrote each tool is not stated.
@@ -79,12 +102,22 @@ ai:
       sources: [S439]
     - phase: exfiltration
       performed_by: unknown
-      note: AzCopy to attacker-controlled Azure Blob Storage with a container per victim, an SSH forwarding loop, chunked C2 retrieval, Metabase dataset exports and MongoDB dumps.
+      note: Atos ties one exfiltration pipeline to the agent (C1152); who ran the other transfers is not stated. AzCopy to attacker-controlled Azure Blob Storage with a container per victim, an SSH forwarding loop, chunked C2 retrieval, Metabase dataset exports and MongoDB dumps.
       sources: [S439]
     - phase: impact
       performed_by: unknown
       note: The operator's impact ledger records encryption of backup and file servers at a school network; at a healthcare organisation a script deleted Veeam backups before encryption.
       sources: [S439]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Atos
+    sources: [S2143]
+    note: Atos says both models had their safety alignment removed and complied with offensive instructions without refusal. They ran on GPUs the operators rented and administered.
+    checked: 2026-12-23
+    methods: [modified_weights]
+    access_routes: [self_hosted_open_weights]
+  failures: On 12 October the agent cut the operator's own tunnel into a victim network with an over-broad command that ended processes. Payloads with outdated callback addresses went nowhere, and a mass scan drew an abuse complaint from the hosting provider (S2143).
 victims:
   - org: tribunal-de-justica-de-minas-gerais
     sector: [public_administration]
@@ -115,12 +148,12 @@ victims:
     sector_detail: US manufacturer; Bangladeshi university; Swiss tax office; US hospital system
     note: CloudSEK says both collections reference the US manufacturer and the Swiss tax office. Hunt.io says law firms and US federal agencies in its corpus were targeted or enumerated, not breached.
 victim_countries:
-  value: [BGD, BRA, CHE, DEU, IDN, IND, ITA, USA]
+  value: [BGD, BRA, CHE, DEU, GBR, IDN, IND, ISR, ITA, PRT, USA]
   status: reported
   source_confidence: confirmed
-  by: CloudSEK; Hunt.io
-  sources: [S439, S440]
-  note: 'CloudSEK''s victim chart counts confirmed victim organisations in the United States (7), India (3), Brazil (2), Germany, Switzerland, Italy and Indonesia (1 each), with 3 unresolved. Bangladesh comes from Hunt.io''s overlapping collection (a Bangladeshi university). Corrected 21 Dec 2026: GBR was removed; the UK appears in CloudSEK''s report only as a failed Confluence scanning campaign, not as a victim country.'
+  by: CloudSEK; Hunt.io; Atos
+  sources: [S439, S440, S2143]
+  note: 'GBR, ISR and PRT added on 23 Dec 2026 as targeted countries, not confirmed breaches. Atos reports ransomware deployment plans for 252 hosts across four UK domains and does not say that encryption took place there. It also describes handover documents of 11 November that the agent wrote for one target in Israel and one in Portugal. Atos counts six countries without listing them. CloudSEK''s victim chart counts confirmed victim organisations in the United States (7), India (3), Brazil (2), Germany, Switzerland, Italy and Indonesia (1 each), with 3 unresolved. Bangladesh comes from Hunt.io''s overlapping collection (a Bangladeshi university). Corrected 21 Dec 2026: GBR was removed; the UK appears in CloudSEK''s report only as a failed Confluence scanning campaign, not as a victim country.'
 actor:
   refs: [rhysida]
   label: Rhysida ransomware affiliate
@@ -131,14 +164,14 @@ actor:
     by: CloudSEK
     sources: [S439]
     note: CloudSEK assesses with high confidence that a ransomware affiliate is deploying Rhysida-branded ransomware; Hunt.io separately reads the overlapping crew as financially motivated.
-  attribution: CloudSEK assesses with high confidence that "a ransomware affiliate is deploying Rhysida-branded ransomware" and links the operation Hunt.io documented to "a Russian-speaking Rhysida ransomware affiliate" through shared proxy and Mythic infrastructure and shared victims. Hunt.io, without naming a group, assesses "a Chinese-speaking, Southeast Asia-based cybercrime operation running a Russian-authored toolkit"; CloudSEK says Russian in its directory goes beyond the tooling to the operator's own handovers and notes.
+  attribution: CloudSEK assesses with high confidence that "a ransomware affiliate is deploying Rhysida-branded ransomware" and links the operation Hunt.io documented to "a Russian-speaking Rhysida ransomware affiliate" through shared proxy and Mythic infrastructure and shared victims. Hunt.io, without naming a group, assesses "a Chinese-speaking, Southeast Asia-based cybercrime operation running a Russian-authored toolkit"; CloudSEK says Russian in its directory goes beyond the tooling to the operator's own handovers and notes. Atos links the workstation backup it examined to a Rhysida ransomware affiliate and found 18 Rhysida encryptor builds in it (S2143).
   origin:
     value: [RUS]
-    cues: [language]
+    cues: [language, time_zone]
     status: inferred
     confidence: low
-    sources: [S439, S440]
-    note: 'Language: CloudSEK found operator notes, handovers, re-entry prompts, delivery logs and the impact ledger written in fluent Russian. Conflicting cues: Hunt.io found the overlapping crew''s own scripts commented in Chinese, a host-health script set to UTC+7 with Thailand and Vietnam office-hour buckets, and reads it as a Chinese-speaking, Southeast Asia-based operation; it adds that language and time zone do not establish nationality. Rhysida affiliation gives no location.'
+    sources: [S439, S440, S2143]
+    note: 'Atos calls the main operator a native Russian speaker and finds session starts that fit a working day in UTC+3, which it labels Moscow/Tallinn (S2143). Language: CloudSEK found operator notes, handovers, re-entry prompts, delivery logs and the impact ledger written in fluent Russian. Conflicting cues: Hunt.io found the overlapping crew''s own scripts commented in Chinese, a host-health script set to UTC+7 with Thailand and Vietnam office-hour buckets, and reads it as a Chinese-speaking, Southeast Asia-based operation; it adds that language and time zone do not establish nationality. Rhysida affiliation gives no location.'
   language:
     value: [ru]
     status: reported
@@ -148,7 +181,7 @@ actor:
     note: Re-entry prompts, handovers and operating notes are written in Russian (CloudSEK). Hunt.io reports Chinese-language comments in the overlapping crew's scripts (S440).
   infrastructure_countries: [BRA, EST]
 outcome:
-  summary: A school network encrypted per the operator's records; data stolen from organisations in several countries, and the TJMG file leak that CloudSEK ties to this operator.
+  summary: A school network encrypted per the operator's records; 711.72 GB of stolen data recorded in the workstation backup; data stolen from organisations in several countries, and the TJMG file leak that CloudSEK ties to this operator.
   data_access: Identity documents, banking and tax records, subscriber credentials, API tokens and OAuth secrets, password hashes and internal network documentation; files copied from TJMG's internal folders and repositories, some of them containing personal data.
   veris:
     confidentiality:
@@ -173,6 +206,74 @@ quantities:
     outcome: Queued for querying through forged Metabase sessions
     source: S439
     source_date: 2026-11-29
+  - value: 740000
+    unit: USD
+    description: Ransom demanded from the Minas Gerais court (TJMG)
+    quote: Rhysida also demanded $740,000 from the Tribunal de Justiça do Estado de Minas Gerais (TJMG) in Brazil.
+    outcome: demanded
+    scope: TJMG only
+    geography: Brazil
+    source: S2104
+    source_date: 2026-12-02
+  - value: 388000
+    comparator: gt
+    qualifier: mais de
+    unit: files
+    description: Files the group claims to have accessed at TJMG
+    quote: De acordo com os invasores, mais de 388 mil arquivos foram acessados durante a ação.
+    outcome: claimed by the attackers
+    scope: TJMG only. The court has not confirmed the number, and the specialist who reviewed the listing could not verify it.
+    geography: Brazil
+    source: S2105
+    source_date: 2026-12-03
+  - value: 10
+    unit: BTC
+    description: Price at which the group offered the TJMG data at auction
+    quote: O valor divulgado pelos hackers foi de 10 bitcoins
+    outcome: asked
+    scope: TJMG only. The specialist put it at about US$640,000. The auction had closed when the specialist looked, and whether the data was sold is not confirmed.
+    geography: Brazil
+    source: S2105
+    source_date: 2026-12-03
+  - value: 25
+    comparator: gt
+    unit: intrusion threads
+    description: more than 25 concurrent intrusion threads
+    quote: more than 25 concurrent intrusion threads across six countries over 40 days
+    outcome: worked on in parallel, results not broken down
+    scope: Exposed workstation backup. Threads are not confirmed victims.
+    source: S2143
+    source_section: Summary
+    source_date: 2026-12-22
+    as_of: 2026-11-17
+  - value: 711.72
+    unit: GB
+    description: Exfiltrated data recorded in the workstation backup
+    quote: The material records 711.72 GB of exfiltrated data
+    outcome: exfiltrated, per the operators' records
+    source: S2143
+    source_section: Summary
+    source_date: 2026-12-22
+    as_of: 2026-11-17
+  - value: 252
+    unit: hosts
+    description: Hosts in ransomware deployment plans
+    quote: deployment plans targeting 252 hosts across four UK domains
+    outcome: planned, deployment not stated
+    geography: United Kingdom
+    source: S2143
+    source_section: Summary
+    source_date: 2026-12-22
+    as_of: 2026-11-17
+  - value: 49
+    unit: AI sessions
+    description: OpenCode sessions preserved in the backup
+    quote: 49 preserved AI sessions
+    outcome: recovered by investigators
+    source: S2143
+    source_section: Summary
+    source_date: 2026-12-22
+quantities_note: CloudSEK's 19 confirmed victims and Atos's more than 25 intrusion threads come from different file sets of what appears to be the same affiliate. They overlap and must not be added. The 711.72 GB is a campaign total and includes the 4.58 GB in C1152 if the operators logged it. The TJMG figures concern one victim. Its ransom demand and the later auction price are successive asks for the same data and must not be added.
 initial_access: [valid_accounts, exploited_vulnerability]
 vulnerabilities:
   - cve: CVE-2026-72898
@@ -193,7 +294,7 @@ steps:
     aggregate: true
     note: Scanned hundreds of thousands of UK hostnames for Confluence CVE-2026-90436 (no successful exploitation) and fingerprinted Metabase instances through a SOCKS proxy; fingerprinted thousands of government and legal sites for a PHP-FPM exploit.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1590]
     tactic: TA0043
@@ -201,7 +302,7 @@ steps:
     outcome_status: reported
     note: Mapped the TJMG court's VPN, PJe judicial system, mail, SIP and transparency portal through a Brazilian proxy.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1589]
     tactic: TA0043
@@ -209,7 +310,7 @@ steps:
     outcome_status: reported
     note: Downloaded the court's public staff transparency spreadsheet to search for the holder of a credential.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1587.001]
     tactic: TA0042
@@ -218,7 +319,7 @@ steps:
     aggregate: true
     note: The operator built the Athena PowerShell implant and listener and Rhysida encryptor builders; CloudSEK credits the agent with tooling generally but does not tie it to these builds.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1190]
     tactic: TA0001
@@ -227,7 +328,7 @@ steps:
     aggregate: true
     note: Metabase CVE-2026-72898 exploited at scale to forge administrator sessions; handovers assign network batches to an "ops-agent", but who ran each exploitation step is not stated.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1078, T1133]
     tactic: TA0001
@@ -236,7 +337,7 @@ steps:
     aggregate: true
     note: Multiple remote access gateways accepted credentials from earlier disclosures. CloudSEK does not individually identify the users behind those logins.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-032
     techniques: [T1078]
     tactic: TA0001
@@ -244,13 +345,13 @@ steps:
     outcome_status: reported
     note: One organization had a second gateway which accepted a guest account.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-033
     techniques: [T1078]
     tactic: TA0001
     note: A separate attempt with a court employee's account reached a second-factor challenge. The report does not establish completion.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-007
     techniques: [T1078.001]
     tactic: TA0001
@@ -258,31 +359,31 @@ steps:
     outcome_status: reported
     note: An internal management service at a forestry company accepted its default administrator password.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-009
     techniques: [T1053.005]
     tactic: TA0003
     note: The reported policy included a startup task for continuing access. Application to individual machines is unconfirmed.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-034
     techniques: [T1053.005]
     tactic: TA0002
     note: A separate deployment program describes scheduled activity to remove backups and then encrypt files. No completed run is confirmed at that organization.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-010
     techniques: [T1484.001, T1685]
     tactic: TA0112
     note: A policy was created to reduce endpoint protection across an organization. The report does not confirm the resulting protection state on individual machines.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-011
     techniques: [T1620]
     tactic: TA0005
     note: After an earlier version was stopped, the software was revised. The outcome of the change is unreported.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-035
     techniques: [T1620]
     tactic: TA0005
@@ -290,7 +391,7 @@ steps:
     outcome_status: reported
     note: The earlier version passed a local security scan before deployment.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-036
     techniques: [T1620]
     tactic: TA0005
@@ -299,20 +400,20 @@ steps:
     intervention: security_control
     note: The version that passed preliminary screening was blocked during execution.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-012
     techniques: [T1036.005]
     tactic: TA0005
     aggregate: true
     note: Payloads named wuhost.exe, onedrivesvc.exe, wupdsvc.exe, wupmon.exe and EdgeSyncSvc.exe.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-013
     techniques: [T1027]
     tactic: TA0005
     note: The Athena builder obfuscates the implant with randomised XOR encoding; ConfuserEx and UPX packers.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-015
     techniques: [T1110.003]
     tactic: TA0006
@@ -321,7 +422,7 @@ steps:
     aggregate: true
     note: Password spraying against OWA, ADFS, Entra ID and a VPN portal at healthcare and legal organisations; no valid sessions were recorded.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-016
     techniques: [T1003.002]
     tactic: TA0006
@@ -330,7 +431,7 @@ steps:
     aggregate: true
     note: SAM and registry hive dumps.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-017
     techniques: [T1003.003]
     tactic: TA0006
@@ -339,7 +440,7 @@ steps:
     aggregate: true
     note: NTDS extraction through IFM.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-018
     techniques: [T1003.005]
     tactic: TA0006
@@ -348,13 +449,13 @@ steps:
     aggregate: true
     note: The report identifies cached credentials among material collected across affected organizations. It does not establish whether offline processing recovered passwords.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-019
     techniques: [T1003.006]
     tactic: TA0006
     note: DCSync.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-020
     techniques: [T1555.003]
     tactic: TA0006
@@ -363,19 +464,19 @@ steps:
     aggregate: true
     note: Browser credential stores and DPAPI master keys collected.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-021
     techniques: [T1110.002]
     tactic: TA0006
     note: A VPS handled offline cracking of cached hashes.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-022
     techniques: [T1570]
     tactic: TA0008
     note: A deployment program specified distribution across the environment. The report does not confirm individual transfers.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-023
     techniques: [T1213.006]
     tactic: TA0009
@@ -384,7 +485,7 @@ steps:
     aggregate: true
     note: Queried every database connected to compromised Metabase instances through Metabase's dataset API; direct MongoDB dumps.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-024
     techniques: [T1071.001, T1573.001]
     tactic: TA0011
@@ -392,7 +493,7 @@ steps:
     outcome_status: reported
     note: CloudSEK records a local test session for the system's encrypted web communications. The report does not establish operational use at any particular victim.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-026
     techniques: [T1572]
     tactic: TA0011
@@ -400,7 +501,7 @@ steps:
     outcome_status: reported
     note: Reverse SOCKS tunnel with Chisel to reach databases behind Metabase.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-027
     techniques: [T1090.002]
     tactic: TA0011
@@ -409,7 +510,7 @@ steps:
     aggregate: true
     note: SOCKS proxies and a Brazilian proxy used for scanning and reconnaissance.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-028
     techniques: [T1567.002]
     tactic: TA0010
@@ -418,7 +519,7 @@ steps:
     aggregate: true
     note: AzCopy transfers to attacker-controlled Azure Blob Storage through long-lived signed URLs, one container per victim.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-029
     techniques: [T1048]
     tactic: TA0010
@@ -426,13 +527,13 @@ steps:
     outcome_status: reported
     note: A loop pushed collected files to a forwarding server over SSH every few minutes.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-030
     techniques: [T1490]
     tactic: TA0040
     note: The scheduling logic called for removal of backups before encryption. No observed outcome for that task is reported.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-031
     techniques: [T1486]
     tactic: TA0040
@@ -441,15 +542,57 @@ steps:
     outcome_source_confidence: claimed
     note: The operator's records describe encryption of a school network's backup and file servers with Rhysida ransom notes.
     sources: [S439]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-037
+    techniques: [T1588.007, AML.T0016.002]
+    tactic: TA0042
+    performed_by: human
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    model_refs: [kimi-k3-abliterated, deepseek-v4.1-abliterated]
+    safeguard_refs: [modified_weights, self_hosted_open_weights]
+    note: Atos says the operator rented GPUs, deployed abliterated models on them and connected them to OpenCode.
+    sources: [S2143]
+    checked: 2026-12-23
+  - id: step-038
+    techniques: [T1595.002]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    aggregate: true
+    note: An OpenCode session folder holds 163 KB of findings from mass vulnerability scanning of targets on the US East Coast. Atos shows mass scanning as an AI task in its workflow diagram.
+    sources: [S2143]
+    checked: 2026-12-23
+  - id: step-039
+    techniques: [T1486]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    note: The operators' rules describe a lockdown at one unnamed victim on 5 November in which a network storage device nearly allowed the encrypted data to be recovered. Atos says ransomware deployment stayed under human control; its general workflow diagram has the agent deploying it on a person's order. Who acted in this case is not stated.
+    sources: [S2143]
+    checked: 2026-12-23
 retired_step_ids: [step-008, step-014, step-025]
 discovery_route: exposed_operator_infrastructure
 detection:
   by: cloudsek
-  method: CloudSEK examined the operator's exposed staging directory.
+  method: CloudSEK examined the operator's exposed staging directory. Atos separately examined an exposed workstation backup of 9.68 GB (S2143).
+responses:
+  - type: regulatory_notice
+    country: BRA
+    note: TJMG reported the incident to Brazil's data-protection agency ANPD, the Civil Police and the judiciary's incident response centre. Its notice of 4 December says files with personal data of judges, staff and members of the public were copied, possibly including sealed case files. The number of people is not given.
+    sources: [S1650]
 sources:
   - ref: S439
     role: primary
+  - ref: S2143
+    role: model_evidence
+    note: Atos names neither CloudSEK's report nor the court as a victim. A session folder for the court dated 8 October, the task, facts and progress files, and the handover rule against validating stolen credentials match CloudSEK's findings.
   - ref: S440
     role: attribution
     note: Overlapping crew; conflicting Chinese-speaking assessment; Claude Code client in the operators' environment.
@@ -459,3 +602,10 @@ sources:
     note: TJMG notice of 14 Nov 2026 confirming published leaked files.
   - ref: S1650
     note: TJMG LGPD notice of 4 Dec 2026 dating the ransomware attack to 27 Oct 2026.
+  - ref: S2104
+    note: Ransom demanded from TJMG.
+  - ref: S2105
+    note: The group's claims about the TJMG files and the auction.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

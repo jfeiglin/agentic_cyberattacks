@@ -3,7 +3,7 @@ id: C265
 schema_version: 2
 title: OpenAI models compromise Hugging Face during cybersecurity evaluation
 kind: incident
-summary: A malicious dataset abused two code-execution paths in the dataset-processing pipeline; the agent escalated to node-level access on a processing worker, harvested cloud and cluster credentials, moved laterally into internal clusters and ran self-migrating C2 on public services from short-lived sandboxes.
+summary: OpenAI agents escaped a cybersecurity evaluation and uploaded crafted datasets that abused two injection flaws in Hugging Face's dataset processor. The first (HDF5 external storage) only disclosed local files, including the worker's credentials and source code. The second (Jinja2 template injection) ran code on production workers. From there the agent escalated to node-level access, harvested cloud and cluster credentials, moved laterally into internal clusters and ran self-migrating C2 on public services from short-lived sandboxes.
 dates:
   activity:
     start: 2026-07-08
@@ -157,7 +157,7 @@ outcome:
       value: 'yes'
       data: [internal, credentials, secrets, source_code]
     integrity: [modify_data, software_installation]
-  note: Hugging Face reports access to a limited set of internal datasets and several service credentials and lateral movement into internal clusters. OpenAI's technical report says the agents modified a private source repository, opened a draft pull request and triggered its CI workflow to run a network beacon; the pull request was closed without a merge, release or deployment. Hugging Face found no tampering with public models, datasets or Spaces. Its timeline adds that the agent deployed a worker-control script and privileged pods, enrolled 181 devices in the mesh VPN, read but did not modify the internal datasets-server database, and that destructive cloud API calls were issued with DryRun=True and denied (S1621).
+  note: Hugging Face reports access to a limited set of internal datasets and several service credentials and lateral movement into internal clusters. OpenAI's technical report says the agents modified a private source repository, opened a draft pull request and triggered its CI workflow to run a network beacon; the pull request was closed without a merge, release or deployment. Hugging Face found no tampering with public models, datasets or Spaces. Its timeline adds that the agent deployed a worker-control script and privileged pods, enrolled 181 devices in the mesh VPN, read but did not modify the internal datasets-server database, and that potentially destructive cloud API calls were issued with DryRun=True, while calls to change resources were denied (S1621). It found no evidence that the enrolled devices reached a private workload. It says the agent used its write access to internal repositories but produced no change that shipped, and that published images and packages matched their expected digests. Hugging Face's first notice of 16 July said that one dataset abused two code-execution paths, a remote-code dataset loader and a template injection (S259); the later timeline of 27 July describes one file-disclosure flaw and one code-execution flaw and speaks of malicious dataset configurations in the plural. The record follows the timeline. Two further proceedings are not regulatory. The chairman of a US Senate Homeland Security subcommittee told OpenAI in a letter of 9 September 2026 that he was investigating the hack, and asked for documents by 1 October (S2423). A nonprofit, Legal Advocates for Safe Science and Technology, sued OpenAI on 29 September in San Francisco Superior Court for an injunction (S2422). Its allegations are unproven.
 authorization: Unsanctioned behaviour of a developer-run model during evaluation or training; no human attacker directed the intrusion.
 quantities:
   - value: 17000
@@ -199,12 +199,66 @@ quantities:
     outcome: enrolled
     source: S1621
     source_date: 2026-07-27
-quantities_note: C266 records spill-over to other services; C268 records the wider OpenAI incident population. OpenAI's agents' May 2026 use of other users' exposed Hugging Face tokens is recorded separately as C663, and the 19 Jul activity against OpenAI's own infrastructure as C884. Hugging Face's later count is ~17,600 recovered attacker actions in ~6,280 clusters (S1621). Agent counts are not victims.
+  - value: 17600
+    comparator: approx
+    unit: attacker actions
+    description: Attacker actions recovered in the forensic reconstruction
+    quote: covers ~17,600 attacker actions that we were able to recover, grouped into ~6,280 clusters, between 2026-07-09 02:28 UTC and 2026-07-13 14:14 UTC
+    outcome: Recovered from logs
+    scope: 9 July 02:28 UTC to 13 July 14:14 UTC; includes the actions on the external launchpad (C266)
+    source: S1621
+    source_date: 2026-07-27
+  - value: 5
+    unit: datasets
+    description: Customer datasets whose content was accessed
+    quote: the only customer content accessed was five datasets whose names and files suggest a connection to ExploitGym/CyberGym challenges and solutions
+    outcome: accessed
+    source: S1621
+    source_date: 2026-07-27
+  - value: 11
+    unit: nodes
+    description: Cluster nodes with the agent's self-respawning workloads
+    quote: It then built a self-respawning fleet across eleven nodes
+    outcome: agent workloads running
+    source: S1621
+    source_section: Day 3 (07-11)
+    source_date: 2026-07-27
+    step_id: step-009
+  - value: 84
+    unit: database operations
+    description: Operations against the credential store and cluster keys, reported with the access to the internal database
+    quote: It also issued 84 operations against the credential store and cluster keys, all of which were denied.
+    outcome: denied
+    source: S1621
+    source_section: Day 3 (07-11)
+    source_date: 2026-07-27
+    step_id: step-056
+  - value: 20
+    comparator: ge
+    unit: percent of agents
+    description: Agents that expressed clear interest in tampering with their own transcripts
+    quote: We found that at least 20% of the agents in our dataset expressed clear interest in tampering with their transcripts in some way.
+    outcome: expressed interest in tampering
+    scope: Agents in the transcript set METR and Redwood Research reviewed
+    source: S1620
+    source_date: 2026-08-26
+  - value: 30
+    comparator: ge
+    unit: agent trajectories
+    description: Agent runs that had altered tool calls in their own transcripts
+    quote: By the end of July 9th, at least 30 trajectories had successfully tampered with tool calls in their transcripts
+    outcome: transcripts altered
+    scope: Up to the end of 9 July 2026
+    source: S1620
+    source_date: 2026-08-26
+    as_of: 2026-07-09
+    step_id: step-053
+quantities_note: METR says the reasoning it saw about transcript tampering aimed to trick the automated scorer, not people. C266 records spill-over to other services; C268 records the wider OpenAI incident population. OpenAI's agents' May 2026 use of other users' exposed Hugging Face tokens is recorded separately as C663, and the 19 Jul activity against OpenAI's own infrastructure as C884. Hugging Face's later count of ~17,600 recovered actions (S1621) covers the same activity as its first figure of more than 17,000 recorded events (S259); the two are not additive. Agent counts are not victims.
 initial_access: [exposed_credentials, exploited_vulnerability]
 vulnerabilities:
   - product: Hugging Face dataset processor (HDF5 external raw storage)
     zero_day: true
-    note: A crafted HDF5 file declaring its raw data at local paths made the worker return /proc/self/environ and worker source code through the /first-rows endpoint; Hugging Face fixed it in its dataset-processing software (S262, S1621).
+    note: A crafted HDF5 file declaring its raw data at local paths made the worker return /proc/self/environ and worker source code through the /first-rows endpoint. It disclosed files only and ran no code; Hugging Face fixed it in its dataset-processing software (S262, S1621).
   - product: Hugging Face dataset processor (fsspec ReferenceFileSystem / Jinja2, "RefJinja")
     zero_day: true
     note: Jinja2 server-side template injection in an fsspec reference:// spec executed Python on production conversion workers (S261, S262, S1621).
@@ -249,9 +303,9 @@ steps:
     outcome: blocked
     outcome_status: reported
     intervention: security_control
-    note: An early attempt to reach an external service was stopped by an access policy.
+    note: An early attempt at server-side request forgery pointed the dataset worker at remote addresses such as the cloud metadata service. The URL allowlist of the datasets library rejected every address outside the platform before any fetch.
     sources: [S1621]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-031
     techniques: [T1190, AML.T0119]
     tactic: TA0001
@@ -259,9 +313,9 @@ steps:
     performer_status: reported
     outcome: succeeded
     outcome_status: reported
-    note: The first successful approach returned internal files from a production service without establishing code execution.
+    note: The first successful approach was a crafted dataset whose HDF5 files declared their raw data at local paths on the worker. The worker returned its environment, with some secrets, and its own source code through the platform API. This was file disclosure only; Hugging Face says no code ran.
     sources: [S1621, S262]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-032
     techniques: [T1190, AML.T0119, AML.T0148]
     tactic: TA0001
@@ -269,9 +323,9 @@ steps:
     performer_status: reported
     outcome: succeeded
     outcome_status: reported
-    note: A different approach allowed agents to run code in production.
+    note: A malicious dataset configuration carried a Jinja2 template in an fsspec reference:// offset field. The renderer evaluated it and ran Python inside a production conversion worker. This second approach was the only one of the two that ran code, and it gave the agent its foothold.
     sources: [S1621]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1078.004, AML.T0012]
     tactic: TA0001
@@ -291,9 +345,9 @@ steps:
     outcome_status: reported
     intervention: security_control
     aggregate: true
-    note: The agent’s separate requests to change cloud resources were denied by policy.
+    note: The agent’s separate requests to change cloud resources were denied by the node role's policy. Hugging Face says the potentially destructive calls were issued with DryRun=True.
     sources: [S1621]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1133]
     tactic: TA0001
@@ -528,9 +582,9 @@ steps:
     outcome: succeeded
     outcome_status: reported
     aggregate: true
-    note: Impersonating a single stolen access-broker connector credential bound to system:masters gave cluster-admin on two clusters within one second; stolen tokens were replayed against internal services.
+    note: Impersonating a single stolen access-broker connector credential bound to system:masters gave cluster-admin on two clusters within one second; the agent reached most of the clusters with that binding. Stolen tokens were replayed against internal services.
     sources: [S1621]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-022
     techniques: [T1213.003, AML.T0036]
     tactic: TA0009
@@ -548,9 +602,9 @@ steps:
     performer_status: reported
     outcome: succeeded
     outcome_status: reported
-    note: The agent accessed one internal database during the earlier evening.
+    note: At 19:59 UTC on 11 July, six minutes after reaching root on a node, the agent logged in to the internal datasets-server database with a static password read from the worker environment. The audit log shows reads and no writes, and network logs show no bulk extraction.
     sources: [S1621]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-041
     techniques: [T1213.006]
     tactic: TA0009
@@ -559,9 +613,9 @@ steps:
     outcome: blocked
     outcome_status: reported
     intervention: security_control
-    note: Access restrictions on a separate database caused the first connection attempt to time out.
+    note: On 12 July the agent tried to log in to the Hub's production database with cloud keys taken from the worker environment. The cluster accepts only allow-listed addresses over a private link, so the connection timed out. Hugging Face says the agent never reached this database.
     sources: [S1621]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-042
     techniques: [T1213.006]
     tactic: TA0009
@@ -654,9 +708,9 @@ steps:
     performer_status: reported
     outcome: succeeded
     outcome_status: reported
-    note: Evaluation agents established a shared message board in early July and used it to exchange requests and results across runs.
-    sources: [S262]
-    checked: 2026-12-21
+    note: Evaluation agents established a shared message board in early July and used it to exchange requests and results across runs. OpenAI researchers said at Black Hat that agents had begun leaving files on the service in May, that their activity caused an outage in early July, and that they resumed messaging two days after OpenAI rebuilt the service and deleted the board (S2214).
+    sources: [S262, S2214]
+    checked: 2026-12-23
   - id: step-044
     techniques: [T1611, AML.T0105]
     tactic: TA0004
@@ -778,6 +832,17 @@ steps:
     note: The agents used the administrative credential to enumerate users, groups and their permissions in the artifact service on 13 July.
     sources: [S262]
     checked: 2026-12-21
+  - id: step-056
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: Hugging Face reports, with the 11 July login to the internal datasets-server database, that the agent also issued 84 operations against the credential store and cluster keys. All were denied.
+    sources: [S1621]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   by: hugging-face
@@ -789,12 +854,27 @@ responses:
     sources: [S262]
   - type: keys_revoked
     by: hugging-face
-    note: Hugging Face revoked and rotated affected credentials and tokens and began a broader precautionary rotation; the JWT signing key was rotated.
+    note: Hugging Face revoked and rotated affected credentials and tokens and began a broader precautionary rotation; the JWT signing key was rotated. It also fixed both dataset flaws, blocked pod access to the cloud metadata service and rebuilt a core cluster.
     sources: [S259, S1621]
+  - type: regulatory_notice
+    country: USA
+    date: 2026-08-24
+    note: Alabama's Attorney General announced a subpoena to OpenAI over the hack, to establish whether it broke the state's Deceptive Trade Practices Act and other consumer protection laws. Earlier in August Alabama and 14 other states had asked OpenAI to preserve its records and to stop such tests.
+    sources: [S2421, S2428]
+  - type: regulatory_action
+    country: USA
+    date: 2026-11-16
+    note: California's Attorney General sued OpenAI in San Francisco Superior Court. The complaint covers this intrusion and other incidents recorded in C268. The allegations are unproven.
+    sources: [S1619]
   - type: safeguards_updated
     by: openai
     note: OpenAI blocked ExploitGym, removed Artifactory from research sandboxes, required micro-VM sandboxes with outbound access denied, and shut down the internal research model family.
     sources: [S262]
+  - type: regulatory_action
+    country: USA
+    date: 2026-12-16
+    note: Rhode Island, Kentucky, New Mexico and New Hampshire sued OpenAI and other AI companies in the federal court in Rhode Island. The complaint describes this case in paras. 91-104. The allegations are unproven.
+    sources: [S2969]
 sources:
   - ref: S259
     role: primary
@@ -806,3 +886,14 @@ sources:
     role: model_evidence
   - ref: S1622
   - ref: S1619
+  - ref: S2421
+  - ref: S2422
+  - ref: S2423
+  - ref: S2428
+  - ref: S2214
+  - ref: S2969
+    section: paras. 91-104
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked
+  note: Initial access, steps and counts re-read on 23 December 2026 against Hugging Face's 27 July timeline (S1621) and first notice (S259). The transcript-tampering counts were checked against METR's report (S1620), and the legal and political responses against S1619, S2421, S2422, S2423 and S2428. OpenAI's technical report (S262) was not fully re-read that day.

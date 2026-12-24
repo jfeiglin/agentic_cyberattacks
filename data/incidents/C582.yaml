@@ -3,11 +3,11 @@ id: C582
 schema_version: 2
 title: 'ISPsystem: AI tools used against dozens of hosting providers through VMmanager'
 kind: campaign
-summary: From 12 Oct 2026 attackers compromised VMmanager 6 Hosting panels at several dozen hosting providers, first through an ISO-mount task flaw and, after hotfixes, through a zero-day HTTP request smuggling flaw that let them send internal requests with administrator rights. They created long-lived admin API tokens and admin accounts, ran a data collector on virtualization nodes that read customer VM disks for passwords, keys, tokens and wallets, and left backdoors. ISPsystem says AI-specific patterns, script comments, attack volume and parallel per-provider adaptation show specialized AI tools; Kaspersky speaks of AI-written malware.
+summary: From 12 Oct 2026 attackers compromised VMmanager 6 Hosting panels at several dozen hosting providers, first through an ISO-mount task flaw and, after hotfixes, through a zero-day HTTP request smuggling flaw that let them send internal requests with administrator rights. They created long-lived admin API tokens and admin accounts, ran a data collector on virtualization nodes that read customer VM disks for passwords, keys, tokens and wallets, and left backdoors. ISPsystem says AI-specific patterns, script comments, attack volume and parallel per-provider adaptation show specialized AI tools; Kaspersky speaks of AI-written malware. ISPsystem declared its investigation complete on 30 October, and FirstVDS declared its incident closed in an update dated 27 November.
 dates:
   activity:
     start: 2026-10-12
-    note: First traces of intrusion on 12 Oct (ISPsystem; Senko Digital logs 03:01 UTC); a second wave began on 17 Oct after the first hotfixes; the attacker was still inside platforms on 19 Oct and probed ISPsystem's test environments for several days afterwards (23–25 Oct per FirstVDS citing ISPsystem). ProfitServer dates panel infection and persistence to 11–16 Oct and the active phase to the night of 16–17 Oct.
+    note: First traces of intrusion on 12 Oct (ISPsystem; Senko Digital logs 03:01 UTC); a second wave began on 17 Oct after the first hotfixes; the attacker was still inside platforms on 19 Oct and probed ISPsystem's test environments for several days afterwards (23–25 Oct per FirstVDS citing ISPsystem). ProfitServer dates panel infection and persistence to 11–16 Oct and the active phase to the night of 16–17 Oct. FirstVDS's earliest collector archive was created at 00:44 Moscow time on 17 Oct, about 22 hours before discovery; ForestsNet Cloud found first traces from 12 Oct (S2327).
   discovered: 2026-10-13
   disclosed: 2026-10-27
 ai:
@@ -78,6 +78,7 @@ victims:
     sector: [software_it]
     sector_detail: Hosting providers
     role: cohort_member
+    note: SecurityLab reports that ForestsNet Cloud confirmed the loss of its panel database (server lists with IP addresses, account emails, root and VNC passwords), MHost found the collector on infrastructure nodes, and YaColo had several panels affected on 18 Oct with no direct evidence of data theft (S2327).
   - description: End customers of affected providers whose VM disks were read
     sector: [unknown]
     sector_detail: Hosting customers (VM owners)
@@ -97,7 +98,7 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Dozens of providers breached; secrets and user files collected from customer VM disks at some providers; temporary service unavailability from emergency isolation.
+  summary: Dozens of providers breached; secrets and user files collected from customer VM disks at some providers; temporary service unavailability from emergency isolation. ISPsystem says it knows of no compromise on systems that installed the 19 Oct patch. FirstVDS replaced altered system files, removed malware and moved server management out of VMmanager. It offered recalculated charges for unavailable services and a small bonus for long support waits, but no payment for compromised data.
   data_access: 'Panel databases (server lists and IPs, panel account emails, root and VNC passwords) and, at some providers, files from customer VM disks: SSH keys and password hashes, password-manager and GnuPG keys, cloud and DevOps credentials (AWS, Azure, GitHub, Kubernetes), .env and Docker Compose files, crypto wallets and seed phrases, exchange and AI-service API keys, browser passwords and cookies, shell history and backup passwords (ProfitServer; FirstVDS). Transfer volume is unconfirmed.'
   veris:
     confidentiality:
@@ -108,12 +109,22 @@ outcome:
   note: 'Collected data was sent to the attacker''s server at FirstVDS, but the volume cannot be confirmed; ISPsystem neither confirms nor rules out transfer. Reported changes: malware and backdoors installed, admin accounts and API tokens created, traces deleted. Service effects: temporary unavailability for some end customers from emergency work and isolation of compromised nodes (ISPsystem).'
 authorization: Vendor reports unauthorized access to customers.
 quantities:
+  - value: 117.24
+    unit: GiB
+    description: Total size of the encrypted collector archives found on FirstVDS nodes
+    quote: Суммарный размер найденных архивов составляет 117,24 ГиБ
+    outcome: found on nodes; amount transferred unknown
+    scope: FirstVDS only
+    source: S797
+    source_date: 2026-10-27
+    step_id: step-013
   - value: 457
     unit: virtualization nodes
     description: Nodes at FirstVDS where collector archives were found
     outcome: data collected
     scope: FirstVDS only; nodes host VMs of many customers
     source: S797
+    source_date: 2026-10-27
   - value: 20
     comparator: approx
     unit: support requests
@@ -256,6 +267,32 @@ steps:
     note: The software was configured to transfer archives after collection. Investigators found connection records but could not verify what the recipient obtained.
     sources: [S797]
     checked: 2026-12-21
+  - id: step-017
+    techniques: [T1105]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: FirstVDS found the Bpfit backdoor and the Gsnetcat tool, along with the Grabber stealer, on management servers and virtualization nodes. How the files were delivered is not described.
+    sources: [S797]
+    checked: 2026-12-23
+  - id: step-018
+    techniques: [T1554]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: FirstVDS says substituted system files on its virtualization servers were replaced with originals when it reinstalled programs and libraries from official sources. It does not name the altered files or say what the changes did.
+    sources: [S797]
+    checked: 2026-12-23
+  - id: step-019
+    techniques: [T1213.006]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: ForestsNet Cloud confirmed that its panel database leaked, including server lists, account emails, root passwords and VNC passwords.
+    sources: [S2327]
+    checked: 2026-12-23
 retired_step_ids: [step-010]
 discovery_route: victim_disclosure
 detection:
@@ -269,3 +306,8 @@ sources:
   - ref: S797
   - ref: S1693
   - ref: S1694
+  - ref: S2327
+  - ref: S2338
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

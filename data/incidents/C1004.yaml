@@ -1,11 +1,11 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C1004
 schema_version: 2
-title: ARTEX worker copies GitHub Actions secrets at PKU-Alignment
+title: ARTEX worker runs secret-copying workflows at PKU-Alignment and gets only a job token
 kind: incident
 additive: false
 parent: C910
-summary: At 12:07 UTC a workflow pushed under a past contributor’s identity copied available GitHub Actions secrets to a machine controlled by the attacker.
+summary: On 16 December 2026 six commits were pushed under a past contributor’s account to the safe-rlhf repository of Peking University's PKU-Alignment team. Their workflows were built to copy every readable GitHub Actions secret to a machine controlled by the attacker, and SafeDep traced them to an ARTEX worker. One such run succeeded. According to Corgea's reading of the run log it received only a read-only job token that expired with the job. A maintainer removed the commits the same day.
 dates:
   activity:
     start: 2026-12-16
@@ -13,33 +13,55 @@ dates:
   disclosed: 2026-12-16
 ai:
   role: attacker_operated_agent
-  evidence: SafeDep linked the workflow files at PKU-Alignment to the same ARTEX worker as the other project through a shared task identifier and workspace. Whether a human approved individual actions is unknown.
+  evidence: SafeDep linked the workflow files at PKU-Alignment to the same ARTEX worker as the other project through a shared task identifier and workspace. Corgea confirmed the directory layout in the ARTEX source and found that the runner sent its traffic through the default address of ARTEX's recording proxy, so the runner itself ran inside ARTEX (S2148). Whether a human approved individual actions is unknown.
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
-      sources: [S1390]
+      by: SafeDep; Corgea
+      sources: [S1390, S2148]
   phases:
     - phase: execution
       performed_by: ai
-      note: An ARTEX worker submitted unauthorized automation workflows to PKU-Alignment. One run succeeded.
-      sources: [S1390]
+      note: An ARTEX worker submitted unauthorized automation workflows to PKU-Alignment. Corgea lists five runs; a test and one secret-copying run succeeded, and three never started a job.
+      sources: [S1390, S2148]
     - phase: credential_access
       performed_by: ai
-      note: The agent copied secrets available to the successful workflow at PKU-Alignment. SafeDep could not establish whether the other project’s workflows ran.
-      sources: [S1390]
+      note: The successful workflow copied every secret in its reach, which was only the job's own token.
+      sources: [S1390, S2148]
 victims:
-  - description: PKU-Alignment/safe-rlhf open-source repository
-    sector: [software_it]
+  - org: pku-alignment
+    description: PKU-Alignment/safe-rlhf open-source repository
+    sector: [software_it, education]
+    sector_detail: Open-source AI alignment framework from a Peking University team
+victim_countries:
+  value: [CHN]
+  status: reported
+  by: Corgea
+  sources: [S2148]
+  note: Corgea describes safe-rlhf as Peking University's framework.
 actor:
   label: Unidentified attacker
 outcome:
-  summary: The workflow successfully copied secrets available to it. SafeDep did not report a count.
+  summary: The successful run wrote one secret to the attacker's runner, a read-only job token that stopped working when the job ended. The maintainers restored the main branch about seven hours later and called it a security incident.
+  data_access: One GitHub job token with read access to contents, metadata and packages.
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets]
+      data: [credentials]
     integrity: [modify_data]
+  note: SafeDep says every secret the workflow could read was copied and advises treating them as stolen. Corgea read the log of that run and says the repository had no Actions secrets in its reach. The attacker could also push to the main branch and attach its own runner, which Corgea considers the larger problem. Attaching a runner takes administrator rights or a similar role, so the stolen access went beyond pushing commits. Neither investigator could see who registered it.
+quantities:
+  - value: 6
+    unit: commits
+    description: Unsigned commits pushed to the main branch
+    quote: push six unsigned commits straight to main
+    outcome: pushed, removed the same day
+    source: S2148
+    source_date: 2026-12-17
+    as_of: 2026-12-16
+    step_id: step-004
+initial_access: [valid_accounts]
 steps:
   - id: step-001
     techniques: [T1552]
@@ -48,9 +70,9 @@ steps:
     performer_status: reported
     outcome: succeeded
     outcome_status: reported
-    note: The agent copied secrets available to the successful workflow at PKU-Alignment. SafeDep could not establish whether the other project’s workflows ran.
-    sources: [S1390]
-    checked: 2026-12-21
+    note: The workflow wrote all secrets it could read to a file on the attacker's runner. The run log shows a single entry, the job's own token.
+    sources: [S1390, S2148]
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1677]
     tactic: TA0002
@@ -58,9 +80,28 @@ steps:
     performer_status: reported
     outcome: succeeded
     outcome_status: reported
-    note: SafeDep attributes the unauthorized workflow files to an ARTEX worker and confirms a successful build job at 1207 UTC. Who triggered the run is unclear.
-    sources: [S1390]
-    checked: 2026-12-21
+    note: SafeDep attributes the unauthorized workflow files to an ARTEX worker and confirms a successful build job at 1207 UTC. Corgea says the run was started through a manual-dispatch request from the hijacked account, which does not show whether an agent or a person sent it, and that the runner ran inside the ARTEX environment.
+    sources: [S1390, S2148]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1677]
+    tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: Three earlier versions of the workflow, including the only one that requested a cloud identity token, never started a job. GitHub held them as action required; Corgea could not see why.
+    sources: [S2148]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1078.004]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The commits were pushed directly to the main branch through the account of a past contributor. How the account was obtained is not stated.
+    sources: [S1390, S2148]
+    checked: 2026-12-23
 discovery_route: other
 detection:
   method: SafeDep reviewed the public workflow changes and run history.
@@ -68,7 +109,11 @@ sources:
   - ref: S1390
     role: primary
     section: The PKU-Alignment attack, minute by minute
+  - ref: S2148
+    note: Commits, run logs and ARTEX source checked independently.
+  - ref: S2149
+    note: Maintainer's reply that the commits were removed and the account owner contacted.
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

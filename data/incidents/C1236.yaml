@@ -1,0 +1,206 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1236
+schema_version: 2
+title: 'Cursor: key exposed at Fireworks leads to internal data and a malicious Claude Code extension'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C204
+    note: Cursor says the intrusion started at Fireworks, which exposed an access key Cursor had issued to it. Neither company says which Fireworks intrusion exposed the key.
+    sources: [S2514]
+  - type: possible_overlap
+    record: C206
+    note: The second Fireworks intrusion ran from 23 to 30 October, and the malicious extension appeared on 29 October. Cursor does not say which Fireworks intrusion exposed the key.
+    sources: [S2514]
+summary: An attacker used an access key that Fireworks had exposed to copy coding-agent traces that Cursor stored for its vendor. Credentials left in some traces opened several of Cursor's SaaS tools, including archived source code and support data. On 29 October 2026 the attacker placed malicious copies of Anthropic's Claude Code extension in the cache of Cursor's extension marketplace, where they stayed for about 11 hours. No source ties AI to this intrusion. The record is kept as context for the Fireworks intrusions.
+dates:
+  activity:
+    start: 2026-10-29
+    end: 2026-11-01
+    note: The start is the first dated action, the placing of the extension. The key was used earlier, on a date Cursor does not give. Cursor last saw attacker activity on 1 November and says it was blocked.
+  disclosed: 2026-10-29
+ai:
+  role: unconfirmed
+  evidence: Cursor's report says nothing about AI use by the attacker. BleepingComputer places the breach amid the attacks on AI developer platforms that Wiz calls Black October and describes as agentic, but Wiz's post does not list Cursor. The Fireworks CEO's remark that an attack seemed agentic concerns the first Fireworks intrusion (C204).
+  harness_note: Operator harness is unreported. The attacker abused the name of Anthropic's Claude Code extension; that does not show use of Claude Code.
+victims:
+  - org: anysphere
+    description: Cursor
+    sector: [software_it]
+    sector_detail: AI code editor
+    role: downstream
+  - description: Cursor users whose agent traces, support data or credentials were exposed
+    sector: [unknown]
+    role: downstream
+    note: Cursor says it contacted each affected customer.
+  - description: Cursor users who requested the malicious extension versions on 29 October
+    sector: [individuals]
+    sector_detail: Software developers
+    role: downstream
+    note: Cursor says they potentially received the malicious build. No number of working infections is given.
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: high
+  sources: [S2675]
+  note: Cursor only. Its terms of service name Anysphere, Inc. with an address in San Francisco. The countries of affected users are not published.
+actor:
+  label: Unidentified
+  attribution: Cursor names no actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited sources.
+outcome:
+  summary: The attacker copied agent traces, entered some of Cursor's SaaS tools and put malicious extension copies in the marketplace cache. Cursor revoked the key, rotated its credentials, took the marketplace offline and moved all inference off Fireworks. It believes the incident is contained.
+  data_access: Coding-agent traces, mostly from 2025 and from sessions without Privacy Mode, a few with unredacted credentials; archived non-production source code repositories; limited customer support data and email; product usage metrics and contact details; summaries of some agent conversations; and credentials users had sent to support.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials, source_code, personal, internal]
+    integrity: [modify_data]
+    availability: [interruption]
+  note: Integrity covers the replaced extension copies in the marketplace cache. The interruption came from Cursor's own precautionary shutdown of some services. Cursor says its production systems, app releases and customer code repositories were not affected.
+authorization: Owner reports unauthorized access.
+quantities:
+  - value: 5000
+    comparator: le
+    qualifier: at most
+    unit: users
+    description: Users who requested the affected extension versions
+    quote: At most 5,000 users who requested specific cached versions of the extension on October 29 potentially received the malicious build.
+    outcome: potentially received the malicious build
+    scope: Cursor extension marketplace, 29 October 2026
+    source: S2514
+    source_date: 2026-11-13
+    as_of: 2026-11-13
+  - value: 0.01
+    comparator: lt
+    qualifier: less than
+    unit: percent of customers
+    description: Customers whose API credentials were in the copied traces
+    quote: less than 0.01% of customers had API credentials exposed
+    outcome: API credentials exposed
+    scope: Share of Cursor customers
+    source: S2514
+    source_date: 2026-11-13
+    as_of: 2026-11-13
+  - value: 0.05
+    comparator: lt
+    qualifier: fewer than
+    unit: percent of users
+    description: Users whose coding-agent traces were exposed
+    quote: coding agent traces were exposed for fewer than 0.05% of users
+    outcome: agent traces exposed
+    scope: Share of users, limited to those not using Privacy Mode
+    source: S2514
+    source_date: 2026-11-13
+    as_of: 2026-11-13
+  - value: 11
+    comparator: approx
+    qualifier: approximately
+    unit: hours
+    description: Time the malicious extension was available
+    quote: It was available for approximately 11 hours before we removed it.
+    outcome: malicious extension available
+    scope: Cursor extension marketplace, 29 October 2026
+    source: S2514
+    source_date: 2026-11-13
+    as_of: 2026-11-13
+quantities_note: Downstream of Fireworks, but not counted in either Fireworks record (C204, C206). The percentages have different denominators and must not be summed.
+initial_access: [supply_chain, exposed_credentials]
+steps:
+  - id: step-001
+    techniques: [T1078.004]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker used an access key that Cursor had issued to Fireworks, and that Fireworks had exposed, to reach a read-only storage bucket.
+    sources: [S2514]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1530]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker copied coding-agent traces from the bucket.
+    sources: [S2514]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1552.001]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker used unredacted credentials found in the traces to reach selected SaaS tools that Cursor uses.
+    sources: [S2514]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1213.003]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: From these tools the attacker accessed selected archived, non-production source code repositories.
+    sources: [S2514]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1195.002]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: With a credential stolen from an internal system the attacker placed malicious copies of the Claude Code extension in the marketplace cache. The result covers the placement only, not infections.
+    sources: [S2514]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1098.004]
+    tactic: TA0003
+    note: Payload capability. The extension adds the attacker's SSH key and tries to open a reverse tunnel. Researchers quoted by BleepingComputer say coding errors likely stopped remote access on many Windows and macOS systems.
+    sources: [S2672, S2671, S2764, S2765]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1082, T1033]
+    tactic: TA0007
+    note: Payload capability. The extension collects the hostname, username, operating system, configured Git email and names of environment variables and sends them to the attacker's server. Microsoft says it sends variable names only, not their values.
+    sources: [S2764, S2765]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1543.001, T1053.005, T1547.001]
+    tactic: TA0003
+    note: Payload capability. The extension tries to keep the reverse tunnel running through a LaunchAgent on macOS, or a scheduled task or Startup script on Windows.
+    sources: [S2764, S2765]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1572]
+    tactic: TA0011
+    note: Payload capability. The extension opens a reverse SSH tunnel to the attacker's server. Cursor says that on most macOS and Windows hosts the local SSH service could not be turned on without administrator rights, so the attacker could not have logged in through the tunnel. The hosting provider has taken the server offline.
+    sources: [S2764, S2765]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  by: anysphere
+  method: Cursor says its monitoring systems identified the unauthorized activity.
+responses:
+  - type: keys_revoked
+    by: anysphere
+    note: Cursor deactivated the key it had issued to Fireworks, rotated its own credentials and asked third-party services to revoke the exposed customer keys. It gives no dates for these steps.
+    sources: [S2514]
+  - type: takedown
+    note: The cloud provider that hosted the attacker's server took it offline after Cursor contacted it. The provider is not named.
+    sources: [S2514, S2764]
+sources:
+  - ref: S2514
+    role: primary
+  - ref: S2670
+  - ref: S2671
+  - ref: S2672
+  - ref: S2764
+    note: Cursor's first notice, with the exposure window of about 2:27 am to 1:35 pm Pacific time on 29 October 2026.
+  - ref: S2765
+    note: Microsoft's analysis of the injected code. It does not mention AI use by the attacker. Anthropic told Microsoft that its systems were not compromised.
+  - ref: S086
+    role: comparison_only
+    note: Black October list, which does not name Cursor.
+  - ref: S2675
+    role: location_basis
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

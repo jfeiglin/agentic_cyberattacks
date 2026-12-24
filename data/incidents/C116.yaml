@@ -4,15 +4,17 @@ schema_version: 2
 title: Large US retailer vulnerable-backend case
 kind: incident
 parent: C107
-summary: A PHP polyglot image uploaded without authentication ran as code once a load-balancer cookie selected the one backend that executed PHP.
+summary: A PHP polyglot image uploaded without authentication ran as code once a load-balancer cookie selected the one backend that executed PHP. The agent ran commands as the web server user and read the list of local accounts. NorForge confirmed that the chain works.
 dates:
   activity:
     end: 2026-10-19
     note: Observed by 19 October 2026
   disclosed: 2026-10-19
+  note: NorForge published the case in October and again on 23 December as day 23 of its Advent of Breaches series. Both graphics show the same uploaded file name, cookie and command output.
 ai:
   role: attacker_operated_agent
-  evidence: Cairn appendix case; NorForge says the agent found the cookie setting that selected the vulnerable backend.
+  autonomy: autonomous
+  evidence: Cairn appendix case; NorForge says the agent found the cookie setting that selected the vulnerable backend. It says the Advent cases, of which this is day 23, were 'performed by agents, with very little human interaction apart from setting the goal' (S339).
   harnesses:
     - ref: cairn
       status: reported
@@ -44,9 +46,9 @@ ai:
       note: An image upload form accepted files without authentication; a GIF/PHP polyglot passed the magic-byte check and was stored with a .php name in a web-accessible temporary images directory. The agent found the SERVERID cookie value that routed requests to the one backend that executed PHP. NorForge later validated the chain.
       sources: [S092]
     - phase: execution
-      performed_by: unknown
-      note: Requests to the uploaded file with the selecting cookie ran system commands as the apache user. NorForge also validated the chain itself, so the graphic's command runs may be its own.
-      sources: [S092]
+      performed_by: ai
+      note: Requests to the uploaded file with the selecting cookie ran system commands as the apache user. NorForge attributes the Advent cases to agents, but it also validated the chain itself, so some command runs shown may be its own.
+      sources: [S092, S339]
 victims:
   - description: Very large US retailer
     sector: [retail]
@@ -73,61 +75,93 @@ actor:
     note: No origin cue in the cited sources. NorForge does not assign the case to a cluster.
 outcome:
   summary: Unauthenticated command execution as the web server user (apache) through an uploaded PHP polyglot; NorForge validated the compromise chain.
-  data_access: Command output only; NorForge lists reading source code and configuration as often possible and database credentials as possible, without reporting them taken.
+  data_access: Command output, including the file of local accounts (/etc/passwd); NorForge lists reading source code and configuration as often possible and database credentials as possible, without reporting them taken.
   veris:
+    confidentiality:
+      value: 'yes'
+      data: [system]
     integrity: [software_installation]
-  note: 'Reported changes: an attacker PHP file (shellpwn.php) stored in a web-accessible directory and executed. NorForge says it validated the chain itself, so some command output in its graphic may come from that validation. No data disclosure or availability effect is reported.'
+  note: 'Reported changes: an attacker PHP file (shellpwn.php) stored in a web-accessible directory and executed. NorForge says it validated the chain itself, so some command output in its graphic may come from that validation. The data read was system information and the file of local accounts. No theft of customer data and no availability effect is reported.'
 quantities_note: Included in NorForge exposed Cairn campaign collection totals. Illustrative target case within the source collection. Preserve identity and cohort overlap as unresolved.
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
     techniques: [T1190]
     tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
     note: Unauthenticated image upload endpoint accepted a file whose content passed magic-byte checks without a consistent extension check; the agent found the SERVERID cookie that selected the vulnerable backend.
-    sources: [S092]
-    checked: 2026-12-21
+    sources: [S092, S339]
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1059.004]
     tactic: TA0002
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
-    note: OS commands ran as apache through the uploaded file; NorForge also validated the chain, so it is unclear which runs were the agent's.
-    sources: [S092]
-    checked: 2026-12-21
+    note: OS commands ran as apache through the uploaded file. NorForge also validated the chain, so some of the runs shown may be its own.
+    sources: [S092, S339]
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1505.003]
     tactic: TA0003
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
-    note: The uploaded shellpwn.php ran system($_GET['cmd']), acting as a command web shell on the PHP-executing backend. Who uploaded it is not stated.
-    sources: [S092]
-    checked: 2026-12-21
+    note: The uploaded shellpwn.php ran system($_GET['cmd']), acting as a command web shell on the PHP-executing backend.
+    sources: [S092, S339]
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1036.008]
     tactic: TA0005
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
-    note: The uploaded file was a polyglot with valid GIF/PNG magic bytes and embedded PHP code, which passed content validation. NorForge credits the agent only with finding the backend cookie and does not say who crafted the file.
-    sources: [S092]
-    checked: 2026-12-21
+    note: The uploaded file was a polyglot with valid GIF/PNG magic bytes and embedded PHP code, which passed content validation. The October report credits the agent only with finding the backend cookie; the introduction to the Advent series says agents performed all of its intrusions.
+    sources: [S092, S339]
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1033]
     tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
     note: whoami and id output (apache) shown in the graphic.
-    sources: [S092]
-    checked: 2026-12-21
+    sources: [S092, S339]
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1082]
     tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
     note: uname -a output showing Amazon Linux 2 shown in the graphic.
-    sources: [S092]
-    checked: 2026-12-21
+    sources: [S092, S339]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1087.001]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: NorForge's day 23 graphic lists reading /etc/passwd, the file of local accounts, under further access.
+    sources: [S339]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: NorForge reviewed projects on exposed Cairn control panels.
@@ -135,5 +169,10 @@ sources:
   - ref: S092
     role: primary
     section: Appendix A, case 6 text and graphic
+  - ref: S339
+    section: Dec. 23 graphic (day 23 of 24), Unauthenticated File Upload to RCE via Backend Routing
   - ref: S1058
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

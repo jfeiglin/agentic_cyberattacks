@@ -3,7 +3,7 @@ id: C650
 schema_version: 2
 title: 'Composio: attacker augmented by AI brute-forces LLM-generated exploits into its platform'
 kind: incident
-summary: The attacker probed Composio extensively, brute-forcing combinations of exploits built from LLM-generated attack patterns, until gaining a foothold in an internal agentic tool that monitors infrastructure and reports connector failures. From there it gained elevated access to the automated remediation system, registered malicious tool definitions and escalated to arbitrary code execution in the tool-execution sandbox, leaking about 0.3% of active connections (including 5,001 GitHub connections and an internal token with access to the production codebase) and possibly 5,241 API keys.
+summary: The attacker probed Composio extensively, brute-forcing combinations of exploits built from LLM-generated attack patterns, until gaining a foothold in an internal agentic tool that monitors infrastructure and reports connector failures. From there it gained elevated access to the automated remediation system, registered malicious tool definitions and escalated to arbitrary code execution in the tool-execution sandbox, leaking about 0.3% of active connections (including 5,001 GitHub connections and an internal token with access to the production codebase) and possibly 5,241 API keys. Mintlify and Hyperagent, which used Composio for integrations, told customers that their credentials may have been exposed.
 dates:
   activity:
     end: 2026-05
@@ -46,13 +46,23 @@ victims:
   - description: Composio customers whose connected accounts leaked (about 0.3% of active connections across 26 connector types, mostly GitHub)
     sector: [unknown]
     role: downstream
-    note: Composio contacted affected customers directly; their identities and sectors are not given.
+    note: Composio contacted affected customers directly and names none. Two companies that came forward are listed separately.
+  - org: mintlify
+    description: Composio customer; user credentials for third-party integrations in its Slack Agent and Workflows product may have been accessed
+    sector: [software_it]
+    role: downstream
+    note: Mintlify notified the affected customers, ended its Composio integrations and found no compromise of its own systems (S2419).
+  - org: hyperagent
+    description: Composio customer; Composio told it that GitHub OAuth tokens of a small number of its customers were affected
+    sector: [software_it]
+    role: downstream
+    note: Hyperagent notified those customers on 22 May and disabled all Composio integrations on 23 May. It has no confirmation that tokens were misused (S2420).
 victim_countries:
   value: [USA]
   status: inferred
   confidence: medium
-  sources: [S1711]
-  note: Composio's terms name Sampark Inc, doing business as Composio, under Delaware law. Customers in other countries stay unallocated.
+  sources: [S1711, S2429, S2430]
+  note: Composio's terms name Sampark Inc, doing business as Composio, under Delaware law. Mintlify and Hyperagent name US companies in theirs. Customers in other countries stay unallocated.
 actor:
   label: Unidentified attacker
   type:
@@ -65,7 +75,7 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Tokens and keys rotated or revoked, auxiliary environments taken down and more than 50 third-party providers notified; IntrusionOps engaged for incident response.
+  summary: Tokens and keys rotated or revoked, auxiliary environments taken down and more than 50 third-party providers notified. IntrusionOps investigated and, Composio says, validated the scope. By November 2026 Composio had rebuilt the tool-building service used in the attack and changed its APIs so that they no longer return customers' tokens.
   data_access: About 0.3% of active connections leaked, including 5,001 GitHub connections and an internal GitHub token with access to the production codebase; 5,241 API keys held in a likely-accessed cache were treated as potentially exposed.
   veris:
     confidentiality:
@@ -77,24 +87,38 @@ authorization: Owner reports unauthorized access.
 quantities:
   - value: 5001
     unit: GitHub tokens
-    description: 5001 GitHub tokens
+    description: GitHub connections among the leaked connections
+    quote: leaked connections representing about 0.3% of active connections, including 5,001 GitHub connections
     outcome: exposed
     scope: Active connections
     source: S941
-    source_date: 2026-05-21
+    source_date: 2026-11-10
+    as_of: 2026-05-27
   - value: 0.3
     qualifier: about
     unit: percent of active connections
     description: share of active connected accounts leaked
+    quote: Below is the full list of leaked connections, about 0.3% of total active connections.
     outcome: leaked
     source: S941
     source_date: 2026-05-21
   - value: 5241
     unit: API keys
     description: API keys held in an auxiliary cache service the attacker likely accessed during the breach window
+    quote: It separately identified 5,241 Composio API keys as potentially exposed.
     outcome: treated as potentially exposed
     source: S941
-    source_date: 2026-05-21
+    source_date: 2026-11-10
+    as_of: 2026-05-27
+  - value: 50
+    comparator: gt
+    unit: third-party providers
+    description: Providers Composio contacted so that they could revoke potentially exposed credentials
+    quote: we've proactively reached out to over 50 third-party providers
+    outcome: notified
+    source: S941
+    source_date: 2026-05-25
+quantities_note: The 5,001 GitHub connections are part of the 0.3% of active connections. The 5,241 API keys are a separate group that Composio calls potentially exposed. Its updates of 16 September and 10 November 2026 repeat all three figures unchanged.
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
@@ -104,7 +128,7 @@ steps:
     outcome_status: reported
     note: Composio says the attacker "probed" its systems extensively, brute-forcing many combinations of exploits using LLM-generated attack patterns, until it gained a foothold in an internal monitoring agent. The vulnerability is not described.
     sources: [S941]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [AML.T0053]
     tactic: AML.TA0012
@@ -112,14 +136,14 @@ steps:
     outcome_status: reported
     note: The attacker used the internal agentic monitoring tool to gain elevated access to the automated remediation systems that fix connector errors; the mechanism is not described.
     sources: [S941]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [AML.T0081, AML.T0110]
     outcome: succeeded
     outcome_status: reported
     note: The attacker registered malicious tool definitions in the sandboxed tool-execution environment, chaining to arbitrary code execution.
     sources: [S941]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1528]
     tactic: TA0006
@@ -128,13 +152,13 @@ steps:
     aggregate: true
     note: About 0.3% of active connections' tokens leaked, among them 5,001 GitHub connections and an internal GitHub token with production-codebase access; employees' Gmail OAuth tokens were compromised via the staging system.
     sources: [S941]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1552]
     tactic: TA0006
     note: An auxiliary cache service the attacker likely accessed held 5,241 API keys, which Composio treated as potentially exposed.
     sources: [S941]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1550.001]
     tactic: TA0008
@@ -142,11 +166,20 @@ steps:
     outcome_status: reported
     note: The attacker used compromised Gmail OAuth tokens of certain employees to sign in to auxiliary systems via magic links, abused from the staging system.
     sources: [S941]
-    checked: 2026-12-21
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 sources:
   - ref: S941
     role: primary
   - ref: S942
+  - ref: S2419
+  - ref: S2420
   - ref: S1711
     role: location_basis
+  - ref: S2429
+    role: location_basis
+  - ref: S2430
+    role: location_basis
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

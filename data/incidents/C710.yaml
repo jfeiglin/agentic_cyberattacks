@@ -4,11 +4,12 @@ schema_version: 2
 title: 'TSV: ARTEX wave of web shells and credential hunting at a Latin American organization'
 kind: incident
 parent: C708
-summary: In a loud automated wave, planted numbered web shells on internet-facing web servers and hunted configuration files for credentials; underneath it TSV found an older, quieter intrusion by another attacker.
+summary: In a loud automated wave, planted numbered web shells on internet-facing web servers and took credentials from configuration files and registry hives, coerced NTLM authentication with PetitPotam and read virtual machine disks through the virtualization platform; the wave lasted three days. Underneath it TSV found an older, quieter intrusion by another attacker.
 dates:
   activity:
     start: 2026-11
     end: 2026-11
+    note: Before the FBI FLASH of 13 Nov 2026. TSV describes a three-day wave; its counter chart plots this case's numbered artifacts from about 10 to 12 Nov.
   disclosed: 2026-11-25
 ai:
   role: attacker_operated_agent
@@ -55,15 +56,16 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Web servers compromised; credential hunting.
-  data_access: Credentials from configuration files.
+  summary: Web servers compromised; credentials and database secrets collected; virtual machine disks read.
+  data_access: Credentials from configuration files and registry hives; database secrets; virtual machine disks read from outside the machines.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials]
+      data: [credentials, secrets]
     integrity: [software_installation]
-  note: 'TSV reports credential hunting in configuration files. Reported changes: web shells installed. Service effects are unreported.'
+  note: 'TSV marks its credential, reach and collection phases as succeeded for this case, without volumes. Reported changes: web shells installed. Service effects are unreported.'
 quantities_note: Included in C708.
+initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
     techniques: [T1505.003]
@@ -72,15 +74,59 @@ steps:
     outcome_status: reported
     note: The automated wave installed web shells on public servers.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1552.001, T1059.001, AML.T0102]
     tactic: TA0006
     performed_by: ai
     performer_status: reported
-    note: TSV attributes the search for credentials in configuration files to the agent.
+    outcome: succeeded
+    outcome_status: reported
+    note: TSV attributes the search for credentials in configuration files to the agent. Its phase chart marks credentials from application configuration files as succeeded and lists configurations and database secrets as collected.
     sources: [S1021]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: Entry was through internet-facing web servers, which TSV maps to T1190. It does not name the flaw, and did not see SQL injection or SSRF in this case.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1059]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Commands ran through the numbered web shells and a SQL command shell.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1003]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: Registry hives were taken for credentials (TSV's phase chart).
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1187]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: NTLM authentication was coerced with PetitPotam. TSV's phase chart marks the phase as succeeded and does not say which account it gave.
+    sources: [S1021]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1005]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Virtual machine disks were read from outside the machines, through the virtualization platform.
+    sources: [S1021]
+    checked: 2026-12-23
 discovery_route: incident_response
 detection:
   method: The victim’s endpoint monitoring recorded a PowerShell command that exposed an ARTEX working directory.
@@ -92,3 +138,6 @@ sources:
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

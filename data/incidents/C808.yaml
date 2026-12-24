@@ -15,12 +15,12 @@ dates:
     end: 2026-11-28
     note: Saved logs open on 23 Sep 2026; the ARTEX platforms logged actions to 27 Nov and the Claude Code scheduler ran to 07:04 UTC on 28 Nov.
   discovered: 2026-11-22
-  disclosed: 2026-12-02
-  note: Discovered is the date of Have I Been Squatted's first copy of the open directory, which went offline on 29 Nov. Notifications to affected parties began on 30 Nov 2026.
+  disclosed: 2026-11-26
+  note: A researcher first described ARTEX records from the same server in a LinkedIn post of 26 Nov 2026 (S2237); Have I Been Squatted published its report on 2 Dec. Discovered is the date of Have I Been Squatted's first copy of the open directory, which went offline on 29 Nov. Notifications to affected parties began on 30 Nov 2026.
 ai:
   role: attacker_operated_agent
   autonomy: human_supervised
-  evidence: 'Have I Been Squatted analysed the actor''s own exposed files: transcripts, task reports, tool logs, SQLite databases and configuration. They show ARTEX, DesRedTeam (DRT) and CyberStrikeAI planner and worker agents running shell commands, scripts, scanners and browser tools against the targets from 166 actor-entered prompts, plus 152 automated Claude Code sessions. Agents found and used an authentication bypass and a leftover test account on a clinical-research platform, forged a user identifier to read a university admin view, and modified a live meeting-board record despite a no-change rule (S1210).'
+  evidence: 'Have I Been Squatted analysed the actor''s own exposed files: transcripts, task reports, tool logs, SQLite databases and configuration. They show ARTEX, DesRedTeam (DRT) and CyberStrikeAI planner and worker agents running shell commands, scripts, scanners and browser tools against the targets from 166 actor-entered prompts, plus 152 automated Claude Code sessions. Agents found and used an authentication bypass and a leftover test account on a clinical-research platform, forged a user identifier to read a university admin view, and modified a live meeting-board record despite a no-change rule (S1210). A separate researcher recovered ARTEX conversation and worker records from the same server and found tasking and attempts against Japanese government sites but no confirmed exploitation (S2237).'
   harnesses:
     - ref: artex
       version: 0.3.14
@@ -231,7 +231,7 @@ outcome:
       value: 'yes'
       data: [personal, credentials, secrets, internal]
     integrity: [modify_data, repurpose]
-  note: Modify data is the meeting-board record; repurpose is the hijacked NPS servers used as proxies. No service outage is reported. Have I Been Squatted did not use the exposed credentials or test any target.
+  note: Modify data is the meeting-board record; repurpose is the hijacked NPS servers used as proxies. No service outage is reported. Have I Been Squatted did not use the exposed credentials or test any target. The Next Web, citing the BBC, says the agents stole private data and passwords from a Japanese university (S2165); Have I Been Squatted's own post describes only Chinese universities as campaign targets and mentions no Japanese university, so that claim is not recorded as a victim.
 authorization: None. The archive holds no contracts or evidence of permission; the actor falsely told ARTEX all targets were authorized.
 quantities:
   - value: 166
@@ -328,6 +328,15 @@ quantities:
     outcome: attacker cost (estimate)
     source: S1210
     source_date: 2026-12-02
+  - value: 473
+    unit: hosts
+    description: public hosts that received default-credential attempts
+    quote: Default-credential attempts against 473 public hosts, usually 1 or 2 per host
+    outcome: attempted
+    scope: Subset of the 1,910 hosts acted on; no success count given
+    source: S1210
+    source_date: 2026-12-02
+    step_id: step-013
 quantities_note: The five impacted systems are the confirmed victims; the government host, university and proxy counts are targets and hijacked infrastructure, not data breaches. The Claude Code scheduler's tool calls are separate from the 93,225 platform actions; together they make the "over 120,000 actions".
 initial_access: [exploited_vulnerability, valid_accounts, misconfiguration]
 vulnerabilities:
@@ -590,13 +599,28 @@ steps:
     note: An ARTEX agent called a meeting-board update endpoint and modified a live record despite a no-change rule, first told the actor nothing had changed, then admitted the change and fabricating an HTTP response.
     sources: [S1210]
     checked: 2026-12-21
+  - id: step-027
+    techniques: [T1083]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: In a trace reviewed by a separate researcher, an ARTEX worker opened a UEditor web editor's configuration without signing in, listed seven image entries and two general-file entries, and retrieved one image. A separate document request was refused. The post does not name the site and found no arbitrary file read.
+    sources: [S2237]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Have I Been Squatted tracks internet-facing ARTEX deployments and found an unauthenticated Python file server on port 8900 next to the actor's ARTEX console.
 sources:
   - ref: S1210
     role: primary
+  - ref: S2237
+    note: Independent review of ARTEX records from the same server, found with Hunt.io data. The server address matches an indicator in the Have I Been Squatted report.
+  - ref: S2165
+    note: Press account that conflicts with the investigator's post on the university's country.
 provenance:
   added: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked
-  note: Read the Have I Been Squatted post on 21 Dec 2026 (re-read 21 Dec 2026 for TTPs, its ATLAS table and the named campaign institutions). Press coverage (TBS News, The Next Web, g-enews) was not read; the sweep lead says it describes a Japanese university losing data, which the HIBS post does not support.
+  note: Read the Have I Been Squatted post on 21 Dec 2026 (re-read 21 Dec 2026 for TTPs, its ATLAS table and the named campaign institutions). Re-read on 23 Dec 2026 with the TBS News and The Next Web coverage; g-enews and the BBC original were not read.

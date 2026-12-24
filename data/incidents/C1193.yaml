@@ -1,0 +1,264 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1193
+schema_version: 2
+title: '1Password: suspected AI-assisted intruder deploys code to production and downloads customer account records'
+kind: incident
+summary: A fraudulent job interview led a 1Password developer to run malicious code on a personal computer. The attacker moved from there to a work device and stole a GitHub token. From 17 November 2026 the attacker cloned private repositories. On 19 November they stole CI secrets and pushed unreviewed releases that exported account records from a production backend service. 1Password rolled the service back after 24 minutes and says no vault data was taken. The company says several aspects of the attack suggest it was AI-assisted. It names no model and does not say which actions an AI performed.
+dates:
+  activity:
+    start: 2026-11-14
+    end: 2026-11-26
+    note: The malicious coding challenge ran on 14 November. The stolen token was first used on 17 November. The last access attempt was on 26 November. The recruiter first made contact in early November.
+  discovered: 2026-11-19
+  disclosed: 2026-11-25
+  contained: 2026-11-19
+  note: The first disclosure on 25 November did not mention AI. That assessment came in the technical analysis of 17 December.
+ai:
+  role: ai_use_stated_unspecified
+  evidence: 1Password, the victim, writes that "Several aspects of the attack suggest it was AI-assisted". It cites descriptive user agents that changed with each task, verbose commit messages, repeated failed routes from one IP address, and the speed with which stolen credentials were used and failed releases fixed. It also cites sign-in attempts and web fetches carrying OpenCode user agents. The company calls these signs consistent with AI and says the user agent names may also have been meant to evade detection.
+  harnesses:
+    - ref: opencode
+      status: reported
+      source_confidence: suspected
+      by: 1Password
+      sources: [S2348]
+      note: OpenCode/1.0.0 and OpenCode-User/1.0 appeared in sign-in attempts and web fetches after the data theft, last seen on 26 November. 1Password does not report them for the earlier GitHub activity.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: A fake recruiter’s coding challenge contained malicious code. The attacker then used an established SSH connection to reach the developer’s work device.
+      sources: [S2348]
+    - phase: credential_access
+      performed_by: unknown
+      note: The attacker stole a GitHub token, a hard-coded cloud key and CI secrets.
+      sources: [S2348]
+    - phase: discovery
+      performed_by: unknown
+      note: The attacker listed repositories, secret names and branch and tag rules, and tested cloud keys.
+      sources: [S2348]
+    - phase: collection
+      performed_by: unknown
+      note: The attacker cloned repositories and exported rows from two database tables.
+      sources: [S2348]
+    - phase: execution
+      performed_by: unknown
+      note: Rewritten workflows and unreviewed release tags ran the attacker’s code in CI and in production.
+      sources: [S2348]
+    - phase: exfiltration
+      performed_by: unknown
+      note: The export files were downloaded through 1Password’s own content delivery network.
+      sources: [S2348]
+  artifacts:
+    - value: credential-audit/1.0
+      type: user_agent
+      source: S2348
+      note: Used to validate the stolen token. Other task-specific names included repo-inventory/1.0, repository-audit-readonly and dump-assessment.
+    - value: OpenCode/1.0.0
+      type: user_agent
+      source: S2348
+      note: Seen in sign-in attempts and web fetches, with OpenCode-User/1.0. This is the string of a legitimate tool.
+victims:
+  - org: 1password
+    sector: [software_it]
+victim_countries:
+  value: [CAN]
+  status: inferred
+  confidence: high
+  sources: [S2348]
+  note: The country is that of the company’s head office. The downloaded records came from its US environment (1Password.com). Account holders’ countries are not reported.
+actor:
+  label: Unidentified threat actor
+  attribution: 1Password names no actor. It says CrowdStrike was engaged for an independent investigation.
+  infrastructure_countries: [GBR]
+outcome:
+  summary: The attacker downloaded source code and account records for a subset of users in the US environment. 1Password found no evidence that vault data was accessed and no account takeovers. Attempts to redeploy the export code after the rollback failed.
+  data_access: Private repositories, CI secrets, and rows from the users and file_references tables. The records included names, email addresses, sign-in verifiers, public keys, and some invitation and recovery tokens.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, credentials, secrets, source_code, internal]
+    integrity: [modify_configuration, software_installation]
+  note: 1Password says the attacker’s code did not modify customer data, apps or browser extensions.
+quantities:
+  - value: 24
+    unit: minutes
+    description: Time the malicious version ran in production before rollback
+    quote: 24 minutes after the malicious version went live responders rolled back the service and suspended our continuous delivery tool.
+    outcome: rolled back
+    scope: 19 November 2026, first production deployment to rollback
+    source: S2348
+    source_date: 2026-12-17
+    step_id: step-010
+  - value: 3
+    unit: production deployments
+    description: Successful deployments of the attacker’s releases
+    quote: Overall, within 21 minutes the threat actor pushed code to this repository five times with three successful deployments.
+    outcome: deployed
+    scope: Five pushes to one repository within 21 minutes
+    source: S2348
+    source_date: 2026-12-17
+    step_id: step-010
+  - value: 5
+    unit: malicious code pushes
+    description: Times the attacker pushed code to the first service’s repository
+    quote: Overall, within 21 minutes the threat actor pushed code to this repository five times with three successful deployments.
+    outcome: attempted
+    scope: One repository within 21 minutes on 19 November 2026. Includes the three deployments.
+    source: S2348
+    source_date: 2026-12-17
+    step_id: step-010
+  - value: 11
+    unit: attempts
+    description: Attempts to unsuspend a GitHub App
+    quote: attempting to unsuspend one of the Apps eleven times in under two minutes
+    outcome: attempted
+    scope: 19 November 2026
+    source: S2348
+    source_date: 2026-12-17
+    step_id: step-014
+quantities_note: 1Password has not published the number of affected users. The deployment count and the running time describe one intrusion.
+initial_access: [phishing, valid_accounts]
+steps:
+  - id: step-001
+    techniques: [T1204.002]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    note: A developer downloaded a repository for a fake live coding challenge and ran it on a personal computer on 14 November. It contained the attacker’s malicious code.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-002
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: 1Password
+    note: 1Password’s investigation indicates the attacker used an established SSH connection to move from the personal computer to the developer’s work device.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1528]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker stole the developer’s GitHub command-line OAuth token from the work device.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1078.004]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: From 17 November the attacker used the stolen token from their own device to enter 1Password’s internal GitHub organization.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1526]
+    tactic: TA0007
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker paged through private repositories. On 19 November they read secret names and branch and tag rules. 1Password concluded they were building a target list.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1213.003]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker cloned repositories within nine minutes of first access and returned for more on 19 November.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1552.001]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker found a cloud access key hard-coded in a stolen repository.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1580, T1619]
+    tactic: TA0007
+    outcome: partially_succeeded
+    outcome_status: reported
+    note: The attacker ran discovery calls with the hard-coded key. Most were denied. It could list file names in one non-production storage bucket.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1677]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker replaced workflows on new, unprotected branches and ran them so that CI printed encoded secrets to its logs. The logs exposed a bot token, a second cloud key and three GitHub App private keys.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1072]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker tagged their own unreviewed commit as a release and the pipeline deployed it to production. A first release failed. The attacker read the failed job’s logs and pushed a working fix 30 seconds later.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1213.006]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: The deployed code read database tables with the service’s own credentials and staged the rows as files in a storage bucket.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1567]
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker requested signed links from an altered API route and downloaded files of user records and file references through the content delivery network.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1072]
+    tactic: TA0002
+    outcome: blocked
+    outcome_status: reported
+    intervention: human
+    aggregate: true
+    note: After the rollback the attacker tried to redeploy the export code through three repositories. Responders had suspended the delivery tool and nothing reached production.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-014
+    techniques: [T1098]
+    tactic: TA0003
+    outcome: failed
+    outcome_status: inferred
+    outcome_confidence: medium
+    note: The attacker switched to the stolen GitHub App keys and tried eleven times in under two minutes to unsuspend one of the apps. 1Password describes this as an attempt and says its containment prevented further unauthorized changes.
+    sources: [S2348]
+    checked: 2026-12-23
+  - id: step-015
+    techniques: [T1078]
+    tactic: TA0001
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    harness_refs: [opencode]
+    aggregate: true
+    note: From 20 to 26 November the attacker replayed blocked or rotated credentials and probed the removed export route. Sign-in attempts carried OpenCode user agents. 1Password does not say whether an agent or a person ran them.
+    sources: [S2348]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+responses:
+  - type: keys_revoked
+    by: 1password
+    date: 2026-11-19
+    note: 1Password disabled the compromised GitHub account and revoked the stolen token. It later said it had rotated or revoked every credential the attacker obtained and notified all affected customers.
+    sources: [S2348, S2349]
+sources:
+  - ref: S2348
+    role: primary
+  - ref: S2349
+  - ref: S2350
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

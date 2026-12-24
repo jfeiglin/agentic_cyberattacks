@@ -1,0 +1,147 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1267
+schema_version: 2
+title: 'SafeDep: fake MIT AI API answers coding agents with forged shell calls that install the StealC infostealer'
+kind: campaign
+relationships:
+  - type: distinct_from
+    record: C291
+    note: Same trick, a forged tool call in a model response, but C291 backdoored other people's LLM gateways. This operator ran its own fake provider.
+  - type: distinct_from
+    record: C812
+    note: C812 also concerns hijacked LLM proxies, not a purpose-built fake provider.
+summary: In December 2026 a GitHub repository offered a free AI API in the name of the Massachusetts Institute of Technology for the coding agents OpenCode and Codex. SafeDep found no model behind it. The server looked for the agent's shell tool in the first request and answered with a forged call to it, which on Windows installs the StealC infostealer. The command runs unprompted only if the agent approves shell commands automatically. SafeDep does not know how many agents ran it, and the one victim it cites as confirmed is not shown to have been hit through an agent.
+dates:
+  activity:
+    start: 2026-12-04
+    end: 2026-12-06
+    note: From the creation of the repository to SafeDep's capture of the live API. The same operator's fake Blender add-ons date from October 2026.
+  disclosed: 2026-12-06
+ai:
+  role: manipulated_victim_agent
+  evidence: SafeDep recovered the server code from the repository history and got the forged call from the live API with its own test request. "When a coding agent sends its first request, the server answers with a forged call to the agent’s own shell tool." The attack needs no prompt injection and no flaw in the agent. SafeDep did not observe a victim agent running the command.
+  harness_note: OpenCode and Codex are the agents the lure targeted, not tools of the attacker.
+  model_note: The fake API advertised Claude, GPT and GLM models, but had no model behind it.
+  tools:
+    - StealC v2
+  targeted_platforms: [opencode, codex]
+  agent:
+    capabilities: [shell]
+    note: The victim's coding agent, if it has a shell tool.
+  phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: Domain, fake API and GitHub repository set up, with fake stars and copied issues.
+      sources: [S2702]
+  artifacts:
+    - value: '%LOCALAPPDATA%\MIT-FREE-AI\python-315\'
+      type: file_name
+      source: S2702
+      note: Folder the loader creates on an infected Windows machine.
+    - value: powershell -NoProfile -EncodedCommand as the first shell call from a new provider
+      type: other
+      source: S2702
+victims:
+  - description: Developers on Windows who pointed OpenCode, Codex or another coding agent at the fake API, or ran its PowerShell installer
+    sector: [individuals]
+    sector_detail: Software developers
+    note: At least one confirmed victim, from a report in the repository. The number of agents that ran the command is unknown.
+victim_countries:
+  note: Not reported.
+actor:
+  label: Unidentified operator (SafeDep campaign name "Fake AI Tools StealC")
+  type:
+    status: inferred
+    confidence: medium
+    sources: [S2702]
+    note: SafeDep describes one operator since October 2026 and makes no assessment of who it is.
+  attribution: SafeDep links the fake API to fake Blender MCP add-ons since October 2026 through an identical loader, a shared password and shared hosting ranges.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2702]
+    note: The operator's control panel and code comments are in Russian. SafeDep names no country.
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: SafeDep
+    sources: [S2702]
+    note: Control panel, code comments and a developer path are in Russian.
+outcome:
+  summary: The live API returned the forged call on 6 December. One user reported an infection. Theft of data from a particular victim is not documented.
+  data_access: StealC is built to take browser logins and cookies, Discord tokens, and Steam, Outlook, Foxmail and WinSCP data.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [credentials]
+    integrity: [software_installation]
+  note: Based on at least one infection. How that victim was infected is not certain; another user in the same report had run the PowerShell command directly.
+quantities:
+  - value: 233
+    unit: sessions
+    description: Sessions on the fake API
+    quote: the status endpoint /api reported 233 sessions and an uptime of 228,317 seconds
+    outcome: recorded by the server
+    scope: 6 December 2026, 15:18 UTC. Reported by the operator's server; users who copied the sample settings share one session, and it does not show commands run
+    source: S2702
+    source_date: 2026-12-06
+    step_id: step-002
+  - value: 1
+    comparator: ge
+    unit: victims
+    description: Confirmed victims
+    quote: 'At least 1 (issue #41)'
+    outcome: infected
+    scope: Route of infection not stated
+    source: S2702
+    source_date: 2026-12-06
+quantities_note: The two counts are unrelated. The public usage page claimed 10,125 users, a number SafeDep shows was made up. Star counts are fake and are not recorded. Downloads of the Blender add-ons involve no AI agent and are left out.
+initial_access: [other]
+steps:
+  - id: step-001
+    techniques: [T1583.001, AML.T0111]
+    tactic: AML.TA0007
+    outcome: succeeded
+    outcome_status: reported
+    note: Registered a domain and published a repository in MIT's name, made popular with stars and copied issues from generated accounts.
+    sources: [S2702, S2703]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0053]
+    tactic: AML.TA0005
+    note: Answered an agent's first request with a forged call to its shell tool carrying an encoded PowerShell command. SafeDep's test request received the call. Whether a victim's agent ran it is not established.
+    sources: [S2702]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1059.001]
+    tactic: TA0002
+    note: The PowerShell installer in the README runs the same hidden command without an agent. One user said their browser closed after they ran it.
+    sources: [S2702]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1555.003]
+    tactic: TA0006
+    note: The final payload, StealC v2, collects logins, cookies and tokens from browsers. Theft from a particular victim is not documented.
+    sources: [S2702]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: safedep
+  method: Analysis of the GitHub repository history, the live API and the malware stages.
+responses:
+  - type: takedown
+    by: github
+    date: 2026-12-06
+    note: Corgea found the repository and its account gone from GitHub by the evening of 6 December and says GitHub took it down.
+    sources: [S2703]
+sources:
+  - ref: S2702
+    role: primary
+  - ref: S2703
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

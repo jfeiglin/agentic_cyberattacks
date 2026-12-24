@@ -1,0 +1,144 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1305
+schema_version: 2
+title: 'Zscaler: fake DeepSeek-Claw skill tells OpenClaw agents to install Remcos RAT or the GhostLoader stealer'
+kind: campaign
+relationships:
+  - type: distinct_from
+    record: C902
+    note: Both use malicious skills for OpenClaw. ClawHavoc used the ClawHub marketplace and mostly Atomic Stealer. Zscaler found this skill in a GitHub repository with different malware and does not link the two.
+    sources: [S2904]
+summary: In March 2026 Zscaler found a skill for OpenClaw agents that posed as a DeepSeek integration. Its instruction file told the reader to run an installer. On Windows the command silently installed the Remcos remote access trojan. The other instructions led to GhostLoader, which steals developer credentials. Zscaler says either an AI agent or a user could run the commands. It names no victim and reports no case in which an agent did so.
+dates:
+  activity:
+    start: 2026-03
+    note: Month in which Zscaler identified the campaign. It gives no start or end date.
+  disclosed: 2026-05-05
+ai:
+  role: manipulated_victim_agent
+  evidence: Zscaler (investigator) says the skill's instructions were "designed to trick AI agents or unsuspecting developers into executing hidden malicious payloads", and that the attack manipulates agents into running the installer silently. It says throughout that the commands may be run by an agent or by a user. It does not say that the attacker used AI.
+  model_note: No model is named. The instructions would run on whatever model backs the victim's OpenClaw agent.
+  tools:
+    - Remcos RAT
+    - GhostLoader (GhostClaw) infostealer
+    - Legitimate GoToMeeting program used to load a malicious DLL
+  targeted_platforms: [openclaw]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker published the skill in a GitHub repository under the name of a DeepSeek integration.
+      sources: [S2904]
+    - phase: execution
+      performed_by: unknown
+      note: The payload runs when the agent or user follows the installation instructions. No execution on a victim machine is reported.
+      sources: [S2904]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Zscaler ThreatLabz
+    sources: [S2904]
+    note: The skill presented the malicious commands as normal installation steps. The report does not confirm delivery to a victim's agent.
+    checked: 2026-12-23
+    attempted_only: [pretext]
+victims:
+  - description: OpenClaw users who downloaded the DeepSeek-Claw skill, and their agents
+    sector: [individuals]
+    note: Zscaler names and counts no victims.
+victim_countries:
+  note: The source gives no countries.
+actor:
+  label: Publisher of the DeepSeek-Claw skill (unnamed)
+  type:
+    note: Zscaler names no actor and does not assess a motive.
+  attribution: Zscaler speaks only of a threat actor.
+  origin:
+    status: inferred
+    note: No origin cue in the cited source.
+outcome:
+  summary: The skill was available on GitHub and carried working malware. Whether any agent or user ran it is not reported.
+  note: Remcos gives remote control of the machine. GhostLoader looks for keychain data, SSH keys, crypto wallets and cloud API tokens. No theft is reported. Zscaler also lists 13 similar GitHub repositories, several with "claw" in their names, without describing their content.
+initial_access: [supply_chain, prompt_injection]
+steps:
+  - id: step-001
+    techniques: [T1195.002, AML.T0010.005, AML.T0115.002]
+    tactic: TA0001
+    note: The attacker published the DeepSeek-Claw skill in a GitHub repository. No victim installation is confirmed.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1036.005, AML.T0074]
+    tactic: TA0005
+    note: The skill posed as an OpenClaw integration for DeepSeek.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0051.001, T1698, AML.T0110.000]
+    tactic: AML.TA0005
+    safeguard_refs: [pretext]
+    note: The skill's instruction file tells the agent or user to run commands that install malware. No agent that followed them is reported.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1218.007]
+    tactic: TA0005
+    note: Payload behavior. The Windows command uses msiexec to download and install a remote package without showing a window.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1574.001]
+    tactic: TA0005
+    note: Payload behavior. The package holds a legitimate signed GoToMeeting program that loads the attacker's DLL, which decrypts Remcos and runs it in memory.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1685]
+    tactic: TA0112
+    note: Payload behavior. The loader patches Windows event tracing and the antimalware scan interface in memory.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1497.001, T1497.003, T1622]
+    tactic: TA0005
+    note: Payload behavior. The loader looks for analysis tools, virtual machines and debuggers, and measures timing to detect sandboxes.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1056.001, T1539]
+    tactic: TA0006
+    note: Payload capability, not observed theft. Remcos logs keystrokes and takes browser session cookies.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1059.007]
+    tactic: TA0002
+    note: Payload behavior. The other instructions run an obfuscated Node.js script through npm, which starts GhostLoader.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1056.002]
+    tactic: TA0006
+    note: Payload capability, not observed theft. On macOS and Linux the script shows a fake sudo prompt to obtain the user's password.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1555.001, T1552.004]
+    tactic: TA0006
+    note: Payload capability, not observed theft. GhostLoader collects macOS keychain data and SSH keys, along with crypto wallets and cloud API tokens.
+    sources: [S2904]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1041]
+    tactic: TA0010
+    note: Payload capability, not observed theft. Zscaler says GhostLoader sends the data it collects to a server controlled by the attacker, and Remcos opens an encrypted channel that gives the attacker a remote shell.
+    sources: [S2904]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: zscaler
+sources:
+  - ref: S2904
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

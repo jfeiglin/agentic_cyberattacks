@@ -7,8 +7,12 @@ summary: Pointed at every baseten.co subdomain without credentials, the agent fo
 dates:
   activity:
     start: 2026-07
-    end: 2026-07
+    end: 2026-07-13
+    note: Strix says it stopped once it had confirmed the token's access and wrote to Baseten immediately; its report went out on 13 July. The start day is not given.
+  discovered: 2026-07-13
   disclosed: 2026-09-01
+  contained: 2026-07-14
+  note: Discovery records Strix's private report. Containment records the token rotation.
 ai:
   role: unsanctioned_agent
   autonomy: autonomous
@@ -62,8 +66,10 @@ victims:
 victim_countries:
   value: [USA]
   status: inferred
-  confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  confidence: high
+  sources: [S2427]
+  note: Baseten's terms name Baseten Labs, Inc., with California law and San Francisco courts.
+  checked: 2026-12-23
 actor:
   label: Strix (vendor) agent
   type:
@@ -92,6 +98,24 @@ outcome:
     availability: [none_observed]
   note: The cited reporting describes credentials accessed or taken. The reporting describes no system changes. The reporting describes no service effects.
 authorization: Vendor tested a prospective supplier without authorization and reported the finding. Strix's post describes no permission from Baseten before the scan.
+quantities:
+  - value: 25
+    comparator: approx
+    unit: minutes
+    description: Time for the agent to go from the domain name to a working GitHub token
+    quote: In 25 minutes, it found a live token with admin access to Baseten's product, deployment, and CLI repos in a public Docker image.
+    outcome: elapsed
+    source: S907
+    source_date: 2026-09-01
+  - value: 3
+    unit: code repositories
+    description: Baseten repositories on which the token had admin and push rights
+    quote: That token had admin and push access to Baseten's main product repo, the GitOps repo that drives their clusters, and their Homebrew tap
+    outcome: admin access confirmed with read-only requests
+    source: S907
+    source_date: 2026-09-01
+    step_id: step-006
+quantities_note: Strix also lists four private repositories the token could read and write. It says it did not clone the customer repository, push anything or change any configuration.
 initial_access: [misconfiguration, exposed_credentials]
 steps:
   - id: step-001
@@ -103,7 +127,7 @@ steps:
     outcome_status: reported
     note: The agent reviewed certificate records and mapped external hosts in one survey that identified an exposed registry.
     sources: [S907]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1078.004]
     tactic: TA0001
@@ -113,7 +137,7 @@ steps:
     outcome_status: reported
     note: Attempted only. The agent tested the AWS keys with a read-only sts:GetCallerIdentity call, which returned InvalidClientTokenId; the key was dead.
     sources: [S907]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1078.004]
     tactic: TA0001
@@ -121,9 +145,9 @@ steps:
     performer_status: reported
     outcome: succeeded
     outcome_status: reported
-    note: The agent used the GitHub token for read-only API calls (GET /user returned 200 for the basetenbot account in the basetenlabs organisation, scope repo). Strix says it did not clone, push or change configuration.
+    note: The agent used the GitHub token for read-only API calls (GET /user returned 200 for the basetenbot account in the basetenlabs organisation, scope repo). Strix says it did not clone the customer repository, push anything or change any configuration.
     sources: [S907]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1552.001, AML.T0117]
     tactic: TA0006
@@ -133,7 +157,7 @@ steps:
     outcome_status: reported
     note: The agent ran TruffleHog over the image layers and inspected the image config, finding a pair of AWS keys in the image and a classic GitHub personal access token expanded into a RUN build step in the config's history[].created_by (build step dated 3 March 2023).
     sources: [S907]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1069.003]
     tactic: TA0007
@@ -143,7 +167,7 @@ steps:
     outcome_status: reported
     note: Read-only requests confirmed the account's basetenlabs organisation membership and showed admin and push rights on three repositories and private read/write access to several others. Editorial mapping.
     sources: [S907]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-007
     techniques: [T1530]
     tactic: TA0009
@@ -153,12 +177,17 @@ steps:
     outcome_status: reported
     note: The agent listed repositories in a public Harbor project, obtained anonymous pull tokens and downloaded image manifests and layers (baseten/baseten-app).
     sources: [S907]
-    checked: 2026-12-21
+    checked: 2026-12-23
 retired_step_ids: [step-002]
 discovery_route: developer_disclosure
 sources:
   - ref: S907
     role: primary
   - ref: S1040
+  - ref: S2427
+    role: location_basis
   - ref: S1096
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

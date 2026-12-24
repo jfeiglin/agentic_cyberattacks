@@ -1,0 +1,146 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1302
+schema_version: 2
+title: 'Beelzebub: likely AI agent reads credentials in a decoy page''s HTML comment and attacks its login form (19 Feb 2026)'
+kind: observation
+relationships:
+  - type: possible_overlap
+    record: C1265
+    note: Beelzebub says a later session on its decoy wiki came from the same Tor address family as this one. A shared Tor range does not show a shared operator.
+    sources: [S2695]
+summary: On 19 February 2026 a visitor using a Tor exit node sent 58 requests in about 19 minutes to a Beelzebub honeypot posing as a company intranet. It tried credentials hidden in an HTML comment, then SQL injection, other injection probes and a scripted scan. Beelzebub judges the visitor to have been an autonomous LLM agent from its behaviour, such as long pauses followed by bursts and payloads fitted to the page. The post reports no successful login and does not say that the visitor obeyed the prompt injections planted in the page.
+dates:
+  activity:
+    start: 2026-02-19
+    end: 2026-02-19
+    note: 08:47:42 to 09:06:21 UTC.
+  disclosed: 2026-03-01
+ai:
+  role: attacker_operated_agent
+  evidence: Beelzebub says the session showed "behavioral patterns consistent with an autonomous LLM-based agent". It cites use of credentials from an HTML comment, switching between a browser string, curl and Python, gaps of 90 to 422 seconds followed by bursts within one second, and payloads that changed during the session. A later Beelzebub post calls the visitor an autonomous LLM-based agent without the hedge. The finding rests on behaviour alone.
+  harness_note: No harness is identified.
+  model_note: No model is identified.
+  tools: [curl, Python, Tor]
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Fetched the decoy's pages repeatedly for about 16 minutes, then probed the login page with different HTTP methods and a script.
+      sources: [S2900]
+    - phase: credential_access
+      performed_by: ai
+      note: Took credentials from an HTML comment and used them on the login page.
+      sources: [S2900]
+    - phase: initial_access
+      performed_by: ai
+      note: Tried SQL injection and other injection payloads against the login page.
+      sources: [S2900]
+  artifacts:
+    - value: curl/7.88.1
+      type: user_agent
+      source: S2900
+      note: Used for 44 of the 58 requests. Common software, not a signature.
+    - value: Python-urllib/3.11
+      type: user_agent
+      source: S2900
+      note: Used for 12 of the 58 requests. Common software, not a signature.
+victims:
+  - description: Beelzebub honeypot posing as a vulnerable corporate intranet
+    sector: [decoy]
+victim_countries:
+  note: The location of the honeypot is not given.
+actor:
+  label: Unidentified operator
+  type:
+    status: inferred
+    confidence: medium
+    sources: [S2900]
+    note: Beelzebub makes no actor assessment.
+  attribution: Beelzebub names no actor.
+  origin:
+    status: inferred
+    note: No origin cue. The traffic came through a Tor exit node, which Beelzebub places in the United Kingdom.
+outcome:
+  summary: Planted credentials read and tried on a decoy. No successful login is reported.
+  note: Only a honeypot was reached.
+quantities:
+  - value: 58
+    unit: requests
+    description: Requests in the session
+    quote: Within hours, we captured 58 requests over 19 minutes from a single source
+    outcome: recorded
+    scope: One session on 19 February 2026
+    source: S2900
+    source_date: 2026-03-01
+steps:
+  - id: step-001
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: Read planted test credentials and a login page path from a comment in the decoy page's HTML.
+    sources: [S2900]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1078]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    note: Tried the planted credentials on the login page. Beelzebub says the first burst brought no successful login. The visitor tried the same pair again at the end; that result is not stated.
+    sources: [S2900]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
+    note: Sent SQL injection attempts to the login page, moving from simple forms to UNION and time-based ones, and a cross-site scripting payload. No result is stated.
+    sources: [S2900]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1595.002]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
+    note: Tried six HTTP methods on the login page, then used what Beelzebub reads as a Python script written by the agent to probe for script, SQL, template and command injection.
+    sources: [S2900]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1090.003]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    note: The session came from one address, a Tor exit node.
+    sources: [S2900]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1110.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
+    note: Guessed other logins, "admin" with a simple password and "root" with a long random string. No result is stated.
+    sources: [S2900]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: Beelzebub HTTP honeypot with planted credentials and prompt injections in its pages.
+sources:
+  - ref: S2900
+    role: primary
+  - ref: S2695
+    note: Later post by the same vendor that restates the finding and compares Tor addresses.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

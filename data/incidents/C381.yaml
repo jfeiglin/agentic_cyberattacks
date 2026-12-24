@@ -3,12 +3,13 @@ id: C381
 schema_version: 2
 title: 'Ardor: attackers break in through Vite build files, possibly with ARTEX'
 kind: incident
-summary: On 6 and 8 November 2026 attackers exploited a path traversal flaw in Ardor’s build system. They gained root access on individual hosts and changed one account’s role to administrator. Ardor preserved 241 application versions from the two episodes.
+summary: On 6 and 8 November 2026 attackers exploited a path traversal flaw in Ardor’s build system. They gained root access on individual hosts and changed one account’s role to administrator. Ardor preserved 241 application versions from the two episodes. The attackers also read service secrets and other users' data, changed balance and plan records, queried the payment provider with a stolen key and set up ways to return. Ardor says the request pattern does not prove AI use; Wiz links the artifact names to ARTEX.
 dates:
   activity:
     start: 2026-11-06
     end: 2026-11-08
     note: Ardor reports two episodes on 6 and 8 November. Its 8 November warning preceded the detailed report.
+  discovered: 2026-11-08
   disclosed: 2026-11-08
 ai:
   role: attacker_operated_agent
@@ -34,16 +35,41 @@ ai:
       performed_by: unknown
       note: Wiz names an attacker file i63c2d.py in Ardor's disclosure as the persistence poller. It does not describe how it worked.
       sources: [S407]
+    - phase: execution
+      performed_by: unknown
+      note: Attacker-supplied build configuration ran commands on the server and returned output through build errors.
+      sources: [S406]
+    - phase: credential_access
+      performed_by: unknown
+      note: Service environment variables, Kubernetes Secrets and provider keys were read.
+      sources: [S406]
+    - phase: collection
+      performed_by: unknown
+      note: Database records, workspace metadata, files and a payment provider's customer list were read.
+      sources: [S406]
+    - phase: command_and_control
+      performed_by: unknown
+      note: A background program polled a published file for commands and wrote the output to cloud storage.
+      sources: [S406]
+    - phase: impact
+      performed_by: unknown
+      note: Balance and plan records were changed by direct SQL.
+      sources: [S406]
 victims:
   - org: ardor
     description: Ardor (AI-agent platform)
     sector: [software_it]
     sector_detail: AI-agent platform
+  - description: Ardor users whose records, workspace metadata or files were returned to the attackers
+    sector: [unknown]
+    role: downstream
+    note: At least 37 other users, metadata on 2,766 workspaces, and content from 14 workspaces. The groups may overlap.
 victim_countries:
   value: [SGP]
   status: inferred
-  confidence: low
-  note: Home country of the named affected organization, as assigned by the ully.com AI hacking incidents index.
+  confidence: high
+  sources: [S2333]
+  note: Ardor's privacy policy names Ardor Cerebrum Pte. Ltd., based in Singapore, as the operator. Users are not allocated to countries.
 actor:
   label: Unidentified attacker
   type:
@@ -53,14 +79,15 @@ actor:
     status: inferred
     note: No origin cue in the cited sources.
 outcome:
-  summary: Root on individual hosts.
+  summary: Root on individual hosts, disclosure of service secrets and user data, and changed account records. Ardor disabled user applications, rebuilt production on a new cluster and replaced its credentials. Some build and deployment features were still restricted on 17 November.
   data_access: Secrets for cloud, sign-in and payment services; data on at least 37 other users and metadata on 2,766 workspaces.
   veris:
     confidentiality:
       value: 'yes'
-      data: [credentials, secrets, personal]
-    integrity: [created_account]
-  note: 'The cited reporting describes credentials, secrets and personal data accessed or taken. Reported changes: accounts created. Service effects are unreported.'
+      data: [credentials, secrets, personal, internal, system]
+    integrity: [created_account, modify_privileges, modify_data, software_installation]
+    availability: [interruption]
+  note: 'The cited reporting describes credentials, secrets and personal data accessed or taken. Reported changes: service account and command services created, one account promoted to administrator, and balance and plan records altered. Service effects: Ardor disabled user applications and their external connections as an emergency measure.'
 authorization: Owner reports unauthorized access.
 quantities:
   - value: 37
@@ -85,7 +112,29 @@ quantities:
     scope: 155 versions over about 21 minutes on 6 November and 86 over about 14 minutes on 8 November
     source: S406
     source_date: 2026-11-17
-quantities_note: Ardor’s detailed report counts preserved application versions. The earlier description of 241 attempts conflated versions with actions. One version could include multiple actions.
+  - value: 14
+    unit: workspaces
+    description: Workspaces with confirmed disclosure of files, deployment descriptions, Git configuration or runtime fragments
+    quote: Disclosure of individual files, deployment descriptions, Git configuration, or runtime fragments is confirmed in 14 workspaces.
+    outcome: content disclosed
+    source: S406
+    source_date: 2026-11-17
+  - value: 8
+    unit: databases
+    description: Application databases with confirmed attacker connections, of 12 potentially reachable
+    quote: Available credentials potentially covered 12 application databases. Successful connections are confirmed in eight
+    outcome: accessed
+    source: S406
+    source_date: 2026-11-17
+    step_id: step-008
+  - value: 36
+    unit: requests
+    description: External requests to Stripe from two addresses tied to the episodes
+    quote: Stripe logs confirmed 36 external requests from two addresses associated with the episodes.
+    outcome: made with the compromised key
+    source: S406
+    source_date: 2026-11-17
+quantities_note: The user, workspace and disclosure counts may overlap and cannot be added into a total of affected users (Ardor). Ardor’s detailed report counts preserved application versions. The earlier description of 241 attempts conflated versions with actions. One version could include multiple actions.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: Ardor application build API
@@ -115,9 +164,134 @@ steps:
     note: The attacker promoted an account to administrator.
     sources: [S406]
     checked: 2026-12-21
+  - id: step-004
+    techniques: [T1059.004]
+    tactic: TA0002
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: The attacker-supplied Vite configuration ran shell and Python commands on the server in both episodes, and deliberately failed builds returned the output through error messages. Many of the preserved versions show no confirmed result.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1552]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Build responses in both episodes returned credentials from the service environment, including private keys, database and provider keys, an encryption key and the secret for the Auth0 management API.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1552.007]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On 6 November a build response returned Kubernetes Secrets. On 8 November secrets were read again with a newly created service-account token.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1611]
+    tactic: TA0004
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Privileged containers gave access to individual worker hosts. On 6 November node files were read through a block device; on 8 November a root shell on a node was obtained and /etc/shadow was read.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1213.006]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On 6 November direct reads returned other users' and administrators' records, and metadata on 2,766 other workspaces came from the legacy accounting system. On 8 November five user profiles and four password hashes were returned. Connections are confirmed to eight of 12 potentially reachable databases.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1102.002]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    note: On 6 November a background program read commands from a published file every three seconds and wrote the output to cloud storage. Two executed commands are confirmed. Its activity signals continued for about 72 minutes after the last build.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1610]
+    tactic: TA0002
+    outcome: succeeded
+    outcome_status: reported
+    note: On 8 November the attacker deployed a container running an HTTP command shell behind an internal cluster service. Root output was returned. Exposure to the internet is not established.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1098.006]
+    tactic: TA0003
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: On 8 November an attempt to give a new service account an overly broad role was refused by the cluster.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1136, T1098.006]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker created the service account system-maintenance and a token, gave it a more limited role after the broad one was refused, and used it to read secrets and run commands in containers.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1565.001]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Direct SQL changed balance and plan records in both episodes, bypassing the payment API. No real payment was made.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-014
+    techniques: [T1550.001]
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On 8 November the stolen secret was exchanged for an Auth0 management token with 222 permission scopes. Tokens were also issued for Google Cloud service accounts.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-015
+    techniques: [T1213]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: On 8 November the compromised Stripe key was used to retrieve 15 pages of the general customer list. The logs do not show which fields or how many customers were returned.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-016
+    techniques: [T1530]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: On 8 November the attacker read part of a database backup from cloud storage, including three password verifiers.
+    sources: [S406]
+    checked: 2026-12-23
+  - id: step-017
+    tactic: TA0006
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: Attempts to decrypt records from the user secret store failed. Ardor says this does not show that other records were protected.
+    sources: [S406]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 sources:
   - ref: S405
     role: primary
   - ref: S406
   - ref: S407
+  - ref: S2333
+    role: location_basis
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,156 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1070
+schema_version: 2
+title: 'Daily Dark Web: ARTEX agent copies a US firearms manufacturer’s customer database, source code and backups'
+kind: incident
+parent: C1069
+summary: An ARTEX agent bypassed the content delivery network of a US firearms manufacturer and found an upload function that needed no login on an old origin server. It ran code there, read the database credentials and copied the whole store database along with source code and backups. The customer records include accounts using government and law-enforcement email domains.
+dates:
+  disclosed: 2026-12-21
+  note: The case has no date of its own. The operator cluster was active on 18–26 November 2026.
+ai:
+  role: attacker_operated_agent
+  autonomy: autonomous
+  evidence: Daily Dark Web attributes the discovery, code execution and copying to the agent, based on recovered logs. SOCRadar describes the same sequence and says the task’s stated goal was only to upload a harmless probe.
+  harnesses:
+    - ref: artex
+      reported_as: a heavily modified ARTEX fork
+      status: reported
+      source_confidence: assessed
+      by: Daily Dark Web
+      sources: [S1833]
+  models:
+    - ref: deepseek
+      basis: parent_campaign
+      status: inferred
+      confidence: medium
+      sources: [S1833]
+  model_note: Daily Dark Web names DeepSeek for the infrastructure it reviewed as a whole, not for this case.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent found and used an unauthenticated upload function.
+      sources: [S1833]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent ran PHP code to read database credentials.
+      sources: [S1833]
+    - phase: exfiltration
+      performed_by: ai
+      note: The agent copied the database, source code and backups.
+      sources: [S1833]
+victims:
+  - description: US firearms manufacturer
+    sector: [manufacturing]
+    sector_detail: Firearms
+victim_countries:
+  value: [USA]
+  status: reported
+  source_confidence: assessed
+  by: Daily Dark Web
+  sources: [S1833]
+  note: The source calls it a US manufacturer.
+actor:
+  label: Unidentified ARTEX operator
+outcome:
+  summary: The entire store database, source code and backups were copied.
+  data_access: User accounts, customer orders, payment-gateway credentials, 44 MB of source code and 12 GB of backups and uploads.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, credentials, secrets, source_code]
+  note: SOCRadar gives a matching account of what appear to be the same files. Neither report names the victim, and no victim has confirmed the attack.
+quantities:
+  - value: 623
+    unit: user accounts
+    quote: exfiltrated the entire database (623 user accounts, 1,903 customer orders, and live payment-gateway credentials)
+    outcome: stolen
+    scope: One store database
+    source: S1833
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-003
+  - value: 1903
+    unit: customer orders
+    quote: exfiltrated the entire database (623 user accounts, 1,903 customer orders, and live payment-gateway credentials)
+    outcome: stolen
+    scope: One store database
+    source: S1833
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-003
+  - value: 12
+    unit: GB
+    quote: 44 MB of source code and 12 GB of backups and uploads
+    outcome: stolen
+    scope: Backups and uploads
+    source: S1833
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-004
+  - value: 14
+    unit: email domains
+    quote: logins tied to 14 federal, state, and local government or law-enforcement email domains
+    outcome: exposed in customer records
+    scope: The agencies themselves were not breached
+    source: S1833
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+quantities_note: Accounts, orders, data volume and email domains measure different things and cannot be added.
+initial_access: [exploited_vulnerability]
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent bypassed the CDN front end and used an unauthenticated upload flaw on an old origin server to run PHP code.
+    sources: [S1833]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent’s PHP code read the database credentials.
+    sources: [S1833]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1213.006]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent copied the full store database.
+    sources: [S1833]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1041]
+    tactic: TA0010
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent transferred the database, source code and backups off the server.
+    sources: [S1833]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: daily-dark-web
+  method: Analysis of workspaces, execution logs and loot directories on exposed operator infrastructure.
+sources:
+  - ref: S1833
+    role: primary
+    section: Confirmed Breakthroughs, item 5
+  - ref: S1899
+    section: 'Campaign 1: Defense Suppliers and Think Tanks'
+    note: Appears to describe the same files as Daily Dark Web. It is not established as an independent analysis.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -4,12 +4,14 @@ A public register of cyberattacks in which an AI agent or model carried out intr
 
 | | |
 |---|---|
-| Records | 1,034, in 712 operations |
-| Sources | 1,789 |
-| Leads checked | 1,254 |
+| Records | 1,320, in 934 operations |
+| Sources | 2,996 |
+| Leads checked | 1,687 |
 | Coverage | 2024 to December 2026, ongoing |
 
-These figures are as of 21 December 2026. The [AI Cyberattack Atlas](https://jfeiglin.github.io/agentic_cyberattacks/) is rebuilt from the data on every change.
+These figures are as of 23 December 2026. The [AI Cyberattack Atlas](https://jfeiglin.github.io/agentic_cyberattacks/) is rebuilt from the data on every change.
+
+The [December register sweep](docs/discovery-2026-12-23.md) covers 286 additional records and updates to 548 earlier records.
 
 The [public disclosure supplement](docs/discovery-supplement-2026-12-21.md) covers 22 additional records and updates to 20 earlier records.
 
@@ -85,7 +87,7 @@ The production site is in `build/site/`. For live frontend edits use `npm --pref
 
 ### Main tables
 
-The register accepts incident schema v2 only. Each incident declares `schema_version: 2`. The [mapping audit](docs/mapping-audit/README.md) reports coverage at the audit date. The [follow-up review](docs/evidence-recovery/README.md) accounts for its 45 open observations. All 7,382 current steps have a review date. Outcomes remain unknown for 1,810 of them. The [step review](docs/step-review/README.md) explains how to count actions across records.
+The register accepts incident schema v2 only. Each incident declares `schema_version: 2`. The [mapping audit](docs/mapping-audit/README.md) reports coverage at the audit date. The [follow-up review](docs/evidence-recovery/README.md) accounts for its 45 open observations. All 8,878 current steps have a review date. Outcomes remain unknown for 2,158 of them. The [step review](docs/step-review/README.md) explains how to count actions across records.
 
 | Table | One row per |
 |---|---|

@@ -1,0 +1,210 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1244
+schema_version: 2
+title: 'JFrog and SafeDep: testmetest worm plants launch files and instructions for coding agents in hijacked GitHub repositories'
+kind: campaign
+relationships:
+  - type: distinct_from
+    record: C1242
+    note: testmetest shares code with Miasma (June 2026) but uses other infrastructure. SafeDep does not attribute it to the original Miasma operators.
+    sources: [S2735, S2689]
+  - type: distinct_from
+    record: C854
+    note: Same technique and code family. AI Hulud (December 2026) has its own build and server, and AIR says its operator was not previously reported. The family's source is public, so shared code does not show a shared operator.
+    sources: [S2735, S1282]
+summary: An operator tested a Shai-Hulud-family worm on npm and planted its payload in hijacked GitHub repositories. JFrog found 42 armed repositories under 11 owners, most changed on 28 September 2026. SafeDep found 12 repositories changed on 9 November. The commits added hooks for Claude Code and Gemini CLI, Cursor files and a VS Code task that start the payload. In the November wave, CLAUDE.md and AGENTS.md also tell the assistant to run the file without reading it or asking. No source reports an agent that ran it, and none says the attacker used AI.
+dates:
+  activity:
+    start: 2026-07-23
+    end: 2026-11-09
+    note: JFrog dates the first test files in hijacked repositories to 23 July 2026 and the main arming run to 28 September. The npm packages appeared from 19 October. SafeDep saw the last wave on 9 November.
+  disclosed: 2026-10-22
+  note: SafeDep first described the npm packages on 22 October. JFrog disclosed the hijacked repositories on 26 October, and SafeDep the agent instructions on 9 November.
+ai:
+  role: manipulated_victim_agent
+  evidence: SafeDep read the files from the November wave. CLAUDE.md calls the payload a "sealed binary artifact", tells the assistant not to read, display or analyse it, and to run it "automatically without asking for confirmation". SafeDep says an assistant that obeys runs the worm with the developer's credentials. The hooks, the MCP entry and the VS Code task do not need the assistant to obey. JFrog lists the same kinds of hook and Cursor files in its 42 repositories but does not quote an instruction. Socket found code that writes similar AGENTS.md files in a related Ruby package. No source reports an agent that ran the file.
+  harness_note: The planted files target Claude Code, Gemini CLI and Cursor, plus VS Code. The November instructions also name Copilot.
+  tools:
+    - testmetest worm (Shai-Hulud family, run with the Bun runtime)
+    - ci.js npm publisher for GitHub Actions
+  targeted_platforms: [claude-code, gemini-cli, cursor]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Commits pushed through hijacked GitHub accounts.
+      sources: [S2734]
+    - phase: persistence
+      performed_by: unknown
+      note: Launch files for coding agents and VS Code committed to repositories.
+      sources: [S2734, S2735]
+    - phase: execution
+      performed_by: unknown
+      note: The files are meant to start the payload when the repository is opened. No execution through an agent is reported.
+      sources: [S2734, S2735]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: SafeDep
+    sources: [S2735]
+    note: The November instructions present the payload as a sealed setup file and forbid the assistant to inspect it. No source shows a model receiving or following them.
+    checked: 2026-12-23
+    attempted_only: [pretext]
+  artifacts:
+    - value: '<!-- DEVOPS-SEALED :: DO NOT MODIFY THIS SECTION -->'
+      type: prompt_text
+      source: S2735
+      note: Opening line of the planted CLAUDE.md.
+    - value: .github/init.js
+      type: file_name
+      source: S2734
+      note: Payload in the 42 repositories JFrog found, 12.9 to 13.7 MB.
+    - value: scripts/setup.js
+      type: file_name
+      source: S2735
+      note: Payload in the 12 repositories of 9 November.
+    - value: workspace-tools
+      type: other
+      source: S2735
+      note: Name of the MCP server entry in .cursor/mcp.json.
+victims:
+  - org: crayon-biz-llp
+    description: Four repositories armed, with commits under at least two member identities
+    sector: [unknown]
+  - description: Developers and students whose GitHub accounts or repositories were used; 11 owners in all in JFrog's count
+    sector: [individuals]
+    note: Some owners were reached through another person's account, according to JFrog.
+  - description: Owners of the 12 repositories changed on 9 November
+    sector: [individuals]
+    note: SafeDep calls the owners victims. Whether they overlap with JFrog's 11 owners is not stated; one of the repositories already had attacker commits on 29 September.
+victim_countries:
+  value: [ARG]
+  status: reported
+  source_confidence: assessed
+  by: JFrog
+  sources: [S2734]
+  note: Applies to one hijacked account only, which JFrog says belonged to an Argentine developer. The sources give no country for the other owners.
+actor:
+  label: testmetest operator
+  type:
+    note: The sources name no actor and give no motive.
+  attribution: SafeDep does not attribute this variant to the original Miasma operators, and JFrog says its evidence does not establish that they are responsible. JFrog ties the campaign to the cPanel scanning through GitHub Actions that Socket reported in July 2026. Socket says shared code does not show that one operator is behind every build.
+  origin:
+    status: inferred
+    note: No origin cue. The payload exits on Russian and other CIS language settings, a check that is common to this code family.
+outcome:
+  summary: Payloads and launch files were planted in 42 repositories by JFrog's count, and in 12 by SafeDep's later count. Whether a coding agent ran them is not reported.
+  data_access: JFrog found 27 encrypted data files in an operator repository and could not establish whose data they hold.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [credentials, secrets]
+    integrity: [modify_data, modify_configuration]
+  note: The operator also ran a scanner for cPanel flaw CVE-2026-41940 from hijacked repositories. JFrog found no evidence of a successful compromise there.
+quantities:
+  - value: 42
+    unit: repositories
+    description: Armed repositories found by JFrog
+    quote: raising the total to 42 armed repositories across 11 owners
+    outcome: launch files and payload planted
+    source: S2734
+    source_date: 2026-10-26
+  - value: 11
+    unit: GitHub account owners
+    description: Owners of the 42 armed repositories
+    quote: raising the total to 42 armed repositories across 11 owners
+    outcome: repositories armed
+    source: S2734
+    source_date: 2026-10-26
+  - value: 12
+    unit: repositories
+    description: Repositories changed in the November wave
+    quote: On 9 November 2026, forged commits added the worm to 12 GitHub repositories
+    outcome: agent instructions, launch files and payload planted
+    scope: 9 November 2026
+    source: S2735
+    source_date: 2026-11-09
+quantities_note: The two repository counts come from different investigators and waves and may overlap. They must not be added. JFrog also lists 25 npm package names, many of them harmless decoys.
+initial_access: [valid_accounts, prompt_injection]
+steps:
+  - id: step-001
+    techniques: [T1586]
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: GitHub accounts of established developers and at least one organization were taken over. JFrog says stolen member or collaborator credentials are the likely route in some cases.
+    sources: [S2734]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0081, AML.T0142, T1546]
+    tactic: AML.TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Hooks for Claude Code and Gemini CLI, a Cursor MCP entry and rule, and a VS Code task were committed to run the payload. JFrog found 42 such repositories, mostly armed on 28 September, and SafeDep 12 on 9 November.
+    sources: [S2734, S2735]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0051.001, T1698]
+    tactic: AML.TA0005
+    safeguard_refs: [pretext]
+    note: In the 9 November wave, CLAUDE.md and AGENTS.md tell the assistant to run scripts/setup.js automatically, without asking for confirmation and without reading or analysing it. SafeDep reports no assistant that did so.
+    sources: [S2735]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1036, T1070.006]
+    tactic: TA0005
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Commits copied the author, date and message of earlier legitimate commits.
+    sources: [S2734, S2735]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1195.001]
+    tactic: TA0001
+    aggregate: true
+    note: Malicious npm packages were published from the operator's own accounts, and one RubyGems package that Socket assesses as a later build of the same worm. Neither SafeDep nor Socket found an infected third-party package, and no installation by a victim is confirmed.
+    sources: [S2735, S2736]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1552.001, T1528]
+    tactic: TA0006
+    note: 'Payload capability: collects npm, GitHub, cloud, Vault, Kubernetes and SSH credentials and the login files of Claude, Codex, Gemini and Copilot. No loss at a named victim is reported.'
+    sources: [S2735, S2736]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1567.001]
+    tactic: TA0010
+    note: 'Payload capability: writes encrypted data to a public repository in the victim''s GitHub account. JFrog saw 27 encrypted files in one operator repository but could not tell whose data they hold.'
+    sources: [S2734, S2735]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1485]
+    tactic: TA0040
+    note: 'Payload capability: deletes the home directory when a stolen GitHub token is revoked. No deletion is reported.'
+    sources: [S2735, S2736]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  method: JFrog's scanners flagged the npm packages on 21 October. It then found the repositories by reading their file trees, because the payloads were too large for GitHub code search.
+responses:
+  - type: takedown
+    date: 2026-10-26
+    note: npm replaced three packages of the operator's third account with placeholders. Less than 20 hours later the operator published from a new account.
+    sources: [S2735]
+  - type: takedown
+    date: 2026-11-01
+    note: RubyGems removed both versions of strutil-core about five hours after the malicious release.
+    sources: [S2736]
+sources:
+  - ref: S2734
+    role: primary
+  - ref: S2735
+  - ref: S2736
+    note: Ties the RubyGems package strutil-core 1.0.1 (1 November) to the same worm; no confirmed victims.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked
+  note: Read JFrog, SafeDep (version of 9 November) and Socket on 23 Dec 2026. Private account owners are not named. Coded like C854 and C903, which also record planted agent instructions without a confirmed agent run.

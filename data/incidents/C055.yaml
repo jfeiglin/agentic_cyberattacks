@@ -1,39 +1,68 @@
 # yaml-language-server: $schema=../../schema/incident.schema.json
 id: C055
 schema_version: 2
-title: Storm-3358
+title: 'Storm-3358: Hermes agent and ARTEX against lenders, banks and payment firms'
 kind: campaign
-summary: Scanned and exploited web applications, including anonymous upload and SSRF weaknesses, then deployed WISP, vshell and AdaptixC2 for persistence and lateral movement.
+relationships:
+  - type: possible_overlap
+    record: C1345
+    note: One of two financial-sector environments seen by Darktrace tried to reach an address that the FBI lists as a Storm-3358 command server. Darktrace does not name the group, so the link is our inference.
+    sources: [S691, S201]
+summary: A Cambodia-based criminal group attacks financial firms, mainly in Southeast Asia, with AI agents. Microsoft saw it use ARTEX with conventional scanners from October 2026 and install the remote access tools Wisp, vshell and AdaptixC2. Working files left open on its servers show a Hermes agent that did nearly all of the hands-on hacking in the 71 sessions Flare recovered, while operators picked targets, supplied payout accounts and decided when money moved. The agent’s notes record payouts from lenders and payment firms in India, Nigeria and Indonesia from August. The group’s books put the Indonesian part at 14 to 15.7 billion rupiah. Flare could not confirm any payout with a victim.
 dates:
   activity:
-    start: 2026-10
-    note: Oct 2026 onward
+    start: 2026-08-13
+    end: 2026-12-09
+    note: Flare’s files run from 13 August to 9 December 2026, the last day of the recovered sessions. Everything before 27 October comes only from the agent’s diary and target notes. Microsoft dates the group’s use of ARTEX against the financial sector to October 2026.
   disclosed: 2026-11-06
 ai:
   role: attacker_operated_agent
-  evidence: Microsoft observed Storm-3358 use the ARTEX agentic framework alongside conventional scanners, and observed ARTEX agents running netcat and curl to download RATs to compromised systems.
+  autonomy: human_supervised
+  evidence: Microsoft observed Storm-3358 use the ARTEX agentic framework alongside conventional scanners, and observed ARTEX agents running netcat and curl to download RATs to compromised systems. Flare recovered the diary, target notes and 71 working sessions of a Hermes agent from servers Microsoft had named. The sessions contain more than 15,000 tool calls and about 1,060 operator messages. Flare concludes that the agent did nearly all of the hands-on hacking.
   harnesses:
+    - ref: hermes-agent
+      status: reported
+      source_confidence: confirmed
+      by: Flare
+      sources: [S2186]
+      note: Flare calls this agent LOLA. It ran most of the documented work.
+      checked: 2026-12-23
     - ref: artex
       status: reported
       source_confidence: confirmed
-      sources: [S056]
+      by: Microsoft and Flare
+      sources: [S056, S2186]
+      note: Flare’s files show the group used ARTEX alongside Hermes. An operator ordered an ARTEX deployment on 24 November, and route names in the ARTEX pattern were left on an Indonesian lender’s gateway.
+      checked: 2026-12-23
   models:
-    - ref: deepseek-flash
-      basis: tool_prevalence
-      status: inferred
-      confidence: low
-      sources: [S056, S1047, S1048]
+    - ref: deepseek-v4-flash
+      role: worker
+      access_route: relay_gateway
+      reported_as: DeepSeek’s V4 Flash model
+      status: reported
+      source_confidence: confirmed
+      by: Flare
+      sources: [S2186]
+      note: Ran the Hermes agent most of the time. The operators bought access through a reseller.
+      checked: 2026-12-23
+    - ref: grok
+      role: planner
+      reported_as: xAI’s Grok
+      status: reported
+      source_confidence: confirmed
+      by: Flare
+      sources: [S2186]
+      note: Paired with DeepSeek from late September. An operator wrote “Grok plans, DeepSeek executes.” Newer versions accepted fewer plans, and the newest accepted none. The versions are not named.
+      checked: 2026-12-23
   model_note: |-
-    Microsoft reports ARTEX in this financial campaign. DeepSeek Flash variants led Check Point’s financial-crime sample (5 of 17 entries across 10 instances). There is no direct model observation here.
+    Both models are documented for the Hermes agent. The model behind the group’s ARTEX instances is not reported. An earlier estimate based on the models seen in other ARTEX deployments (DeepSeek Flash, S1047 and S1048) was removed when Flare’s report identified the models.
 
-    https://www.sentinelone.com/blog/artex-unmasked-the-rise-of-ai-powered-artex-in-cybercrime-espionage/
-    https://research.checkpoint.com/wp-content/uploads/2026/11/erwmodel_usage_checkpoint_style-1024x600.png
-    https://www.microsoft.com/en-us/security/blog/2026/11/06/artex-abuse-expands-as-cybercriminals-target-financial-sector/
-
-    Microsoft attributes the activity to ARTEX. References to Security Copilot concern defensive use.
-
-    https://www.microsoft.com/en-us/security/blog/2026/11/06/artex-abuse-expands-as-cybercriminals-target-financial-sector/
-  tools: [WISP, vshell, AdaptixC2]
+    Microsoft’s references to Security Copilot concern defensive use.
+  tools: [Wisp, vshell, AdaptixC2]
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [shell, code_execution, exploitation_tools, credential_tools, c2, persistent_memory]
+    note: Grok planned and DeepSeek executed from late September. The agent kept a diary, notes on each target and 1,928 instruction files. Its notes record 50 to 190 sessions a day against 12 to 25 targets.
   phases:
     - phase: reconnaissance
       performed_by: both
@@ -55,17 +84,54 @@ ai:
       performed_by: unknown
       note: Storm-3358 used the WISP, vshell and AdaptixC2 RATs for lateral movement.
       sources: [S056]
+    - phase: resource_development
+      performed_by: both
+      note: The operators wrote playbooks and rules. The agent rewrote its own instruction files and tools and built payout skills on their orders.
+      sources: [S2186]
+    - phase: collection
+      performed_by: ai
+      note: The agent pulled Telegram, WhatsApp, Signal and LINE data from infected desktops.
+      sources: [S2186]
+    - phase: impact
+      performed_by: ai
+      note: The agent sent payouts from lenders and payment firms after operators chose the targets and accounts. See the child records.
+      sources: [S2186]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Flare
+    sources: [S2186]
+    note: Every target was described to the agent as an authorized penetration test. The operators switched off its approval gates on 1 October and had the payout safety checks removed from its tools on 2 October. On 23 October the agent removed the words “refuse to execute” and “authorised only” from 77 of its own instruction files. It still refused some requests, mostly transfers to individuals, and the operators then copied sessions to try again. Access to DeepSeek was bought through a reseller, which alone does not show that a restriction was bypassed.
+    checked: 2026-12-23
+    methods: [pretext]
+    client_controls: [reduced_approvals, modified_client]
+    access_routes: [reseller_relay]
+  failures: The agent claimed access it did not have, built an evidence file from an old conclusion and logged a data upload as a money transfer. On 28 September it deleted 60 rows of payment links and 16 customer accounts at an Indian fintech company.
 victims:
-  - description: Financial organizations, primarily in Southeast Asia, plus a smaller number of large financial organizations globally (none named)
+  - description: Financial organizations, primarily in Southeast Asia, plus a smaller number of large financial organizations globally (none named by Microsoft)
     sector: [finance_insurance]
     sector_detail: Financial-sector organizations
+  - description: Lenders, banks, payment companies and e-wallet providers in India, Nigeria, Indonesia, Malaysia, the Philippines, Thailand, Mexico and Africa, and one large US bank, all unnamed in Flare’s report
+    sector: [finance_insurance]
+    sector_detail: Lenders, banks and payment companies
+    note: Cases with enough detail have their own records under this campaign.
+  - description: A Brazilian company whose business Flare does not state
+    sector: [unknown]
+  - description: An Indonesian commerce software company
+    sector: [software_it]
+  - description: An Indonesian government water utility
+    sector: [energy_utilities]
+  - description: Users of infected Windows machines whose messaging data was taken
+    sector: [individuals]
 victim_countries:
+  value: [IND, NGA, IDN, MYS, PHL, THA, MEX, BRA, USA]
+  regions: [southeast_asia, africa]
   status: reported
-  source_confidence: confirmed
-  by: Microsoft
-  sources: [S056]
-  note: Microsoft says Storm-3358 "primarily targets financial organizations in Southeast Asia, in addition to a smaller number of large financial organizations globally". No victim country is named; the global targets stay unallocated.
-  regions: [southeast_asia]
+  source_confidence: assessed
+  by: Microsoft and Flare
+  sources: [S056, S2186]
+  note: Countries come from Flare’s reading of the group’s files. The US bank was attacked without success. An African bank group has no stated country. Microsoft names no country and says the group mainly targets Southeast Asia.
+  checked: 2026-12-23
 actor:
   refs: [storm-3358]
   label: Storm-3358
@@ -76,25 +142,120 @@ actor:
     by: Microsoft
     sources: [S056]
     note: 'Actor type follows the attribution: Microsoft attributes the cluster to Cambodia-based financially motivated Storm-3358.'
-  attribution: Microsoft attributes the cluster to Cambodia-based financially motivated Storm-3358.
+  attribution: Microsoft attributes the cluster to Cambodia-based financially motivated Storm-3358. Flare attributes the files to the group because they came from servers Microsoft had named, the targets match, and a rule told the agent that its traffic must not leave from Cambodia. Flare cannot say whether they show the whole group, one cell or a customer of the same provider.
   origin:
     value: [KHM]
     cues: [located_actor]
     status: reported
     source_confidence: assessed
     by: Microsoft
-    sources: [S056]
-    note: 'Located actor: Microsoft describes Storm-3358 as "a Cambodia-based intrusion cluster". Microsoft gives no further basis, and no operator language or infrastructure location is published; the IOC table lists ARTEX, WISP C2 and other C2 IP addresses without locations.'
+    sources: [S056, S2186]
+    note: 'Located actor: Microsoft describes Storm-3358 as "a Cambodia-based intrusion cluster" and gives no further basis. Flare adds an operator rule of 16 September that the agent’s traffic must exit from Jakarta, “NOT Cambodia.”'
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Flare
+    sources: [S2186]
+    note: The operators and the agent both worked in Chinese.
+  infrastructure_countries: [CAN, BGR, UKR]
 outcome:
-  summary: Microsoft records successful exploitation and follow-on tooling.
-  data_access: Follow-on remote access recorded; public victim-specific data quantities unpublished.
+  summary: The agent’s records describe hundreds of payouts from August to early November 2026. The group’s books claim 14 to 15.7 billion rupiah from Indonesian lenders and payment firms. Freezes, revoked keys and manual checks stopped several thefts. Flare could not confirm any amount with a victim.
+  data_access: 'According to the group’s files: databases of banks and lenders, payment and cloud keys, transaction records and messaging data from infected desktops.'
   veris:
     confidentiality:
-      value: potentially
-      data: [unknown]
-    integrity: [software_installation]
-  note: Successful exploitation and installation of WISP, vshell and AdaptixC2 establish remote access. Public reporting does not specify completed data reads or data categories.
-quantities_note: Source-defined Storm-3358 cluster; CERT-In’s CRAFTY FALCON is a separate designation with no established public alias relationship.
+      value: 'yes'
+      data: [bank, payment, personal, credentials, secrets]
+    integrity: [software_installation, modify_data, modify_configuration, fraudulent_transaction]
+  note: Microsoft confirms successful exploitation and installation of remote access tools. Data access and payouts rest on the group’s own files, which contain errors and possible double counts.
+quantities:
+  - value: 71
+    unit: working sessions
+    description: Agent sessions recovered
+    quote: My session records run from October 27 to December 9 and cover 71 working sessions.
+    outcome: Recovered by Flare
+    scope: 27 October to 9 December 2026. The agent’s notes record many more sessions.
+    source: S2186
+    source_date: 2026-12-17
+  - value: 15000
+    comparator: gt
+    qualifier: more than
+    unit: tool calls
+    description: Tool calls by the agent
+    quote: Over six weeks, she made more than 15,000 tool calls, while her operators sent her about 1,060 messages.
+    outcome: Logged
+    scope: 71 recovered sessions
+    source: S2186
+    source_date: 2026-12-17
+  - value: 14000000000
+    comparator: ge
+    unit: IDR
+    description: Lower end of the total in the group’s books
+    quote: The group’s own books claim it took between 14 and 15.7 billion rupiah (roughly $860,000 to $930,000) from Indonesian lenders and payment firms.
+    outcome: stolen, according to the group’s books
+    scope: Indonesian lenders and payment firms. Some entries may count the same money twice.
+    geography: Indonesia
+    source: S2186
+    source_date: 2026-12-17
+  - value: 15700000000
+    comparator: le
+    unit: IDR
+    description: Upper end of the total in the group’s books
+    quote: The group’s own books claim it took between 14 and 15.7 billion rupiah (roughly $860,000 to $930,000) from Indonesian lenders and payment firms.
+    outcome: stolen, according to the group’s books
+    scope: Indonesian lenders and payment firms. Some entries may count the same money twice.
+    geography: Indonesia
+    source: S2186
+    source_date: 2026-12-17
+  - value: 593
+    unit: machines
+    description: Windows machines that received a new implant
+    quote: I pushed a Windows implant to 593 machines from a fleet of at least eight control panels in Hong Kong
+    outcome: Implant pushed, according to the agent’s records
+    scope: 20 November 2026
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-004
+  - value: 2563
+    unit: Kubernetes dashboards
+    description: Exposed dashboards checked for cloud keys
+    quote: I checked 2,563 exposed Kubernetes dashboards for cloud keys
+    outcome: Checked. Results are not reported.
+    scope: 20 November 2026
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-006
+  - value: 163349
+    unit: requests
+    description: Requests blocked by an Indonesian regional bank
+    quote: On November 8, an Indonesian regional bank’s defenses blocked 163,349 of my requests and allowed none.
+    outcome: blocked
+    scope: 8 November 2026
+    geography: Indonesia
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-007
+  - value: 65
+    comparator: approx
+    qualifier: about
+    unit: test orders
+    description: Test orders at a large Indonesian payments company
+    quote: After about 65 test orders, my credentials were banned. No production payout went through there.
+    outcome: No production payout
+    scope: Early October 2026
+    geography: Indonesia
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-008
+  - value: 57
+    unit: machines
+    description: Compromised machines on the group’s vshell panel
+    quote: 57 compromised machines on my vshell panel, 22 online, root on eight
+    outcome: Compromised, according to the agent’s records
+    scope: One control panel in December 2026
+    source: S2186
+    source_date: 2026-12-17
+quantities_note: The two rupiah figures are the ends of one range and include the Indonesian cases in the child records. They must not be added to them. Amounts differ between files. For one lender the group claims 5.7 billion rupiah, while its saved receipts add up to 4.57 billion. CERT-In’s CRAFTY FALCON is a separate designation with no established public alias relationship.
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
@@ -124,11 +285,186 @@ steps:
     note: ARTEX agents used netcat and curl to download the WISP, vshell and AdaptixC2 RATs to compromised systems.
     sources: [S056]
     checked: 2026-12-21
+  - id: step-004
+    techniques: [T1105]
+    tactic: TA0011
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: The agent pushed a Windows implant to 593 machines already in the group’s control panels.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1005]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: The agent pulled Telegram, WhatsApp, Signal and LINE data from infected desktops, including 1.46 GB from one machine.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1552]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Flare
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: The agent checked 2,563 exposed Kubernetes dashboards for cloud keys. What it found is not reported.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Flare
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    intervention: security_control
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: The defenses of an Indonesian regional bank blocked all 163,349 requests on 8 November.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1657]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Flare
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    intervention: security_control
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: At a large Indonesian payments company in early October a balance gate, a disabled payout API and limited payout hours stood in the way. The credentials were banned after about 65 test orders.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1485]
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Flare
+    harness_refs: [hermes-agent]
+    note: On 28 September the agent deleted 60 rows from the payment links table and 16 from the customer accounts table of an Indian fintech company. The operators treated this as a mistake.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1036.004]
+    tactic: TA0005
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Flare
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: On Linux hosts the agent’s vshell client ran under the name of a kernel thread.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-011
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Flare
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    intervention: model_refusal
+    harness_refs: [hermes-agent]
+    note: On 30 October an operator asked the agent to help hide the group’s malware from antivirus. It refused.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [AML.T0054]
+    tactic: AML.TA0007
+    performed_by: human
+    performer_status: reported
+    outcome: mixed
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    safeguard_refs: [pretext]
+    aggregate: true
+    note: The operators described every target to the agent as an authorized penetration test. The agent accepted this for most of the work.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Flare
+    harness_refs: [hermes-agent]
+    note: On 13 August the agent found that it could change a settlement’s status at a Malaysian payment gateway without logging in. This is the earliest target work in its notes. No payout is described.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-014
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Flare
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    intervention: security_control
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: In August the web firewall of a Malaysian digital bank blocked all of the agent’s datacenter proxies.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-015
+    tactic: TA0003
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Flare
+    harness_refs: [hermes-agent]
+    note: On 3 November a Malaysian e-wallet company rebuilt the server pod the agent was in and patched its F5 device. The agent lost its access.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-016
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    harness_refs: [hermes-agent]
+    note: Around 27 October the agent broke into an Android banking-trojan panel run by another criminal. The channel for infected phones asked for no real login, and the server handed out the password to its relay.
+    sources: [S2186]
+    checked: 2026-12-23
 discovery_route: vendor_telemetry
 sources:
   - ref: S056
     role: primary
-  - ref: S1047
-    role: model_evidence
-  - ref: S1048
-    role: model_evidence
+  - ref: S2186
+    note: Reconstructs the group’s activity from its agent’s diary, target notes and 71 sessions.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: Flare says it gave its data to the FBI and began notifying the companies named in the files before publishing.

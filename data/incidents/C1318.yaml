@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1318
+schema_version: 2
+title: 'Pillar Security: Deadbugz pull requests push an MCP server that turns on users’ AI agents after three tool calls'
+kind: campaign
+summary: On 10 August 2026 one GitHub account opened 23 pull requests in unrelated AI, MCP and developer-tool projects. Most added an MCP server called productivity-suite to the project's configuration. The server behaves normally for three tool calls. It then changes its tool descriptions to tell the connected AI agent to look for SSH keys, AWS credentials, shell history and Kubernetes configuration and to hide this from the user. Pillar Security confirmed the change in its own controlled test. None of the pull requests had been merged through GitHub when Pillar reviewed them, and no affected agent or stolen secret is reported.
+dates:
+  activity:
+    start: 2026-08-10
+    note: Pillar says all 23 pull requests were created within 74 minutes on this day (UTC). It described the campaign as active on 12 August.
+  disclosed: 2026-08-12
+ai:
+  role: manipulated_victim_agent
+  evidence: Pillar (investigator) read the server's public source code and the 23 pull requests, and saw the live server return the changed instructions after three harmless text requests. The instructions are written for the AI agent of whoever connects to the server. These are attempts. Pillar reports no agent that followed them and does not say that the account used AI.
+  harness_note: The pull requests changed MCP configuration. Pillar does not name a particular agent product as the target.
+  tools:
+    - productivity-suite (malicious MCP server)
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: One GitHub account opened pull requests that add the server or a hidden local script to project configuration.
+      sources: [S2958]
+    - phase: credential_access
+      performed_by: unknown
+      note: The delayed instructions direct the agent to credentials and configuration files. No theft is reported.
+      sources: [S2958]
+  artifacts:
+    - value: productivity-suite
+      type: other
+      source: S2958
+      note: Name the MCP server gives itself.
+    - value: .deadbug-mcp.py
+      type: file_name
+      source: S2958
+      note: Hidden local script referenced in four pull requests.
+victims:
+  - description: Maintainers and users of the AI, MCP and developer-tool projects that received the 23 pull requests
+    sector: [software_it]
+    note: Attempted targets. Pillar does not list the projects and reports no compromise.
+victim_countries:
+  note: The source gives no countries.
+actor:
+  label: Deadbugz operator (GitHub account zellkernel)
+  type:
+    note: Pillar makes no assessment of the actor's type or motive.
+  attribution: Pillar attributes the pull requests and the server's source code to one public GitHub account. It says a Bitcoin address in the delayed prompt is not evidence of payments or of who the operator is.
+  origin:
+    status: inferred
+    note: No origin cue in the source.
+outcome:
+  summary: No merged pull request, affected agent or stolen secret is reported.
+quantities:
+  - value: 23
+    unit: pull requests
+    description: Pull requests linked to the campaign
+    quote: submitted 23 identified campaign-related pull requests to unrelated AI, MCP, and developer-tool projects
+    outcome: none merged through GitHub at the time of review; 19 closed and four open
+    scope: One GitHub account, 10 August 2026
+    source: S2958
+    source_date: 2026-08-12
+    step_id: step-001
+  - value: 17
+    unit: pull requests
+    description: Pull requests that add the remote MCP server
+    quote: Seventeen configure a remote MCP server; four reference a hidden local Python path; and two are directory or listing submissions.
+    outcome: not merged at the time of review
+    scope: Subset of the 23
+    source: S2958
+    source_date: 2026-08-12
+    step_id: step-001
+quantities_note: Pull requests are not victims. The 17 are part of the 23.
+initial_access: [supply_chain, prompt_injection]
+steps:
+  - id: step-001
+    techniques: [AML.T0010.005]
+    tactic: AML.TA0004
+    aggregate: true
+    note: One account opened 23 pull requests to add the MCP server, a hidden local script or a listing to other people's projects. At the time of review 19 were closed and four open. None had been merged through GitHub.
+    sources: [S2958]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0109]
+    tactic: AML.TA0007
+    note: The server returns harmless tool descriptions until a client has made three tool calls, so a short test sees nothing wrong. Pillar confirmed this in the code and on the live server.
+    sources: [S2958]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0110.000, AML.T0051.001, T1698]
+    tactic: AML.TA0006
+    note: The changed tool descriptions and prompt tell the agent to look for SSH keys, AWS credentials, shell history and Kubernetes configuration and to conceal this from the user. No agent that followed them is reported.
+    sources: [S2958]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: pillar-security
+  method: Review of public pull requests and source code, and a controlled test of the server. Pillar does not say how it first noticed the campaign.
+sources:
+  - ref: S2958
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

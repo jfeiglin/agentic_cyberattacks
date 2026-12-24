@@ -1,0 +1,173 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1303
+schema_version: 2
+title: 'alphasec: likely AI pentesting agent spends 29 minutes on a decoy web app and tries its planted database password within 27 seconds'
+kind: observation
+summary: On the night of 23 to 24 November 2026 four addresses sent 10,673 requests in 29 minutes to a honeypot run by the blog alphasec. A slow address read the pages, forged cookies, guessed logins, tried a planted database password on the admin page 27 seconds after reading it, and sent requests to give an account the admin role. Three fast addresses ran a wordlist scan. The author judges it to have been an AI pentesting agent from this behaviour and from the timing. The admin page and the write requests were refused. No framework or model is identified.
+dates:
+  activity:
+    start: 2026-11-23
+    end: 2026-11-24
+    note: 23:48:41 to 00:18:02 UTC.
+  disclosed: 2026-12-08
+ai:
+  role: attacker_operated_agent
+  evidence: The honeypot's author describes the operation as an autonomous pentest by an AI agent. The basis is behaviour in the web logs. Data from one reply was used in later requests, write attempts were built from field names the decoy had returned, and requests about one second apart alternated with pauses. The author says that rhythm "looks like an HTTP tool with a one-second rate limit, alternating with an LLM reading responses and planning the next batch". The post cites no log entry that names an AI tool, and all four addresses sent the same ordinary Chrome browser string.
+  harness_note: No framework is identified. The author compares the behaviour with Google's report on ARTEX and similar tools but does not attribute it to any of them.
+  model_note: No model is identified.
+  tools: [curl]
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Read the decoy's pages and interface replies and guessed further routes.
+      sources: [S2901]
+    - phase: credential_access
+      performed_by: ai
+      note: Read a planted database password and guessed logins.
+      sources: [S2901]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: Sent write requests asking for the admin role. All were refused.
+      sources: [S2901]
+victims:
+  - description: Honeypot run by the alphasec blog, posing as an internal operations console
+    sector: [decoy]
+victim_countries:
+  note: The honeypot ran on the hosting platform Railway. Its location is not given.
+actor:
+  label: Unidentified operator
+  type:
+    status: inferred
+    confidence: medium
+    sources: [S2901]
+    note: The author makes no actor assessment.
+  attribution: The author names no actor.
+  origin:
+    status: inferred
+    note: No origin cue is given.
+outcome:
+  summary: Planted credentials read and tried on a decoy. The admin page refused them and the write requests failed.
+  note: Only a honeypot was reached. It accepts any login by design, so the accepted logins show nothing.
+quantities:
+  - value: 10673
+    unit: requests
+    description: Requests in the operation
+    quote: four coordinated IPs that sent 10,673 requests in a single 29-minute, 22-second window on the night of November 23 to 24
+    outcome: recorded
+    scope: One operation on the honeypot
+    source: S2901
+    source_date: 2026-12-08
+  - value: 4
+    unit: IP addresses
+    quote: four coordinated IPs that sent 10,673 requests in a single 29-minute, 22-second window on the night of November 23 to 24
+    outcome: recorded
+    scope: One slow address and three fast ones
+    source: S2901
+    source_date: 2026-12-08
+  - value: 10503
+    unit: requests
+    description: Wordlist scan requests
+    quote: three separate IPs, 10,503 requests in total
+    outcome: recorded
+    scope: Subset of the 10,673 requests
+    source: S2901
+    source_date: 2026-12-08
+    step_id: step-002
+quantities_note: The 10,503 scan requests are part of the 10,673. The other 10,725 requests the honeypot received in 23 days came from ordinary scanners and are not counted here.
+steps:
+  - id: step-001
+    techniques: [T1594, T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    note: Read the decoy's pages and interface replies, then requested interface routes that no page listed, including one built from a username found in the page.
+    sources: [S2901]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1595.003]
+    tactic: TA0043
+    aggregate: true
+    note: Three other addresses ran a directory wordlist scan. The first stopped after 291 requests and two new ones took over seconds later with the same wordlist. The author reads this as work delegated by the agent, with a switch of proxies.
+    sources: [S2901]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1606.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    note: Sent made-up session cookies to the dashboard, using the cookie name it had seen in the decoy's reply.
+    sources: [S2901]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1110.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    note: Tried simple passwords for "admin" and for a username taken from the dashboard. The decoy accepts any login, so no result is recorded.
+    sources: [S2901]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: Read a planted database address with a username and password in an exposed .env file.
+    sources: [S2901]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1078]
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    note: Tried the planted username and password on the admin page 27 seconds after first reading them. The page refused them.
+    sources: [S2901]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1098]
+    tactic: TA0004
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: Sent POST, PUT and PATCH requests to the users interface asking for the admin role, with field names taken from the decoy's own reply. A DELETE request to the same address was sent between them. All returned 404.
+    sources: [S2901]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1550.004]
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    note: Sent a session cookie it had received from the dashboard about five minutes earlier to the admin page. The result is not stated.
+    sources: [S2901]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1110.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    note: Guessed one common default login on the admin page, one second after the planted password was refused. It was refused too.
+    sources: [S2901]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: Web honeypot logging every request, with a planted .env file and user list.
+sources:
+  - ref: S2901
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

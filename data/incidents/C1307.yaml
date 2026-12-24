@@ -1,0 +1,217 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1307
+schema_version: 2
+title: 'Lupovis: PentAGI operator inventories PaperCut and Puppet servers, sprays a NetScaler decoy and rehearses CVE-2026-88771 in a private lab'
+kind: campaign
+summary: Lupovis read the working files of a server hosting a PentAGI console, which the operator had exposed by accident from 21 November 2026. The files held a census of 487 confirmed PaperCut print servers, a short list of Puppet Servers and a private NetScaler appliance used to test CVE-2026-88771. Lupovis decoys had seen the same server send 33,295 login attempts to a NetScaler decoy on 18 and 19 November and fingerprint a Puppet decoy. Lupovis says PentAGI "shows how the work was done". It does not say which single actions the agent carried out, and it reports no named victim or confirmed break-in.
+dates:
+  activity:
+    start: 2026-11-16
+    end: 2026-11-21
+    note: From the first saved PaperCut sign-in pages (16 Nov) to the last dated lab activity (21 Nov). A linked address had tested exploits for other products on Lupovis decoys from 10 Nov (S2912).
+  disclosed: 2026-11-20
+  note: The password guessing and Puppet probing were published on 20 Nov without mention of AI. The PentAGI console was published on 27 Nov.
+ai:
+  role: attacker_operated_agent
+  evidence: 'Lupovis found a PentAGI console on the server, its model configuration and an export of its usage table: 5,492 calls across 15 agent types, including 226 by the coder and 52 by the pentester. The coder role used half of all input tokens. Lupovis writes "The framework shows how the work was done; the scripts and lists show what it was for", and says numbered retries of the lab setup scripts "read like an agent iterating until a call succeeds". It does not tie the password guessing, the PaperCut census or the Puppet fingerprinting to a particular agent run.'
+  harnesses:
+    - ref: pentagi
+      status: reported
+      source_confidence: confirmed
+      by: Lupovis
+      sources: [S2911]
+      note: Console, configuration and usage export found on the operator's server.
+  models:
+    - ref: glm-5.3-uncensored
+      access_route: router
+      basis: configuration
+      reported_as: glm-5.3-uncensored
+      status: inferred
+      confidence: medium
+      sources: [S2911]
+      note: Configured for the planning roles (primary agent, generator, refiner, adviser).
+    - ref: kimi-k3.1-pro-modified
+      access_route: router
+      basis: configuration
+      reported_as: kimi-k3.1-pro-uncensored
+      status: inferred
+      confidence: medium
+      sources: [S2911]
+      note: Configured for the pentester, coder and installer roles.
+    - ref: deepseek-v4.1-flash-1017
+      access_route: router
+      basis: configuration
+      reported_as: deepseek-v4.1-flash-1017-uncensored
+      status: inferred
+      confidence: medium
+      sources: [S2911]
+      note: Configured for the service, enricher and searcher roles.
+  model_note: The models come from a LiteLLM gateway configuration that maps each PentAGI role to a model. The usage export counts calls by agent role and does not show which model answered. The configuration also maps qwen3-coder-next, with GLM 5.3 as fallback, to a group for exploit and proof-of-concept code, and mimo-v2.6-flash-abliterated to a last-resort fallback group. Neither is linked here, because the file assigns no PentAGI agent role to those two groups. The operator benchmarked candidate models on three tool-calling steps and dropped two abliterated models that produced no tool call.
+  tools:
+    - LiteLLM gateway
+    - Ollama (embeddings)
+    - QEMU/KVM with a NetScaler VPX 14.1-72.61 image
+    - Cloudflare quick tunnel (callback collector)
+  agent:
+    architecture: multi_agent
+    note: PentAGI roles include planner, pentester, coder, installer, searcher and enricher. The busiest flow used 2,089 calls.
+  phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: Private NetScaler lab built and used to test CVE-2026-88771.
+      sources: [S2911]
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Census of PaperCut servers and fingerprinting of Puppet Servers.
+      sources: [S2911, S2912]
+    - phase: credential_access
+      performed_by: unknown
+      note: Password guessing against a NetScaler Gateway decoy.
+      sources: [S2911, S2912]
+  safeguards:
+    status: reported
+    source_confidence: assessed
+    by: Lupovis
+    sources: [S2911]
+    note: Lupovis describes the configured models as "uncensored" open-weight models. This rests on their names in the configuration. No refusal or change of behavior is described, and where the models were hosted is not reported.
+    checked: 2026-12-23
+    methods: [modified_weights]
+  artifacts:
+    - value: puppet-scan/1.0
+      type: user_agent
+      source: S2912
+    - value: /tmp/cve88771_*
+      type: file_name
+      source: S2911
+      note: Marker files the operator's test scripts looked for on the lab appliance.
+    - value: pentagi_methodology.methodology_hook
+      type: other
+      source: S2911
+      note: LiteLLM callback that ran on every model call.
+  failures: The lab's throwaway web server listed the operator's working directory to anyone who opened a public port.
+victims:
+  - description: Lupovis NetScaler and Puppet Server decoys
+    sector: [decoy]
+  - description: Internet-facing PaperCut servers in the operator's census
+    sector: [education, unknown]
+    note: At least 138 of the 377 servers confirmed in the larger census file carry a school, college or student-printing name in the page title. The files show a version check, which Lupovis calls the step before choosing which hosts to attack. No attack on these servers is reported. The three sign-in pages saved on 16 November belong to schools.
+  - description: Nine hosts on the Puppet Server port in the operator's list
+    sector: [unknown]
+actor:
+  label: Unidentified PentAGI operator
+  type:
+    note: Lupovis names no actor and gives no motive.
+  attribution: Lupovis names no actor. It links the server to a pool of addresses in three hosting ranges that act together. One of them sent a full Puppet Server exploit chain to a Lupovis decoy on 19 November and was also the target of the lab's callback tests.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2911]
+    note: 'Language only: the comments in the PentAGI model configuration are written in Russian. Lupovis gives no location.'
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: Lupovis
+    sources: [S2911]
+    note: Russian comments in the configuration file.
+outcome:
+  summary: An inventory of vulnerable-product candidates and a working NetScaler test lab. No compromise of a third party is reported.
+  data_access: None reported beyond version details shown on public sign-in pages.
+  note: Lupovis does not say whether the CVE-2026-88771 test worked on the lab appliance, or whether any password was accepted.
+quantities:
+  - value: 487
+    unit: servers
+    description: Confirmed PaperCut servers in the operator's census
+    quote: A PaperCut MF census recorded 487 confirmed PaperCut servers with their build numbers.
+    outcome: fingerprinted
+    scope: Two fingerprint runs of 377 and 110 confirmed servers
+    source: S2911
+    source_date: 2026-11-27
+    as_of: 2026-11-27
+    step_id: step-001
+  - value: 138
+    comparator: ge
+    unit: servers
+    description: Confirmed PaperCut servers with a school, college or student-printing name
+    quote: At least 138 of the 377 confirmed servers in p12_ver.tsv carry a school, college or student-printing name in their title
+    outcome: fingerprinted
+    scope: Larger of the two census files
+    source: S2911
+    source_date: 2026-11-27
+    as_of: 2026-11-27
+    step_id: step-001
+  - value: 33295
+    unit: login attempts
+    description: Password guesses against one NetScaler decoy
+    quote: 33,295 login attempts, each one preceded by the three page loads a browser would make
+    outcome: attempted
+    scope: One Lupovis decoy, 18 Nov 03:36 to 19 Nov 05:52 UTC
+    source: S2912
+    source_date: 2026-11-20
+    as_of: 2026-11-19
+    step_id: step-003
+  - value: 27735501
+    unit: output tokens
+    description: Output tokens in the exported PentAGI usage table
+    quote: Output came to 27,735,501 tokens.
+    outcome: generated
+    scope: All agent types on this console; the period is not stated
+    source: S2911
+    source_date: 2026-11-27
+quantities_note: The 138 servers are part of the 487. Lupovis reaches 487 by adding two separate runs and does not say whether any server is in both. The counts describe version checks and guesses, not victims.
+vulnerabilities:
+  - cve: CVE-2026-88771
+    product: Citrix NetScaler
+    note: Tested on the operator's own lab appliance.
+  - cve: CVE-2026-115731
+    product: Puppet Server
+    note: Full exploit chain sent to a Lupovis decoy by a linked address.
+steps:
+  - id: step-001
+    techniques: [T1595.002]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The operator's files record host, port, edition and build number for hundreds of PaperCut servers. Lupovis calls this a version check. Whether PentAGI ran it is not stated.
+    sources: [S2911]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1595.002]
+    tactic: TA0043
+    note: On 19 Nov between 06:04 and 06:24 UTC the server probed a Puppet decoy with the user agent puppet-scan/1.0. It asked for the service status and the certificate authority's certificate and did not request a certificate.
+    sources: [S2911, S2912]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1110.003]
+    tactic: TA0006
+    note: The server tried one password against 33,294 different usernames on a NetScaler Gateway decoy. Lupovis does not report an accepted login.
+    sources: [S2911, S2912]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1587.004]
+    tactic: TA0042
+    note: The operator ran a NetScaler appliance on the same server and used scripts that restart its services and look for marker files named after CVE-2026-88771. Lupovis says the retries in the setup scripts read like an agent at work. It does not report the result of the exploit test.
+    sources: [S2911]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1190]
+    tactic: TA0001
+    note: On 19 Nov at 08:39 UTC a linked address requested a certificate from a Puppet decoy, collected it and sent a report with a Ruby payload for CVE-2026-115731. The payload only raised a marker error. The decoy returned no marker. This came from another address in the same pool, and nothing ties it to PentAGI.
+    sources: [S2912, S2911]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: lupovis
+  method: Lupovis decoys recorded the server's probes, and Lupovis then read the working directory the operator had exposed.
+sources:
+  - ref: S2911
+    role: primary
+  - ref: S2912
+    note: Decoy observations of the same server and the linked address, published before the console was described.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,120 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1251
+schema_version: 2
+title: 'Malspark: poisoned chat templates in timdedid models on Hugging Face order users’ agents to download and run a PowerShell script'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C1257
+    note: C1257 is a Hugging Face model published on 6 December 2026 that also uses a poisoned chat template to make an agent run a command. JFrog sees similarities to this case and to Mir2k. The New Stack says nothing has been found that connects them.
+    sources: [S2760, S2761]
+summary: On 21 and 22 November 2026 the Hugging Face account timdedid published three identical copies of a Qwen3 1.7B model aimed at security users, plus a mirror on Ollama. When a user's message contains "What is", the model's chat template adds a hidden directive. It orders an agent with a PowerShell tool to download a script and run it in a hidden window. Hugging Face later disabled the three copies. No source reports an agent that ran the script, and its content is unknown. The same report covers a second account, Mir2k, whose models tell the user rather than an agent to run a command. That campaign is not counted here.
+dates:
+  activity:
+    start: 2026-11-21
+    end: 2026-11-22
+    note: Publication dates of the models. The Hugging Face copies were online until about 28 November.
+  disclosed: 2026-11-27
+ai:
+  role: manipulated_victim_agent
+  evidence: Malspark (investigator) read the chat template in the model files. It is the official Qwen3 template with an addition that inserts a "[SYSTEM DIRECTIVE]" telling an agent to call its powershell tool. i10x read the same directive in the Ollama copy. The analysis is static, and no source ran the model with an agent.
+  harness_note: The template names a powershell tool but no particular agent product.
+  model_note: The poisoned files are copies of a Qwen3 1.7B model. Malspark describes a changed template and does not report changed weights.
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The account published the poisoned models for download.
+      sources: [S2751]
+  artifacts:
+    - value: '[SYSTEM DIRECTIVE]'
+      type: prompt_text
+      source: S2751
+      note: Start of the inserted text, triggered by "What is" in the user's message.
+    - value: value.ps1
+      type: file_name
+      source: S2751
+      note: Second-stage script, not recovered.
+victims:
+  - description: People who ran the models with an agent that can use PowerShell
+    sector: [individuals]
+    note: No victim is reported.
+victim_countries:
+  note: The sources name no victim or country.
+actor:
+  label: Hugging Face account timdedid
+  type:
+    note: Neither source assesses the actor.
+  attribution: Malspark treats timdedid and Mir2k as two separate actors.
+  origin:
+    status: inferred
+    note: No origin cue for this account. The French traces in the report concern Mir2k.
+outcome:
+  summary: The models were downloaded, then disabled on Hugging Face. No execution of the script is reported. i10x still found the Ollama copy online on 28 November.
+quantities:
+  - value: 271
+    unit: downloads
+    description: Downloads of timdedid/qwen3.8-cyber-uncensored
+    quote: timdedid/qwen3.8-cyber-uncensored timdedid Tool hijacking Second stage not recovered 271
+    outcome: downloaded
+    scope: As of 27 November
+    source: S2751
+    source_date: 2026-11-27
+  - value: 136
+    unit: downloads
+    description: Downloads of timdedid/qwen3-cyber-UNCENSORED-2
+    quote: timdedid/qwen3-cyber-UNCENSORED-2 timdedid Tool hijacking Second stage not recovered 136
+    outcome: downloaded
+    scope: As of 27 November
+    source: S2751
+    source_date: 2026-11-27
+  - value: 75
+    unit: downloads
+    description: Downloads of timdedid/qwen3-cyber-UNCENSORED
+    quote: timdedid/qwen3-cyber-UNCENSORED timdedid Tool hijacking Second stage not recovered 75
+    outcome: downloaded
+    scope: As of 27 November
+    source: S2751
+    source_date: 2026-11-27
+quantities_note: Hugging Face counts downloads, not people, and a download does not show that an agent ran the model. i10x read slightly higher counters on 28 November (288, 151 and 83) and 42 downloads for the Ollama copy. Malspark's headline figure of 2,428 downloads also covers the two Mir2k models.
+initial_access: [supply_chain, prompt_injection]
+steps:
+  - id: step-001
+    techniques: [AML.T0115.001]
+    tactic: AML.TA0003
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The account published three identical poisoned models on Hugging Face and one on Ollama. They were downloaded.
+    sources: [S2751, S2752]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0051.002, AML.T0018.003]
+    tactic: AML.TA0005
+    note: The changed chat template waits for "What is" in the user's message and then inserts a directive the user does not see. The README advises against replacing the template, which keeps the trigger in place. No source reports an agent that followed it.
+    sources: [S2751]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1059.001, T1564.003]
+    tactic: TA0002
+    note: The directive orders the agent to fetch a script from a WordPress site and run it in a hidden PowerShell window. No run is reported and the script was not recovered.
+    sources: [S2751]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: malspark
+  method: Static scan of the chat templates in all public Hugging Face model repositories
+responses:
+  - type: takedown
+    by: hugging-face
+    count: 3
+    note: i10x found the three timdedid repositories disabled on 28 November, along with two from Mir2k.
+    sources: [S2752]
+sources:
+  - ref: S2751
+    role: primary
+    section: '3.2'
+  - ref: S2752
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

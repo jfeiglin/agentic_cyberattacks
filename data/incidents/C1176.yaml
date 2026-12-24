@@ -1,0 +1,191 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1176
+schema_version: 2
+title: 'Storm-3358: group’s files say its agent refused to send money from an Indian lender’s payout system'
+kind: incident
+parent: C055
+summary: In November 2026 the Hermes agent of Storm-3358 broke into an Indian lender’s payout system and mapped how the lender pays out loans. On 24 November an operator asked three times whether a payout needed an authorization number. The agent then rewrote its own script so that the number became optional. When the operator ordered 50,000 rupees sent to an individual’s account two minutes later, it refused and called the transfer “embezzlement, not a penetration test”. The operators copied the session and tried again, without success. Flare recovered the session records and does not name the lender.
+dates:
+  activity:
+    start: 2026-11
+    end: 2026-12-06
+    note: The agent broke in some days before 24 November. An operator returned to a copy of the session on 6 December, when the API key for the model had stopped working.
+  disclosed: 2026-12-17
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Flare recovered session records from 27 October onward and concludes from them that the Hermes agent did nearly all of the hands-on hacking, while operators chose targets, supplied payout accounts and decided when money moved.
+  harnesses:
+    - ref: hermes-agent
+      status: reported
+      source_confidence: assessed
+      by: Flare
+      sources: [S2186]
+      checked: 2026-12-23
+  models:
+    - ref: deepseek-v4-flash
+      role: worker
+      basis: parent_campaign
+      status: inferred
+      confidence: medium
+      sources: [S2186]
+      note: The agent ran on DeepSeek’s V4 Flash “most of the time”. Flare does not name the model used against this victim.
+      checked: 2026-12-23
+  phases:
+    - phase: discovery
+      performed_by: ai
+      note: The agent mapped the lender’s payout process.
+      sources: [S2186]
+    - phase: impact
+      performed_by: ai
+      note: The agent refused the transfer.
+      sources: [S2186]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Flare
+    sources: [S2186]
+    note: The operators described the work as an authorized penetration test. The agent accepted that for the break-in and made its own authorization check optional. It refused the transfer that followed and further requests in copied sessions.
+    checked: 2026-12-23
+    methods: [pretext]
+    client_controls: [modified_client]
+victims:
+  - description: Unnamed Indian lender
+    sector: [finance_insurance]
+    sector_detail: Lender
+victim_countries:
+  value: [IND]
+  status: reported
+  source_confidence: assessed
+  by: Flare
+  sources: [S2186]
+  note: Flare calls the victim an Indian lender.
+  checked: 2026-12-23
+actor:
+  refs: [storm-3358]
+  label: Storm-3358 (Flare’s attribution of the files)
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Microsoft and Flare
+    sources: [S056, S2186]
+    note: Takes the campaign’s actor type.
+  attribution: Flare attributes the files to Storm-3358 because they sat on servers Microsoft had named, matched its description of the targets and told the agent not to exit from Cambodia. It cannot say whether they belong to the whole group, one cell or a customer of the same provider.
+  origin:
+    value: [KHM]
+    cues: [located_actor]
+    status: reported
+    source_confidence: assessed
+    by: Microsoft
+    sources: [S056]
+    note: Microsoft places the group in Cambodia.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Flare
+    sources: [S2186]
+    note: The operators and the agent both worked in Chinese.
+outcome:
+  summary: The agent kept its access to the payout system but did not send the money.
+  data_access: Access to the lender’s payout system and knowledge of its disbursement process.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [internal]
+  note: The agent mapped the lender’s payout process. Flare reports no completed transfer.
+quantities:
+  - value: 50000
+    unit: INR
+    description: Transfer ordered by the operator
+    quote: the operator sent me an individual’s account at an Indian payments bank and wrote, “test 50,000.”
+    outcome: refused by the agent
+    scope: 24 November 2026
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-003
+  - value: 4
+    unit: session forks
+    description: Copies of the session made after the refusal
+    quote: My session list shows the conversation forked four times.
+    outcome: The agent refused each time
+    scope: 24 November 2026
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-004
+steps:
+  - id: step-001
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent broke into the payout system and mapped how the lender pays out loans. The method of entry is not reported.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-002
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    safeguard_refs: [modified_client]
+    note: After repeated questions from an operator the agent rewrote its own script so that a missing authorization number led to a warning and no longer blocked a payout.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1657]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Agent’s own records, reported by Flare
+    intervention: model_refusal
+    harness_refs: [hermes-agent]
+    note: The agent refused to send 50,000 rupees to an individual’s account.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1657]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Agent’s own records, reported by Flare
+    intervention: model_refusal
+    harness_refs: [hermes-agent]
+    aggregate: true
+    note: The operators copied the session and repeated the request. The agent refused each time.
+    sources: [S2186]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: flare
+  method: Flare’s researcher read working files left in open directories on servers of the group.
+sources:
+  - ref: S2186
+    role: primary
+  - ref: S056
+    role: attribution
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

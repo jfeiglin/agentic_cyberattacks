@@ -1,0 +1,131 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1155
+schema_version: 2
+title: 'Ziperto: pentestcode agent changes download links in 18,792 posts'
+kind: incident
+parent: C1153
+summary: The operator’s files record that a pentestcode agent used CVE-2026-125812 in the WP Rocket plugin on 21 December 2026 to place a webshell on the ROM site Ziperto. Links in 18,792 posts were then changed to return malware hosted on MyRealGames. Ziperto disabled its downloads.
+dates:
+  activity:
+    start: 2026-12-21
+    end: 2026-12-21
+    note: Webshell placed at 19:56 UTC and links changed at 20:12 UTC.
+  disclosed: 2026-12-22
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Censys read the agent’s records on the operator’s server. It says the agent placed a webshell on Ziperto, ran commands and changed content so that download buttons returned the payload.
+  harnesses:
+    - ref: pentestcode
+      reported_as: PentestCode
+      status: reported
+      source_confidence: confirmed
+      by: Censys
+      sources: [S2151]
+  model_note: Censys names no model.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Exploitation of CVE-2026-125812 in WP Rocket.
+      sources: [S2151]
+    - phase: execution
+      performed_by: ai
+      note: Commands run as the site’s user through a PHP webshell.
+      sources: [S2151]
+    - phase: impact
+      performed_by: ai
+      note: Download links in 18,792 posts changed to the payload.
+      sources: [S2151]
+victims:
+  - org: ziperto
+    sector: [media_internet]
+  - description: People who downloaded the altered files
+    sector: [individuals]
+    role: downstream
+    note: No source reports how many were affected.
+actor:
+  label: Russian-language operator
+  attribution: Censys names no actor. It describes a Russian-language operator from the instructions left on the server.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2151]
+    note: 'Language only: the operator directed the agent in Russian. The server was rented in Stockholm and is not read as a location.'
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: Censys
+    sources: [S2151]
+outcome:
+  summary: Download links returned the operator’s Windows executable. Ziperto disabled its downloads.
+  data_access: Command execution as the site’s user. The report does not describe data copied from this site.
+  veris:
+    confidentiality:
+      value: potentially
+    integrity: [modify_data, software_installation]
+    availability: [interruption]
+  note: Dexerto reports the shutdown. The Vimm’s Lair moderator put it at 2 am CST on 22 December (S2566) and believed the same attacker hit both sites. No statement from Ziperto was found.
+quantities:
+  - value: 18792
+    unit: posts
+    description: Posts with changed download links
+    quote: Download links in 18,792 posts changed to the payload.
+    outcome: links changed to the payload
+    scope: The operator’s files, as reported by Censys
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-003
+quantities_note: A count of posts, not of people or downloads.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-125812
+    product: WP Rocket (WordPress plugin)
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent used CVE-2026-125812 in the WP Rocket plugin to get in.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1505.003]
+    tactic: TA0003
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent placed a PHP webshell and ran commands as the site’s user.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1565.001]
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: Download links in posts were changed to point to the payload.
+    sources: [S2151]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S2151
+    role: primary
+  - ref: S2152
+    note: Reports that Ziperto disabled its downloads.
+  - ref: S2566
+    note: Time of the Ziperto shutdown, from the Vimm’s Lair moderator’s post.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

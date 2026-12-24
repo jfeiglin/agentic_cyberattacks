@@ -3,6 +3,10 @@ id: C971
 schema_version: 2
 title: Avalonia reports suspected ARTEX use in a website CMS compromise
 kind: incident
+relationships:
+  - type: possible_overlap
+    record: C1026
+    note: RIA reports likely ARTEX use against Estonian services and names no organization. This compromise may be among the incidents it describes.
 summary: An attacker obtained an administrator credential exposed in client-side JavaScript and used it to access the website content management system. Avalonia detected and revoked the token, removed unauthorized content and suspended an additional account.
 dates:
   activity:
@@ -10,7 +14,8 @@ dates:
     end: 2026-10-23
   discovered: 2026-10-23
   disclosed: 2026-10-23
-  note: Avalonia dates the CMS activity from 22:37 to 01:22 and detection to 04:37 on 23 October.
+  contained: 2026-10-23
+  note: Avalonia dates the CMS activity from 22:37 to 01:22 and detection to 04:37 on 23 October. The first requests arrived at 06:06 on 22 October and the token was revoked at 05:13 on 23 October (all UTC). The token had been exposed since at least April 2026, with no sign of earlier misuse.
 ai:
   role: ai_use_stated_unspecified
   evidence: Avalonia reports that request signatures and execution patterns point to ARTEX or a derivative. It does not identify an operator or confirm which steps were automated.
@@ -34,11 +39,15 @@ victims:
     description: Developer tools company’s marketing website
     sector: [software_it]
 victim_countries:
-  note: The evidence does not locate the affected users or systems.
+  value: [EST]
+  status: inferred
+  confidence: high
+  sources: [S2559]
+  note: Avalonia UI says it was formed in, is headquartered in and is run from Tallinn, Estonia.
 actor:
   label: Unidentified attacker
 outcome:
-  summary: CMS access and unauthorized changes were confirmed. Avalonia found no evidence that customer portal records, licence keys or payment information were exposed.
+  summary: CMS access and unauthorized changes were confirmed. Avalonia found no evidence that customer portal records, licence keys or payment information were exposed. The CMS held staff accounts with names, work emails and hashed passwords. Avalonia does not say whether these were read.
   veris:
     confidentiality:
       value: 'yes'
@@ -52,6 +61,30 @@ quantities:
     scope: Compromised website CMS
     source: S1481
     source_date: 2026-10-23
+  - value: 39
+    unit: attempts
+    quote: All 39 observed attempts to publish packages to our NuGet feeds were rejected.
+    outcome: rejected
+    scope: Package publishing to Avalonia’s NuGet feeds
+    source: S1481
+    source_date: 2026-10-23
+    step_id: step-005
+  - value: 3
+    unit: showcase records
+    quote: an overly permissive public submission endpoint allowed three showcase records to be created
+    outcome: created
+    scope: Website CMS, before the administrator token was used
+    source: S1481
+    source_date: 2026-10-23
+    step_id: step-006
+  - comparator: unspecified
+    qualifier: tens of thousands
+    unit: requests
+    quote: Tens of thousands of requests targeting our core systems did not result in unauthorised access.
+    outcome: no unauthorized access
+    scope: Customer portal and other core systems
+    source: S1481
+    source_date: 2026-10-23
 initial_access: [exposed_credentials]
 steps:
   - id: step-001
@@ -61,7 +94,7 @@ steps:
     outcome_status: reported
     note: The intruder used the exposed administrator token for CMS access.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1136]
     tactic: TA0003
@@ -69,7 +102,7 @@ steps:
     outcome_status: reported
     note: The intruder added a CMS account.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1589.001]
     tactic: TA0043
@@ -77,7 +110,7 @@ steps:
     outcome_status: reported
     note: The attacker obtained an administrator credential that Avalonia had exposed in a publicly served script.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1585]
     tactic: TA0042
@@ -86,16 +119,17 @@ steps:
     aggregate: true
     note: The attacker registered customer portal accounts and obtained two trial subscriptions through them.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1195.001]
     tactic: TA0001
     outcome: blocked
     outcome_status: reported
+    intervention: security_control
     aggregate: true
     note: Avalonia rejected all 39 unauthorized attempts to publish packages through its dependency feeds. It found no published package or tampering.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1190]
     tactic: TA0001
@@ -103,19 +137,25 @@ steps:
     outcome_status: reported
     note: Overly broad anonymous submission permissions allowed three unauthorized showcase entries earlier that day.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-007
     techniques: [T1090.003]
     tactic: TA0011
-    note: Avalonia reports that some traffic targeting its services was routed through Tor.
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    note: Avalonia reports that some traffic targeting its services was routed through Tor. The requests reached its services, and it later blocked Tor traffic.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-008
     techniques: [T1585.002]
     tactic: TA0042
-    note: The attacker used disposable email accounts during the campaign against Avalonia services.
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    note: The attacker used disposable email accounts during the campaign against Avalonia services. Success is inferred from the portal accounts the attacker created.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-009
     techniques: [T1585]
     tactic: TA0042
@@ -123,7 +163,7 @@ steps:
     outcome_status: reported
     note: An account was created on the separate test management service. Activation and sign-in failed.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-010
     techniques: [T1059]
     tactic: TA0002
@@ -131,12 +171,28 @@ steps:
     outcome_status: reported
     note: Avalonia confirmed that attacker-created automation scripts ran within the CMS sandbox. Attempts to reach the host and internal services failed.
     sources: [S1481]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: From accounts on the customer portal, the attacker tried to reach other customers’ subscriptions, licences and support tickets, impersonate users, raise permissions and download restricted source code. Avalonia says its access controls rejected the observed attempts.
+    sources: [S1481]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
+responses:
+  - type: regulatory_notice
+    note: Avalonia submitted an initial early warning through the reporting process of the EU Cyber Resilience Act within 24 hours of first awareness.
+    sources: [S1481]
 sources:
   - ref: S1481
     role: primary
+  - ref: S2559
+    role: location_basis
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

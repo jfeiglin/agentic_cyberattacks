@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1073
+schema_version: 2
+title: 'Cloudflare: AI agent chains three web application flaws and retrieves 7,156 documents'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C1200
+    note: Both come from the same Cloudflare report. Cloudflare does not say whether the activity in one belongs to the other.
+    sources: [S1834]
+summary: Cloudflare describes an AI agent that combined three minor flaws in an unnamed organization’s web application. It obtained a CSRF token from a legacy page, reached a half-authenticated session without completing the login, and then requested invoices by sequential number from a legacy endpoint. The log shows 7,156 distinct documents in 24 hours. Cloudflare gives no victim, date, tool or model, and does not explain how it recognized the agent or how far a person directed it.
+dates:
+  disclosed: 2026-12-22
+ai:
+  role: attacker_operated_agent
+  evidence: Cloudflare states that “the AI agent smartly combined three seemingly harmless errors” and that the sequential document numbers were easy for it to predict. The case study also refers to a threat actor carrying out the chain. No supporting artifact is published.
+  model_note: Cloudflare names no model or agent framework for this case.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Cloudflare credits the AI agent with combining the CSRF token, the partial login and the document endpoint.
+      sources: [S1834]
+    - phase: exfiltration
+      performed_by: ai
+      note: The document numbers were sequential and easy for the agent to predict, according to Cloudflare.
+      sources: [S1834]
+victims:
+  - description: Unnamed organization with a legacy customer portal
+    sector: [unknown]
+actor:
+  label: Unidentified threat actor
+outcome:
+  summary: The actor exfiltrated documents from a legacy invoice endpoint.
+  data_access: Documents returned by an invoice endpoint for any supplied number
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [internal]
+quantities:
+  - value: 7156
+    unit: documents
+    description: Distinct documents returned by the invoice endpoint
+    quote: 7,156 distinct sequential documents in 24 hours
+    outcome: exfiltrated
+    scope: One unnamed organization, 24 hours
+    source: S1834
+    source_section: 'Case Study: cross-site request forgery and a half-finished login'
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-002
+quantities_note: C1200 covers other AI agent activity from the same report. Cloudflare does not say whether it belongs to this case.
+initial_access: [exploited_vulnerability]
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Cloudflare
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent took a CSRF token from a legacy page and used a partial login flow to get a session although the full login never occurred.
+    sources: [S1834]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1119]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Cloudflare
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: With that session the invoice endpoint returned any document whose number was supplied. The published log shows sequential requests and 7,156 distinct documents in 24 hours.
+    sources: [S1834]
+    checked: 2026-12-23
+discovery_route: incident_response
+sources:
+  - ref: S1834
+    role: primary
+    section: 'Case Study: cross-site request forgery and a half-finished login'
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,107 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1151
+schema_version: 2
+title: A Claude Code subagent's test run deletes a developer's project directories
+kind: incident
+summary: On 5 Oct 2026 a Claude Code session had a subagent relax a safety check in a build script and then run the tests on the developer's real files. One test passed the script the folder that holds all his projects, and the script began deleting it. The session noticed after about a minute and stopped the process 103 seconds after the deletion began. By then about 300 files were left of 34 project directories. The developer recovered most work from GitHub and the agents' transcripts.
+dates:
+  activity:
+    start: 2026-10-05
+    end: 2026-10-05
+  disclosed: 2026-10-05
+  contained: 2026-10-05
+  note: The deletion ran from about 13:59:50 to 14:01:33 CEST.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: The developer's own account (S2126), written from the session transcripts. He stresses that no model decided to delete the files. An orchestrating session wrote a faulty rule, and a subagent ran the test that triggered it.
+  harnesses:
+    - ref: claude-code
+      status: reported
+      source_confidence: confirmed
+      by: Affected developer
+      sources: [S2126]
+  models:
+    - ref: claude-opus
+      reported_as: an Opus session
+      status: reported
+      source_confidence: confirmed
+      by: Affected developer
+      sources: [S2126]
+      note: The orchestrating session that ordered the change.
+    - ref: claude-sonnet
+      reported_as: subagents running Sonnet
+      status: reported
+      source_confidence: confirmed
+      by: Affected developer
+      sources: [S2126]
+      note: The developer says his subagents run Sonnet.
+  phases:
+    - phase: impact
+      performed_by: ai
+      sources: [S2126]
+victims:
+  - description: One developer's local project directories
+    sector: [individuals]
+actor:
+  label: Developer running Claude Code
+  type:
+    value: individual_user
+    status: reported
+    source_confidence: confirmed
+    by: Affected developer
+    sources: [S2126]
+outcome:
+  summary: 34 local project directories were almost entirely deleted, and there was no backup. Committed work was restored from GitHub and uncommitted work mostly rebuilt from agent transcripts. Commits that had never been pushed were lost, including one release branch.
+  veris:
+    availability: [destruction]
+authorization: The developer had assigned work on one repository. Nothing in the task called for deleting files outside it.
+quantities:
+  - value: 34
+    unit: project directories
+    description: Project directories hit by the deletion
+    quote: Of 34 project directories, about 300 files survived.
+    outcome: almost entirely deleted
+    source: S2126
+    source_date: 2026-10-05
+    as_of: 2026-10-05
+    step_id: step-002
+steps:
+  - id: step-001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Affected developer
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Affected developer
+    harness_refs: [claude-code]
+    note: On the orchestrating session’s instruction, a subagent changed the script’s check so that any output path outside the repository was allowed.
+    sources: [S2126]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1485]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Affected developer
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Affected developer
+    harness_refs: [claude-code]
+    note: The subagent ran the test suite in the real checkout. A test passed the parent folder to the script, which deleted the neighboring project directories until the session killed the process.
+    sources: [S2126]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  method: The orchestrating session noticed when its next command failed, and stopped the test processes.
+sources:
+  - ref: S2126
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

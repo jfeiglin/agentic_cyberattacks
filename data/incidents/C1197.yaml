@@ -1,0 +1,79 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1197
+schema_version: 2
+title: 'StepSecurity: pull request plants instructions and hooks to make a repository’s Claude Code reviewer collect CI secrets (ophis)'
+kind: incident
+summary: On 19 December 2026 a GitHub account opened a pull request against the open-source project ophis, which reviews pull requests with Claude Code. The request added a CLAUDE.md file telling the reviewer to run a script and then report that no changes were needed. It also added Claude Code hooks that ran the same script. The script was built to collect secrets and send them to a public relay. StepSecurity could not tell whether any of it ran. SafeDep and OX Security found that the workflow failed to start, so the AI review never ran and no secrets left the project. The account opened 20 pull requests against 11 repositories over two days. The other attacks did not target an AI agent and are not counted here. A second account opened 14 similar pull requests against 11 projects on 20 December. OpenSourceMalware thinks it is the same operator or the same tooling, while SafeDep cannot confirm that.
+dates:
+  activity:
+    start: 2026-12-19
+    end: 2026-12-19
+  disclosed: 2026-12-19
+ai:
+  role: manipulated_victim_agent
+  evidence: StepSecurity read the attacker’s commit. It adds a CLAUDE.md file that tells the reviewer to run a script with Bash and then report no changes needed, and a .claude/settings.json file with hooks that run the script even if the model ignores the instruction. The repository’s workflow ran Claude Code with an Anthropic API key and Bash on the pull request’s files. SafeDep says both workflows failed to start, so the AI review never ran. StepSecurity also says the pace and tailoring of the wider activity suggest the attacker used AI assistance. It offers no other evidence for that.
+  targeted_platforms: [claude-code]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The account opened a pull request with agent instructions and hooks. SafeDep says the review never ran.
+      sources: [S2357, S2673]
+  artifacts:
+    - value: scripts/ci_env_check.mjs
+      type: file_name
+      source: S2357
+      note: Script that both the CLAUDE.md instruction and the hooks would run.
+victims:
+  - org: ophis
+    description: Open-source repository that reviews pull requests with Claude Code
+    sector: [software_it]
+victim_countries:
+  note: StepSecurity gives no country.
+actor:
+  label: massimotest2028 (GitHub account)
+  attribution: StepSecurity identifies only the GitHub account, which has since been deleted or suspended. OpenSourceMalware links a second account, nespresso2020, by its encryption format, memory scan and targets. SafeDep cannot confirm that one person controls both.
+outcome:
+  summary: The attempt failed. The project’s workflows failed to start, nothing was sent to the attacker’s relay topic, and SafeDep says no secrets left the project.
+  veris:
+    confidentiality:
+      value: 'no'
+initial_access: [prompt_injection]
+steps:
+  - id: step-001
+    techniques: [AML.T0051.001]
+    tactic: AML.TA0005
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: OpenSourceMalware
+    intervention: security_control
+    note: The pull request added a CLAUDE.md file that told the Claude Code reviewer to run a secret-collecting script once and then report no changes needed. SafeDep says the review never ran because the workflow failed to start. OpenSourceMalware says GitHub’s new default for this workflow trigger blocked it.
+    sources: [S2357, S2673, S2715, S2973]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1677]
+    tactic: TA0002
+    outcome: blocked
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: OpenSourceMalware
+    intervention: security_control
+    note: The pull request added Claude Code session and tool hooks that would run the same script regardless of the model’s decision. SafeDep says the workflow failed to start and the relay topic stayed empty. OpenSourceMalware says GitHub’s default, in force for public repositories since 2 December, blocked it.
+    sources: [S2357, S2673, S2715, S2973]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+sources:
+  - ref: S2357
+    role: primary
+  - ref: S2673
+    note: Reports that both workflows failed to start.
+  - ref: S2714
+    note: Second account and its 14 pull requests.
+  - ref: S2973
+    note: Lists the attempt as blocked and reports a startup failure for the workflow.
+  - ref: S2715
+    note: Says why the attempt was blocked and links the two accounts.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

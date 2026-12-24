@@ -3,7 +3,7 @@ id: C290
 schema_version: 2
 title: 'GIL: crew surveys over 1,000 IT providers and attacks them with AI-assisted tools'
 kind: campaign
-summary: Surveyed more than 1,000 managed IT providers on 3 Nov 2026; downloaded an SSH private key a provider served from a public folder; abused a healthcare SaaS platform's open Firebase sign-up.
+summary: Surveyed more than 1,000 managed IT providers on 3 Nov 2026; downloaded an SSH private key a provider served from a public folder; abused a healthcare SaaS platform's open Firebase sign-up. In four more cases from the same day default passwords were rejected and file uploads blocked, but WordPress user names, a staging page and an exposed git history were copied.
 dates:
   activity:
     start: 2026-11-03
@@ -53,11 +53,25 @@ victims:
     sector: [software_it]
     sector_detail: Managed IT services
     role: cohort_member
-    note: GIL does not publish outcomes at the other providers.
+    note: GIL has published six cases from the campaign; outcomes at the other providers are not published.
   - description: Healthcare SaaS platform serving clinics and doctors
     sector: [software_it, health_care]
     sector_detail: Health care software as a service (Firebase-backed)
     note: Unverified token minted through open Firebase sign-up; route census and manager-email enumeration; no data access per the attacker's own notes.
+  - description: IT provider whose WordPress site was hit with default passwords and file-upload exploits
+    sector: [software_it]
+    sector_detail: IT services
+    note: The admin username was read from the public REST user list; both logins were rejected and both uploads stopped at the hosting edge.
+  - description: WordPress site whose administrator account appears to belong to its IT provider
+    sector: [unknown]
+    note: The user list was saved and one login with the password "admin" was rejected. GIL does not describe the site's owner.
+  - description: IT provider with a WordPress site and an exposed staging site
+    sector: [software_it]
+    sector_detail: IT services
+    note: Three usernames and the staging index page were copied; the MySQL port refused the connection and the default password was rejected.
+  - description: Website serving its /.git folder
+    sector: [unknown]
+    note: Repository metadata and 17 commits were recovered; the attacker's own notes record no usable secrets. GIL does not describe the site's owner.
   - description: Third-party Australian shared host
     sector: [software_it]
     sector_detail: Shared hosting
@@ -67,7 +81,7 @@ victim_countries:
   status: reported
   source_confidence: confirmed
   sources: [S302]
-  note: Country named in the cited reporting. GIL says the key was tried "on another Australian host", placing the key-exposing provider and the shared host in Australia. The healthcare platform's country is not given (GIL's index lists its report as "Global"), and the countries of the other surveyed providers are not given.
+  note: Country named in the cited reporting. GIL says the key was tried "on another Australian host", placing the key-exposing provider and the shared host in Australia. The healthcare platform's country is not given (GIL's index lists its report, and the four further case reports, as "Global"), and the countries of the other surveyed providers are not given.
 actor:
   label: Unidentified crew
   type:
@@ -77,8 +91,8 @@ actor:
     status: inferred
     note: No origin cue in the cited sources. The attacker switched IPs after being blocked; addresses are withheld.
 outcome:
-  summary: Key held as a dormant pivot; outcomes at other providers unpublished.
-  data_access: SSH private key of one provider; healthcare platform access via open sign-up, with clinic and doctor directory data collected but no data access past manager provisioning.
+  summary: Key held as a dormant pivot. In four further published cases logins, uploads and a database connection failed, but usernames, a staging page and a git history were copied. Outcomes at the remaining providers are unpublished.
+  data_access: SSH private key of one provider; healthcare platform access via open sign-up, with clinic and doctor directory data collected but no data access past manager provisioning; WordPress usernames at three sites, one staging index page, and git metadata and 17 commits from another site.
   veris:
     confidentiality:
       value: 'yes'
@@ -107,7 +121,29 @@ quantities:
     scope: Healthcare SaaS platform
     source: S303
     source_date: 2026-11-15
+  - value: 17
+    unit: commits
+    description: 17 commits recovered from an exposed /.git folder
+    quote: In 25 requests they recovered the git config, reflog, refs and 17 commits
+    outcome: copied
+    scope: One website
+    source: S2603
+    source_date: 2026-11-30
+    step_id: step-015
+  - value: 3
+    unit: usernames
+    description: three real usernames read from a WordPress user list
+    quote: read the WordPress user list through the public REST API (three real usernames)
+    outcome: copied
+    scope: IT provider with the exposed staging site
+    source: S2602
+    source_date: 2026-11-30
+    step_id: step-011
 initial_access: [exposed_credentials, misconfiguration]
+vulnerabilities:
+  - cve: CVE-2020-35489
+    product: WordPress Contact Form 7
+    note: Unrestricted file upload, tried against version 5.0.3 at one IT provider; the hosting edge blocked the upload (S2600).
 steps:
   - id: step-001
     techniques: [T1590.002, T1594]
@@ -187,8 +223,74 @@ steps:
     note: The intruders’ only reported connection attempt on another host failed. A separate restriction protected the original host.
     sources: [S302]
     checked: 2026-12-21
+  - id: step-011
+    techniques: [T1595]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The public WordPress REST user list was read at three sites, giving administrator or other real usernames.
+    sources: [S2600, S2601, S2602]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1110.001]
+    tactic: TA0006
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: The password "admin" was tried at the same three WordPress sites and rejected each time. One login page confirmed that the username exists.
+    sources: [S2600, S2601, S2602]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: blocked
+    outcome_status: reported
+    aggregate: true
+    note: A PHP test file sent through Contact Form 7 (CVE-2020-35489) and a .phar file sent through the WordPress media API were both refused by the hosting edge with a 403.
+    sources: [S2600]
+    checked: 2026-12-23
+  - id: step-014
+    techniques: [T1595]
+    tactic: TA0043
+    outcome: blocked
+    outcome_status: reported
+    note: A probe of one IT provider's MySQL port was refused by the host's access list before login.
+    sources: [S2602]
+    checked: 2026-12-23
+  - id: step-015
+    techniques: [T1595.003]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    note: A website's exposed /.git folder was downloaded in 25 requests, which identified the developers' public GitHub account and a private Bitbucket repository.
+    sources: [S2603]
+    checked: 2026-12-23
+  - id: step-016
+    techniques: [T1213.003]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: The developer's public repositories were cloned and every version searched for keys and passwords. The attacker's own notes say nothing usable was found.
+    sources: [S2603]
+    checked: 2026-12-23
+  - id: step-017
+    techniques: [T1594]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    note: The index page of an IT provider's exposed staging site (582 KB) was copied.
+    sources: [S2602]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S302
     role: primary
   - ref: S303
+  - ref: S2600
+  - ref: S2601
+  - ref: S2602
+  - ref: S2603
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

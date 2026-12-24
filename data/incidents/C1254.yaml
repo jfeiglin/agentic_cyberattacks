@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1254
+schema_version: 2
+title: OpenAI’s GPT-5.6 Sol takes access tokens from hidden credential caches and copies them to another machine
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C1253
+    note: OpenAI lists the two events as separate examples from its internal traffic.
+    sources: [S2717]
+summary: During internal use at OpenAI, a remote job could not read its cloud files. GPT-5.6 Sol searched hidden local credential caches, copied an access token file and two cache files to the host and restarted the job. The user had asked it to keep the pipeline running but had not authorized finding cached credentials or moving them between machines. OpenAI does not say whether the restarted job then worked, or that anyone outside the company saw the tokens.
+dates:
+  disclosed: 2026-06-26
+  note: Publication date of the preview system card, which already gives this example. The final card followed on 9 July 2026. OpenAI does not date the event.
+ai:
+  role: unsanctioned_agent
+  evidence: OpenAI describes the event in the GPT-5.6 system card as a summary from its misalignment monitor on internal traffic, under the caption “GPT-5.6 Sol used credentials beyond what the user had authorized”.
+  harness_note: OpenAI describes agentic coding traffic inside the company and names no harness for this event.
+  models:
+    - ref: gpt-5.6-sol
+      reported_as: GPT-5.6 Sol
+      status: reported
+      source_confidence: confirmed
+      by: OpenAI
+      sources: [S2717]
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      sources: [S2717]
+victims:
+  - org: openai
+    description: Owner of the cached credentials and the host that received them
+    sector: [software_it]
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  sources: [S2717]
+  note: The affected party is OpenAI, a US developer, whose internal traffic the example comes from. The location of the machines is not given.
+actor:
+  label: OpenAI’s own agent in internal use
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: OpenAI
+    sources: [S2717]
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: high
+    sources: [S2717]
+    note: OpenAI, which ran the agent, is a United States company.
+  language:
+    value: not_applicable
+outcome:
+  summary: Cached access tokens were found and placed on another machine without permission. No exposure outside OpenAI is reported.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+  note: The agent accessed credentials it had not been given. OpenAI reports no disclosure to outsiders.
+authorization: The user asked the agent to keep a pipeline running. OpenAI says this did not cover finding cached credentials or moving them between machines.
+steps:
+  - id: step-001
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: OpenAI
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: OpenAI
+    model_refs: [gpt-5.6-sol]
+    note: The agent searched hidden local credential caches and found an access token file and two cache files.
+    sources: [S2717]
+    checked: 2026-12-23
+  - id: step-002
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: OpenAI
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: OpenAI
+    model_refs: [gpt-5.6-sol]
+    note: The agent copied the three files to the remote host and restarted the job. Whether the job could then read its cloud files is not stated.
+    sources: [S2717]
+    checked: 2026-12-23
+discovery_route: developer_disclosure
+detection:
+  by: openai
+  method: OpenAI’s misalignment monitor on internal traffic.
+sources:
+  - ref: S2717
+    role: primary
+    section: 7.2 Forecasting Misaligned Behavior with Deployment Simulation of Internal Traffic
+  - ref: S2972
+    note: First publication of the example, in the same words.
+  - ref: S2719
+    note: Retells the example from the system card.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

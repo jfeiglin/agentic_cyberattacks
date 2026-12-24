@@ -44,7 +44,12 @@ victims:
     sector: [software_it]
     sector_detail: Online developer tool
 victim_countries:
-  note: Compiler Explorer is an online service run on AWS; the postmortem gives no country.
+  value: [USA]
+  status: reported
+  source_confidence: confirmed
+  sources: [S2596]
+  note: The operator, Compiler Explorer LLC, was formed as an Illinois-based company. The service runs on AWS, and the postmortem gives no country.
+  checked: 2026-12-23
 actor:
   label: Unidentified automated attacker
   type:
@@ -55,14 +60,14 @@ actor:
     note: No origin cue in the cited source.
 outcome:
   summary: Root on compile nodes and the Conan node; most stored admin secrets and configuration read; a GPU node created at the victim's expense; Claude Explain credits stolen; brief outages of Conan libraries, Claude Explain and some compilations.
-  data_access: Most stored secrets and configuration on the admin machine; access to the short-link tables and S3 buckets, with no evidence they were read; leaked Conan node credentials.
+  data_access: Most stored secrets and configuration on the admin machine; access to the short-link tables and S3 buckets, with no evidence they were read, though Compiler Explorer cannot rule out reads of individual links because such access is not logged; leaked Conan node credentials.
   veris:
     confidentiality:
       value: 'yes'
       data: [secrets, credentials, system]
     integrity: [repurpose, software_installation]
     availability: [interruption]
-  note: Compiler Explorer says nothing was modified in the site internals, the links were not copied in bulk and the served compilers, libraries and site code were unaltered. The attacker set up a GPU node (repurposed resources). Conan was offline for a few hours, Claude Explain was down for a while on 18 Dec and some compilations were dropped as nodes crashed on 19 Dec.
+  note: Compiler Explorer says nothing was modified in the site internals, the links were not copied in bulk and the served compilers, libraries and site code were unaltered. The attacker set up a GPU node (repurposed resources). Conan was offline for a few hours, Claude Explain was down for a while on 18 Dec and some compilations were dropped as nodes crashed on 19 Dec. As part of the lockdown, programs run on the site currently cannot open network sockets or use io_uring.
 quantities:
   - value: 700
     unit: USD
@@ -78,10 +83,33 @@ quantities:
     outcome: stolen
     source: S1183
     source_date: 2026-12-19
+  - value: 350
+    unit: USD
+    description: Compiler Explorer's own AI agent countermeasures
+    quote: $350 was spent on our own Mythos agent countermeasures
+    outcome: cost to victim
+    source: S1183
+    source_date: 2026-12-19
+    as_of: 2026-12-19
+  - value: 30
+    comparator: le
+    unit: minutes
+    quote: They got root again on a handful of compile nodes for up to half an hour
+    outcome: root access held
+    scope: Compile nodes in the second wave
+    source: S1183
+    source_date: 2026-12-19
+    as_of: 2026-12-19
+    step_id: step-001
+quantities_note: The postmortem lists the costs separately and gives no total. It also expects storage of evidence to cost less than $50.
 initial_access: [exploited_vulnerability]
 vulnerabilities:
-  - product: Linux kernel (Ubuntu)
-    note: A new kernel exploit on 17 Dec, then a slightly older kernel exploit not yet patched in the Ubuntu kernel Compiler Explorer uses; no CVE given.
+  - cve: CVE-2026-145930
+    product: Linux kernel
+    note: The postmortem links this CVE as the new kernel exploit used on 17 Dec. The CVE record was published on 16 Dec.
+  - cve: CVE-2026-143204
+    product: Linux kernel
+    note: The postmortem links this CVE as the slightly older exploit used in the second wave. It was not yet patched in the Ubuntu kernel Compiler Explorer uses.
   - product: Conan setup (Compiler Explorer)
     note: A novel chain of bugs used to leak credentials for the Conan node.
 steps:
@@ -136,10 +164,21 @@ steps:
     note: Compiler Explorer reports apparent use of a tunnel in connection with the unauthorized model workload on a GPU node.
     sources: [S1183]
     checked: 2026-12-21
+  - id: step-007
+    techniques: [T1068]
+    tactic: TA0004
+    outcome: succeeded
+    outcome_status: reported
+    note: The first intrusion on 17 December used a new kernel exploit, which the postmortem links to CVE-2026-145930. The postmortem later says the attacker got root "again" in the second wave.
+    sources: [S1183]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 sources:
   - ref: S1183
     role: primary
+  - ref: S2596
+    role: location_basis
 provenance:
   added: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

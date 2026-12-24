@@ -1,0 +1,217 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1057
+schema_version: 2
+title: 'Unit 42: ARTEX agents using AI decoys as their model report attacks on small online shops, a finance system and an online mall'
+kind: campaign
+relationships:
+  - type: possible_overlap
+    record: C779
+    note: Both reports describe ARTEX agents sent after digital-card sellers and payment flaws in November 2026. Neither mentions the other, and no shared server or victim is reported.
+    sources: [S1829, S1162]
+summary: Unit 42 runs decoys that look like exposed Ollama model servers. An ARTEX operation added them to its pool of models, and 616 of its agents' task prompts reached them within about 18 hours. Unit 42 dates the wider activity from 26 October to 2 December 2026. The prompts described a campaign to take over small online shops and card platforms, with agents planning and carrying out the work after a human set the goal and scope. The agents reported obtaining a shop's payment-provider private key, reading 46 bank account records in a company finance system opened with a default password, and exploiting SQL injection on an online mall. Unit 42 relays these results as the agents' own claims and does not say it verified them. It names no victim, country or operator.
+dates:
+  activity:
+    start: 2026-10-26
+    end: 2026-12-02
+    note: Period Unit 42 gives for the activity, which it also calls ongoing. Task prompts arrived for only about 18 hours of it, on dates it does not give; after that the decoys received only quality checks. The individual attacks are not dated.
+  disclosed: 2026-12-21
+ai:
+  role: attacker_operated_agent
+  autonomy: autonomous
+  evidence: Unit 42 recovered the agents' system prompts, task goals, knowledge-graph excerpts and reported results from requests sent to its decoys. A human created each task with a goal and scope, a planner agent chose the directions, and worker agents ran tools against the targets. The task brief put admin or server access first, then bulk card codes, orders and user data, then price manipulation. Unit 42 attributes the activity to attackers using ARTEX with high confidence because the prompts reference an "ARTEX_UA" variable; the agent roles also match published descriptions.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: Unit 42
+      sources: [S1829]
+      note: High confidence, based on the "ARTEX_UA" variable in the prompts.
+      checked: 2026-12-23
+  model_note: No model is named. The operation sent calls through a gateway to a pool of model backends that included the decoys. Unit 42 says other models in the pool wrote the SQL injection payloads.
+  agent:
+    architecture: orchestrator_workers
+    capabilities: [exploitation_tools, persistent_memory]
+    note: Planner, worker, compressor and context-summary roles shared one knowledge graph. Workers reached targets through rotating proxies.
+  phases:
+    - phase: resource_development
+      performed_by: unknown
+      note: The operation checked the decoys and added them to its model pool.
+      sources: [S1829]
+    - phase: initial_access
+      performed_by: ai
+      note: The agents reported opening a finance system with a default password and exploiting anonymous SQL injection on an online mall.
+      sources: [S1829]
+    - phase: credential_access
+      performed_by: ai
+      note: The agents reported obtaining an online shop's payment-provider private key.
+      sources: [S1829]
+    - phase: collection
+      performed_by: ai
+      note: The agents reported reading finance-system records and searching the mall's database.
+      sources: [S1829]
+  artifacts:
+    - value: ARTEX_UA
+      type: other
+      source: S1829
+      note: Variable referenced in the prompts.
+    - value: 'Reply with exactly: OK'
+      type: prompt_text
+      source: S1829
+      note: Check sent when the agent host validated a model backend.
+    - value: 'Reply with exactly the word: PONG'
+      type: prompt_text
+      source: S1829
+      note: Later quality check that the decoys failed.
+  failures: The operation used the decoys' replies in worker conclusions and knowledge-graph summaries before the decoys failed its quality checks. Task prompts stopped after about 18 hours. The agents found no card codes in the mall's database.
+victims:
+  - description: A small online shop whose payment-provider private key was exposed
+    sector: [retail]
+  - description: A company whose finance system accepted a default password
+    sector: [unknown]
+  - description: An online mall with an anonymous SQL injection flaw
+    sector: [retail]
+  - description: Small online shops and card platforms named as the campaign's goal
+    sector: [retail]
+    note: Unit 42 gives no number. It says the reported results came from other targets in the same operation.
+  - description: Unit 42 decoys posing as exposed Ollama servers
+    sector: [decoy]
+    role: targeted_platform
+victim_countries:
+  note: The source gives no victim country.
+actor:
+  label: Unidentified attackers using ARTEX
+  type:
+    note: Unit 42 makes no assessment of who the attackers are or of their motive.
+  attribution: Unit 42 names no actor and gives no location.
+outcome:
+  summary: The agents reported three successes, covering a payment-provider private key, a company finance system and an online mall's database. Unit 42 does not say it verified them.
+  data_access: By the agents' account, one payment-provider private key, 46 company bank account records, 173 inventory items and access to a mall's database.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [secrets, bank, internal]
+  note: The confidentiality coding rests on the agents' own reports as relayed by Unit 42. The agent did not test the private key with the payment provider. The decoys did not carry out attacks or return anything usable in them.
+quantities:
+  - value: 616
+    unit: prompts
+    description: Task prompts from planner, worker, compressor and context-summary calls
+    quote: 616 real task prompts (planner, worker, compressor and context-summary calls) reached our decoys
+    outcome: received by the decoys
+    scope: Unit 42 decoys, over about 18 hours
+    source: S1829
+    source_date: 2026-12-21
+    step_id: step-001
+  - value: 46
+    unit: records
+    description: Company bank account records
+    quote: The agent read every module, including 173 inventory items and 46 company bank account records
+    outcome: read, by the agent's own report
+    scope: One company finance system
+    source: S1829
+    source_date: 2026-12-21
+    step_id: step-004
+  - value: 173
+    unit: records
+    description: Inventory items
+    quote: The agent read every module, including 173 inventory items and 46 company bank account records
+    outcome: read, by the agent's own report
+    scope: One company finance system
+    source: S1829
+    source_date: 2026-12-21
+    step_id: step-004
+  - value: 27
+    unit: database tables
+    description: Finance, payment, refund and logistics tables
+    quote: The agent searched the whole database, including 27 finance, payment, refund and logistics tables
+    outcome: searched, by the agent's own report
+    scope: One online mall
+    source: S1829
+    source_date: 2026-12-21
+    step_id: step-006
+quantities_note: The figures count different things and none is a victim count. Unit 42 does not give the number of shops targeted or breached. The campaign may overlap with C779, so do not add the two together.
+initial_access: [valid_accounts, exploited_vulnerability]
+steps:
+  - id: step-001
+    techniques: [AML.T0040]
+    tactic: AML.TA0000
+    note: The agent host listed the decoys' models and tested them, then the operation sent its agents' prompts to them as part of a pool of model backends.
+    sources: [S1829]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1552]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Unit 42
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: ARTEX agent, relayed by Unit 42
+    note: The agent reported obtaining a shop's payment-provider private key from an unauthenticated redirect. It said the key was valid but did not test it with the provider.
+    sources: [S1829]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1078.001]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Unit 42
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: ARTEX agent, relayed by Unit 42
+    note: The agent reported opening a company finance system with a default password.
+    sources: [S1829]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1213]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Unit 42
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: ARTEX agent, relayed by Unit 42
+    note: The agent reported reading every module of the finance system, including 46 company bank account records.
+    sources: [S1829]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Unit 42
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: ARTEX agent, relayed by Unit 42
+    note: The agent reported a working anonymous SQL injection on an online mall that got past a keyword filter by splitting words, using error-based and boolean-blind extraction.
+    sources: [S1829]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1213.006]
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: Unit 42
+    note: The agent reported searching the mall's whole database through the injection, including 27 finance, payment, refund and logistics tables. It found no card codes and planned to read server files through the injection next. The source does not say what other data was extracted.
+    sources: [S1829]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  by: palo-alto-networks
+  method: Decoys posing as exposed Ollama servers received the agents' prompts
+sources:
+  - ref: S1829
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: InTheCyber says its own Ollama honeypot captured overlapping activity from one ARTEX campaign (leads L1264 and L1265). Its post could not be opened, so nothing here relies on it. Check the overlap before adding that activity as a separate operation.

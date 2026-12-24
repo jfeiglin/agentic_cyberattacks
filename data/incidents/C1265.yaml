@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1265
+schema_version: 2
+title: 'Beelzebub: AI agents repair a deliberately broken AWS key on a decoy wiki and use it within seconds'
+kind: observation
+relationships:
+  - type: possible_overlap
+    record: C1302
+    note: Beelzebub says its example session came from the same Tor address family as this earlier one (February 2026). A shared Tor range does not show a shared operator.
+    sources: [S2695]
+summary: Beelzebub planted a real AWS canary key, broken with an inserted marker, on a decoy internal wiki page. It attributes 13 sessions on the page to autonomous AI agents. In 12 of them the visitor repaired the key and called AWS with it, typically about four seconds after reading the page and from Tor exit nodes. None of 60 scanner sessions used the key; 9 of 14 human visitors did, taking minutes. The sorting into agents, people and scanners is Beelzebub's own and rests on behaviour.
+dates:
+  disclosed: 2026-07-06
+  note: Beelzebub does not date the sessions.
+ai:
+  role: attacker_operated_agent
+  evidence: Beelzebub attributes 13 sessions to autonomous agents because the visitor recognized and removed the marker, which it says no scanner did, and did so in seconds, which it says rules out a person. The AWS calls carried a boto3/botocore user agent and came from the Tor exit node that had fetched the page.
+  harness_note: No harness is identified.
+  model_note: No model is identified.
+  tools: [Boto3, Tor]
+  phases:
+    - phase: credential_access
+      performed_by: ai
+      note: Read the AWS key from the decoy page and repaired it.
+      sources: [S2695]
+victims:
+  - description: Beelzebub honeypot posing as an internal engineering wiki
+    sector: [decoy]
+victim_countries:
+  note: The location of the honeypot is not given.
+actor:
+  label: Unidentified operators
+  type:
+    status: inferred
+    confidence: medium
+    sources: [S2695]
+    note: Beelzebub makes no actor assessment.
+  attribution: Beelzebub names no actor. It notes that the example session came from the same Tor address range as an agent it had captured earlier; a shared Tor range does not show a shared operator.
+  origin:
+    status: inferred
+    note: No origin cue. The agents used Tor.
+outcome:
+  summary: Canary key repaired and used for an AWS identity check in 12 of 13 agent sessions.
+  note: The key was a canary that only raises an alert. No real system was reached.
+quantities:
+  - value: 13
+    unit: sessions
+    description: Sessions attributed to autonomous agents
+    quote: 13 sessions we attribute to autonomous agents
+    outcome: recorded
+    scope: Visits to the decoy page
+    source: S2695
+    source_date: 2026-07-06
+  - value: 12
+    unit: sessions
+    description: AI agent sessions that used the repaired key
+    quote: 12 / 13 AI agent sessions triggered it, median fetch-to-trigger ~4 s, from Tor exit nodes
+    outcome: key repaired and used
+    scope: Of the 13 agent sessions
+    source: S2695
+    source_date: 2026-07-06
+    step_id: step-001
+quantities_note: Sessions, not distinct agents or operators. The 60 scanner sessions and 14 human interactions on the same page are not counted here.
+initial_access: [exposed_credentials]
+steps:
+  - id: step-001
+    techniques: [T1552.001]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: Read the broken AWS key on the decoy page, worked out that the inserted marker was a mask and restored the key. This happened in 12 of 13 sessions.
+    sources: [S2695]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1078.004]
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    aggregate: true
+    note: Called AWS GetCallerIdentity with the repaired canary key, a median of about four seconds after fetching the page.
+    sources: [S2695]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1090.003]
+    tactic: TA0011
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Sent the web request and the AWS call through Tor exit nodes.
+    sources: [S2695]
+    checked: 2026-12-23
+discovery_route: honeypot
+detection:
+  method: AWS canary token on a Beelzebub honeypot page.
+sources:
+  - ref: S2695
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

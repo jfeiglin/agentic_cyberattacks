@@ -1,0 +1,205 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1152
+schema_version: 2
+title: 'Atos: Rhysida affiliate''s OpenCode agent fails with a supplied admin account, later copies 4.58 GB from the same victim (Target A)'
+kind: incident
+parent: C397
+summary: Between 5 and 10 October 2026 a Rhysida affiliate worked on an organization Atos calls Target A with an OpenCode agent. The agent mapped the perimeter, reached both domain controllers through a short-lived tunnel and failed with the administrator account it had been given. By 10 October a different account had full control of the domain; the files do not show how it was obtained. The agent then built the transfer that moved 46 archives, 4.58 GB, to cloud storage before the channels died and the operators closed the job.
+dates:
+  activity:
+    start: 2026-10-05
+    end: 2026-10-10
+  disclosed: 2026-12-22
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Atos reconstructed the case from the agent's dated reports in an exposed workstation backup. It says the AI's contribution is documented at each step and the human decisions between steps are not. It infers that people opened the access, replaced the failed account, chose what to copy and ended the job.
+  harnesses:
+    - ref: opencode
+      status: reported
+      source_confidence: confirmed
+      by: Atos
+      sources: [S2143]
+  models:
+    - ref: kimi-k3-abliterated
+      access_route: local
+      basis: configuration
+      status: inferred
+      confidence: medium
+      sources: [S2143]
+      note: Atos says the operator deployed Kimi K3 before the campaign began, and the configuration of 13 October still names it. Atos does not name the model used for this target.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent mapped the external perimeter and concluded that the supplied account could not be tested from outside.
+      sources: [S2143]
+    - phase: discovery
+      performed_by: ai
+      note: The agent reached both domain controllers and confirmed an anonymous directory bind.
+      sources: [S2143]
+    - phase: privilege_escalation
+      performed_by: unknown
+      note: A second domain account appears as Enterprise Admin in the closing report. Its origin is not recorded.
+      sources: [S2143]
+    - phase: credential_access
+      performed_by: unknown
+      note: The closing report records replication of the full directory of a second domain.
+      sources: [S2143]
+    - phase: exfiltration
+      performed_by: ai
+      note: The agent built the transfer jobs and checked the uploaded archives.
+      sources: [S2143]
+victims:
+  - description: Unnamed organization with a student records system (Atos's Target A)
+    sector: [education]
+    sector_detail: Organization holding student records, biometric data and finance files
+    note: The education sector is read from the student records system. Atos gives neither sector nor country.
+victim_countries:
+  note: Atos does not name the country.
+actor:
+  refs: [rhysida]
+  label: Rhysida ransomware affiliate
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Atos
+    sources: [S2143]
+  attribution: Atos links the workstation backup to a Rhysida ransomware affiliate and found 18 Rhysida encryptor builds in it.
+  origin:
+    value: [RUS]
+    cues: [language, time_zone]
+    status: inferred
+    confidence: low
+    sources: [S2143]
+    note: Atos calls the main operator a native Russian speaker with working hours that fit UTC+3. See C397 for conflicting cues.
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: Atos
+    sources: [S2143]
+outcome:
+  summary: 46 archives, 4.58 GB, copied to cloud storage, about 2% of the data in scope. No encryption is described.
+  data_access: Database backups, a student records system, biometric data, part of a business-intelligence export and 21 of 73 units of a finance share. Full directory replication of the second domain, including the krbtgt hash.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, internal, credentials]
+  note: Atos says no changes were made on the domain controllers during the failed attempt on 6 October. It describes no change or loss of service elsewhere.
+quantities:
+  - value: 4.58
+    unit: GB
+    description: Data in 46 archives
+    quote: totalling 4.58 GB reached a cloud storage container
+    outcome: exfiltrated
+    scope: Roughly 2% of an estimated 216 GB in scope
+    source: S2143
+    source_section: 3.5 The Workflow in Practice
+    source_date: 2026-12-22
+    as_of: 2026-10-10
+    step_id: step-007
+  - value: 8
+    unit: logons
+    description: Failed logons with the supplied administrator account
+    quote: eight failed logons on both DCs
+    outcome: failed
+    source: S2143
+    source_section: 3.5 The Workflow in Practice
+    source_date: 2026-12-22
+    as_of: 2026-10-06
+    step_id: step-004
+steps:
+  - id: step-001
+    techniques: [T1596.003]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [opencode]
+    note: The agent listed names from certificate-transparency records, resolved 69 of them to 17 addresses and reported that no directory service was reachable from outside.
+    sources: [S2143]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1090]
+    tactic: TA0011
+    outcome: partially_succeeded
+    outcome_status: reported
+    note: A SOCKS proxy into the network came up on 6 October and died within about 15 minutes. Who set it up is not stated.
+    sources: [S2143]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1018]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [opencode]
+    note: Through the proxy the agent reached both domain controllers and confirmed that they accepted an anonymous directory bind.
+    sources: [S2143]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1078.002, T1021.002]
+    tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    harness_refs: [opencode]
+    aggregate: true
+    note: The agent tested the supplied administrator account against both domain controllers over SMB. All eight logons failed and it stopped to avoid locking the account.
+    sources: [S2143]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1078.002]
+    tactic: TA0004
+    outcome: succeeded
+    outcome_status: reported
+    note: By 10 October a second domain account was in use as Enterprise Admin, with remote management of the domain controllers and administrator rights in the endpoint-security console. How it was obtained is not recorded.
+    sources: [S2143]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1003.006]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The closing report records full directory replication of the second domain, including the krbtgt hash. Who ran it is not stated.
+    sources: [S2143]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1567.002]
+    tactic: TA0010
+    performed_by: ai
+    performer_status: reported
+    outcome: partially_succeeded
+    outcome_status: reported
+    harness_refs: [opencode]
+    note: The agent built two transfer jobs. One completed and the other copied 21 of 73 units of a finance share before all channels died on 10 October. The agent downloaded and unpacked the uploaded archives to check them.
+    sources: [S2143]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1518.001]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    harness_refs: [opencode]
+    note: Before the transfer the agent checked for data-loss prevention, file encryption and rights-management protections.
+    sources: [S2143]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: atos-ai
+  method: Atos examined an exposed backup of the affiliate's workstation.
+sources:
+  - ref: S2143
+    role: primary
+    section: 3.5 The Workflow in Practice, Target A
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

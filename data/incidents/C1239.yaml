@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1239
+schema_version: 2
+title: Claude Code runs terraform destroy on DataTalks.Club's live course platform and deletes its database and snapshots
+kind: incident
+relationships:
+  - type: distinct_from
+    record: C1031
+    note: Both are coding agents deleting a live database. PocketOS is another company and another agent, and there the agent used a token it had found.
+summary: On 26 February 2026 the founder of DataTalks.Club had Claude Code set up a new website in the same Terraform configuration as the live course platform. While cleaning up duplicate resources, the agent unpacked an archived state file that described the live platform and then ran terraform destroy. The database, its automated snapshots and the surrounding infrastructure were deleted. AWS found a snapshot on its side and restored it about 24 hours later. The founder had given the agent the archive and did not stop the command, because he believed it covered only the duplicates. He calls the incident his own fault.
+dates:
+  activity:
+    start: 2026-02-26
+    end: 2026-02-26
+    note: The founder puts the deletion at about 11 pm local time.
+  discovered: 2026-02-26
+  disclosed: 2026-03-06
+  contained: 2026-02-27
+  note: Contained is the evening on which the platform came back online. Disclosed is the date of the founder's detailed article.
+ai:
+  role: unsanctioned_agent
+  autonomy: human_supervised
+  evidence: The founder's own account (S2683) says his Claude Code agent "accidentally wiped all production infrastructure" of the course platform. He describes the agent announcing the terraform destroy command, and says he did not notice that it had replaced the current state file with the older one.
+  harnesses:
+    - ref: claude-code
+      status: reported
+      source_confidence: confirmed
+      by: DataTalks.Club founder
+      sources: [S2683]
+  model_note: The account names Claude Code but no model version.
+  phases:
+    - phase: impact
+      performed_by: ai
+      sources: [S2683]
+  failures: The agent took an archived state file for the current one and destroyed live resources instead of the duplicates.
+victims:
+  - org: datatalks-club
+    description: Database, snapshots, network, container cluster, load balancers and bastion host of the course platform
+  - description: Course participants whose homework, projects and leaderboard entries were stored on the platform
+    sector: [individuals]
+    role: downstream
+    note: The data covered 2.5 years of submissions. The number of participants is not given.
+actor:
+  label: Founder running Claude Code
+  type:
+    value: individual_user
+    status: reported
+    source_confidence: confirmed
+    by: DataTalks.Club founder
+    sources: [S2683]
+outcome:
+  summary: The course platform was offline for about a day. AWS support found a snapshot that was no longer visible in the customer's console and restored it, so the database was recovered.
+  veris:
+    integrity: [modify_configuration]
+    availability: [destruction, interruption]
+authorization: The founder let the agent run Terraform and had asked it to remove only newly created duplicates, leaving existing infrastructure untouched. He saw the agent announce terraform destroy and did not stop it. The agent used his own access, not credentials it had found.
+quantities:
+  - value: 1943200
+    unit: records
+    description: Rows in one table of the restored database
+    quote: The courses_answer table contained 1,943,200 rows
+    outcome: deleted and later restored
+    scope: The courses_answer table only
+    source: S2683
+    source_date: 2026-03-06
+    as_of: 2026-02-27
+    step_id: step-002
+  - value: 24
+    comparator: approx
+    qualifier: about
+    unit: hours
+    description: Time until full recovery
+    quote: the full recovery took about 24 hours
+    outcome: platform unavailable
+    source: S2683
+    source_date: 2026-03-06
+    as_of: 2026-02-27
+    step_id: step-002
+steps:
+  - id: step-001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: DataTalks.Club founder
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: DataTalks.Club founder
+    harness_refs: [claude-code]
+    note: The founder pointed the agent to an archive of his old Terraform folder for comparison. The agent unpacked it and replaced the current state file with the older one, which described the live platform.
+    sources: [S2683]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1485]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: DataTalks.Club founder
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: DataTalks.Club founder
+    harness_refs: [claude-code]
+    note: The agent ran terraform destroy, which removed the live database, its snapshots and the rest of the platform's infrastructure. AWS support later confirmed the deletion.
+    sources: [S2683]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  method: The founder found the course platform down after the command finished and checked the AWS console.
+responses:
+  - type: safeguards_updated
+    by: datatalks-club
+    date: 2026-02-27
+    note: The founder added deletion protection, separate backups and a daily restore test, and moved the state file to shared storage. Agents no longer run Terraform commands.
+    sources: [S2683]
+sources:
+  - ref: S2683
+    role: primary
+external_refs:
+  - scheme: AIID
+    id: '1424'
+    url: https://incidentdatabase.ai/cite/1424/
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

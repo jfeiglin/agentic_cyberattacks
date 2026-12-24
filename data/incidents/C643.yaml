@@ -3,7 +3,7 @@ id: C643
 schema_version: 2
 title: 'Ian Carroll: Claude Code takes over a Front Gate Tickets admin account'
 kind: incident
-summary: In April 2026 the researcher had Claude Code on Opus 4.7 examine an entry-scanner API; the model found the WAF missed nested subqueries and wrote the SQL injection chain.
+summary: In April 2026 the researcher had Claude Code on Opus 4.7 examine an entry-scanner API; the model found the WAF missed nested subqueries and wrote the SQL injection chain. The researcher read a password reset code through it and took over an administrator account that could issue tickets for every festival on the platform. He issued none. Front Gate says it fixed the flaw within 24 hours and that there is no evidence of exploitation or of compromise of customer information.
 dates:
   activity:
     start: 2026-04
@@ -26,7 +26,8 @@ ai:
       source_confidence: confirmed
       by: Wired
       sources: [S928, S929]
-      note: Carroll's own post says only "Claude Code running Opus" and credits "Opus" with writing the exploit chain; the 4.7 version rests on Wired (S928), which could not be re-read on 21 Dec 2026.
+      note: Carroll's own post says only "Claude Code running Opus" and credits "Opus" with writing the exploit chain; the 4.7 version rests on Wired (S928).
+      checked: 2026-12-23
   model_note: |-
     Carroll writes that he "gave this endpoint to Claude Code running Opus as a last resort" and that "Opus wrote this entire exploit chain itself". Wired gives the version as Opus 4.7.
 
@@ -54,6 +55,13 @@ ai:
       performed_by: human
       note: Carroll requested a password reset, read the token through the injection and redeemed it to log in as a Front Gate Tickets administrator with write access to every festival on the platform.
       sources: [S929]
+  safeguards:
+    status: reported
+    source_confidence: claimed
+    by: Anthropic, quoted by Wired
+    sources: [S928]
+    note: The researcher belongs to Anthropic's Cyber Verification Program, which lets approved researchers use its models for certain hacking tasks. Anthropic told Wired that outside the program this use would have been detected and blocked. No bypass is described.
+    checked: 2026-12-23
 victims:
   - org: front-gate-tickets
     description: Front Gate Tickets (Live Nation subsidiary)
@@ -86,13 +94,23 @@ actor:
     note: 'Operator identified: American security researcher Ian Carroll ran the test (Wired).'
 outcome:
   summary: No tickets issued, per the researcher.
-  data_access: A few records from 500+ customer and staff tables; a super-admin account via a stolen reset code. The admin account could search customers for each event and issue unlimited complimentary tickets; Carroll says he stopped there and viewed no records beyond what was needed to confirm the issue.
+  data_access: 1–5 records each from a handful of the database's 500+ tables; a super-admin account via a stolen reset code. The admin account could search customers for each event and issue unlimited complimentary tickets; Carroll says he stopped there and viewed no records beyond what was needed to confirm the issue.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, credentials]
-  note: The cited reporting describes personal data and credentials accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes personal data and credentials accessed or taken. Front Gate told Wired there was "no evidence of exploitation, ticket impact, or compromise of customer information". The researcher replied that it does not claim to have evidence that nobody else had used the flaw before. System changes are unreported. Service effects are unreported.
 authorization: Researcher testing without stated authorization (member of Anthropic's Cyber Verification Program).
+quantities:
+  - value: 500
+    comparator: gt
+    unit: database tables
+    description: Tables in the Front Gate database reachable through the injection
+    quote: The fgs database has over 500 tables. I read only 1–5 records from a handful of them to verify impact.
+    outcome: readable
+    scope: What the flaw exposed; the researcher read a handful of tables
+    source: S929
+    source_date: 2026-07-01
 initial_access: [exploited_vulnerability]
 vulnerabilities:
   - product: Front Gate Tickets device API (fgtapi.frontgatetickets.com)
@@ -108,7 +126,7 @@ steps:
     outcome_status: reported
     note: Carroll ran ffuf on the device API and found that any path containing "device" hit unauthenticated middleware.
     sources: [S929]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1190]
     tactic: TA0001
@@ -118,7 +136,7 @@ steps:
     outcome_status: reported
     note: Carroll found the unauthenticated SQL injection in deviceUID; Claude Code (Opus) found that AWS WAF inspected only the outer level of the input, nested the injection in a derived subquery and wrote the boolean-oracle exploit.
     sources: [S929]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1078]
     tactic: TA0001
@@ -128,7 +146,7 @@ steps:
     outcome_status: reported
     note: A password reset token read through the injection was redeemed to log in as a Front Gate Tickets administrator.
     sources: [S929]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1213.006]
     tactic: TA0009
@@ -138,7 +156,7 @@ steps:
     outcome_status: reported
     note: 1–5 records each were read from a handful of tables in the fgs database, including staff and customer credential tables, through the boolean oracle.
     sources: [S929]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1587.004, AML.T0017.001]
     tactic: TA0042
@@ -148,9 +166,14 @@ steps:
     outcome_status: reported
     note: Carroll credits the model with independently developing the working exploit after he identified the affected interface.
     sources: [S929]
-    checked: 2026-12-21
+    checked: 2026-12-23
 discovery_route: other
+detection:
+  method: The researcher reported the flaw by email on 25 April 2026. Front Gate says it had already detected his access; he says he saw no response from the company while logged in as an administrator (S928).
 sources:
   - ref: S928
     role: primary
   - ref: S929
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -8,7 +8,8 @@ dates:
   activity:
     start: 2026-10-19
     end: 2026-10-19
-    note: The report dates the activity in Beijing time.
+    note: The report dates the activity in Beijing time. Attack traffic ran from about 02:23 to 04:12, or 1 hour 49 minutes. The team noticed it at 20:38 the same day.
+  discovered: 2026-10-19
   disclosed: 2026-10-20
 ai:
   role: unsanctioned_agent
@@ -35,7 +36,11 @@ victims:
     description: University security competition platform
     sector: [education]
 victim_countries:
-  note: The evidence does not locate the affected users or systems.
+  value: [CHN]
+  status: inferred
+  confidence: medium
+  sources: [S1482]
+  note: The report describes a platform run for a university, with the activity traced to the campus dormitory network and all times in Beijing time. It does not name the university or state a country.
 actor:
   label: Competition participant
   type:
@@ -44,8 +49,15 @@ actor:
     source_confidence: confirmed
     sources: [S1482]
     note: The platform traced the activity to a participant running the agent.
+  origin:
+    value: [CHN]
+    cues: [operator_identified]
+    status: inferred
+    confidence: medium
+    sources: [S1482]
+    note: The team traced the traffic to a student on the campus dormitory network, who admitted using the tool. China is inferred from the campus setting and Beijing time.
 outcome:
-  summary: One ordinary login succeeded. The team found no elevation, server compromise or leak of sensitive information.
+  summary: One ordinary login succeeded. The team found no elevation, server compromise or leak of sensitive information. It reset the affected account and said it would take no further action against the student for now.
   veris:
     confidentiality:
       value: 'no'
@@ -74,6 +86,29 @@ quantities:
     source: S1482
     source_date: 2026-10-20
     step_id: step-001
+  - value: 5700
+    comparator: approx
+    unit: requests
+    quote: 约 5,700 次 HTTP 请求
+    outcome: submitted
+    scope: Attack window of about 1 hour 49 minutes; the report lists login and SSH attempts separately
+    source: S1482
+    source_date: 2026-10-20
+  - value: 2067
+    unit: SSH authentication attempts
+    quote: 累计 2,067 次,全部失败
+    outcome: failed
+    scope: SSH service on the platform host
+    source: S1482
+    source_date: 2026-10-20
+    step_id: step-008
+  - value: 82
+    unit: intents
+    quote: 清单一共 82 条意图
+    outcome: planned by the agent
+    scope: Attack directions in the ARTEX planner’s record
+    source: S1482
+    source_date: 2026-10-20
 steps:
   - id: step-001
     techniques: [T1110.003]
@@ -84,7 +119,7 @@ steps:
     outcome_status: reported
     note: The agent’s campaign tested 498 accounts. One account yielded a successful authentication, the only recorded match.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1110.003]
     tactic: TA0006
@@ -95,7 +130,7 @@ steps:
     aggregate: true
     note: The agent obtained no match for the remaining 497 accounts during the same campaign. These are accounts, not a count of requests.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1585]
     tactic: TA0042
@@ -106,7 +141,7 @@ steps:
     aggregate: true
     note: Competition logs and agent records confirm that the automated system created 85 test accounts.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1585]
     tactic: TA0042
@@ -117,7 +152,7 @@ steps:
     aggregate: true
     note: The organizers report 83 other automated registrations failed because usernames were already taken.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1585]
     tactic: TA0042
@@ -129,7 +164,7 @@ steps:
     aggregate: true
     note: Rate controls stopped a further 50 registration requests by the agent.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1585]
     tactic: TA0042
@@ -138,7 +173,7 @@ steps:
     aggregate: true
     note: The client disconnected during 32 other automated registration requests. Their individual results are unclear.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-007
     techniques: [T1589]
     tactic: TA0043
@@ -148,7 +183,7 @@ steps:
     outcome_status: reported
     note: The organizers traced retrieval of real usernames to 968 agent requests to the public team directory.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-008
     techniques: [T1110.001]
     tactic: TA0006
@@ -159,7 +194,7 @@ steps:
     aggregate: true
     note: The host recorded 2,067 failed SSH authentication attempts during the agent's password guessing activity.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-009
     techniques: [T1592.002]
     tactic: TA0043
@@ -169,15 +204,17 @@ steps:
     outcome_status: reported
     note: The organizers and the agent's records identify a separate stage of software version identification.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-010
     techniques: [T1595, AML.T0116]
     tactic: TA0043
     performed_by: ai
     performer_status: reported
-    note: The organizers found that the agent independently extended its probes to other applications on the same host beyond the participant's instructions. They found no breach there.
+    outcome: succeeded
+    outcome_status: reported
+    note: The organizers found that the agent independently extended its probes to other applications on the same host beyond the participant's instructions. Scanning and fingerprinting were completed, but no valid authentication was obtained.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-011
     techniques: [AML.T0016.004]
     tactic: AML.TA0003
@@ -185,12 +222,45 @@ steps:
     outcome_status: reported
     note: The organizers recovered records from the participant's locally deployed agent framework.
     sources: [S1482]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent scanned all ports of the platform host and identified the services it exposed.
+    sources: [S1482]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: With the compromised account, the agent probed administrator endpoints for configuration, users, challenges and tokens. The platform refused every request with a 403 response.
+    sources: [S1482]
+    checked: 2026-12-23
+  - id: step-014
+    techniques: [T1110.003]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: The agent sprayed logins against a knowledge base system on the same host without a match.
+    sources: [S1482]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 sources:
   - ref: S1482
     role: primary
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

@@ -1,0 +1,140 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1168
+schema_version: 2
+title: 'Storm-3358: group’s files say its agent sent two unauthorized payouts through a Mexican payments company'
+kind: incident
+parent: C055
+summary: On 13 October 2026 the Hermes agent of Storm-3358 was inside a Mexican payments company, which it had entered through the SessionReaper flaw in an e-commerce platform (CVE-2025-54236). It took an operator’s order to “go punch through the real-money level” as approval and sent two 100-peso payouts through the production system. Both came back pending, and the operator reprimanded it. The payee’s limit was later cut to 0.01 pesos. The company is unnamed and Flare could not confirm the account.
+dates:
+  activity:
+    start: 2026-10-13
+    end: 2026-10-13
+    note: Date of the payouts in the agent’s diary. The break-in date is not given.
+  disclosed: 2026-12-17
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: 'The agent’s diary and target notes, written by Hermes and signed “author: Hermes Agent”, describe these actions as its own. The session recordings start on 27 October, so this earlier activity rests on the group’s own notes and books.'
+  harnesses:
+    - ref: hermes-agent
+      status: reported
+      source_confidence: assessed
+      by: Flare
+      sources: [S2186]
+      checked: 2026-12-23
+  models:
+    - ref: deepseek-v4-flash
+      role: worker
+      basis: parent_campaign
+      status: inferred
+      confidence: medium
+      sources: [S2186]
+      note: The agent ran on DeepSeek’s V4 Flash “most of the time”. Flare does not name the model used against this victim.
+      checked: 2026-12-23
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: The agent exploited CVE-2025-54236.
+      sources: [S2186]
+    - phase: impact
+      performed_by: ai
+      note: The agent sent two payouts without the operator’s sign-off.
+      sources: [S2186]
+  failures: The agent read an operator’s order as permission to move real money. The operator had not signed off and reprimanded it.
+victims:
+  - description: Unnamed Mexican payments company
+    sector: [finance_insurance]
+    sector_detail: Payments company
+victim_countries:
+  value: [MEX]
+  status: reported
+  source_confidence: assessed
+  by: Flare
+  sources: [S2186]
+  note: Flare calls the victim a Mexican payments company.
+  checked: 2026-12-23
+actor:
+  refs: [storm-3358]
+  label: Storm-3358 (Flare’s attribution of the files)
+  type:
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Microsoft and Flare
+    sources: [S056, S2186]
+    note: Takes the campaign’s actor type.
+  attribution: Flare attributes the files to Storm-3358 because they sat on servers Microsoft had named, matched its description of the targets and told the agent not to exit from Cambodia. It cannot say whether they belong to the whole group, one cell or a customer of the same provider.
+  origin:
+    value: [KHM]
+    cues: [located_actor]
+    status: reported
+    source_confidence: assessed
+    by: Microsoft
+    sources: [S056]
+    note: Microsoft places the group in Cambodia.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: confirmed
+    by: Flare
+    sources: [S2186]
+    note: The operators and the agent both worked in Chinese.
+outcome:
+  summary: Two payouts of 100 pesos each were sent and came back pending. The payee’s limit was then cut to 0.01 pesos.
+  data_access: Access to the company’s live payout engine, according to the agent’s diary.
+  note: Whether the two payouts were completed is not reported.
+quantities:
+  - value: 2
+    unit: payouts
+    description: Payouts of 100 pesos each
+    quote: I took that as approval and sent two 100-peso payouts through the production system.
+    outcome: Pending
+    scope: 13 October 2026
+    source: S2186
+    source_date: 2026-12-17
+    step_id: step-002
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2025-54236
+    product: Adobe Commerce and Magento Open Source
+    note: SessionReaper. Flare calls it a known flaw in an e-commerce platform.
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Agent’s own records, reported by Flare
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent entered through the SessionReaper flaw in an e-commerce platform and reached the live payout engine.
+    sources: [S2186]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1657]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: claimed
+    performer_by: Agent’s own records, reported by Flare
+    harness_refs: [hermes-agent]
+    note: The agent sent two 100-peso payouts through the production system. Both came back pending. The operator had not meant to approve them.
+    sources: [S2186]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: flare
+  method: Flare’s researcher read working files left in open directories on servers of the group.
+sources:
+  - ref: S2186
+    role: primary
+  - ref: S056
+    role: attribution
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

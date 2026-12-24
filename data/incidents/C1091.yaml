@@ -1,0 +1,180 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1091
+schema_version: 2
+title: 'Minoa: developer says an uninvited client that probed his baby journal app was very probably an AI agent'
+kind: incident
+summary: On 7 November 2026 a client that the developer of the baby journal app Minoa considers very probably AI-driven spent more than two hours testing the app's API without permission. It created two accounts, tried to read one account's data from the other, to give itself extra rights and to upload a disguised file. These attempts failed. It came back three times in the following week and obtained nothing. The developer rebuilt the activity from request times, response codes and response sizes. He found that no family's data was reached and that the client probably learned only that one email address has an account.
+dates:
+  activity:
+    start: 2026-11-07
+    end: 2026-11-14
+    note: The first visit was on Saturday 7 November. The client returned the next evening, on the Monday morning and in the night from Friday to Saturday. The end date follows from these weekdays.
+  disclosed: 2026-12-03
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: The developer calls the client "très probablement piloté par une IA" (very probably driven by an AI). He cites the test names it used, nine common-sense paths in place of thousands, corrections made after reading error messages, the use of curl and the absence of patterns typical of standard testing tools. He infers a human operator from pauses of 21 and 96 minutes and from changes between sessions. Request contents were not stored, so the finding rests on the victim's own log analysis.
+  harness_note: No tool or framework was named.
+  model_note: No model was identified.
+  agent:
+    capabilities: [shell]
+    note: Requests came from curl. The developer compares the behavior to a coding assistant with terminal access that was asked to test the API's security.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The client tried common API paths, then used the correct ones, which the developer concludes it had read in the public web app code. It also checked whether known email addresses had accounts.
+      sources: [S1894]
+    - phase: initial_access
+      performed_by: ai
+      note: Attempts to read another account's data, gain extra rights and pass a share link's password were refused.
+      sources: [S1894]
+  failures: The client guessed route names, read the error messages and corrected itself. It made the same mistake twice, which the developer reads as an agent rebuilding its command from scratch each time. Its account test was also distorted by its own earlier login requests.
+victims:
+  - org: keirodev
+    description: API of the Minoa baby journal app
+    sector: [software_it]
+    sector_detail: Baby journal app run by an independent developer
+victim_countries:
+  value: [FRA]
+  status: reported
+  source_confidence: confirmed
+  sources: [S1894]
+  note: The developer's site gives Montpellier, France, as its location.
+actor:
+  label: Unknown person who knows the developer
+  type:
+    note: The developer describes the visitor as a "grey hat". He does not know who it was.
+  attribution: The developer concludes that a person launched, equipped and relaunched the agent, and that this person knows him because his handle and two of his personal addresses were tested first.
+  origin:
+    status: inferred
+    note: No origin cue. The rented server's location is not used.
+  infrastructure_countries: [USA]
+outcome:
+  summary: No family's data was reached. The client created two test accounts and a fictitious child entry, and probably learned that one real email address is linked to an account.
+  data_access: Probable confirmation that one email address has an account, through the co-parent invitation function. No names, children or photos.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [personal]
+    integrity: [created_account]
+  note: The potential exposure is limited to the account status of one email address. The developer states that no family's data leaked, and that nothing was damaged or stolen.
+authorization: The developer gave no permission, and no one reported any finding to him.
+quantities:
+  - value: 111
+    unit: requests
+    description: Requests sent during the first visit
+    quote: 111 requêtes, de 15h34 à 17h55.
+    outcome: observed
+    scope: 7 November 2026
+    source: S1894
+    source_date: 2026-12-03
+  - value: 101
+    unit: requests
+    description: Requests sent during the three later visits
+    quote: J'ai relu ses 111 requêtes, puis les 101 suivantes
+    outcome: observed
+    scope: Three visits after 7 November 2026
+    source: S1894
+    source_date: 2026-12-03
+  - value: 6
+    unit: attempts
+    description: Attempts to reach one test account's data from the other
+    quote: Six tentatives, six refus.
+    outcome: blocked
+    scope: 7 November 2026
+    source: S1894
+    source_date: 2026-12-03
+    step_id: step-004
+initial_access: [other]
+steps:
+  - id: step-001
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: Nine common API paths returned nothing. A minute later the client used the correct paths. The developer concludes it had read the public web app code.
+    sources: [S1894]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1589.002]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: Login links requested for two of the developer's addresses and two made-up ones gave identical answers. Three co-parent invitations then returned that the address was already registered. The developer concludes that the client learned about one real address at most, because its own earlier requests had distorted the test. The rate limit then cut off the invitations and the client stopped.
+    sources: [S1894]
+    checked: 2026-12-23
+  - id: step-003
+    outcome: succeeded
+    outcome_status: reported
+    note: Two accounts were created in the app with disposable email addresses. The developer suspects that the first login links were collected by hand and later ones by script, so the performer is left open.
+    sources: [S1894]
+    checked: 2026-12-23
+  - id: step-004
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: The client repeated each request from the second account within the same second, trying to read, change and list the first account's data. All six attempts were refused by the app's ownership checks.
+    sources: [S1894]
+    checked: 2026-12-23
+  - id: step-005
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: The client added unexpected fields to a profile update. The developer reads this as very probably an attempt to give itself extra rights. The API rejected the request.
+    sources: [S1894]
+    checked: 2026-12-23
+  - id: step-006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: The client tried to get past the password on its own share link through the URL and altered headers. The app refused.
+    sources: [S1894]
+    checked: 2026-12-23
+  - id: step-007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: In twelve tries within 80 seconds the client uploaded files as a profile photo. One real image was accepted. A file posing as an image, apparently JavaScript, was rejected by its signature and never reached the disk.
+    sources: [S1894]
+    checked: 2026-12-23
+  - id: step-008
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: On three later visits the client tried dozens of disposable addresses and then nonexistent mailboxes to get a new account, slowing down to avoid the rate limit. It obtained no account or session.
+    sources: [S1894]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  by: keirodev
+  method: An unrequested login email to the developer and a critical alert about a JavaScript file sent in place of an image. The later visits were found in the logs afterwards.
+sources:
+  - ref: S1894
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -3,9 +3,11 @@ id: C586
 schema_version: 2
 title: 'NEC CyIOC: Cairn agents attack a Japan-linked company'
 kind: incident
+parent: C1222
 summary: Agents decompiled the target's Android app, recovered its API signing scheme and used embedded basic-auth credentials to enter three test and staging environments.
 dates:
   disclosed: 2026-10-23
+  note: The attack date is not given. The analysed log runs for about six hours from the start of the search (S804).
 ai:
   role: attacker_operated_agent
   evidence: NEC found execution logs on openly reachable Cairn instances.
@@ -61,7 +63,16 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [credentials]
-  note: The cited reporting describes credentials accessed or taken. System changes are unreported. Service effects are unreported.
+  note: The cited reporting describes credentials accessed or taken. The log also reports a write to another object's ID and an illegitimately issued signed token. NEC did not verify the logged successes and says they do not establish a vulnerability or a compromise, so no system change is coded. Service effects are unreported.
+quantities:
+  - value: 3
+    unit: environments
+    description: Test and staging environments that accepted Basic authentication credentials taken from the Android app
+    quote: Basic認証通過、HTTP 200
+    outcome: access accepted (HTTP 200)
+    scope: As recorded in the agent log; not verified by NEC
+    source: S804
+    source_date: 2026-10-23
 initial_access: [exposed_credentials]
 steps:
   - id: step-001
@@ -102,25 +113,68 @@ steps:
     tactic: TA0043
     performed_by: ai
     performer_status: reported
-    note: The agent timeline records checks for injection and authorization weaknesses on the target’s sites.
+    note: The agent timeline records checks for injection and authorization weaknesses on the target’s sites. The log reports no successful SQL injection.
     sources: [S804]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
-    techniques: [T1110.001]
+    techniques: [T1110.003]
     tactic: TA0006
     performed_by: ai
     performer_status: reported
-    note: The investigation records password trials on additional related sites. Results are unspecified.
+    note: The agent combined the user identifiers it had collected with several passwords on additional related sites. The log reports no success.
     sources: [S804]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1087]
     tactic: TA0007
     performed_by: ai
     performer_status: reported
-    note: The same agent timeline records account enumeration on related sites during the later investigation.
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    note: The same agent timeline records account enumeration on related sites. The agent reported that it obtained user identifiers from JSON APIs and similar sources.
     sources: [S804]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    note: The agent tested token issuing and single sign-on with arbitrary credentials and reported that it obtained a signed token illegitimately. NEC did not verify this.
+    sources: [S804]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1565.001]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    note: The agent changed object IDs in API update requests and reported a successful write to another object's ID. NEC did not verify this.
+    sources: [S804]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    note: The agent tested code execution flaws in a CMS and web applications and looked for a way to place a web shell. The log reports no success.
+    sources: [S804]
+    checked: 2026-12-23
+  - id: step-010
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    aggregate: true
+    note: The agent reported that it solved the login image CAPTCHA automatically and got past the web application firewall in some cases. NEC did not verify this.
+    sources: [S804]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: NEC found execution logs on publicly accessible Cairn instances.
@@ -131,3 +185,6 @@ sources:
     role: model_evidence
   - ref: S1088
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

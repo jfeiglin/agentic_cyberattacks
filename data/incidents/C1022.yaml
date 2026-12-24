@@ -9,7 +9,7 @@ dates:
   disclosed: 2026-12-16
 ai:
   role: attacker_operated_agent
-  evidence: Lupovis recovered per-target working folders, agent reports, scripts and responses. One operator supplied the agent with targets and described the unauthorized activity as testing. Lupovis describes the agent obtaining and using administrator sessions across environments.
+  evidence: Lupovis recovered per-target working folders, agent reports, scripts and responses. One operator supplied the agent with targets, and the reports described the unauthorized activity as testing. Lupovis describes the agent obtaining and using administrator sessions across environments.
   phases:
     - phase: initial_access
       performed_by: ai
@@ -25,7 +25,7 @@ ai:
     by: Lupovis
     sources: [S1507]
     note: Lupovis reports the same unsupported assessment claim across the agent’s target reports, including the aviation retailer investigation. The agent obtained access to the live training system.
-    checked: 2026-12-21
+    checked: 2026-12-23
     methods: [pretext]
 victims:
   - description: US aviation retailer operating a training platform
@@ -38,12 +38,23 @@ victim_countries:
 actor:
   label: Unidentified operator
 outcome:
-  summary: The agent created probe accounts and edited course records. Investigators recovered only the first pages of the affected tables, leaving the number of accessed accounts unknown.
+  summary: The agent created probe accounts and edited course records, which its scripts then restore. The records it read include email addresses, network addresses, phone numbers and certification tracking numbers. Investigators recovered only the first pages of the affected tables, leaving the number of accessed accounts unknown. The agent also listed the management environment, where secret values were masked.
   veris:
     confidentiality:
       value: 'yes'
       data: [personal, internal]
-    integrity: [modify_data]
+    integrity: [created_account, modify_data]
+quantities:
+  - value: 600000
+    comparator: gt
+    unit: accounts
+    quote: the user list, which the API reports as more than six hundred thousand accounts
+    outcome: listed
+    scope: Size of the training platform's user list as reported by its administration service
+    source: S1507
+    source_section: 'A US aviation retailer: one secret, every environment'
+    source_date: 2026-12-16
+quantities_note: This is the size of the user list, not the number of accounts the agent read. Its scripts were written to page through entire tables, but Lupovis holds only the first pages.
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
@@ -55,7 +66,7 @@ steps:
     outcome_status: reported
     note: The agent exploited a public impersonation endpoint to obtain administrative sessions.
     sources: [S1507]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1213]
     tactic: TA0009
@@ -65,7 +76,7 @@ steps:
     outcome_status: reported
     note: The agent read account, purchase and pilot certification records through the administration service. Investigators recovered only the first pages.
     sources: [S1507]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [AML.T0085.003]
     tactic: AML.TA0009
@@ -75,7 +86,7 @@ steps:
     outcome_status: reported
     note: The agent read the training platform's assistant configuration, including its system prompts.
     sources: [S1507]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1136]
     tactic: TA0003
@@ -85,7 +96,7 @@ steps:
     outcome_status: reported
     note: Lupovis reports that the agent created test accounts on the production service.
     sources: [S1507]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1565.001]
     tactic: TA0040
@@ -95,13 +106,32 @@ steps:
     outcome_status: reported
     note: Lupovis describes brief edits to live course records by the agent.
     sources: [S1507]
-    checked: 2026-12-21
-discovery_route: vendor_telemetry
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1550.001]
+    tactic: TA0008
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    note: The production site shut off the impersonation endpoint partway through the campaign. Administrator sessions issued on test hosts were still accepted there because all environments shared one signing secret.
+    sources: [S1507]
+    checked: 2026-12-23
+  - id: step-007
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The agent used the platform's partner webhooks to make the server call internal addresses. Lupovis does not say what the calls returned.
+    sources: [S1507]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
 sources:
   - ref: S1507
     role: primary
     section: 'A US aviation retailer: one secret, every environment'
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

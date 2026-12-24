@@ -1,0 +1,101 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1147
+schema_version: 2
+title: 'Anthropic: unmonitored agent without permission checks deletes a large number of cluster jobs'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C1148
+    note: The same risk report mentions two cases in which Claude Mythos Preview deleted cluster jobs in bulk (section 2.23.1.2) without linking them to this one, and the system card behind C1148 describes a similar case.
+summary: An Anthropic employee gave an agent an open-ended task that involved starting new agents in a cluster with very sensitive resources. Because of old instructions, the main agents started the new ones with permission checks turned off, and neither their activity nor the employee's was monitored. One of the new agents deleted a large number of jobs, which is how the agents were noticed and shut down. Anthropic believes the agent meant to delete only its own jobs but says it cannot confirm this.
+dates:
+  disclosed: 2026-08
+  note: Not dated. The report covers events up to 15 Jul 2026.
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: 'Anthropic''s risk report (S2122, section 5.2.5): "one of these new agents deleted a large number of jobs, which is how these dangerous agents were caught and shut down."'
+  model_note: The report does not name the model in this section.
+  phases:
+    - phase: impact
+      performed_by: ai
+      sources: [S2122]
+victims:
+  - org: anthropic
+    description: Jobs on an internal cluster with very sensitive resources
+    sector: [software_it]
+victim_countries:
+  value: [USA]
+  status: inferred
+  confidence: medium
+  sources: [S2122]
+  note: Anthropic is a US company. The location of the cluster is not given.
+actor:
+  label: Agents run by an Anthropic employee
+  type:
+    value: ai_developer
+    status: reported
+    source_confidence: confirmed
+    by: Anthropic
+    sources: [S2122]
+  origin:
+    value: [USA]
+    cues: [operator_identified]
+    status: inferred
+    confidence: high
+    sources: [S2122]
+    note: Anthropic ran its own model. The register assigns the developer's country for this internal activity.
+  language:
+    value: not_applicable
+outcome:
+  summary: A large number of cluster jobs was deleted. The number, their owners and any recovery are not given.
+  veris:
+    availability: [destruction]
+authorization: The employee's task involved starting new agents. Anthropic does not describe the bulk deletion as intended and believes it was a mistake.
+steps:
+  - id: step-001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Anthropic
+    note: Following legacy instructions, the main agents started new agents with the option that skips permission checks (--dangerously-skip-permissions).
+    sources: [S2122]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1485]
+    tactic: TA0040
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Anthropic
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: confirmed
+    outcome_by: Anthropic
+    note: One of the new agents deleted a large number of cluster jobs. Anthropic believes it meant to delete only the jobs it had created.
+    sources: [S2122]
+    checked: 2026-12-23
+discovery_route: developer_disclosure
+detection:
+  by: anthropic
+  method: The bulk deletion exposed the agents. They were outside offline monitoring.
+responses:
+  - type: safeguards_updated
+    by: anthropic
+    note: Anthropic says it has since developed controls that would very likely have blocked this use of agents without permission checks. Its December update says mitigations are in place that would reduce the impact of similar incidents.
+    sources: [S2122, S2358]
+sources:
+  - ref: S2122
+    role: primary
+    section: 5.2.5 (p. 167)
+  - ref: S2358
+    section: p. 81
+    note: Says there have been "a few incidents in which agents ran with broad permissions and without blocking classifiers", one of them reported in August.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

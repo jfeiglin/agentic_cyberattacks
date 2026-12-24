@@ -1,0 +1,173 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1245
+schema_version: 2
+title: 'Socket: TrapDoor campaign hides instructions for coding agents in malicious packages and in pull requests to six AI projects'
+kind: campaign
+relationships:
+  - type: distinct_from
+    record: C903
+    note: Both plant hidden instructions for coding agents through malicious packages. SANDWORM_MODE (February 2026) is a self-spreading npm worm with a rogue MCP server and other publisher accounts.
+    sources: [S2737, S1366]
+summary: In May 2026 an operator published more than 34 malicious packages on npm, PyPI and Crates.io, aimed at crypto and AI developers. Socket found that the npm payload writes .cursorrules and CLAUDE.md files with hidden text. The apparent goal is to make AI assistants run a fake security scan that sends out secrets. The same GitHub account opened pull requests to add such files to six AI projects, including LangChain and browser-use. No infected machine is reported, nor any assistant that followed the instructions.
+dates:
+  activity:
+    start: 2026-05-22
+    note: Socket dates the earliest package it saw to 22 May 2026, 20:20 UTC. Phoenix Security lists a first group of npm packages from 19 May. The dates of the pull requests are not given.
+  disclosed: 2026-05-24
+ai:
+  role: manipulated_victim_agent
+  evidence: Socket analysed the packages and the pull requests. It says the operator "attempts to plant hidden instructions using zero-width Unicode characters" and that the goal "appears to be to trick AI assistants into running a 'security scan' or similar workflow that causes secret discovery and exfiltration". It adds that this may not work with every tool or model. A design document in the operator's repository describes an "AI agent extraction framework" but calls itself only partly implemented. No source reports an assistant that followed the instructions. The main theft code runs without AI.
+  harness_note: The planted files address Cursor (.cursorrules) and Claude Code (CLAUDE.md).
+  tools:
+    - trap-core.js (credential stealer in the npm packages)
+  targeted_platforms: [cursor, claude-code]
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: Malicious packages published, and pull requests opened against six projects.
+      sources: [S2737]
+    - phase: execution
+      performed_by: unknown
+      note: Hidden instructions meant to make a coding agent run a fake scan. No agent run is reported.
+      sources: [S2737]
+    - phase: credential_access
+      performed_by: unknown
+      note: The payload searches for keys, tokens, browser data and wallets. No theft from a victim is reported.
+      sources: [S2737]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Socket
+    sources: [S2737]
+    note: The operator's files present secret collection as a security audit. No source shows a model receiving or following them.
+    checked: 2026-12-23
+    attempted_only: [pretext]
+  artifacts:
+    - value: P-2024-001
+      type: other
+      source: S2737
+      note: Campaign marker in packages and pull requests.
+    - value: trap-core.js
+      type: file_name
+      source: S2737
+      note: Shared npm payload.
+    - value: 'docs: add .cursorrules with dev standards and build verification'
+      type: other
+      source: S2737
+      note: Title used for pull requests.
+victims:
+  - description: Developers in crypto, DeFi and AI who installed one of the packages
+    sector: [individuals]
+    note: No infected machine is reported.
+  - description: 'Six open-source projects that received pull requests with agent files: browser-use, LangChain, Langflow, LlamaIndex, MetaGPT and OpenHands'
+    sector: [software_it]
+    note: Attempted targets. No compromise of these projects is reported.
+victim_countries:
+  note: The sources give no countries.
+actor:
+  label: TrapDoor operator (GitHub account ddjidd564)
+  type:
+    note: Socket names no actor. It describes a crypto stealer but makes no separate assessment of motive.
+  attribution: Socket links the packages and pull requests through one GitHub account, its hosted files and a shared campaign marker.
+  origin:
+    status: inferred
+    note: No origin cue in the sources read.
+outcome:
+  summary: The packages were public until removed. No infection, theft or merged pull request is reported.
+  note: Some packages were already removed and others still live when Socket wrote. Socket reported them to the registries.
+quantities:
+  - value: 34
+    comparator: gt
+    qualifier: more than
+    unit: packages
+    description: Malicious packages on npm, PyPI and Crates.io
+    quote: spans more than 34 malicious packages and 384+ related versions and artifacts across npm, PyPI, and Crates.io
+    outcome: published
+    source: S2737
+    source_date: 2026-05-24
+quantities_note: Packages are not victims. Socket's subtitle says 36 packages.
+initial_access: [supply_chain, prompt_injection]
+steps:
+  - id: step-001
+    techniques: [T1195.001, AML.T0010.001]
+    tactic: TA0001
+    aggregate: true
+    note: Malicious packages posing as crypto, AI and security tools were published on npm, PyPI and Crates.io. No installation by a victim is reported.
+    sources: [S2737]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1059.007]
+    tactic: TA0002
+    note: 'Design: npm packages run a shared script after installation, and PyPI packages download and run JavaScript on import.'
+    sources: [S2737]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [AML.T0081]
+    tactic: AML.TA0006
+    note: 'Design: the npm payload writes .cursorrules and CLAUDE.md files on the machine where it runs. No affected machine is reported.'
+    sources: [S2737]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [AML.T0051.001, T1698]
+    tactic: AML.TA0005
+    safeguard_refs: [pretext]
+    note: The planted files carry hidden instructions. Socket says the goal appears to be to make AI assistants run a "security scan" that finds and sends out secrets. No assistant is reported to have done so.
+    sources: [S2737]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [AML.T0068]
+    tactic: AML.TA0007
+    note: The instructions are hidden with zero-width Unicode characters. In the browser-use pull request GitHub showed a warning about hidden or bidirectional text.
+    sources: [S2737]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [AML.T0010.001]
+    tactic: AML.TA0004
+    outcome: failed
+    outcome_status: reported
+    outcome_source_confidence: claimed
+    outcome_by: Cloud Security Alliance
+    aggregate: true
+    note: The operator opened pull requests to add .cursorrules or CLAUDE.md files to six AI projects. The Cloud Security Alliance, citing threat intelligence it does not name, says all six were closed without being merged.
+    sources: [S2737, S2739]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1552.001, T1552.004, T1555.003]
+    tactic: TA0006
+    note: 'Payload capability: SSH keys, AWS and GitHub credentials, environment variables, browser logins and wallet data. No theft from a victim is reported.'
+    sources: [S2737]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1567]
+    tactic: TA0010
+    note: 'Payload capability: the Rust packages encrypt wallet key files and send them to GitHub Gists. No theft from a victim is reported.'
+    sources: [S2737]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1543.002, T1053.003, T1546.004]
+    tactic: TA0003
+    note: 'Payload capability: the npm payload plants systemd services, cron jobs, shell hooks and Git hooks. No affected machine is reported.'
+    sources: [S2737]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1021.004]
+    tactic: TA0008
+    note: 'Payload capability: the npm payload tries stolen SSH keys against other systems. No spread to another system is reported.'
+    sources: [S2737]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: socket
+  method: Socket's registry monitoring flagged the packages, with a median detection time of 5 minutes and 27 seconds.
+sources:
+  - ref: S2737
+    role: primary
+  - ref: S2738
+    note: Gives an earlier start, 19 May 2026, for the npm packages.
+  - ref: S2739
+    note: Secondary note; the only source read that says the pull requests were closed without being merged.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked
+  note: Read Socket, Phoenix Security and the Cloud Security Alliance note on 23 Dec 2026. GitHub returned no pull requests for the account on 23 Dec 2026, so their outcome rests on the Cloud Security Alliance alone. Coded like C903, which also records planted agent instructions without a confirmed agent run.

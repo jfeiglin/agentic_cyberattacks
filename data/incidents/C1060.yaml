@@ -1,0 +1,157 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1060
+schema_version: 2
+title: 'Hunt.io: Hermes pipeline maps a network test and measurement company in 85 minutes'
+kind: incident
+parent: C1059
+summary: On 4 August 2026 an operator started a reconnaissance pipeline maintained by the Hermes agent against a network test and measurement company that serves defense and telecommunications programs. In 85 minutes it listed 457 live web assets, scanned them and collected public email addresses and previously leaked credentials. Hunt.io reports no break-in.
+dates:
+  activity:
+    start: 2026-08-04
+    end: 2026-08-04
+    note: The run lasted from 16:32 to 17:57 UTC.
+  disclosed: 2026-12-21
+ai:
+  role: attacker_operated_agent
+  autonomy: human_directed
+  evidence: Hunt.io attributes the run to the Hermes pipeline. The agent’s main job was to maintain the Bash script. The operator started this run with a typed command, so the individual scanning steps ran from the script.
+  harnesses:
+    - ref: hermes-agent
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+    - ref: claude-code
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: Client used to run the Hermes work on this server.
+  models:
+    - ref: deepseek
+      basis: shared_deployment
+      alternative: true
+      status: inferred
+      confidence: medium
+      sources: [S1831]
+    - ref: grok
+      basis: shared_deployment
+      alternative: true
+      status: inferred
+      confidence: medium
+      sources: [S1831]
+  model_note: The client logs on this server show DeepSeek and Grok models driving operations. Hunt.io does not say which one worked on the pipeline used here.
+  phases:
+    - phase: reconnaissance
+      performed_by: unknown
+      note: Asset discovery, port scans, vulnerability scans and collection of leaked credentials by a script the agent maintained.
+      sources: [S1831]
+victims:
+  - description: Network test and measurement company serving major defense and telecommunications programs
+    sector: [manufacturing]
+    sector_detail: Network test and measurement
+actor:
+  label: Unidentified operator or linked group using Chinese-language materials
+  attribution: Hunt.io names no group. It says the four servers point to closely related activity, "likely one operator or a linked group, although the files contain no direct link between the servers".
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: medium
+    sources: [S1831]
+    note: Hunt.io found operator-written Simplified Chinese scripts, documentation and confirmation commands on all four servers, and a zh-CN browser header in one log. Hunt.io does not state a location.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: assessed
+    by: Hunt.io
+    sources: [S1831]
+  infrastructure_countries: [HKG]
+outcome:
+  summary: The operator obtained a map of the company’s internet-facing systems. The run log records detection only.
+  data_access: Public email addresses, and leaked credentials of staff and customers from commercial breach collections. Hunt.io says none of this came from an intrusion into the company by this operator.
+  veris:
+    confidentiality:
+      value: 'no'
+quantities:
+  - value: 457
+    unit: web assets
+    quote: confirmed 457 live web assets
+    outcome: enumerated
+    scope: One run on 4 August 2026, including historical search records
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-001
+  - value: 120
+    unit: scanner findings
+    quote: The nuclei scan produced 120 findings across the company's estate.
+    outcome: flagged by scanner
+    scope: 110 informational, 9 medium and 1 low
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-002
+  - value: 1000
+    unit: email addresses
+    quote: 1,000 employee email addresses collected with theHarvester
+    outcome: collected from public sources
+    scope: One run on 4 August 2026
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-003
+  - value: 85
+    unit: minutes
+    quote: Timestamps span 85 minutes from phase 1 to the final report phase.
+    outcome: duration of the run
+    scope: Seven phases
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+quantities_note: The scanner findings are candidates. Hunt.io does not treat them as confirmed vulnerabilities.
+steps:
+  - id: step-001
+    techniques: [T1590.002, T1595]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    note: The pipeline listed 433 subdomains, 302 addresses and 457 live web assets.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1595.002]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    note: The pipeline scanned the assets with nuclei and Nmap. It flagged 120 findings and 12 F5 BIG-IP appliances.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1589.002]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    note: The pipeline collected 1,000 company email addresses from public sources.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1589.001]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    note: The pipeline queried breach collections for credentials tied to the company’s domain.
+    sources: [S1831]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: hunt-io
+  method: Open directories on the operator’s servers, indexed by Hunt.io’s AttackCapture platform.
+sources:
+  - ref: S1831
+    role: primary
+    section: 'Network Test and Measurement Company: Full Pipeline Run Documented; Node 3'
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

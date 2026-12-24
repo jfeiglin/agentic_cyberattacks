@@ -3,7 +3,7 @@ id: C1042
 schema_version: 2
 title: German edition of Retro Gamer reports a website compromise and suspects AI use
 kind: incident
-summary: Retro Gamer notified users after a website intrusion on 18 December. In the notice received by ComputerBase, the operators said an administrator account had been taken over. They discovered the intrusion on 19 December, disabled their support ticket system, re-established administrator access and advised users to change passwords. They were reporting the incident to Bavaria’s data protection authority.
+summary: Retro Gamer notified users after a website intrusion on 18 December. In the notice to users, the operators said the intruder injected malicious code through the support ticket system, took over an administrator account and installed a backdoor. They presume the intruder was an AI tool. They discovered the intrusion on 19 December, disabled their support ticket system, re-established administrator access and advised users to change passwords. They were reporting the incident to Bavaria’s data protection authority.
 dates:
   activity:
     start: 2026-12-18
@@ -14,12 +14,12 @@ dates:
   note: The operators dated the intrusion to 22:50 on 18 December, discovery to about 13:45 the following day and their assessment of containment to about 14:40.
 ai:
   role: ai_use_stated_unspecified
-  evidence: ComputerBase received the owner’s user notice and reported that the operators suspected the use of an AI tool in this intrusion. They did not identify a tool or say what it did.
+  evidence: ComputerBase received the owner’s user notice and reported that the operators suspected the use of an AI tool in this intrusion. They did not identify a tool or say what it did. The notice, reproduced in full by Borns IT- und Windows-Blog, describes the attacker as "mutmaßlich ein KI-Tool" (presumably an AI tool).
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The operators reported that an intruder gained access to an administrator account.
-      sources: [S1782]
+      note: The operators reported that an intruder injected malicious code through the support ticket system and thereby gained access to an administrator account.
+      sources: [S1782, S2069]
     - phase: persistence
       performed_by: unknown
       note: The operators reported that the intruder installed a backdoor. They later removed the associated files.
@@ -43,9 +43,14 @@ outcome:
   veris:
     confidentiality:
       value: potentially
+      data: [personal, credentials, payment]
     integrity: [modify_configuration, software_installation]
     availability: [interruption]
-  note: The administrator account compromise established loss of control. The owner warned of possible exposure of password hashes and limited payment metadata. It did not confirm which customers or non-public data were affected. External providers held the full payment details.
+  note: The administrator account compromise established loss of control. The owner warned of possible exposure of password hashes and limited payment metadata. It did not confirm which customers or non-public data were affected. External providers held the full payment details. The site itself stored the last four card digits, card type and expiry date, PayPal email addresses, or the bank name and last two account digits for GoCardless (S2069).
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Support ticket system of retro-gamer.de
+    note: The operators call the ticket system the entry point of the attack. They give no product name, CVE or technical detail.
 steps:
   - id: step-001
     outcome: succeeded
@@ -71,6 +76,14 @@ steps:
     note: The operators reported that data left the server in an encrypted transfer. They could not determine its contents.
     sources: [S1782]
     checked: 2026-12-21
+  - id: step-005
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The operators said the intruder injected malicious code onto the server through the website’s support ticket system, which led to the administrator access.
+    sources: [S1782, S2069]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 responses:
   - type: regulatory_notice
@@ -80,7 +93,9 @@ responses:
 sources:
   - ref: S1782
     role: primary
+  - ref: S2069
+    note: Full text of the operators’ notice to users.
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

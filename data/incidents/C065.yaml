@@ -3,16 +3,22 @@ id: C065
 schema_version: 2
 title: Identity reconnaissance and registrations
 kind: aggregate
-summary: Probed OAuth, JWT, PKCE and DPoP behavior, performed password attacks and registered disposable-email accounts.
+relationships:
+  - type: possible_overlap
+    record: C1051
+    note: Okta's later advisory covers agentic registration and probing of Auth0 tenants from late October 2026 with pentest2browser. It does not say whether the tenants or operators overlap.
+    sources: [S1812]
+summary: Probed OAuth, JWT, PKCE and DPoP behavior, performed password attacks and registered disposable-email accounts. Okta says AI agents registered accounts on Auth0 tenants and Okta organizations with public sign-up from June 2026, at scale in October and November, and calls the activity almost certainly malicious. It says sign-up attempts with mail.tm addresses in October failed an Auth0 bot challenge, while thousands of other fraudulent registrations went through.
 dates:
   activity:
-    start: 2026-10
+    start: 2026-06
     end: 2026-11
-    note: Oct–early Nov 2026
-  disclosed: 2026-11-06
+    note: Okta saw agents registering accounts from June 2026, accelerating through October and November (S3072). The tenant and account counts come from its report on October and early November (S050).
+  disclosed: 2026-10-30
+  note: Okta first described agents testing usernames and registering probe accounts on 30 October 2026 (S2607). The advisory with the counts followed on 6 November. The 30 October post was last modified on 25 November, and no earlier copy was available to compare.
 ai:
   role: attacker_operated_agent
-  evidence: Okta assesses that "multiple actors have almost certainly tasked one or more agentic frameworks, likely the ARTEX multi-agent autonomous penetration testing framework", with identity-centric reconnaissance and compromise attempts, and that the activity "appears to be customized on the fly according to the results of reconnaissance activity", but "cannot independently confirm all observed activity was performed using ARTEX specifically". Agents often registered accounts by calling the Auth0 Authentication API directly and preferred disposable-mail providers with "well-documented (agent-friendly!) APIs" (S050).
+  evidence: Okta assesses that "multiple actors have almost certainly tasked one or more agentic frameworks, likely the ARTEX multi-agent autonomous penetration testing framework", with identity-centric reconnaissance and compromise attempts, and that the activity "appears to be customized on the fly according to the results of reconnaissance activity", but "cannot independently confirm all observed activity was performed using ARTEX specifically". Agents often registered accounts by calling the Auth0 Authentication API directly and preferred disposable-mail providers with "well-documented (agent-friendly!) APIs" (S050). On 24 November Okta said it "observed AI agents registering accounts with disposable email addresses on Auth0 tenants and Okta organizations that allow public self-service registration" (S3072).
   harnesses:
     - ref: artex
       reported_as: likely the ARTEX multi-agent autonomous penetration testing framework
@@ -21,6 +27,24 @@ ai:
       by: Okta
       sources: [S050]
       note: Okta assesses Storm-0940 is one of multiple operators using a fork or derivative of ARTEX, and that some similarities may come from shared agent skills.
+    - ref: cairn
+      status: reported
+      source_confidence: assessed
+      by: Okta; Permiso P0 Labs
+      sources: [S3072]
+      note: One of four frameworks on attacker hosts where P0 Labs found use of the same disposable-mail service. Okta does not tie it to particular registrations.
+    - ref: cyberstrikeai
+      status: reported
+      source_confidence: assessed
+      by: Okta; Permiso P0 Labs
+      sources: [S3072]
+      note: One of four frameworks on attacker hosts where P0 Labs found use of the same disposable-mail service. Okta does not tie it to particular registrations.
+    - ref: pentestcode
+      status: reported
+      source_confidence: assessed
+      by: Okta; Permiso P0 Labs
+      sources: [S3072]
+      note: One of four frameworks on attacker hosts where P0 Labs found use of the same disposable-mail service. Okta does not tie it to particular registrations.
   models:
     - ref: deepseek-flash
       basis: tool_prevalence
@@ -43,16 +67,16 @@ ai:
   phases:
     - phase: reconnaissance
       performed_by: unknown
-      note: Fraudulent OAuth requests used valid client IDs and redirect URIs taken from federated applications' sign-in pages, likely scraped from public sources; the operators tested whether applications accept arbitrary redirect domains, verify scopes, require PKCE or DPoP and verify JWT signatures. In its Storm-0940 section Okta also reports passive reconnaissance of at least two software providers serving managed IT service providers, without saying which infrastructure carried it out.
-      sources: [S050]
+      note: Fraudulent OAuth requests used valid client IDs and redirect URIs taken from federated applications' sign-in pages, likely scraped from public sources; the operators tested whether applications accept arbitrary redirect domains, verify scopes, require PKCE or DPoP and verify JWT signatures. In its Storm-0940 section Okta also reports passive reconnaissance of at least two software providers serving managed IT service providers, without saying which infrastructure carried it out. Okta also saw operators task agents with running lists of known usernames against sign-up, sign-in and recovery endpoints (S2607).
+      sources: [S050, S2607]
     - phase: resource_development
-      performed_by: unknown
-      note: Disposable mailboxes were created through providers with well-documented APIs, most notably mail.tm, whose API can generate addresses without an API key.
-      sources: [S050]
+      performed_by: ai
+      note: Disposable mailboxes were created through providers with well-documented APIs, most notably mail.tm, whose API can generate addresses without an API key. Okta and P0 Labs say agents very likely choose the provider during the task and switch when one fails. This rests on logs from attacker servers and on P0 Labs' own tests of four frameworks. Agents also used mailinator, guerrillamail and emailnator.
+      sources: [S050, S3072]
     - phase: initial_access
-      performed_by: unknown
-      note: Thousands of accounts were registered across several hundred self-service Auth0 and Okta tenants, including probe accounts whose usernames encoded the technique and a Unix timestamp, and shared-mailbox prefixes (admin, billing, security, support) at target domains; staff sometimes clicked the verification links.
-      sources: [S050]
+      performed_by: ai
+      note: Thousands of accounts were registered across several hundred self-service Auth0 and Okta tenants, including probe accounts whose usernames encoded the technique and a Unix timestamp, and shared-mailbox prefixes (admin, billing, security, support) at target domains; staff sometimes clicked the verification links. Okta attributes disposable-email registrations to AI agents (S3072).
+      sources: [S050, S3072]
     - phase: credential_access
       performed_by: unknown
       note: Credential stuffing against existing accounts and password spraying distributed across residential proxy pools, where weak flows such as ROPC or Auth0 cross-origin authentication were found.
@@ -114,7 +138,15 @@ quantities:
     scope: October and early November 2026, all operators
     source: S050
     source_date: 2026-11-06
-quantities_note: Multi-operator telemetry aggregate. Keep the correlated Storm-0940 subset nested under Storm-0940 / ConnectWise and avoid summing tenant counts across sources.
+  - value: 80
+    unit: percent of attacker hosts
+    description: Share of attacker hosts with disposable-email use on which mail.tm was used
+    quote: P0 Labs identified mail[.]tm use on eighty percent of attacker hosts where disposable email was found
+    outcome: observed
+    scope: P0 Labs data set of attacker tooling; only hosts where disposable email was found, number not given
+    source: S3072
+    source_date: 2026-11-24
+quantities_note: Multi-operator telemetry aggregate. The post of 24 November gives no new tenant or account count. Keep the correlated Storm-0940 subset nested under Storm-0940 / ConnectWise and avoid summing tenant counts across sources.
 steps:
   - id: step-001
     techniques: [T1594]
@@ -127,28 +159,37 @@ steps:
   - id: step-002
     techniques: [T1589]
     tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_by: Okta
     aggregate: true
-    note: Probe registrations and sign-ins tested responses to existing usernames, nonexistent usernames and password recovery for registered and unregistered accounts.
-    sources: [S050]
-    checked: 2026-12-21
+    note: Probe registrations and sign-ins tested responses to existing usernames, nonexistent usernames and password recovery for registered and unregistered accounts. Okta says operators tasked agents with running lists of known usernames against sign-up, sign-in and recovery endpoints.
+    sources: [S050, S2607]
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1585.002]
     tactic: TA0042
+    performed_by: ai
+    performer_status: reported
+    performer_by: Okta; Permiso P0 Labs
     outcome: succeeded
     outcome_status: reported
     aggregate: true
-    note: Disposable mailboxes were created through API-driven providers, most notably mail.tm, to register accounts.
-    sources: [S050]
-    checked: 2026-12-21
+    note: Disposable mailboxes were created through API-driven providers, most notably mail.tm, to register accounts. Logs on attacker servers show an agent moving to mail.tm after a similar service failed.
+    sources: [S050, S3072]
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1136.003]
     tactic: TA0003
-    outcome: succeeded
+    performed_by: ai
+    performer_status: reported
+    performer_by: Okta
+    outcome: mixed
     outcome_status: reported
     aggregate: true
-    note: Thousands of fraudulent accounts registered across several hundred self-service Auth0 and Okta tenants, including shared-mailbox prefixes at target company domains.
-    sources: [S050]
-    checked: 2026-12-21
+    note: Thousands of fraudulent accounts registered across several hundred self-service Auth0 and Okta tenants, including shared-mailbox prefixes at target company domains. Okta says AI agents registered accounts with disposable addresses, and that sign-up attempts with mail.tm addresses in October 2026 could not pass an Auth0 bot challenge.
+    sources: [S050, S3072]
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1110.004]
     tactic: TA0006
@@ -175,7 +216,14 @@ discovery_route: vendor_telemetry
 sources:
   - ref: S050
     role: primary
+  - ref: S2607
+    note: Username testing by agents on sign-up, sign-in and recovery endpoints.
+  - ref: S3072
+    note: Attributes the disposable-email registrations to AI agents, with P0 Labs' findings on attacker hosts.
   - ref: S1047
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

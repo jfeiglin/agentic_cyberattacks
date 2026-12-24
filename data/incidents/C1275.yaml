@@ -1,0 +1,197 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1275
+schema_version: 2
+title: 'AWS CIRT: how AI agents got into customer environments in security events since August 2026'
+kind: aggregate
+summary: The AWS Customer Incident Response Team (AWS CIRT) summarizes the security events it has helped customers respond to since August 2026. It says agents got in with exposed long-lived access keys in nearly half of the events and with instance credentials taken from the metadata service in about a third. Weaknesses in internet-facing applications were the third way in. AWS says the agents left resources named after ARTEX. Several events grew from one instance role to an entire account. AWS gives no number of events or customers and describes no single case.
+dates:
+  activity:
+    start: 2026-08
+    note: Events that AWS CIRT has worked on since August 2026. No end date is given.
+  disclosed: 2026-12-18
+ai:
+  role: attacker_operated_agent
+  evidence: AWS writes that in the events its response team worked on, “the agents got in three ways”. It says finding the ARTEX default names is strong evidence of ARTEX activity. In its conclusion on ARTEX agents it says they “left a clear trail” of resources named after the framework. It does not say how many events were tied to ARTEX or how agents were recognized in the others.
+  harnesses:
+    - ref: artex
+      status: reported
+      source_confidence: assessed
+      by: AWS
+      sources: [S2796]
+      note: AWS lists other offensive agent frameworks as well but does not tie any of them to these events.
+  model_note: No model is named.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Exposed access keys, instance credentials from the metadata service, and weaknesses in internet-facing applications.
+      sources: [S2796]
+    - phase: credential_access
+      performed_by: ai
+      note: Agents reached the instance metadata service through a flaw in an application and took the role credentials.
+      sources: [S2796]
+    - phase: persistence
+      performed_by: ai
+      note: AWS says agents that create IAM users often create several.
+      sources: [S2796]
+    - phase: discovery
+      performed_by: ai
+      note: AWS says agents typically map the environment quickly with bursts of discovery calls. This is its general description, based on its investigations and GuardDuty findings.
+      sources: [S2796]
+  artifacts:
+    - value: artx-readonly
+      type: session_name
+      source: S2796
+      note: One of the session names AWS lists for AssumeRole calls. Names starting with artex or artx are defaults that an operator can change.
+    - value: artex-readonly/1.0
+      type: user_agent
+      source: S2796
+      note: One of several user agents starting with artex or artx that AWS lists.
+victims:
+  - description: AWS customers that AWS CIRT helped respond to security events
+    sector: [unknown]
+    note: AWS gives no number, names, sectors or countries.
+actor:
+  label: Multiple unidentified operators
+  attribution: AWS does not attribute these events to any actor. It says the agents’ source addresses changed from one event to the next and belonged mostly to server rental and proxy providers.
+outcome:
+  summary: Agents gained access to customer environments. AWS says several events grew from a single instance role to an entire account, because the role could read every secret, assume other roles or create IAM users. The names it lists for hunting include IAM users and roles, EC2 key pairs, security groups and instances, Lambda functions and EKS pods created by agents.
+  data_access: Access keys and instance role credentials.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [created_account]
+  note: The effects apply to some of the events, and AWS gives no count for them. AWS says intrusions with agentic frameworks also tend to run code on the customer’s resources, remove or destroy data, misuse AI services and evade detection. It does not say in which of these events that happened, so data loss and destruction are not coded.
+quantities:
+  - value: 50
+    comparator: approx
+    qualifier: nearly half
+    unit: percent of events
+    description: Events in which agents got in with exposed long-lived access keys
+    quote: in nearly half of the events
+    outcome: access gained
+    scope: Security events AWS CIRT has helped customers respond to since August 2026; the total is not given
+    source: S2796
+    source_section: Most successful intrusions start with exposed credentials
+    source_date: 2026-12-18
+    as_of: 2026-12-18
+    step_id: step-001
+  - value: 33
+    comparator: approx
+    qualifier: about a third
+    unit: percent of events
+    description: Events in which agents got in with instance credentials taken from the metadata service
+    quote: in about a third
+    outcome: access gained
+    scope: Security events AWS CIRT has helped customers respond to since August 2026; the total is not given
+    source: S2796
+    source_section: Most successful intrusions start with exposed credentials
+    source_date: 2026-12-18
+    as_of: 2026-12-18
+    step_id: step-002
+quantities_note: The numbers 50 and 33 stand for the words “nearly half” and “about a third”. Without the total they cannot be turned into a number of customers. Some of these events may be the same as intrusions that other records describe from named or unnamed AWS customers.
+initial_access: [exposed_credentials, exploited_vulnerability]
+steps:
+  - id: step-001
+    techniques: [T1078.004]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: AWS
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: AWS
+    aggregate: true
+    note: In nearly half of the events agents got in with long-lived IAM user keys that had been left in public code repositories, client-side code, container images and other public artifacts.
+    sources: [S2796]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1552.005]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: AWS
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: AWS
+    aggregate: true
+    note: In about a third of the events agents reached the instance metadata service through a request forgery or code execution weakness in an application and took the role credentials. Instances that still allowed the older IMDSv1 were the common factor.
+    sources: [S2796]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1078.004]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: AWS
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: AWS
+    aggregate: true
+    note: Agents then used the stolen role credentials from their own infrastructure.
+    sources: [S2796]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: AWS
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: AWS
+    aggregate: true
+    note: The third way in was weaknesses in internet-facing applications that were unpatched or open to the internet, such as self-hosted build servers, developer tools and content management systems. AWS gives no share for it.
+    sources: [S2796]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1136.003]
+    tactic: TA0003
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: AWS
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: AWS
+    aggregate: true
+    note: AWS says agents that create IAM users often create several and that not all of them carry the ARTEX name. It does not say in how many events this happened.
+    sources: [S2796]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1526]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: AWS
+    aggregate: true
+    note: AWS describes agents mapping the environment with bursts of list and describe calls across many services and many attempts to assume roles, which cause a spike of denied requests. It presents this as the usual pattern and does not report results for these events.
+    sources: [S2796]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1078.004]
+    tactic: TA0004
+    outcome: succeeded
+    outcome_status: reported
+    outcome_by: AWS
+    aggregate: true
+    note: Several events grew from a single instance role to an entire account, because the role could read every secret, assume other roles or create IAM users. AWS gives no number and does not say who carried out each step.
+    sources: [S2796]
+    checked: 2026-12-23
+discovery_route: incident_response
+detection:
+  by: amazon-web-services
+  method: Security events handled by the AWS Customer Incident Response Team
+sources:
+  - ref: S2796
+    role: primary
+    section: Most successful intrusions start with exposed credentials; Hunt for IoCs; How to respond
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

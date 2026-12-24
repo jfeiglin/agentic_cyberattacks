@@ -3,14 +3,14 @@ id: C559
 schema_version: 2
 title: 'Financial Security Institute: fake regulator account used to take files of 48 financial firms'
 kind: incident
-summary: On 9 Nov 2026 an attacker exploited a flaw to create a fake account with FSS rights and pulled submissions until cut off that afternoon.
+summary: On 9 Nov 2026 an attacker bypassed SMS verification at sign-up to create an account with the viewing rights of the financial regulator (FSS), reached a function with weak access checks meant for administrators, and downloaded files that 48 financial firms had submitted. A web shell attack the same day failed. The FSI considers AI use likely because of the attack frequency but has not confirmed it.
 dates:
   activity:
     start: 2026-11-09
     end: 2026-11-09
   discovered: 2026-11-09
   disclosed: 2026-11-11
-  note: The FSI detected abnormal external access at about 3 p.m. on 9 Nov 2026 and blocked access to the system the same day (S750, S751).
+  note: Material from the Financial Services Commission gives the times on 9 Nov 2026 as first abnormal access seen at 10:50, web shell attack identified at 13:54, suspicious login noticed at 14:11, service stopped eight minutes later and leak confirmed at 15:50 (S2278). Earlier reports put detection at about 3 p.m. (S751).
 ai:
   role: ai_use_stated_unspecified
   evidence: The FSI is examining AI use because the attack intervals were too short for a human to carry out manually; an official said "공격 빈도를 고려하면 AI를 활용했을 가능성이 높다" (given the attack frequency, AI was likely used). Actual AI use and specific tools were not confirmed (S750). Attacks came from about 246 IP addresses (S750; The Elec gives 236, S751).
@@ -22,12 +22,16 @@ ai:
   phases:
     - phase: initial_access
       performed_by: unknown
-      note: The attacker exploited a vulnerability, reportedly in the authorisation-approval process, of the FSI's continuous information-security assessment system (상시평가 시스템), where financial firms submit evaluation materials. The exact flaw and path were still under investigation.
-      sources: [S750, S751]
+      note: The attacker exploited a vulnerability, reportedly in the authorisation-approval process, of the FSI's continuous information-security assessment system (상시평가 시스템), where financial firms submit evaluation materials. By 13 Nov the entry was traced to a bypass of SMS verification in the normal sign-up process (S2278).
+      sources: [S750, S751, S2278]
     - phase: privilege_escalation
       performed_by: unknown
-      note: Through the flaw the attacker created arbitrary accounts with FSS-level document access; no real FSS account or credential was stolen.
-      sources: [S750, S751]
+      note: Through the flaw the attacker created arbitrary accounts with FSS-level document access; no real FSS account or credential was stolen. The later analysis says the attacker, after applying for a new account, found an administrator function for operational checks that did not verify access rights properly (S2278).
+      sources: [S750, S751, S2278]
+    - phase: persistence
+      performed_by: unknown
+      note: A web shell attack aimed at taking control of the system failed because of the file-encryption policy and other security measures.
+      sources: [S2278]
     - phase: collection
       performed_by: unknown
       note: The attacker retrieved submitted forms and user records until access was blocked that afternoon.
@@ -55,7 +59,7 @@ actor:
   attribution: The FSI names no actor; it asked police to trace the IP addresses, and the Korean National Police Agency's cyber investigation unit began a preliminary investigation (S751).
   origin:
     status: inferred
-    note: No origin cue in the cited sources. All attacking IP addresses were domestic, but the FSI says overseas attackers may have routed through Korean addresses, so the attacker's location is unconfirmed (S750, S751).
+    note: No origin cue in the cited sources. All attacking IP addresses were domestic, but the FSI says overseas attackers may have routed through Korean addresses, so the attacker's location is unconfirmed (S750, S751). Regulators add that some addresses cannot be tied to a country (S2278).
   infrastructure_countries: [KOR]
 outcome:
   summary: Access blocked the same afternoon; the FSC and FSS made an emergency on-site inspection on 11 Nov and the FSI president apologised publicly.
@@ -76,7 +80,40 @@ quantities:
     source: S749
     source_section: Incident report and relevant case sections
     source_date: 2026-11-11
-quantities_note: The Elec reports more than 800 items believed leaked, about 130 of them belonging to 48 mutual financial institutions (S751); Byline Network gives about 200 forms, 300 personal records and 350 user records (S750). The reported number of attacking IP addresses differs (246 in S750, 236 in S751).
+  - value: 130
+    comparator: approx
+    unit: files
+    description: Files of the 48 firms believed taken
+    quote: 현재까지 48개사의 130여개 파일이 유출된 것으로 추정된다.
+    outcome: stolen (estimate)
+    geography: South Korea
+    source: S2278
+    source_date: 2026-11-13
+  - value: 350
+    comparator: approx
+    unit: user records
+    description: Records of system users with partly masked names, mobile numbers and email addresses
+    quote: 시스템 이용자 정보 350여건
+    outcome: leaked
+    source: S750
+    source_date: 2026-11-11
+  - value: 300
+    comparator: approx
+    unit: records
+    description: Personal data entries such as names and dates of birth inside the leaked forms
+    quote: 이름·생년월일 등 개인정보 300여건
+    outcome: leaked
+    source: S750
+    source_date: 2026-11-11
+  - value: 246
+    unit: IP addresses
+    description: Attacking IP addresses blocked after the second investigation
+    quote: 12일엔 침해사고 2차 조사 결과를 기반으로 총 246개 공격 IP주소 차단을 완료했다.
+    outcome: blocked
+    source: S2278
+    source_date: 2026-11-13
+    as_of: 2026-11-12
+quantities_note: The Elec reports more than 800 items believed leaked, about 130 of them belonging to 48 mutual financial institutions (S751); Byline Network gives about 200 forms, 300 personal records and 350 user records (S750). The number of attacking IP addresses differs by source, with 236 in The Elec (S751) and 246 in Byline Network (S750) and the regulator's later material (S2278). The files, forms and records overlap; do not add them.
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
@@ -85,31 +122,39 @@ steps:
     outcome: succeeded
     outcome_status: reported
     outcome_source_confidence: assessed
-    note: Exploitation of a flaw, reportedly in the authorisation-approval process, of the FSI's internet-facing assessment system; the exact vulnerability is not disclosed.
-    sources: [S751]
-    checked: 2026-12-21
+    note: The attacker bypassed SMS verification in the normal sign-up process of the FSI's internet-facing assessment system. Earlier reports placed the flaw in the authorisation-approval process.
+    sources: [S751, S2278]
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1136]
     tactic: TA0003
     outcome: succeeded
-    outcome_status: inferred
-    outcome_confidence: medium
-    note: A false account was reportedly used. Creation is inferred and its exact permissions remain unclear.
-    sources: [S751]
-    checked: 2026-12-21
+    outcome_status: reported
+    note: The FSI says the attacker used the flaw to create an account of its own and obtained the viewing rights of the financial regulator. No existing regulator account was taken over.
+    sources: [S750, S2278]
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1213]
     tactic: TA0009
     outcome: succeeded
     outcome_status: reported
     outcome_source_confidence: assessed
-    note: Retrieval of forms, personal data and user records submitted by financial firms to the assessment system.
-    sources: [S751]
-    checked: 2026-12-21
+    note: The attacker downloaded forms, personal data and user records from the assessment system through an administrator function for operational checks that did not verify access rights properly.
+    sources: [S751, S2278]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1505.003]
+    tactic: TA0003
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: Log analysis at 13:54 on 9 Nov identified a web shell attack meant to take control of the system. It failed because of the file-encryption policy and other security measures.
+    sources: [S2278]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   by: financial-security-institute
-  method: Abnormal external access to the assessment system was detected at about 3 p.m. on 9 Nov 2026.
+  method: Security monitoring saw abnormal access attempts at 10:50 on 9 Nov 2026. Log analysis found the web shell attack at 13:54 and a suspicious login at 14:11, after which the service was stopped (S2278).
 responses:
   - type: regulatory_action
     country: KOR
@@ -120,9 +165,19 @@ responses:
     country: KOR
     note: The FSI reported the incident to the Financial Services Commission and KISA and asked police to trace the attacking IP addresses.
     sources: [S750, S751]
+  - type: regulatory_notice
+    country: KOR
+    date: 2026-11-11
+    note: The leak was reported to the Personal Information Protection Commission at about 21:45 on 11 Nov.
+    sources: [S2278]
 sources:
   - ref: S749
     role: primary
   - ref: S750
   - ref: S751
   - ref: S752
+  - ref: S2278
+    note: Yonhap (13 Nov 2026) with the regulator's timeline, the sign-up and access-check flaws and the failed web shell.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

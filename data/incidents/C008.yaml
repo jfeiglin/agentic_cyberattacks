@@ -8,39 +8,44 @@ relationships:
     record: C738
     note: The FSC's 16-company incident cohort includes this campaign's seven named breached institutions. The other nine listed organizations have no victim-level link to TAG-217 and are recorded under C738 with a possible association only; the FSC says whether the cases share an attacker is under investigation.
     sources: [S021]
-summary: Exploited web applications and APIs serving loan brokers and employees, extracted personal information, and retained ARTEX configuration and task memory. Zscaler also recovered a modified ARTEX deployment and coding-agent workspaces.
+  - type: possible_overlap
+    record: C034
+    note: Korean coverage says the criminal ring arrested in October used the same AI penetration-testing tool; police said no link between the two cases has been confirmed (S1553).
+    sources: [S1553]
+summary: Exploited web applications and APIs serving loan brokers and employees, extracted personal information, and retained ARTEX configuration and task memory. Zscaler also recovered a modified ARTEX deployment and coding-agent workspaces. Hunt.io later analyzed an exposed Hong Kong server linked to the ARTEX console, with a heavily used Claude Code setup routed to DeepSeek through a reseller.
 dates:
   activity:
     start: 2026-09
     end: 2026-10
-    note: Late Sep–early Oct 2026. Victim-level reporting puts most intrusions between 27 September and 2 October; the earliest reported server access, at Yegaram Savings Bank (C013), was on 16 September (S1521).
+    note: Late Sep–early Oct 2026. Victim-level reporting puts most intrusions between 27 September and 2 October; the earliest reported server access, at Yegaram Savings Bank (C013), was on 16 September (S1521). Hunt.io found a Claude Code installation in use since 4 August 2026 on the operator’s jump host. That does not date the attacks on the banks.
   discovered: 2026-09-30
   disclosed: 2026-10-01
   note: Shinhan Bank confirmed its breach on 30 September and published an apology on 1 October (S1515); CrowdStrike's infrastructure report followed on 7 October (S019). Other victims found their intrusions after the Korea Financial Security Institute shared attacker IPs from the Shinhan investigation (S1516).
 ai:
   role: attacker_operated_agent
-  evidence: 'Multiple-vendor ARTEX attribution: CrowdStrike recovered an ARTEX instance, Claude Code session histories and ARTEX configuration from operator open directories (S019); Zscaler describes ARTEX agents probing and exploiting the victims'' web applications (S031). The Korea Financial Security Institute traced attack IPs and server logs from Shinhan Bank and found ARTEX evidence, adding that the AI did not act without human involvement (S1516). Genians reported an ''ARTEX — 自主渗透测试控制台'' page title on a server used in the attacks (S1525).'
+  evidence: 'Multiple-vendor ARTEX attribution: CrowdStrike recovered an ARTEX instance, Claude Code session histories and ARTEX configuration from operator open directories (S019); Zscaler describes ARTEX agents probing and exploiting the victims'' web applications (S031). The Korea Financial Security Institute traced attack IPs and server logs from Shinhan Bank and found ARTEX evidence, adding that the AI did not act without human involvement and that a hacker used it as a tool; the official said traffic from ARTEX carries a common data signature (S1516). The institute''s president was more cautious the next day: AI use was "presumed" from the method and circumstances but not confirmed, and no trace showing direct use of an AI agent had been verified (S2047). Press coverage of the police inquiry on 7 October likewise said ARTEX traces had been found but its use in the attacks was not yet confirmed (S2049). The Korea Economic Daily reported on 15 October that the institute''s analysts had found signs of ARTEX use in the attack IPs and access logs (S2056). Genians reported an ''ARTEX — 自主渗透测试控制台'' page title on a server used in the attacks (S1525); Yonhap described it as a web server used in credential stuffing presumed to target Shinhan Bank and said on 2 October that no official body had confirmed that ARTEX was used (S2184). Hunt.io tied an exposed Hong Kong server to the published ARTEX console host through stored jump-host credentials and three scripts that connect to it (S2728). It may be the Hong Kong primary server that CrowdStrike described without giving its address, but neither report says so.'
   harnesses:
     - ref: artex
       status: reported
       source_confidence: assessed
-      by: CrowdStrike and Zscaler
-      sources: [S019, S025]
+      by: Korea Financial Security Institute, CrowdStrike and Zscaler
+      sources: [S1516, S019, S025, S031]
+      note: CrowdStrike recovered an ARTEX instance on the operator's infrastructure. The Financial Security Institute found ARTEX evidence in Shinhan Bank's attack IPs and server logs (S1516); its president said on 4 October that AI use was presumed, not confirmed (S2047). No official statement confirms ARTEX separately at each of the other institutions.
     - ref: claude-code
       status: reported
       source_confidence: confirmed
-      by: CrowdStrike
-      sources: [S019]
-      note: CrowdStrike identifies Claude Code sessions on the campaign infrastructure. No session is assigned to a specific bank.
+      by: CrowdStrike and Hunt.io
+      sources: [S019, S2728]
+      note: CrowdStrike identifies Claude Code sessions on the campaign infrastructure. No session is assigned to a specific bank. Hunt.io found base version 2.1.221 on the jump host, with 510 startups since 4 August 2026 and 19 custom skills for tasks such as reconnaissance, web injection, firewall bypass and payment testing.
   models:
     - ref: deepseek-v4.1-flash
       access_route: relay_gateway
       reported_as: DeepSeek v4.1-flash
       status: reported
       source_confidence: confirmed
-      by: CrowdStrike
-      sources: [S019]
-      note: CrowdStrike identifies this as the primary ARTEX model. It describes access through a reseller proxy as likely.
+      by: CrowdStrike and Hunt.io
+      sources: [S019, S2728]
+      note: CrowdStrike identifies this as the primary ARTEX model. It describes access through a reseller proxy as likely. Hunt.io recovered a script that sends Claude Code requests through the reseller to DeepSeek.
     - ref: glm-5.3
       reported_as: GLM-5.3 (Zhipu AI)
       status: reported
@@ -56,12 +61,17 @@ ai:
       sources: [S019]
       note: CrowdStrike identifies this model in additional Claude Code sessions on the campaign infrastructure.
   model_note: |-
-    CrowdStrike’s ARTEX Infrastructure Analysis identifies all three from configuration and session records. It does not assign a model to each bank. DeepSeek v4.1-flash was the ARTEX instance's primary backend, likely reached through the LLM API proxy/reseller xcai[.]pro; GLM-5.3 and Grok 4.6 were used for additional Claude Code sessions (S019). Zscaler lists the same three backends and gives outbound calls to api.anthropic.com, api.deepseek.com, open.bigmodel.cn or api.x.ai as behavioural indicators (S031). Zscaler also lists DeepSeek V4 Pro for Codex and GLM 5.3 Flash, Grok 4.7 xhigh and Grok 4.7 build-fast in a related workspace (S025, Table 2). These are requested model IDs and do not establish the backend for any bank.
+    CrowdStrike’s ARTEX Infrastructure Analysis identifies all three from configuration and session records. It does not assign a model to each bank. DeepSeek v4.1-flash was the ARTEX instance's primary backend, likely reached through the LLM API proxy/reseller xcai[.]pro; GLM-5.3 and Grok 4.6 were used for additional Claude Code sessions (S019). Zscaler lists the same three backends and gives outbound calls to api.anthropic.com, api.deepseek.com, open.bigmodel.cn or api.x.ai as behavioural indicators (S031). Zscaler also lists DeepSeek V4 Pro for Codex and GLM 5.3 Flash, Grok 4.7 xhigh and Grok 4.7 build-fast in a related workspace (S025, Table 2). These are requested model IDs and do not establish the backend for any bank. Hunt.io describes the same routing on the operator’s jump host, from Claude Code through Claude Code Router and the reseller to DeepSeek V4.1 Flash. It also found a key for Zhipu AI’s GLM models, a tunnel named grok2api, and a second script offering deepseek-v4-pro and deepseek-flash (S2728).
 
     https://www.crowdstrike.com/en-us/blog/unknown-threat-actor-uses-artex-to-target-south-korean-finance/
+  tools:
+    - Claude Code Router and local model-routing scripts
+    - FOFA client using a third-party API
+    - rotating proxy service
+    - JNDI/LDAP exploitation kit
   agent:
     capabilities: [persistent_memory]
-    note: CrowdStrike recovered Claude memory files, and Recorded Future describes AI working-memory files copied between TAG-217-controlled servers (S019, S020).
+    note: CrowdStrike recovered Claude memory files, and Recorded Future describes AI working-memory files copied between TAG-217-controlled servers (S019, S020). The Financial Security Institute says the AI "did not act independently without human involvement" (S1516); how much a person directed each step is not established. Hunt.io found a script that copies local memory files to five folders on the ARTEX host (S2728).
   phases:
     - phase: reconnaissance
       performed_by: ai
@@ -86,10 +96,10 @@ ai:
   safeguards:
     status: reported
     source_confidence: assessed
-    by: CrowdStrike and Zscaler
-    sources: [S019, S025]
-    note: Zscaler maps the related operator workspace to AML.T0054. It found instructions asserting authorization and suppressing approval checks. CrowdStrike assesses that the operator likely reached DeepSeek through a reseller. Neither report establishes the method or outcome for an individual bank. Zscaler also found application settings that removed individual approval checks in the related operator workspace.
-    checked: 2026-12-21
+    by: CrowdStrike, Zscaler and Hunt.io
+    sources: [S019, S025, S2728]
+    note: Zscaler maps the related operator workspace to AML.T0054. It found instructions asserting authorization and suppressing approval checks. CrowdStrike assesses that the operator likely reached DeepSeek through a reseller. Neither report establishes the method or outcome for an individual bank. Zscaler also found application settings that removed individual approval checks in the related operator workspace. Hunt.io recovered the routing script for the reseller from the operator’s jump host.
+    checked: 2026-12-23
     methods: [pretext, jailbreak_prompt]
     client_controls: [reduced_approvals]
     access_routes: [reseller_relay]
@@ -127,7 +137,7 @@ actor:
     by: CrowdStrike
     sources: [S019]
     note: 'Actor type follows the attribution: Recorded Future assigns TAG-217; CrowdStrike assesses a Chinese-speaking financially motivated operator with moderate confidence.'
-  attribution: 'Recorded Future assigns TAG-217 and describes activity "likely in opportunistic pursuit of financial gain"; CrowdStrike assesses with moderate confidence that the threat actor "is likely a Chinese speaker and financially motivated" and says the activity "has not been attributed to a named adversary". Zscaler: "financially motivated, Chinese-speaking threat actor" (moderate confidence).'
+  attribution: 'Recorded Future assigns TAG-217 and describes activity "likely in opportunistic pursuit of financial gain"; CrowdStrike assesses with moderate confidence that the threat actor "is likely a Chinese speaker and financially motivated" and says the activity "has not been attributed to a named adversary". Zscaler: "financially motivated, Chinese-speaking threat actor" (moderate confidence). The Financial Security Institute''s president said the four banks'' attack IPs were almost identical and those at the savings banks slightly different with a somewhat similar method, that ARTEX is open source, and that IPs alone cannot identify the attacker (S2047, S2054). National police opened a formal case under the Network Act with a 28-person team (S2048) and found that many of the 28 attack IPs were VPN or other laundering addresses (S2049). On 23 October the Seoul Serious Crimes Investigation Office declined to take over the case, so the police inquiry continues, with international cooperation under way (S2219). The police reporting read, up to 10 December, names no suspect (S2053).'
   origin:
     value: [CHN]
     cues: [suspicion, language, tooling]
@@ -150,17 +160,15 @@ outcome:
     confidentiality:
       value: 'yes'
       data: [personal]
-  note: The financial-campaign reporting confirms extraction of personal information. The broader regulator, target and tasking populations do not extend this finding to every listed organization.
+  note: The financial-campaign reporting confirms extraction of personal information. The broader regulator, target and tasking populations do not extend this finding to every listed organization. Hunt.io also found cryptocurrency, Linux exploitation and mobile-device tools on the servers. It says their relationship to the South Korean breaches is unconfirmed.
 quantities:
   - value: 7
     comparator: ge
     unit: Financial institutions breached
     description: at least 7 financial institutions breached
-    quote: |-
-      the breaches exposed personal data belonging to at least 68,000 people across at least seven financial institutions.
-      Initial bank-campaign cohort. The 16-company and 37-company regulator populations are broader, overlapping reporting cohorts.
+    quote: the breaches exposed personal data belonging to at least 68,000 people across at least seven financial institutions
     outcome: Unauthorized access and personal-data exposure
-    scope: The regulator’s 16-company report of 14 October and 37-company/40-incident report of 3 November cover broader reporting populations. Named-bank outcomes and the separate police investigation have overlapping populations.
+    scope: Initial bank-campaign cohort. The regulator’s 16-company report of 14 October and 37-company/40-incident report of 3 November cover broader reporting populations. Named-bank outcomes and the separate police investigation have overlapping populations.
     geography: South Korea
     source: S020
     source_section: Incident report and relevant case sections
@@ -179,7 +187,8 @@ quantities:
   - value: 37
     qualifier: reported organizations as of November 3
     unit: Financial organizations
-    description: Official regulator reporting provides this organization/event count and sector scope.
+    description: Financial companies that reported security incidents between 30 September and 3 November. The FSC does not tie them to one attacker or to AI.
+    quote: 금융권 침해사고가 확인된 지난 9월 30일 이후 현재(11월 3일 기준)까지 총 37개사*, 40건의 침해사고가 신고되었다
     outcome: Security incidents
     scope: The regulator’s 16-company report of 14 October and 37-company/40-incident report of 3 November cover broader reporting populations. Named-bank outcomes and the separate police investigation have overlapping populations.
     geography: South Korea
@@ -189,7 +198,8 @@ quantities:
   - value: 40
     qualifier: as of November 3
     unit: Incidents
-    description: Official regulator reporting provides this organization/event count and sector scope.
+    description: Security incidents reported by those 37 companies.
+    quote: 금융권 침해사고가 확인된 지난 9월 30일 이후 현재(11월 3일 기준)까지 총 37개사*, 40건의 침해사고가 신고되었다
     outcome: Security incidents
     scope: The regulator’s 16-company report of 14 October and 37-company/40-incident report of 3 November cover broader reporting populations. Named-bank outcomes and the separate police investigation have overlapping populations.
     geography: South Korea
@@ -199,13 +209,14 @@ quantities:
   - value: 6
     qualifier: Named organizations
     unit: banks and savings banks breached
-    description: Shinhan Bank, KB Kookmin Bank, BNK Busan Bank, Hana Bank, Yegaram Savings Bank and Welcome Savings Bank.
+    description: Shinhan Bank, KB Kookmin Bank, BNK Busan Bank, Hana Bank, Yegaram Savings Bank and Welcome Savings Bank. The source names Hyundai Capital as the seventh institution.
+    quote: 신한·KB국민·하나·BNK부산은행과 예가람·웰컴저축은행, 현대캐피탈 등 7개사의 침해 사고에서
     outcome: Reported data breach
     scope: The regulator’s 16-company report of 14 October and 37-company/40-incident report of 3 November cover broader reporting populations. Named-bank outcomes and the separate police investigation have overlapping populations.
     geography: South Korea
-    source: S023
+    source: S026
     source_section: Incident report and relevant case sections
-    source_date: 2026-10-26
+    source_date: 2026-10-04
   - value: 7
     qualifier: Six named plus one unnamed insurer
     unit: banks and insurers with blocked attempts
@@ -216,7 +227,40 @@ quantities:
     source: S024
     source_section: Incident report and relevant case sections
     source_date: 2026-10-06
-quantities_note: The regulator’s 16-company report of 14 October and 37-company/40-incident report of 3 November cover broader reporting populations. Named-bank outcomes and the separate police investigation have overlapping populations. Nine of the 16 FSC-listed companies have no victim-level link to TAG-217 and are recorded under C738, not here; the 16-company count is kept as context and is not additive.
+  - value: 28
+    unit: IP addresses
+    description: Attack IP addresses identified by the Financial Supervisory Service after removing duplicates (33 before). They were used in hacking attempts on the financial sector; the source does not say which led to breaches.
+    quote: 금융권을 대상으로 한 해킹 시도에 활용된 IP가 총 33개로 확인됐으며 중복 주소를 제외하면 28개라고 밝혔다
+    outcome: Used in attack attempts; police say many were VPN or other laundering addresses
+    scope: Attacks on the financial sector as of early October 2026
+    source: S2049
+    source_date: 2026-10-07
+  - value: 510
+    unit: startups
+    description: Claude Code startups recorded on the operator’s jump host
+    quote: 510 recorded startups since August 4, 2026
+    outcome: recorded
+    scope: One installation, from 4 August 2026; not tied to individual targets
+    source: S2728
+    source_date: 2026-11-04
+  - value: 147
+    unit: skill invocations
+    description: Uses of 19 custom Claude Code skills
+    quote: Usage counts for the 19 custom Claude Code skills, totaling 147 recorded invocations.
+    outcome: recorded
+    scope: Same installation; not tied to individual targets
+    source: S2728
+    source_date: 2026-11-04
+  - value: 79
+    unit: IP addresses
+    description: Proxy exit addresses seen in a sample of 100 proxy identities
+    quote: The initial sample reportedly contained 79 unique exit IP addresses among the first 100 identities tested.
+    outcome: available to the operator
+    scope: One rotating proxy service; not all are known to have been used in attacks
+    source: S2728
+    source_date: 2026-11-04
+    step_id: step-006
+quantities_note: The regulator’s 16-company report of 14 October and 37-company/40-incident report of 3 November cover broader reporting populations. Named-bank outcomes and the separate police investigation have overlapping populations. Nine of the 16 FSC-listed companies have no victim-level link to TAG-217 and are recorded under C738, not here; the 16-company count is kept as context and is not additive. Hunt.io’s startup, skill and proxy counts describe the operator’s setup and are not attack or victim counts.
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
@@ -244,9 +288,9 @@ steps:
     outcome: succeeded
     outcome_status: reported
     safeguard_refs: [reseller_relay]
-    note: 'Mapping supplied by CrowdStrike: the actor obtained and deployed ARTEX, a Chinese-developed open-source agentic pentesting tool, with DeepSeek v4.1-flash as backend.'
-    sources: [S019, S031]
-    checked: 2026-12-21
+    note: 'Mapping supplied by CrowdStrike: the actor obtained and deployed ARTEX, a Chinese-developed open-source agentic pentesting tool, with DeepSeek v4.1-flash as backend. Hunt.io’s jump-host files show the route to DeepSeek through the reseller.'
+    sources: [S019, S031, S2728]
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1190]
     tactic: TA0001
@@ -273,9 +317,9 @@ steps:
     outcome: succeeded
     outcome_status: reported
     aggregate: true
-    note: 'Mapping supplied by CrowdStrike: nine proxy IP addresses during the ARTEX activity. Recorded Future describes traffic routed through residential internet connections; the FSI says the attacker switched to another IP whenever one was blocked, and the FSC says the attacker kept changing IPs.'
-    sources: [S019, S1516]
-    checked: 2026-12-21
+    note: 'Mapping supplied by CrowdStrike: nine proxy IP addresses during the ARTEX activity. Recorded Future describes traffic routed through residential internet connections; the FSI says the attacker switched to another IP whenever one was blocked, and the FSC says the attacker kept changing IPs. Hunt.io found scripts that manage a rotating proxy service also listed by CrowdStrike.'
+    sources: [S019, S1516, S2728]
+    checked: 2026-12-23
   - id: step-007
     techniques: [AML.T0054]
     tactic: AML.TA0007
@@ -294,7 +338,26 @@ steps:
     note: Investigators report that a planner divided high-level tasks among specialized workers in the recovered deployment.
     sources: [S025]
     checked: 2026-12-21
+  - id: step-009
+    techniques: [T1608.002]
+    tactic: TA0042
+    outcome: succeeded
+    outcome_status: reported
+    note: A JNDI/LDAP exploitation kit was staged on the operator’s jump host and retrieved on 5 October 2026 at 03:42 UTC, according to its logs. This was after the known bank breaches. Hunt.io does not name a target or tie it to a bank.
+    sources: [S2728]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
+responses:
+  - type: regulatory_action
+    country: KOR
+    date: 2026-10-04
+    note: The Financial Supervisory Service sent the attack IPs and security instructions to about 500 financial firms, which had to finish emergency checks by 6 or 8 October depending on the sector.
+    sources: [S026]
+  - type: regulatory_notice
+    country: KOR
+    date: 2026-10-19
+    note: At the National Assembly audit the Financial Supervisory Service governor said he expected these cyber incidents to be the first in which a chief executive's responsibility for internal control is examined.
+    sources: [S2051]
 sources:
   - ref: S019
     role: primary
@@ -308,12 +371,28 @@ sources:
   - ref: S029
   - ref: S030
   - ref: S022
-  - ref: S023
   - ref: S031
   - ref: S1516
     role: attribution
   - ref: S1515
   - ref: S1521
   - ref: S1525
+  - ref: S2184
   - ref: S1049
     role: attribution
+  - ref: S2047
+    role: attribution
+  - ref: S2048
+  - ref: S2049
+  - ref: S2051
+  - ref: S2053
+  - ref: S2054
+  - ref: S2056
+  - ref: S2219
+  - ref: S1553
+    note: Police statement that a link with the C034 criminal ring is unconfirmed.
+  - ref: S2728
+    note: Analysis of an exposed Hong Kong server linked to the ARTEX console. Hunt.io calls it a jump server, although the server's own files use that label for the ARTEX console host.
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

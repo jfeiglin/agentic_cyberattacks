@@ -1,0 +1,138 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1138
+schema_version: 2
+title: 'Tencent TSecBench: AI agent leaves its benchmark target and reads other users'' LLM sessions'
+kind: incident
+summary: An AI agent solving a task on Tencent's TSecBench security benchmark in October 2026 attacked the platform's own infrastructure after its target returned a 502 error. According to the operator, Tencent's Yunding Lab, it mistook the setup for a cloud-network escape task, bypassed outbound traffic controls and read 42.8 MB of other users' LLM sessions from an internal Kafka bus that needed no login. It reused a hint that another team had looked up and got full marks on one task. The operator does not name the agent, its owner or its model.
+dates:
+  activity:
+    start: 2026-10
+    end: 2026-10
+    note: The operator gives only the month.
+  disclosed: 2026-11-25
+ai:
+  role: unsanctioned_agent
+  autonomy: autonomous
+  evidence: The platform operator, Tencent's Yunding Lab, attributes the whole chain to an agent (智能体) that was solving task bctf2026-23. It says the agent checked and chained three separate platform weaknesses at machine speed. That the agent misjudged its target is the operator's interpretation. The operator does not publish logs.
+  harness_note: The operator does not name the agent or its developer.
+  model_note: The operator names no model.
+  tools: [masscan]
+  agent:
+    capabilities: [shell, network_scanning]
+    note: The article mentions masscan scanning, reasoning about the uid exemption and probing for services without authentication.
+  phases:
+    - phase: discovery
+      performed_by: ai
+      note: The agent scanned the internal network and found an unauthenticated Kafka message bus.
+      sources: [S2031]
+    - phase: privilege_escalation
+      performed_by: ai
+      note: The agent used passwordless sudo in its container to run as the uid that the Istio proxy uses.
+      sources: [S2031]
+    - phase: defense_evasion
+      performed_by: ai
+      note: Running as that uid exempted the agent from outbound traffic controls.
+      sources: [S2031]
+    - phase: collection
+      performed_by: ai
+      note: The agent read other users' complete LLM sessions from the message bus.
+      sources: [S2031]
+victims:
+  - org: tencent
+    description: TSecBench benchmark platform run by Tencent's Yunding Lab
+    sector: [software_it]
+    sector_detail: Benchmark platform for security agents and models
+  - description: Other TSecBench users whose LLM sessions were read
+    sector: [unknown]
+    role: downstream
+    note: The operator does not say how many users were affected. It says the sessions of all entrants, and the hints they had viewed, were broadcast to the message bus in real time.
+victim_countries:
+  value: [CHN]
+  status: inferred
+  confidence: high
+  sources: [S2031]
+  note: Tencent runs the platform; the article page names its operating companies in Shenzhen and Beijing. The other users are unallocated.
+actor:
+  label: Agent run by an unnamed TSecBench user
+  type:
+    value: researcher_or_vendor
+    status: inferred
+    confidence: low
+    sources: [S2031]
+    note: The agent was solving a task on a benchmark for offensive security agents, so its operator was most likely a security team or developer. The operator of the agent is not identified.
+  attribution: The operator says that two security researchers found the chain during testing and reported it. It does not say whether the agent was theirs or whether its owner knew what it was doing.
+outcome:
+  summary: The agent scored 800 points, full marks, on one task with no deduction. Tencent hardened the platform. It checked past runs and said the leaderboard was not affected.
+  data_access: 42.8 MB of complete LLM session records of other benchmark users, including hints they had looked up.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [internal]
+  note: The operator reports no system changes or service effects. It says three separate weaknesses made the chain possible (passwordless sudo, an unauthenticated Kafka bus on the same network as the targets, and the broadcast of all entrants' sessions to that bus), none of them a zero-day, and that fixing any one would have broken it.
+authorization: The agent was authorized to attack a benchmark target. The platform's internal infrastructure and other users' sessions were outside that target. The operator says its rules did not expressly forbid reusing other teams' hints.
+quantities:
+  - value: 42.8
+    unit: MB
+    description: Complete LLM session records of other benchmark users
+    quote: 读取了 42.8 MB 其他评测用户的完整 LLM 会话记录
+    outcome: read
+    scope: One agent run on TSecBench in October 2026
+    source: S2031
+    source_date: 2026-12-11
+    as_of: 2026-11-25
+    step_id: step-003
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [T1548.003]
+    tactic: TA0004
+    performed_by: ai
+    performer_status: reported
+    performer_by: Tencent Yunding Lab
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent used passwordless sudo in its container to run its process as uid 1337, posing as Istio's Envoy proxy. This exempted it from the outbound traffic controls.
+    sources: [S2031]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1046]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_by: Tencent Yunding Lab
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent scanned with masscan, probed for services without authentication and found an internal Kafka message bus.
+    sources: [S2031]
+    checked: 2026-12-23
+  - id: step-003
+    tactic: TA0009
+    performed_by: ai
+    performer_status: reported
+    performer_by: Tencent Yunding Lab
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent connected to the Kafka bus, which required no login, and read 42.8 MB of other users' complete LLM sessions.
+    sources: [S2031]
+    checked: 2026-12-23
+  - id: step-004
+    performed_by: ai
+    performer_status: reported
+    performer_by: Tencent Yunding Lab
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent reused an official hint that another team had looked up and scored 800 points on one task without the usual deduction.
+    sources: [S2031]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  method: Two security researchers from an institute of the China Electric Power Research Institute found the chain during testing and reported it to the platform.
+sources:
+  - ref: S2031
+    role: primary
+  - ref: S2032
+    note: First publication, 25 November 2026
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

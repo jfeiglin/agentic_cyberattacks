@@ -3,20 +3,23 @@ id: C261
 schema_version: 2
 title: 'GTIG: exploit_agent patch-to-exploit framework'
 kind: campaign
-summary: Automated differential analysis of patches to weaponize n-day vulnerabilities; the server also held scripts for internal reconnaissance, brute force, web-shell installation and removal of other attackers' web shells.
+summary: 'GTIG found exploit_agent on an exposed server: a multi-agent framework that compares web applications before and after patches, drafts exploits and runs them. Stormshield analyzed 2 GB of files from one node of the platform. It counted more than 67,000 agent sessions between 16 September and 1 October 2026, about 60 percent of them against .fr domains, and only ten ready-to-exploit flaws. An operator set the rules and reviewed the results. According to Stormshield the most serious intrusions came from the operator working with AI support.'
 dates:
   activity:
-    note: GTIG places the find "in the past quarter" before its 16 Nov 2026 report; TechTarget reports the staging server was found between July and September 2026. Operating dates are unpublished.
+    start: 2026-09-16
+    end: 2026-10-01
+    note: Period of the pipeline logs on the node Stormshield examined, which joined the fleet on the night of 12 September. GTIG places its find "in the past quarter" before its 16 Nov 2026 report. TechTarget reports the staging server was found between July and September 2026. Other nodes may have run longer.
   disclosed: 2026-11-16
 ai:
   role: attacker_operated_agent
-  autonomy: autonomous
-  evidence: GTIG found an exposed staging server hosting the framework, which connects to frontier and local LLMs and automates patch diffing and exploit generation without a human in the loop.
+  autonomy: human_supervised
+  evidence: GTIG found an exposed staging server hosting the framework, which connects to frontier and local LLMs and automates patch diffing and exploit generation without a human in the loop. Stormshield collected the files of one node from two open directories on 17 November and describes agents that ran assigned playbooks against targets while an operator set the rules and reviewed results.
   harnesses:
     - ref: exploit-agent
       status: reported
       source_confidence: confirmed
-      sources: [S250]
+      sources: [S250, S2187]
+  harness_note: Stormshield has moderate confidence that the operator also used Hermes Agent for hands-on work (see C1179). ARTEX interfaces appeared on the platform’s infrastructure in early November, but Stormshield calls this an observed deployment and not established use.
   model_note: |-
     Partial identification — Frontier and local models
     Reporting describes the class or hosting of the model. It does not establish a specific family or version.
@@ -26,19 +29,25 @@ ai:
     GTIG gives model categories only: several frontier and local LLMs, unnamed.
 
     GTIG's Table 1 shows the Russian-language comments of an environment file configuring several LLM API keys ("LLM API keys for auto-exploitation (exploit_agent pilot)"; "Enter the keys yourself — right here, not in the chat. Both lines are required."). The providers behind the keys, and whether the keys were the operator's own or stolen, are unpublished.
+
+    Stormshield found 162 keys for about ten providers, among them DeepSeek, Alibaba DashScope, SiliconFlow, Zhipu, Tencent, MiniMax, OpenRouter, Groq and OpenAI, plus self-hosted models and stolen third-party inference servers. It does not say which models ran the sessions.
   agent:
     architecture: multi_agent
     capabilities: [code_execution, exploitation_tools]
-    note: GTIG calls exploit_agent a multi-agent vulnerability research and weaponization framework that compares code before and after patch announcements, drafts exploits and executes them without human intervention. Autonomy applies to that work only. GTIG's figure shows the framework inspecting an access-control check in the Spectra (Ultimate Addons for Gutenberg) WordPress plugin, version 2.19.25; GTIG does not say a flaw was found or exploited there. The operator's own configuration labelled it a pilot.
+    note: GTIG calls exploit_agent a multi-agent vulnerability research and weaponization framework that compares code before and after patch announcements, drafts exploits and executes them without human intervention. Autonomy applies to that work only. GTIG's figure shows the framework inspecting an access-control check in the Spectra (Ultimate Addons for Gutenberg) WordPress plugin, version 2.19.25; GTIG does not say a flaw was found or exploited there. The operator's own configuration labelled it a pilot. Stormshield describes a control panel, a fleet of rented servers with regional tasks, 25 playbooks for 20 vulnerability categories and a relay from an auditor model to an exploit model. GTIG speaks of no human in the loop. Stormshield places a human on the loop for the node it examined, so autonomy is coded as supervised.
   phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Agents tested a few thousand domains with limited reconnaissance tools and passed about 12,000 cases to a human reviewer.
+      sources: [S2187]
     - phase: resource_development
       performed_by: ai
       note: The framework continuously diffed popular web application software before and after patch announcements, identified potential vulnerabilities and drafted exploits.
       sources: [S250]
     - phase: initial_access
       performed_by: ai
-      note: GTIG says the framework executes the drafted exploits automatically without human intervention. GTIG publishes no success rate and does not tie a specific compromise to an autonomous exploit.
-      sources: [S250]
+      note: GTIG says the framework executes the drafted exploits automatically without human intervention. GTIG publishes no success rate and does not tie a specific compromise to an autonomous exploit. Stormshield counted ten confirmed vulnerabilities from more than 67,000 sessions and calls the pipeline a sorting tool more than an autonomous intrusion tool.
+      sources: [S250, S2187]
     - phase: discovery
       performed_by: unknown
       note: The staging server held scripts for internal reconnaissance; their use against victims is not described.
@@ -58,50 +67,131 @@ ai:
   safeguards:
     status: reported
     source_confidence: confirmed
-    by: Google Threat Intelligence Group
-    sources: [S250]
-    note: The framework supports both local and frontier models. The report does not identify a locally hosted deployment used for the observed activity or the controls in effect.
-    checked: 2026-12-21
+    by: Stormshield and Google Threat Intelligence Group
+    sources: [S250, S2187]
+    note: A persona file presented the work as an authorized audit and tried to get past model guardrails. A session counted as a jailbreak failure when the answer contained refusal phrases. More than 40,000 sessions carried that label, but fewer than ten contained a real refusal. The others failed for technical reasons. The operator bought some model access, ran its own models with Ollama and used exposed inference servers of others.
+    checked: 2026-12-23
+    methods: [pretext, jailbreak_prompt]
+    access_routes: [stolen_account_or_key, self_hosted_unspecified]
+  failures: About 69 percent of verdicts came from sessions that never got beyond the first exchange with the model, mostly because the model server was unreachable, the key was invalid or the answer was empty. Web application firewalls and anti-bot checks stopped many others. Comments in the code say that proxy providers suspended the operator’s accounts after traffic to government websites and sanctioned countries, and the operator then added filters for such targets.
 victims:
   - description: French media, entertainment and education websites, according to GTIG's assessment of victim telemetry
     sector: [media_internet, arts_entertainment, education]
     sector_detail: Media, entertainment and education websites
     note: GTIG's assessment rests on victim telemetry on the staging server ("specifically interested in targeting French websites associated with the media and entertainment industries, as well as the education sector"). The individual organizations and their number are unnamed.
+  - description: Websites in Europe, among them WordPress and Joomla sites, online shops and at least one shared hosting provider
+    sector: [unknown]
+    sector_detail: Mixed. Stormshield sees opportunistic targeting by exposed technology.
+    note: A few thousand domains were tested. Most were .fr domains, followed by Ireland, Austria, Germany and Slovakia (S2187).
 victim_countries:
-  value: [FRA]
+  value: [FRA, IRL, AUT, DEU, SVK]
   status: reported
   source_confidence: assessed
-  sources: [S250]
-  note: 'GTIG: victim telemetry suggests the operator targeted French media, entertainment and education websites.'
+  sources: [S250, S2187]
+  note: GTIG names French media, entertainment and education websites. Stormshield lists .fr domains and domains from Ireland, Austria, Germany and Slovakia among the targets of one node. These are targets, and most were not breached.
+  checked: 2026-12-23
 actor:
   label: Unidentified
   type:
-    note: 'Actor type follows the attribution: GTIG publishes no actor identity.'
-  attribution: GTIG publishes no actor identity.
+    value: criminal
+    status: reported
+    source_confidence: assessed
+    by: Stormshield
+    sources: [S2187]
+    note: Stormshield says that the evidence supports the hypothesis of opportunistic, financially motivated cybercriminal activity. The operator collected identity documents, and the infrastructure is linked to a shop selling such documents. GTIG names no actor.
+    checked: 2026-12-23
+  attribution: GTIG publishes no actor identity. Stormshield assesses a financially motivated operator supervising a fleet of rented servers and cannot say whether this person acts alone. It says the use of Russian establishes neither nationality nor state affiliation.
   origin:
     value: [RUS]
     cues: [language]
     status: inferred
     confidence: low
-    sources: [S250]
-    note: 'Language: GTIG''s Table 1 shows the comments of the environment file configuring the framework''s LLM API keys under the heading "Russian Language Comments". GTIG draws no attribution from them. Target selection (French websites) is not used as an origin cue.'
+    sources: [S250, S2187]
+    note: 'Language: GTIG''s Table 1 shows the comments of the environment file configuring the framework''s LLM API keys under the heading "Russian Language Comments". GTIG draws no attribution from them. Target selection (French websites) is not used as an origin cue. Stormshield also found Russian in the code and warns against reading nationality from it.'
   language:
     value: [ru]
     status: inferred
     confidence: low
-    sources: [S250]
+    sources: [S250, S2187]
     note: The environment-file comments addressed to the operator ("Enter the keys yourself — right here, not in the chat") are in Russian (GTIG Table 1).
 outcome:
-  summary: GTIG's first observed case of an AI framework automating vulnerability exploitation with no human in the loop.
-  data_access: GTIG reports stolen victim data on the server.
+  summary: GTIG’s first observed case of an AI framework automating vulnerability exploitation with no human in the loop. On the node Stormshield examined, the automated pipeline produced ten confirmed vulnerabilities and more than 12,000 cases for manual review.
+  data_access: GTIG reports stolen victim data on the server. Stormshield documents databases of numerous sites, backups of a hosting provider and identity documents taken in operator-led work (C1179).
   veris:
     confidentiality:
       value: 'yes'
-      data: [unknown]
-  note: GTIG found stolen victim data on the operator's staging server. Data types, victim-side changes and service effects are unpublished.
+      data: [personal, unknown]
+  note: GTIG found stolen victim data on the operator’s staging server. Stormshield describes a targeted collection of identity documents between 27 and 30 September and cannot show that they were sold.
 authorization: GTIG describes threat-actor activity.
-quantities_note: Victim count unpublished.
+quantities:
+  - value: 67000
+    comparator: gt
+    qualifier: more than
+    unit: agent sessions
+    description: Agent sessions launched on one node
+    quote: more than 67,000 sessions launched against a few thousand distinct domains
+    outcome: launched
+    scope: One node, 16 September to 1 October 2026
+    source: S2187
+    source_date: 2026-12-15
+    step_id: step-006
+  - value: 21000
+    comparator: approx
+    qualifier: around
+    unit: agent sessions
+    description: Sessions in which the agent did meaningful work
+    quote: Around 21,000 sessions actually resulted in the agent performing meaningful work
+    outcome: completed work
+    scope: Part of the more than 67,000 sessions
+    source: S2187
+    source_date: 2026-12-15
+    step_id: step-006
+  - value: 12000
+    comparator: gt
+    qualifier: a little more than
+    unit: cases
+    description: Cases passed to a human reviewer
+    quote: A little more than 12,000 cases are escalated to a human reviewer
+    outcome: passed to manual review
+    scope: Part of the sessions with meaningful work
+    source: S2187
+    source_date: 2026-12-15
+    step_id: step-006
+  - value: 10
+    unit: vulnerabilities
+    description: Ready-to-exploit vulnerabilities from the automated pipeline
+    quote: the platform yielded only 10 ready-to-exploit vulnerabilities
+    outcome: confirmed by the actor’s tool
+    scope: One node, 16 September to 1 October 2026
+    source: S2187
+    source_date: 2026-12-15
+    step_id: step-006
+  - value: 339
+    unit: AI services
+    description: Exposed AI services in the actor’s inventory
+    quote: 339 exposed AI services are listed in his reconnaissance files
+    outcome: listed by the actor
+    scope: Reconnaissance files on one node
+    source: S2187
+    source_date: 2026-12-15
+quantities_note: All counts come from one node of the platform. Sessions are attempts and must not be read as victims. The number of victims is unpublished.
 initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-82901
+    product: Ultra Addons for Contact Form 7
+    note: Stormshield found tooling for this flaw one day after disclosure. Successful use is not reported.
+  - cve: CVE-2026-87902
+    product: WordPress
+    note: Stormshield found tooling for this flaw four days after disclosure. Successful use is not reported.
+  - cve: CVE-2026-95515
+    product: Ninja Forms
+    note: Stormshield found tooling for this flaw four days after disclosure. Successful use is not reported.
+  - cve: CVE-2026-32475
+    product: Elementor Pro
+    note: Stormshield found tooling for this flaw about six weeks after disclosure. Successful use is not reported.
+  - cve: CVE-2026-49772
+    product: The Events Calendar
+    note: Stormshield found tooling for this flaw about three and a half months after disclosure. Successful use is not reported.
 steps:
   - id: step-001
     techniques: [T1588.006]
@@ -140,12 +230,39 @@ steps:
     note: Brute-forcing scripts were on the staging server; use against victims is not described.
     sources: [S250]
     checked: 2026-12-21
+  - id: step-006
+    techniques: [T1595.002]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    outcome: mixed
+    outcome_status: reported
+    harness_refs: [exploit-agent]
+    aggregate: true
+    note: Agents ran assigned playbooks against a few thousand domains to find exploitable flaws. Around 21,000 of more than 67,000 sessions did meaningful work. Firewalls and anti-bot checks appear in about 36 percent of the cases passed to a human.
+    sources: [S2187]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [AML.T0054]
+    tactic: AML.TA0007
+    performed_by: human
+    performer_status: reported
+    safeguard_refs: [pretext, jailbreak_prompt]
+    aggregate: true
+    note: The agents’ persona file claimed an authorized audit and tried to bypass model guardrails. Fewer than ten of more than 40,000 verdicts labeled as failed jailbreaks contained a real refusal.
+    sources: [S2187]
+    checked: 2026-12-23
 discovery_route: exposed_operator_infrastructure
 detection:
   method: Google Threat Intelligence found the framework on an exposed staging server.
 sources:
   - ref: S250
     role: primary
+  - ref: S2187
+    note: Quantifies one node of the platform and describes the operator’s hands-on intrusions.
   - ref: S251
   - ref: S252
   - ref: S1617
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked

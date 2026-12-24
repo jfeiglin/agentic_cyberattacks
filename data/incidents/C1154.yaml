@@ -1,0 +1,210 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1154
+schema_version: 2
+title: 'Vimm''s Lair: pentestcode agent swaps game downloads for malware, changes return after cleanup'
+kind: incident
+parent: C1153
+summary: The operator’s files record that a pentestcode agent got database administrator rights at the retro game archive Vimm’s Lair through SQL injection on 21 December 2026, replaced 59 game archives and added a script to all 129,444 game pages that sent downloads to malware. The site removed the code and its upload function, but the operator still had database access and set up triggers and a watchdog to restore the changes. Vimm’s Lair switched downloads off early on 22 December. The site’s moderators separately said a generative AI agent was used.
+dates:
+  activity:
+    start: 2026-12-21
+    end: 2026-12-22
+    note: Database administrator rights at 19:19 UTC on 21 December. Restore watchdog failing by 08:51 UTC on 22 December.
+  discovered: 2026-12-21
+  disclosed: 2026-12-21
+  note: Complaints appeared on the site’s message board shortly before 4 pm ET on 21 December (S2152).
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Censys read the agent’s logs and task records on the operator’s server. It says the agent found the way in, placed webshells on two download servers and changed content so that downloads returned the payload. Kotaku reports that Vimm’s Lair moderators say the use of a generative AI agent in the attack has been confirmed.
+  harnesses:
+    - ref: pentestcode
+      reported_as: PentestCode
+      status: reported
+      source_confidence: confirmed
+      by: Censys
+      sources: [S2151]
+  model_note: Censys names no model.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: SQL injection in the site’s administration code and 7-Zip option injection on two download servers.
+      sources: [S2151]
+    - phase: execution
+      performed_by: ai
+      note: The agent placed PHP webshells on two download servers and ran commands.
+      sources: [S2151]
+    - phase: persistence
+      performed_by: unknown
+      note: Database administrator login, two dormant accounts taken over, restore triggers and a watchdog on the operator’s server.
+      sources: [S2151]
+    - phase: defense_evasion
+      performed_by: unknown
+      note: The payload was served under each game’s title with a .zip name, and the injected script was invisible on the page. Censys attributes this to the operator.
+      sources: [S2151]
+    - phase: impact
+      performed_by: ai
+      note: Archives were replaced and pages were changed so that downloads returned the payload.
+      sources: [S2151]
+victims:
+  - org: vimms-lair
+    sector: [media_internet]
+  - description: People who downloaded the altered files
+    sector: [individuals]
+    role: downstream
+    note: No source reports how many were affected.
+actor:
+  label: Russian-language operator
+  attribution: Censys names no actor. It describes a Russian-language operator from the instructions left on the server.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2151]
+    note: 'Language only: the operator directed the agent in Russian. The server was rented in Stockholm and is not read as a location.'
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: Censys
+    sources: [S2151]
+outcome:
+  summary: Game and emulator downloads returned a Windows loader. A first cleanup did not hold, and the site switched downloads off.
+  data_access: Database administrator rights and two dormant user accounts. The report does not describe data copied from this site.
+  veris:
+    confidentiality:
+      value: potentially
+      data: [credentials]
+    integrity: [modify_data, software_installation, created_account, modify_privileges]
+    availability: [interruption]
+  note: Dexerto reports that the files returned around 9 pm ET on 21 December and that downloads went off at 1:15 am ET on 22 December, with no date for their return. A volunteer moderator advised people who ran a file to reinstall Windows and change passwords; that post was not an official statement. The moderator believed the malware to be a variant of the information stealer MopsStealer, which Dexerto says is unconfirmed. Censys describes the main payload as a loader that installs a remote-control bot and names no family.
+quantities:
+  - value: 129444
+    unit: pages
+    description: Game pages with an injected script
+    quote: A script on all 129,444 game pages that sends downloads to the payload.
+    outcome: script added
+    scope: The operator’s files, as reported by Censys
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-003
+  - value: 59
+    unit: archives
+    description: Game archives replaced
+    quote: 59 game archives replaced with archives holding the payload.
+    outcome: replaced with the payload
+    scope: The operator’s files, as reported by Censys
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-004
+  - value: 72
+    unit: download icons
+    description: Emulator download icons redirected
+    quote: 72 of 83 emulator download icons pointing to the payload.
+    outcome: redirected to the payload
+    scope: Of 83 emulator download icons
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-003
+quantities_note: The three counts describe different parts of one site. None is a count of people or downloads.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - product: Vimm’s Lair administration code
+    note: SQL injection.
+  - product: Vimm’s Lair download servers
+    note: 7-Zip option injection through an upload function.
+steps:
+  - id: step-001
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent used SQL injection in the site’s administration code. The files record database administrator rights at 19:19 UTC on 21 December.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1190, T1505.003]
+    tactic: TA0003
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent placed PHP webshells on two download servers and ran commands. Access came through 7-Zip option injection. The site ended this access when it removed the upload function by 22:41 UTC on 21 December.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1565.001]
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: A script was added to all game pages, and emulator icons were redirected, so that downloads returned the payload.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1565.001]
+    performed_by: ai
+    performer_status: reported
+    performer_by: Censys
+    outcome: succeeded
+    outcome_status: reported
+    note: Game archives were replaced with archives holding the payload.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1136]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: A database administrator login was created. Censys attributes this step to the operator.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1078]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: A new site administrator account was replaced with two dormant user accounts that the operator took over.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1546]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: Database triggers restored the injected script and replaced records when someone removed them. A watchdog on the operator’s server checked the site every 150 seconds and repaired changes until it began to fail on 22 December.
+    sources: [S2151]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1036.008]
+    tactic: TA0005
+    outcome: succeeded
+    outcome_status: reported
+    note: The payload was served under each game’s title with a .zip file name. The files show the operator testing these downloads.
+    sources: [S2151]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  method: User complaints on the site’s message board
+sources:
+  - ref: S2151
+    role: primary
+  - ref: S2152
+    note: First complaints, the owner’s cleanup, the return of the malware and the shutdown.
+  - ref: S2566
+    note: Quotes the moderator’s post on the attack window, the later .zip disguise and the advice to users.
+  - ref: S2153
+    note: Moderators’ statement that a generative AI agent was used.
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,155 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1229
+schema_version: 2
+title: 'InTimeSec: attacker using an AI agent enters a technology company through NemesIIS and uploads its source code'
+kind: incident
+additive: false
+parent: C1228
+summary: Late on 9 December 2026 an attacker began running commands on the web server of a company InTimeSec calls "Technology D". InTimeSec uses this attacker's probing of the site as an example of an AI agent at work. The attacker installed a command channel in the web application, added almost 200 small modules by the next afternoon, and returned within a minute after most application restarts. It read shared folders on an internal file server and uploaded source code and customer project files to a cloud storage service. InTimeSec does not say which of the later steps the agent performed.
+dates:
+  activity:
+    start: 2026-12-09
+    end: 2026-12-10
+    note: Commands began late on 9 December and modules were added until the next afternoon. A second batch of files was packed the same evening.
+  disclosed: 2026-12-22
+ai:
+  role: attacker_operated_agent
+  evidence: InTimeSec says attackers used AI agents that read each response before choosing the next step, and gives this attacker as its first example. The attacker used curl to browse the site and its login page, asked for pages that do not exist to see how the server answered, and then adjusted the injection path. InTimeSec names no agent or framework for this case.
+  model_note: InTimeSec names no model.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Probing of the website with curl.
+      sources: [S2665]
+    - phase: command_and_control
+      performed_by: unknown
+      note: A compiled component in the web application fetched commands every three seconds.
+      sources: [S2665]
+    - phase: exfiltration
+      performed_by: unknown
+      note: Archives were uploaded to a cloud storage service abroad.
+      sources: [S2665]
+victims:
+  - description: Technology company in InTimeSec's customer base ("Technology D")
+    sector: [software_it]
+    sector_detail: Technology company with product and software departments
+    note: The sector rests on InTimeSec's label and the departments it mentions. It does not describe the company's business.
+victim_countries:
+  value: [TWN]
+  status: inferred
+  confidence: medium
+  sources: [S2665]
+  note: InTimeSec is based in Taipei and publishes this report for customers in Taiwan. It does not state this company's location.
+actor:
+  label: Unidentified attacker
+  attribution: InTimeSec names no actor.
+outcome:
+  summary: Source code of the product and software departments and customer project data were packed and uploaded to a cloud storage service. The attacker also held a stolen domain account.
+  data_access: Source code, customer project files and at least one domain account.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [source_code, internal, credentials]
+    integrity: [software_installation]
+quantities:
+  - value: 200
+    comparator: approx
+    qualifier: nearly
+    unit: modules
+    description: Small modules loaded into the web application
+    quote: 之後到隔天下午陸續放進近 200 個小模組
+    outcome: installed
+    source: S2665
+    source_date: 2026-12-22
+  - value: 34
+    unit: credentials
+    description: Sets of employee credentials used to spray the internal source code server
+    quote: 攻擊者用 34 組員工帳密對內部原始碼伺服器噴灑密碼
+    outcome: attempted
+    source: S2665
+    source_date: 2026-12-22
+    step_id: step-004
+quantities_note: This organization is one of the 86 in C1228.
+initial_access: [exploited_vulnerability]
+vulnerabilities:
+  - cve: CVE-2026-142748
+    product: ASP.NET on .NET Framework (IIS), "NemesIIS"
+steps:
+  - id: step-001
+    techniques: [T1595]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: InTimeSec
+    note: The attacker browsed pages with curl and requested made-up addresses to see how the site answered, then adjusted the injection path.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Injection through NemesIIS gave command execution on the web server. The application pool restarted almost 20 times, and the attacker was usually back in within a minute.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1071.001, T1027.004]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    note: C# source code was compiled on the server and loaded into the web application. It asked the attacker's server for a command every three seconds, ran it and returned the output. InTimeSec adds that many later actions ran directly inside injected modules and never used the command line.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1110.003]
+    tactic: TA0006
+    note: The attacker tried 34 sets of employee credentials against the internal source code server. The result is not stated.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1087.002]
+    tactic: TA0007
+    note: The attacker queried the domain controller for accounts. InTimeSec does not say what was returned.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1558.003]
+    tactic: TA0006
+    note: The attacker requested service tickets in order to crack passwords offline. The result is not stated.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1021]
+    tactic: TA0008
+    note: The attacker tried to log in remotely to the domain controller. The result is not stated.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1039]
+    tactic: TA0009
+    outcome: succeeded
+    outcome_status: reported
+    note: Using the web server's own identity, the attacker read shared folders on an internal file server and packed source code and customer project data. It packed a second batch that evening with a stolen domain account.
+    sources: [S2665]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1567.002]
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    note: The first batch was uploaded to a cloud storage service abroad. InTimeSec does not say whether the second batch was uploaded.
+    sources: [S2665]
+    checked: 2026-12-23
+discovery_route: vendor_telemetry
+detection:
+  by: intimesec
+sources:
+  - ref: S2665
+    role: primary
+    section: 案例一：科技 D
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -1,0 +1,168 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1054
+schema_version: 2
+title: 'Kustomer: AI-driven tooling found exposed API keys that an attacker used to steal AI provider keys'
+kind: incident
+summary: Kustomer reports that an attacker used automated, AI-driven tooling to scan public websites and find API keys for its customer service platform. With one overprivileged key the attacker entered a Kustomer instance and extracted keys for AI model providers, which were used briefly on 8 December before the vendors shut them off. On 10 December further exposed keys opened a handful of customer instances, and a small amount of data was exported. Kustomer does not name the tooling or say whether AI was used beyond the search for keys.
+dates:
+  activity:
+    start: 2026-12-08
+    end: 2026-12-10
+    note: Kustomer dates the use of its AI provider keys to 8 December and the access to customer instances to 10 December. Probing of public endpoints continued afterwards without success. The start of the website scanning is not given.
+  discovered: 2026-12-08
+  disclosed: 2026-12-14
+  contained: 2026-12-10
+  note: Kustomer emailed all customers on 9 December and posted the postmortem on 14 December.
+ai:
+  role: ai_use_stated_unspecified
+  evidence: 'Kustomer’s postmortem states: “An attacker used automated, AI-driven tooling to scan public websites and uncover Kustomer platform API keys.” It does not explain how it recognized the tooling.'
+  harness_note: No tool was named.
+  model_note: No model was identified. Kustomer does not name the AI vendors whose keys were stolen.
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: Kustomer says AI-driven tooling scanned public websites and uncovered platform API keys.
+      sources: [S1816]
+    - phase: initial_access
+      performed_by: unknown
+      note: A publicly available, overprivileged key opened a Kustomer instance. Other exposed keys later opened customer instances.
+      sources: [S1816]
+    - phase: credential_access
+      performed_by: unknown
+      note: The attacker extracted API keys for AI model providers and a small number of other vendor tokens.
+      sources: [S1816]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Kustomer
+    sources: [S1816]
+    note: Kustomer says the attacker used its AI provider keys briefly until the vendors disabled them. It does not say that these keys powered the attack tooling.
+    checked: 2026-12-23
+    access_routes: [stolen_account_or_key]
+victims:
+  - org: kustomer
+    sector: [software_it]
+    sector_detail: Customer service platform
+  - description: A handful of Kustomer customers whose instances were entered with exposed API keys
+    sector: [unknown]
+    role: downstream
+victim_countries:
+  value: [USA]
+  status: reported
+  source_confidence: confirmed
+  sources: [S1826]
+  note: Kustomer, LLC gives an address in New Jersey. Affected customers are not located.
+actor:
+  label: Unidentified attacker
+  attribution: Kustomer believes the attacker’s aim was LLMjacking, because the scripts and queries searched for AI API keys.
+outcome:
+  summary: AI provider keys were extracted and used briefly. A small amount of data was exported from a handful of customer instances, where the attacker also installed custom apps.
+  data_access: API keys for AI model providers, a small number of other vendor tokens and a small amount of data from customer instances.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [credentials]
+    integrity: [software_installation, misappropriation]
+  note: Kustomer found no customer data altered, deleted or copied in the events of 8 December. The export took place on 10 December.
+quantities:
+  - comparator: unspecified
+    qualifier: a handful
+    unit: customer instances
+    description: Customer instances entered with exposed API keys
+    quote: this time in a handful of different customer instances
+    outcome: accessed
+    scope: 10 December 2026
+    source: S1816
+    source_date: 2026-12-14
+    as_of: 2026-12-14
+    step_id: step-005
+quantities_note: Kustomer gives no exact number of customer instances, keys or exported records.
+initial_access: [exposed_credentials]
+steps:
+  - id: step-001
+    techniques: [T1593]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: confirmed
+    performer_by: Kustomer
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: AI-driven tooling scanned public websites and uncovered Kustomer platform API keys.
+    sources: [S1816]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1078]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker used a publicly available, overprivileged API key to enter a Kustomer instance. The keys found never expired and had no IP restrictions.
+    sources: [S1816]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1212]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: After probing the APIs for weaknesses from that instance, the attacker exploited one and extracted API keys for AI model providers. A small number of other vendor tokens were also accessed.
+    sources: [S1816]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1496.004]
+    tactic: TA0040
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker used the stolen AI provider keys briefly on 8 December. The vendors then shut off access to them.
+    sources: [S1816]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1078]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: On 10 December the attacker used other API keys available on the web to enter a handful of customer instances.
+    sources: [S1816]
+    checked: 2026-12-23
+  - id: step-006
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: Inside the customer instances the attacker tried the entry point used on 8 December again. Kustomer had closed it.
+    sources: [S1816]
+    checked: 2026-12-23
+  - id: step-007
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The attacker installed custom apps in the customer instances and exported a small amount of data while searching for more AI API keys.
+    sources: [S1816]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  by: kustomer
+  method: Monitoring flagged suspicious behavior, including abnormal usage of third-party AI services.
+responses:
+  - type: keys_revoked
+    date: 2026-12-08
+    note: Kustomer’s AI vendors, which it does not name, shut off access to the stolen keys. Kustomer replaced them.
+    sources: [S1816]
+  - type: keys_revoked
+    by: kustomer
+    date: 2026-12-10
+    note: Kustomer disabled the platform API keys used against customer instances, then searched the web for further exposed keys and disabled those as well.
+    sources: [S1816]
+sources:
+  - ref: S1816
+    role: primary
+    section: Postmortem
+  - ref: S1826
+    role: location_basis
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

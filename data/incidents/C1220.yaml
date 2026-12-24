@@ -1,0 +1,165 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1220
+schema_version: 2
+title: 'Jesta Security: suspected AI agent searches the vendor’s own website for secrets and calls a tool on an MCP server'
+kind: incident
+relationships:
+  - type: possible_overlap
+    record: C871
+    note: An agent that named ARTEX as its harness visited AI Honeypot decoys from the same source address from 6 December 2026, three days after the second visit here. Neither source links the two, so whether one operator is behind both is not established.
+    sources: [S2659, S1304]
+summary: On 2 December 2026 a visitor spent six minutes on Jesta Security’s own website, asking for secrets files, cloud keys, code history and backups. It then opened a session with an MCP server, listed its tools and called one, which was refused. It came back for 21 seconds the next morning. Jesta concludes from this behaviour that it was an AI agent and says it got nothing real. No model, harness or operator is named.
+dates:
+  activity:
+    start: 2026-12-02
+    end: 2026-12-03
+    note: 21:11:43 to 21:17:42 UTC on 2 December and 08:23:30 to 08:23:51 UTC on 3 December. Other sites had reported the address since at least 29 November.
+  disclosed: 2026-12-03
+ai:
+  role: attacker_operated_agent
+  evidence: Jesta concedes that a scanner does most of what this visitor did. It bases its conclusion on one combination. The same curl client that asked for .env and .git files opened a session with an MCP server, asked for its tools and called one. “A path scanner doesn't do that. An AI agent does” (S2659).
+  harness_note: Jesta names no harness. An agent seen later from the same address named ARTEX (C871).
+  model_note: Jesta names no model.
+  agent:
+    capabilities: [mcp_servers]
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The agent requested 28 paths on the first visit, most of them files that no site should serve.
+      sources: [S2659]
+    - phase: credential_access
+      performed_by: ai
+      note: The agent looked for environment files, cloud credentials and code history on both visits and received nothing real.
+      sources: [S2659]
+    - phase: discovery
+      performed_by: ai
+      note: The agent listed the tools of an MCP server and asked one for the state of a company’s servers on AWS. The call was refused.
+      sources: [S2659]
+  artifacts:
+    - value: curl/7.88.1
+      type: user_agent
+      source: S2659
+      note: Used in 34 of the 45 requests. The others claimed to be Chrome 124.
+victims:
+  - org: jesta-security
+    sector: [software_it]
+victim_countries:
+  value: [ISR]
+  status: inferred
+  confidence: high
+  sources: [S2663]
+  note: Jesta’s website terms name Jesta Security Ltd. and apply the laws of Israel.
+actor:
+  label: Unidentified operator
+  type:
+    note: Jesta names no actor.
+  attribution: Jesta names no actor and says the hosting network does not show who is behind the address.
+  origin:
+    status: inferred
+    note: No origin cue. The article gives only the location of the server.
+  infrastructure_countries: [FIN]
+outcome:
+  summary: Jesta says the agent never got in and left with nothing real.
+  veris:
+    confidentiality:
+      value: 'no'
+    integrity: [none_observed]
+    availability: [none_observed]
+  note: This is the account of the affected company, which sells protection against such agents.
+quantities:
+  - value: 45
+    unit: requests
+    description: Requests to Jesta’s website over both visits
+    quote: 34 of its 45 requests to us said curl 7.88.1
+    outcome: deflected
+    scope: 2 and 3 December 2026
+    source: S2659
+    source_date: 2026-12-03
+    as_of: 2026-12-03
+  - value: 28
+    unit: paths
+    description: Paths requested on the first visit
+    quote: On December 2 it asked our site for 28 paths, most of them files no site should serve
+    outcome: requested; nothing real served
+    scope: First visit, 2 December 2026
+    source: S2659
+    source_date: 2026-12-03
+    as_of: 2026-12-02
+    step_id: step-001
+  - value: 15
+    comparator: ge
+    unit: requests
+    description: Requests on the second visit
+    quote: At least 15 requests in 21 seconds, six of them in the last second.
+    outcome: deflected
+    scope: Second visit, 3 December 2026; part of the 45 requests
+    source: S2659
+    source_date: 2026-12-03
+    as_of: 2026-12-03
+    step_id: step-004
+quantities_note: The requests of the second visit are part of the 45. Requests and paths are different units for the same visits.
+steps:
+  - id: step-001
+    techniques: [T1595.003]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: On 2 December the agent requested 28 paths, among them environment files, cloud credentials, a database dump and a backup. Jesta says it received nothing real.
+    sources: [S2659]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [AML.T0084.001]
+    tactic: AML.TA0008
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: succeeded
+    outcome_status: reported
+    note: The agent opened a session with an MCP server and listed its tools.
+    sources: [S2659]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1580, AML.T0053]
+    tactic: TA0007
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    note: The agent called a tool to get the state of a company’s servers in one AWS region, including those switched off. The call was refused.
+    sources: [S2659]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1595.003]
+    tactic: TA0043
+    performed_by: ai
+    performer_status: reported
+    performer_source_confidence: assessed
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: On 3 December the agent returned and made at least 15 requests in 21 seconds for code history and cloud keys. It again received nothing real.
+    sources: [S2659]
+    checked: 2026-12-23
+discovery_route: victim_disclosure
+detection:
+  by: jesta-security
+  method: Jesta identified the visitor by its behaviour on its own website.
+sources:
+  - ref: S2659
+    role: primary
+  - ref: S1304
+    role: comparison_only
+    note: Later visit to other decoys from the same address.
+  - ref: S2663
+    role: location_basis
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked
+notes: Jesta also cites third-party reports about the address, including use of planted Postgres and AWS credentials. Those reports do not tie the activity to an AI agent, so it is not recorded as steps.

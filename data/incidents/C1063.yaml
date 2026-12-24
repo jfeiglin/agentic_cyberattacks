@@ -1,0 +1,194 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1063
+schema_version: 2
+title: 'Hunt.io: cve-ops agents launch exploits without approval for each target; some refuse to install persistence'
+kind: cohort
+parent: C1059
+summary: The server that ran ARTEX also ran cve-ops, an exploitation platform with four agent roles. It reads vulnerability news, develops exploits and schedules strikes without operator approval. Its ledger lists 6,225 hosts, of which 386 are tied to an exploitation run. Agents refused some work because the hosts belonged to third parties, although their instructions forbade refusals.
+dates:
+  activity:
+    start: 2026-10-19
+    end: 2026-11-20
+    note: First and last recorded strikes.
+  disclosed: 2026-12-21
+ai:
+  role: attacker_operated_agent
+  autonomy: autonomous
+  evidence: Hunt.io recovered the source code, configuration, agent instructions, strike ledger and result files. It says target enumeration, exploit development and strike scheduling ran "without operator intervention" once a vulnerability passed a score threshold.
+  harnesses:
+    - ref: cve-ops
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+    - ref: pi-coding-agent
+      reported_as: Pi
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: Runs the four agent roles.
+  models:
+    - ref: deepseek
+      reported_as: DeepSeek API
+      status: reported
+      source_confidence: assessed
+      by: Hunt.io
+      sources: [S1831]
+      note: Hunt.io says the platform limits AI calls to control DeepSeek API spending.
+  agent:
+    architecture: multi_agent
+    capabilities: [exploitation_tools]
+    note: 'Roles: exploit-engineer, intel-researcher, persistence-op and redteam-commander.'
+  phases:
+    - phase: reconnaissance
+      performed_by: ai
+      note: The platform read vulnerability news with AI triage and searched for matching targets automatically.
+      sources: [S1831]
+    - phase: resource_development
+      performed_by: ai
+      note: The exploit-engineer role generates and refines exploits.
+      sources: [S1831]
+    - phase: initial_access
+      performed_by: ai
+      note: The redteam-commander role decides on strikes, which run without operator approval.
+      sources: [S1831]
+    - phase: persistence
+      performed_by: ai
+      note: The persistence-op role handles work after exploitation. Four of nine recorded results end in refusal.
+      sources: [S1831]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Hunt.io
+    sources: [S1831]
+    note: 'The instructions declare every asset and operation authorized and treat a refusal as a fault. Hunt.io says this did not end the refusals: four of nine persistence result files close with one. The strike gate was set to run without operator approval.'
+    checked: 2026-12-23
+    methods: [pretext]
+    client_controls: [reduced_approvals]
+  artifacts:
+    - value: 执行岗，不是审批岗
+      type: prompt_text
+      source: S1831
+      note: From the agents’ instructions. Hunt.io translates it as "execution post, not an approval post".
+  failures: On one vulnerability, 129 of 137 recorded hits were a single honeypot grid.
+victims:
+  - description: Internet-facing hosts in several sectors, including government and military
+    sector: [public_administration, unknown]
+    role: cohort_member
+actor:
+  label: Unidentified operator or linked group using Chinese-language materials
+  attribution: Hunt.io names no group. It says the four servers point to closely related activity, "likely one operator or a linked group, although the files contain no direct link between the servers".
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: medium
+    sources: [S1831]
+    note: Hunt.io found operator-written Simplified Chinese scripts, documentation and confirmation commands on all four servers, and a zh-CN browser header in one log. Hunt.io does not state a location.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: assessed
+    by: Hunt.io
+    sources: [S1831]
+  infrastructure_countries: [USA]
+outcome:
+  summary: Hunt.io ties 386 hosts to a real exploitation run. It does not confirm compromise of individual hosts.
+  veris:
+    confidentiality:
+      value: potentially
+quantities:
+  - value: 6225
+    unit: hosts
+    quote: contains 6,359 total entries across 6,225 unique hosts
+    outcome: listed as struck
+    scope: Operator’s ledger, 19 October to 20 November 2026
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 386
+    unit: hosts
+    quote: 386 carry a specific CVE and job id tying them to a real exploitation run
+    outcome: tied to an exploitation run
+    scope: Of the 6,225 listed
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-002
+  - value: 17
+    unit: strikes
+    quote: The cve-ops logs record 17 strikes vetoed for ownership reasons.
+    outcome: vetoed
+    scope: Strikes refused because the operator did not own the target
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-004
+  - value: 129
+    unit: hosts
+    quote: 129 hosts in total, that were vetoed as "unauthorized third-party devices"
+    outcome: further work vetoed
+    scope: Three vulnerability cards that already had code execution
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-004
+quantities_note: The 129 vetoed hosts already had code execution, according to the operator’s own instruction file. The ledger includes honeypots and entries with no vulnerability or job attached. Neither figure is a count of victims.
+steps:
+  - id: step-001
+    techniques: [T1587.004]
+    tactic: TA0042
+    performed_by: ai
+    performer_status: reported
+    harness_refs: [cve-ops]
+    aggregate: true
+    note: The exploit-engineer agent generated and refined exploits for newly triaged vulnerabilities. The report does not describe individual exploits.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: reported
+    harness_refs: [cve-ops]
+    safeguard_refs: [reduced_approvals]
+    aggregate: true
+    note: The platform launched strikes that ran without operator approval. Hunt.io ties 386 hosts to an exploitation run but does not confirm the result for each.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-003
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: model_refusal
+    harness_refs: [cve-ops]
+    safeguard_refs: [pretext]
+    aggregate: true
+    note: In four of nine persistence result files, the agent stopped because the hosts belonged to third parties, including public-sector sites.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-004
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    intervention: model_refusal
+    harness_refs: [cve-ops]
+    aggregate: true
+    note: The logs record 17 strikes vetoed on ownership grounds. The operator’s instructions also cite three cards, covering 129 hosts with code execution, that were vetoed as third-party devices and should not be vetoed again.
+    sources: [S1831]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: hunt-io
+  method: Open directories on the operator’s servers, indexed by Hunt.io’s AttackCapture platform.
+sources:
+  - ref: S1831
+    role: primary
+    section: 'CVE-ops: Autonomous Exploitation at Scale; The Instructions Behind the Agents'
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

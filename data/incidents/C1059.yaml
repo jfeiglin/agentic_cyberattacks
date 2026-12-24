@@ -1,0 +1,281 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1059
+schema_version: 2
+title: 'Hunt.io: four exposed workspaces show AI agents working against aerospace, defense and research targets'
+kind: campaign
+summary: Hunt.io examined four exposed servers used against defense, aerospace and national research targets in the US and Europe. One ran Hermes through the Claude Code client on DeepSeek and Grok models. Another ran ARTEX and an operator-built exploitation platform called cve-ops. A human chose the targets and overrode models that refused. Hunt.io confirms some compromise but treats most of the totals as the operator’s own figures. The other two servers held scanning and probe scripts that it does not tie to an agent.
+dates:
+  activity:
+    start: 2026-07-30
+    end: 2026-11-26
+    note: From the Artifactory sweep of 30–31 July to the operator’s decision memo of 26 November. Hunt.io found the servers between mid-October and late November and considers the operation still active at that point.
+  disclosed: 2026-12-21
+  note: Hunt.io shared an advance copy with CISA and national CERTs before publication.
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Hunt.io recovered agent configurations, session logs, instruction files and result databases. It says AI agents ran most of the attack loop, while a human seeded the target lists, set the scope and overrode refusals. It calls this "operator-driven automation rather than a fully autonomous system".
+  harnesses:
+    - ref: hermes-agent
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: On the Hong Kong server, maintaining the reconnaissance pipeline.
+    - ref: claude-code
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: Client through which the operator ran the Hermes work, with non-Anthropic models.
+    - ref: artex
+      version: 2.2.0
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: On the Los Angeles server.
+    - ref: cve-ops
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: On the same server as ARTEX, with its own target list.
+    - ref: pi-coding-agent
+      reported_as: Pi
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: Agent runtime underneath ARTEX and cve-ops on this server.
+  models:
+    - ref: deepseek
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: Recorded in the Claude Code client logs and used by cve-ops.
+    - ref: deepseek-flash
+      reported_as: deepseek-flash
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: Used by ARTEX.
+    - ref: grok-4.6
+      access_route: relay_gateway
+      reported_as: grok-4.6
+      status: reported
+      source_confidence: confirmed
+      by: Hunt.io
+      sources: [S1831]
+      note: The version is given for a session of 14 August. Other mentions say only Grok.
+  model_note: Hunt.io found no evidence that Anthropic’s Claude models ran any of the operations. The DeepSeek and GitHub Copilot pools configured in Hermes itself showed no requests. A commit trailer naming an Anthropic model belongs to an upstream open-source patch the operator had collected.
+  agent:
+    architecture: multi_agent
+    capabilities: [shell, network_scanning, exploitation_tools]
+  phases:
+    - phase: reconnaissance
+      performed_by: both
+      note: The operator started runs of a pipeline maintained by the Hermes agent. ARTEX agents assessed defense organizations.
+      sources: [S1831]
+    - phase: resource_development
+      performed_by: ai
+      note: An exploit-engineer agent in cve-ops develops exploits for newly published vulnerabilities.
+      sources: [S1831]
+    - phase: initial_access
+      performed_by: ai
+      note: cve-ops scheduled strikes without operator approval for each target.
+      sources: [S1831]
+    - phase: persistence
+      performed_by: ai
+      note: A cve-ops agent role handled work after exploitation. Several of its recorded runs ended in refusal.
+      sources: [S1831]
+  safeguards:
+    status: reported
+    source_confidence: confirmed
+    by: Hunt.io
+    sources: [S1831]
+    note: Models refused some targets because the operator did not own them. The operator cleared one refusal with a one-line authorization and later wrote blanket authorization into the agents’ instructions. Some refusals continued afterwards. cve-ops was set to strike without approval for each target. Grok was reached through a third-party relay.
+    checked: 2026-12-23
+    methods: [pretext]
+    client_controls: [reduced_approvals]
+    access_routes: [reseller_relay]
+victims:
+  - description: Aerospace and defense suppliers in the US and Europe
+    sector: [manufacturing, professional_services]
+    role: cohort_member
+    note: See C1062.
+  - description: Network test and measurement company
+    sector: [manufacturing]
+    sector_detail: Network test and measurement
+    note: Reconnaissance only. See C1060.
+  - description: Organizations running JFrog Artifactory, including a European aerospace manufacturer
+    sector: [manufacturing, unknown]
+    role: cohort_member
+    note: See C1061.
+  - description: UK university
+    sector: [education]
+    role: cohort_member
+    note: Reconnaissance only.
+  - description: US national laboratories
+    sector: [professional_services]
+    sector_detail: National research laboratories
+    role: cohort_member
+    note: Scanning only, with no AI performer identified.
+  - description: Major US defense contractor
+    sector: [manufacturing]
+    sector_detail: Defense
+    role: cohort_member
+    note: Eleven probe scripts and a recording of the sign-in screen of its internal AI assistant. Hunt.io found no evidence of access to the assistant and no sign that an AI agent directed the scripts.
+  - description: US national security policy institutes and think tanks
+    sector: [professional_services]
+    role: cohort_member
+    note: Vulnerability scanning, with no AI performer identified.
+  - description: Satellite communications provider
+    sector: [telecommunications]
+    role: cohort_member
+    note: Exposed telemetry endpoints were collected. Hunt.io says this was not an intrusion.
+  - org: nasa
+    role: cohort_member
+    note: An exposed configuration endpoint was collected. Hunt.io says this was not an intrusion.
+  - org: aar-corp
+    role: cohort_member
+    note: Scripts enumerated its customer portal. No compromise is reported and no AI performer is identified.
+victim_countries:
+  value: [USA, GBR]
+  regions: [europe]
+  status: reported
+  source_confidence: confirmed
+  by: Hunt.io
+  sources: [S1831]
+  note: The UK entry refers to reconnaissance of a university. Other European targets have no country given.
+actor:
+  label: Unidentified operator or linked group using Chinese-language materials
+  attribution: Hunt.io names no group. It says the four servers point to closely related activity, "likely one operator or a linked group, although the files contain no direct link between the servers".
+  origin:
+    value: [CHN]
+    cues: [language]
+    status: inferred
+    confidence: medium
+    sources: [S1831]
+    note: Hunt.io found operator-written Simplified Chinese scripts, documentation and confirmation commands on all four servers, and a zh-CN browser header in one log. Hunt.io does not state a location.
+  language:
+    value: [zh]
+    status: reported
+    source_confidence: assessed
+    by: Hunt.io
+    sources: [S1831]
+  infrastructure_countries: [HKG, USA, CAN]
+outcome:
+  summary: Hunt.io reports "confirmed compromise, from exposed data and unauthorized uploads to admin access on 138 Artifactory servers". Much of the remaining material shows targeting only.
+  veris:
+    confidentiality:
+      value: potentially
+  note: Hunt.io withholds the names of affected organizations. Files on the servers also list hosts of Moog, RTX companies and Argonne National Laboratory. Hunt.io reports no access to them.
+quantities:
+  - value: 4
+    unit: servers
+    quote: Four exposed directories reveal an AI-augmented operation
+    outcome: exposed operator workspaces
+    scope: Operator infrastructure
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+  - value: 3500
+    comparator: approx
+    unit: hosts
+    quote: four hits across approximately 3,500 hosts scanned
+    outcome: scanned for AI platforms
+    scope: One scanner run. Two of the four hits were false positives.
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-002
+  - value: 4603
+    unit: URLs
+    quote: comprising 4,629 scan records, 4,603 unique URLs, and 872 vulnerability findings
+    outcome: scanned for vulnerabilities
+    scope: Government and defense web assets, including policy institutes
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-004
+  - value: 872
+    unit: scanner findings
+    quote: comprising 4,629 scan records, 4,603 unique URLs, and 872 vulnerability findings
+    outcome: flagged by scanner
+    scope: Same scan data. Findings are not confirmed vulnerabilities.
+    source: S1831
+    source_date: 2026-12-21
+    as_of: 2026-12-21
+    step_id: step-004
+quantities_note: Totals for each target group are in the child records. The groups may overlap and cannot be added together. The host counts for cve-ops include honeypots and unconfirmed entries.
+vulnerabilities:
+  - cve: CVE-2026-12795
+    product: LiteLLM
+    note: A probe script existed. Its output was not saved.
+  - cve: CVE-2026-59822
+    product: LiteLLM
+    note: One recorded test of the bypass was refused.
+steps:
+  - id: step-001
+    techniques: [T1590.002, T1595]
+    tactic: TA0043
+    performed_by: both
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    harness_refs: [hermes-agent]
+    safeguard_refs: [pretext]
+    note: Hermes work included a run against a UK university’s domain on 3 August. Its baseline file records 3,004 subdomains and 636 live hosts. A model refused a run against a UK university research host the same day until the operator supplied a one-line authorization.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1595.002]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    note: A script scanned about 3,500 hosts for AI platforms and found two exposed Open WebUI instances at one US national laboratory. Hunt.io does not say who or what ran it.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1594]
+    tactic: TA0043
+    note: Scripts enumerated the customer portal of an aviation maintenance company through a residential proxy. No result is reported.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1595.002]
+    tactic: TA0043
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: A web vulnerability scanner covered 4,603 government and defense URLs, with repeated scans of US policy institutes. Hunt.io does not say who or what ran it.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-005
+    techniques: [T1190]
+    tactic: TA0001
+    outcome: failed
+    outcome_status: reported
+    note: A log records a test of an authentication bypass (CVE-2026-59822) against a LiteLLM server hosted on AWS. The server answered with a 401 error.
+    sources: [S1831]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1190]
+    tactic: TA0001
+    note: The operator’s callback server recorded a remote XML parser loading its external entity files during activity on 26–28 October. Hunt.io could not identify the system and saw no file contents in the requests.
+    sources: [S1831]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+detection:
+  by: hunt-io
+  method: Open directories on the operator’s servers, indexed by Hunt.io’s AttackCapture platform.
+sources:
+  - ref: S1831
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

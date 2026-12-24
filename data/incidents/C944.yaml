@@ -3,16 +3,18 @@ id: C944
 schema_version: 2
 title: Czech Technical University in Prague suspects AI agents in an October intrusion
 kind: incident
-summary: The university reports an older PHP flaw in a development endpoint as the entry route. The attacker also compromised a student assignment grading system and used stolen access tokens. Central systems were taken offline for ten days.
+summary: The university reports an older PHP flaw in a development endpoint as the entry route. The attacker also compromised a student assignment grading system and used stolen access tokens. Central systems were taken offline for ten days. The university's information security chief says a few megabytes left the network and nearly everything else was stopped.
 dates:
   activity:
-    start: 2026-10
-    end: 2026-10
+    start: 2026-10-16
+    end: 2026-10-17
+    note: Lupa dates the attack to 16 and 17 October. How long the intruder stayed active after that is not stated; the university shut systems down on 21 October and said by 22 October that it had stopped the active attack.
+  discovered: 2026-10-21
   disclosed: 2026-10-22
-  note: The October report was updated on 14 December with details from university officials. The later interview corrects early speculation about PHP2Shell.
+  note: The October report was updated on 14 December with details from university officials. The later interview corrects early speculation about PHP2Shell. The university took its systems offline on 21 October, when its security team began response work.
 ai:
   role: attacker_operated_agent
-  evidence: Officials interviewed by Lupa suspected agent involvement based on rapid exploration, repeated adaptive attempts against the grading system and use of recovered tokens within seconds. The assessment remains tentative.
+  evidence: Officials interviewed by Lupa suspected agent involvement based on rapid exploration, repeated adaptive attempts against the grading system and use of recovered tokens within seconds. They also cite a temporary directory with about a hundred scripts, some sophisticated and about half useless, and changed timestamps on only one of five files. The evidence is indirect and the assessment remains tentative.
   phases:
     - phase: initial_access
       performed_by: unknown
@@ -24,7 +26,11 @@ ai:
       sources: [S1438]
     - phase: exfiltration
       performed_by: unknown
-      note: The team observed attempts to extract data. Success is unclear.
+      note: The information security chief says a few megabytes left and that nearly all attempts were stopped.
+      sources: [S1438]
+    - phase: persistence
+      performed_by: unknown
+      note: The team found persistence attempts in many places, including account creation and remote shells.
       sources: [S1438]
 victims:
   - org: czech-technical-university
@@ -39,7 +45,7 @@ victim_countries:
 actor:
   label: Unidentified attacker
 outcome:
-  summary: Access tokens obtained and used. Central systems were isolated for recovery. The security team observed exfiltration attempts.
+  summary: Access tokens obtained and used. Central systems were isolated for recovery. Minimal data left the network, a few megabytes. The university found no sign of a specific target and does not think ransomware was the aim.
   veris:
     confidentiality:
       value: 'yes'
@@ -53,6 +59,14 @@ quantities:
     scope: Central university systems
     source: S1438
     source_date: 2026-12-14
+  - value: 36
+    unit: attempts
+    quote: Za zhruba půl hodiny a 36 pokusů takto získal přístupové tokeny
+    outcome: access tokens obtained
+    scope: Attempts against the assignment grading system in about half an hour
+    source: S1438
+    source_date: 2026-12-14
+    step_id: step-002
 initial_access: [exploited_vulnerability]
 steps:
   - id: step-001
@@ -62,7 +76,7 @@ steps:
     outcome_status: reported
     note: The university identified an older flaw on a development endpoint.
     sources: [S1438]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1528]
     tactic: TA0006
@@ -71,15 +85,49 @@ steps:
     performer_source_confidence: assessed
     outcome: succeeded
     outcome_status: reported
-    note: Investigators report 36 attempts over about half an hour before token recovery. They consider the speed and systematic work indicative of agent involvement.
+    note: Investigators report 36 attempts over about half an hour before token recovery. The submitted student code carried compiler and assembler directives that read service configuration files during compilation. They consider the speed and systematic work indicative of agent involvement.
     sources: [S1438]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1550.001]
     tactic: TA0008
     note: The university reports the attacker used the recovered access tokens within seconds. The result of that use is not specified.
     sources: [S1438]
-    checked: 2026-12-21
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1098]
+    tactic: TA0003
+    outcome: blocked
+    outcome_status: reported
+    intervention: security_control
+    aggregate: true
+    note: Attempts to change administrator passwords in Active Directory were stopped by a permission control in one university system.
+    sources: [S1438]
+    checked: 2026-12-23
+  - id: step-005
+    tactic: TA0003
+    outcome: failed
+    outcome_status: reported
+    aggregate: true
+    note: In several cases the attacker tried to leave better persistence and failed. The security chief lists account creation and remote shells among the methods seen. He also says systems were restored cautiously because of the extent of the persistence, so this entry covers only the attempts he describes as failed.
+    sources: [S1438]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1070.006]
+    tactic: TA0005
+    outcome: partially_succeeded
+    outcome_status: reported
+    note: The attacker changed timestamps on one of five files in a storage location on an application server. The security chief cites the clumsiness as an indication of an agent.
+    sources: [S1438]
+    checked: 2026-12-23
+  - id: step-007
+    tactic: TA0010
+    outcome: mixed
+    outcome_status: reported
+    aggregate: true
+    note: A few megabytes left the network. The university says it stopped nearly all of the attempts. The method and contents are not given.
+    sources: [S1438]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   method: The university discovered the intrusion while checking its infrastructure for recently publicized PHP vulnerabilities.
@@ -89,5 +137,5 @@ sources:
   - ref: S1439
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

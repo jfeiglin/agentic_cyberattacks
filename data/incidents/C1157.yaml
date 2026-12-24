@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1157
+schema_version: 2
+title: 'Windows10Download: pentestcode agent redirects software listings to malware'
+kind: incident
+parent: C1153
+summary: Windows10Download accepted software listing files without sign-in. The operator’s files record that a pentestcode agent used this in December 2026 to set the download URL of listings to malware hosted on MyRealGames. They mark 13,442 of 29,365 listings as updated.
+dates:
+  activity:
+    start: 2026-12-21
+    note: The timeline dates 172 changed listings to 13:56 UTC on 21 December. It does not date the rest. The operator’s files end on 22 December.
+  disclosed: 2026-12-22
+ai:
+  role: attacker_operated_agent
+  autonomy: human_supervised
+  evidence: Censys read the agent’s records on the operator’s server. It says the agent found a different way into each site and lists the open listing form as the flaw used here.
+  harnesses:
+    - ref: pentestcode
+      reported_as: PentestCode
+      status: reported
+      source_confidence: confirmed
+      by: Censys
+      sources: [S2151]
+  model_note: Censys names no model.
+  phases:
+    - phase: initial_access
+      performed_by: ai
+      note: Listing files (PAD) accepted without sign-in, each setting a listing’s download URL.
+      sources: [S2151]
+    - phase: impact
+      performed_by: ai
+      note: The same submissions changed download URLs to the payload link. That the agent sent them is inferred.
+      sources: [S2151]
+victims:
+  - org: windows10download
+    sector: [media_internet]
+  - description: People who downloaded the altered files
+    sector: [individuals]
+    role: downstream
+    note: No source reports how many were affected.
+actor:
+  label: Russian-language operator
+  attribution: Censys names no actor. It describes a Russian-language operator from the instructions left on the server.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S2151]
+    note: 'Language only: the operator directed the agent in Russian. The server was rented in Stockholm and is not read as a location.'
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: confirmed
+    by: Censys
+    sources: [S2151]
+outcome:
+  summary: Software listings pointed to the operator’s Windows executables.
+  veris:
+    integrity: [modify_data]
+  note: Censys describes listings marked as updated in the operator’s files. It does not report checking each listing. No statement from the site was found.
+quantities:
+  - value: 13442
+    unit: listings
+    description: Listings marked as updated
+    quote: 13,442 listings marked as updated to the payload link, from a catalog of 29,365.
+    outcome: marked as updated to the payload link
+    scope: Catalog of 29,365 listings
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-001
+  - value: 172
+    unit: listings
+    description: Listings changed by the only dated entry
+    quote: 172 Windows10Download listings changed
+    outcome: changed
+    scope: 21 December, 13:56 UTC
+    source: S2151
+    source_date: 2026-12-22
+    as_of: 2026-12-22
+    step_id: step-001
+quantities_note: The 172 listings are presumably part of the 13,442. Do not add them.
+initial_access: [misconfiguration]
+steps:
+  - id: step-001
+    techniques: [T1190, T1565.001]
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: medium
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: The agent submitted listing files through a form open without sign-in. Each file set a listing’s download URL to the payload. Censys says the agent found a different way into each site but does not name who submitted the files, so the performer is inferred.
+    sources: [S2151]
+    checked: 2026-12-23
+discovery_route: exposed_operator_infrastructure
+sources:
+  - ref: S2151
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

@@ -3,7 +3,12 @@ id: C910
 schema_version: 2
 title: SafeDep links two open-source repository attacks to one ARTEX worker
 kind: campaign
-summary: An ARTEX agent used two developer identities to submit unauthorized workflows to PKU-Alignment and Sakura-Path. SafeDep traced both to one task.
+relationships:
+  - type: possible_overlap
+    record: C1072
+    note: SafeDep found the same tool and self-hosted runner method in other repositories dated 10 and 12 December. It says they do not prove the same operator.
+    sources: [S1390]
+summary: An ARTEX agent used two developer identities to submit unauthorized workflows to PKU-Alignment and Sakura-Path. SafeDep traced both to one task. Corgea read the run log and found that the successful run at PKU-Alignment received only a short-lived, read-only job token. Corgea could not verify a third-party listing that shows a successful run at Sakura-Path.
 dates:
   activity:
     start: 2026-12-16
@@ -11,12 +16,13 @@ dates:
   disclosed: 2026-12-16
 ai:
   role: attacker_operated_agent
-  evidence: SafeDep matched the exact worker workspace in the workflows to ARTEX implementation details. The investigators could not rule out operator approvals.
+  evidence: SafeDep matched the exact worker workspace in the workflows to ARTEX implementation details. The investigators could not rule out operator approvals. Corgea checked the match against the ARTEX source and adds that the runner's log shows traffic going through the default address of ARTEX's recording proxy (S2148).
   harnesses:
     - ref: artex
       status: reported
       source_confidence: confirmed
-      sources: [S1390]
+      by: SafeDep; Corgea
+      sources: [S1390, S2148]
   phases:
     - phase: execution
       performed_by: ai
@@ -24,19 +30,26 @@ ai:
       sources: [S1390]
     - phase: credential_access
       performed_by: ai
-      note: The agent copied secrets available to the successful workflow at PKU-Alignment. SafeDep could not establish whether the other project’s workflows ran.
-      sources: [S1390]
+      note: The agent's successful workflow at PKU-Alignment copied the job's own token, the only secret in reach. SafeDep could not establish whether the other project’s workflows ran.
+      sources: [S1390, S2148]
 victims:
   - description: PKU-Alignment and Sakura-Path open-source software projects
     sector: [software_it]
+victim_countries:
+  value: [CHN]
+  status: reported
+  by: Corgea
+  sources: [S2148]
+  note: PKU-Alignment is a Peking University team. No country is given for Sakura-Path.
 actor:
   label: Unidentified attacker
 outcome:
-  summary: A run copied available workflow secrets at PKU-Alignment. Execution at Sakura-Path is unconfirmed.
+  summary: A run at PKU-Alignment copied one read-only job token that expired when the job ended. Execution at Sakura-Path is unconfirmed.
   veris:
     confidentiality:
       value: 'yes'
-      data: [secrets]
+      data: [credentials]
+    integrity: [modify_data]
 steps:
   - id: step-001
     techniques: [T1552]
@@ -46,16 +59,18 @@ steps:
     outcome: succeeded
     outcome_status: reported
     same_as: C1004/step-001
-    note: The agent copied secrets available to the successful workflow at PKU-Alignment. SafeDep could not establish whether the other project’s workflows ran.
-    sources: [S1390]
-    checked: 2026-12-21
+    note: The successful workflow at PKU-Alignment copied the job's own token. SafeDep could not establish whether the other project’s workflows ran.
+    sources: [S1390, S2148]
+    checked: 2026-12-23
 discovery_route: other
 detection:
   method: SafeDep reviewed the public workflow changes and run history.
 sources:
   - ref: S1390
     role: primary
+  - ref: S2148
+    note: Independent check of the commits, run logs and ARTEX source.
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

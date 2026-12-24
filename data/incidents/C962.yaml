@@ -9,7 +9,8 @@ dates:
     start: 2026-11-19
     end: 2026-11-20
   disclosed: 2026-12-03
-  note: The first requests occurred late on 19 November Paris time. Access ended after midnight.
+  contained: 2026-11-20
+  note: The first accounts appeared at 22:35 on 19 November Paris time. Jarvi revoked the key and sessions at 02:03 on 20 November; the last access already open ran out at 02:42.
 ai:
   role: attacker_operated_agent
   evidence: Jarvi describes an AI-driven tool carrying out the attack. It links the tool to ARTEX by names used in registrations.
@@ -33,10 +34,25 @@ victims:
   - org: jarvi
     description: Recruitment software service
     sector: [software_it]
+  - description: Unnamed recruitment agency, a Jarvi customer whose private API key was used
+    sector: [business_support]
+    sector_detail: Recruitment agency
+    note: Jarvi believes the key was readable in the code of the agency's careers page. It warned the agency during the night.
+victim_countries:
+  value: [FRA]
+  status: inferred
+  confidence: high
+  sources: [S2550]
+  note: Jarvi Tech SAS is registered in Rennes, France. The agency's country is not reported.
 actor:
   label: Unidentified attacker
 outcome:
-  summary: The tool created automations and scheduled messages in one agency’s workspace. Jarvi says it failed to obtain administrator privileges.
+  summary: The tool created automations and scheduled messages in one agency’s workspace and switched on account options. Jarvi says it failed to obtain administrator privileges. The changes were removed the next day and the agency resumed work with a new key.
+  veris:
+    confidentiality:
+      value: potentially
+    integrity: [modify_configuration, modify_data]
+  note: The key gave the tool the access of an agency team member, but Jarvi does not say whether it read or copied candidate or client data. The next day Jarvi found private keys in the code of four more careers pages and replaced them; it reports no use of those keys by the tool.
 quantities:
   - value: 4252
     unit: sessions
@@ -45,6 +61,31 @@ quantities:
     scope: All sessions associated with the agency account, including any legitimate sessions
     source: S1466
     source_date: 2026-12-03
+  - value: 24
+    comparator: approx
+    qualifier: about two dozen
+    unit: accounts
+    description: Accounts the tool opened on Jarvi
+    quote: About two dozen will follow, and each one is blocked automatically as soon as it is created.
+    outcome: blocked
+    scope: Night of 19–20 November
+    source: S1466
+    source_date: 2026-12-03
+    as_of: 2026-11-20
+    step_id: step-002
+  - value: 40
+    comparator: approx
+    qualifier: forty or so
+    unit: kinds of background job
+    description: Kinds of background job the tool placed in Jarvi's queue
+    quote: The forty or so kinds of background jobs it slips into our queue are cancelled one after another.
+    outcome: cancelled
+    scope: Night of 19–20 November
+    source: S1466
+    source_date: 2026-12-03
+    as_of: 2026-11-20
+    step_id: step-009
+quantities_note: The three counts measure sessions, accounts and job types and cannot be added.
 initial_access: [valid_accounts]
 steps:
   - id: step-001
@@ -99,13 +140,43 @@ steps:
     note: The tool searched Jarvi’s API, calendar, booking and mail services for flaws exposing other users’ data. Jarvi does not identify a finding.
     sources: [S1466]
     checked: 2026-12-21
+  - id: step-007
+    techniques: [T1110]
+    tactic: TA0006
+    performed_by: ai
+    performer_status: reported
+    outcome: failed
+    outcome_status: reported
+    note: The tool tried an executive's account with a wrong password, from an internet address that changed every few minutes.
+    sources: [S1466]
+    checked: 2026-12-23
+  - id: step-008
+    performed_by: ai
+    performer_status: reported
+    outcome: succeeded
+    outcome_status: reported
+    aggregate: true
+    note: Using the agency's key, the tool created automations, scheduled messages and switched on options in the agency's workspace.
+    sources: [S1466]
+    checked: 2026-12-23
+  - id: step-009
+    performed_by: ai
+    performer_status: reported
+    outcome: blocked
+    outcome_status: reported
+    aggregate: true
+    note: The tool placed about forty kinds of background job in Jarvi's queue. Jarvi says they were cancelled one after another.
+    sources: [S1466]
+    checked: 2026-12-23
 discovery_route: victim_disclosure
 detection:
   method: Jarvi monitoring flagged unusual activity in the agency’s account.
 sources:
   - ref: S1466
     role: primary
+  - ref: S2550
+    role: location_basis
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked

@@ -18,7 +18,7 @@ dates:
   note: The playbook covers a session beginning on 23 November. The 17 December follow-up records activity through 16 December in the second MiCollab round.
 ai:
   role: attacker_operated_agent
-  evidence: Lupovis examined the controller, agent rules, review files and per-network results. It identifies OpenCode workers acting under automated team leads and records the agents replicating directory data and forging tickets.
+  evidence: Lupovis examined the controller, agent rules, review files and per-network results. It identifies OpenCode workers acting under automated team leads and records the agents replicating directory data and forging tickets. Hunt.io describes a Russian-language pipeline on two open servers with numbered automated agents working in shifts, without saying that they are AI. The register matches it to this farm by its file layout and identifiers.
   harnesses:
     - ref: opencode
       status: reported
@@ -55,14 +55,22 @@ victim_countries:
   note: Countries with verified vulnerable IIS targets in the first report. The later 22-country MiCollab list describes server locations by IP.
 actor:
   label: Unidentified operator
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S1496, S1497]
+    note: Weak guess from language. Lupovis calls the crew Russian-speaking, and its directives, playbook and notes are in Russian. Lupovis makes no attribution to a country.
   language:
     value: [ru]
     status: reported
     source_confidence: assessed
     sources: [S1496]
     note: Lupovis identifies Russian-language directives, playbook and reports.
+  infrastructure_countries: [PAN]
 outcome:
-  summary: The operator’s records show 20 domain takeovers in the first MiCollab round. Two networks in the IIS operation accepted forged tickets by 11 December. The second MiCollab report describes a police domain separately.
+  summary: The operator’s records show 20 domain takeovers in the first MiCollab round. Two networks in the IIS operation accepted forged tickets by 11 December. The second MiCollab report describes a police domain separately. Hunt.io found a log entry of 12 December for SYSTEM access on one more network. It rates this as high confidence rather than proven, because it comes from the operator's own log.
   veris:
     confidentiality:
       value: 'yes'
@@ -92,11 +100,105 @@ quantities:
     source: S1496
     source_section: Summary, How the farm is built, and the MiCollab and NemesIIS results
     source_date: 2026-12-14
-quantities_note: The IIS activity may overlap C751. Keep the two sets of counts separate.
+  - value: 155
+    unit: shells
+    quote: 155 shells, 46 root shells on the appliance, about 111 networks where the agents reached Active Directory and 20 domains taken over
+    outcome: obtained
+    scope: First MiCollab round, 1,571 US targets in the surviving status files of nine of 12 windows
+    source: S1496
+    source_section: 'Phase one: MiCollab to Active Directory'
+    source_date: 2026-12-14
+    step_id: step-008
+  - value: 111
+    comparator: approx
+    unit: networks
+    quote: 155 shells, 46 root shells on the appliance, about 111 networks where the agents reached Active Directory and 20 domains taken over
+    outcome: Active Directory reached by the agents
+    scope: First MiCollab round, 1,571 US targets in the surviving status files of nine of 12 windows
+    source: S1496
+    source_section: 'Phase one: MiCollab to Active Directory'
+    source_date: 2026-12-14
+  - value: 226
+    unit: IIS servers
+    quote: Its scanner found 358 vulnerable, and 226 survived verification inside the six allowed countries
+    outcome: verified as vulnerable
+    scope: 'IIS phase: 159 in the United States, 43 in Germany, 13 in Canada, 5 in Switzerland, 4 in Sweden and 2 in Austria'
+    source: S1496
+    source_section: 'Phase two: NemesIIS'
+    source_date: 2026-12-14
+    as_of: 2026-12-11
+    step_id: step-007
+  - value: 139
+    unit: networks
+    quote: 'On 11 December the queue held 139 networks: 130 still at the first stage, 1 stalled and 2 closed.'
+    outcome: queued with a web shell on the IIS server
+    scope: IIS phase queue
+    source: S1496
+    source_section: 'Phase two: NemesIIS'
+    source_date: 2026-12-14
+    as_of: 2026-12-11
+    step_id: step-009
+  - value: 116
+    unit: servers
+    quote: Batch 04 alone holds 116 servers in 22 countries
+    outcome: targeted
+    scope: One batch of the second MiCollab round, by registered country of the address
+    source: S1497
+    source_section: Key findings
+    source_date: 2026-12-17
+  - value: 1276
+    unit: user records
+    quote: 22 exposed the MiCollab user administration page through the 2024 NuPoint path traversal (1,276 user records)
+    outcome: exposed to the agents
+    scope: 22 servers in batch 04 of the second MiCollab round
+    source: S1497
+    source_section: Key findings
+    source_date: 2026-12-17
+    step_id: step-013
+  - value: 2079
+    unit: MiCollab hosts
+    quote: 2,079 US MiCollab hosts from Shodan, of which 1,740 were alive
+    outcome: listed as targets
+    scope: First MiCollab round, target list built on 30 November
+    source: S1496
+    source_section: 'Phase one: MiCollab to Active Directory'
+    source_date: 2026-12-14
+  - value: 190
+    comparator: approx
+    unit: agent events
+    quote: Its EVENTS.jsonl logs about 190 agent events from December 12, one per network and stage.
+    outcome: logged
+    scope: One of the two servers Hunt.io examined, not victims or successful actions
+    source: S3032
+    source_section: The same pipeline on real targets
+    source_date: 2026-12-15
+    as_of: 2026-12-12
+quantities_note: The IIS activity may overlap C751. Keep the two sets of counts separate. Shells, networks reached and domains taken over are nested stages of the first MiCollab round. Lupovis presents the 139 queued networks as a later stage of the same list that gave the 226 verified servers. The 116 servers of the second round are targets, and one of them led to a domain takeover (C1019).
 vulnerabilities:
+  - cve: CVE-2026-133303
+    product: Mitel MiCollab AWV
+    note: Lupovis lists this and the other four flaws of Mitel advisory MISA-2026-0012 as the farm's MiCollab bugs (S1496, S1497). Use at a given victim is not specified. In the CISA catalog of known exploited vulnerabilities since 25 Nov 2026, two days into the farm's first MiCollab session (S2605).
+  - cve: CVE-2026-133311
+    product: Mitel MiCollab AWV
+    note: Listed by Lupovis among the farm's MiCollab bugs (S1496). Use at a given victim is not specified. In the CISA catalog of known exploited vulnerabilities since 25 Nov 2026 (S2605).
+  - cve: CVE-2026-133323
+    product: Mitel MiCollab AWV
+    note: Listed by Lupovis among the farm's MiCollab bugs (S1496). Use at a given victim is not specified. In the CISA catalog of known exploited vulnerabilities since 25 Nov 2026 (S2605).
+  - cve: CVE-2026-133324
+    product: Mitel MiCollab AWV
+    note: Listed by Lupovis among the farm's MiCollab bugs (S1496). Use at a given victim is not specified. In the CISA catalog of known exploited vulnerabilities since 25 Nov 2026 (S2605).
+  - cve: CVE-2026-133275
+    product: Mitel MiCollab AWV
+    note: Listed by Lupovis among the farm's MiCollab bugs (S1496). Use at a given victim is not specified. In the CISA catalog of known exploited vulnerabilities since 25 Nov 2026 (S2605).
+  - cve: CVE-2024-41713
+    product: Mitel MiCollab NuPoint Unified Messaging
+    note: Path traversal that exposed the user administration page on 22 systems in one batch of the second round (S1497). In the CISA catalog of known exploited vulnerabilities since 7 Jan 2025 (S2605).
+  - cve: CVE-2024-55550
+    product: Mitel MiCollab NuPoint Unified Messaging
+    note: Listed in the task file for one batch of the second round as a flaw to try (S1497). Lupovis reports no result for it. In the CISA catalog of known exploited vulnerabilities since 7 Jan 2025 (S2605).
   - cve: CVE-2026-142748
     product: Microsoft .NET Framework
-    note: The source places this case within the NemesIIS exploitation wave.
+    note: The source places this case within the NemesIIS exploitation wave. CISA added the flaw to its Known Exploited Vulnerabilities catalog on 9 Dec 2026 (S2605).
 steps:
   - id: step-001
     techniques: [T1003.006]
@@ -273,15 +375,76 @@ steps:
     note: An agent recorded over 157,000 password guesses across twelve accounts. Neither success nor a specific target organization is established.
     sources: [S1497]
     checked: 2026-12-21
+  - id: step-020
+    techniques: [T1003.003, T1039]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    note: Scripts on one working machine read a backup job file over a network share and extracted a domain controller’s directory database and registry hives. The output folders hold files of that kind, which Lupovis did not open.
+    sources: [S1497]
+    checked: 2026-12-23
+  - id: step-021
+    techniques: [T1078, T1134.001]
+    tactic: TA0004
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: high
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Hunt.io
+    note: On one network an agent logged in to a Microsoft SQL Server with its administrator account and ran GodPotato through the database's command shell to get SYSTEM. It then copied the IIS configuration file. Hunt.io rates the log entry as high confidence rather than proven. That the agent is AI follows from Lupovis's account of the same farm.
+    sources: [S3032, S1496]
+    checked: 2026-12-23
+  - id: step-022
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: high
+    outcome: succeeded
+    outcome_status: reported
+    outcome_source_confidence: assessed
+    outcome_by: Hunt.io
+    note: A log entry for another network records code execution on a Windows Server 2022 web server through NemesIIS under the default web server identity. Hunt.io saw no signs of a decoy in the log for this network.
+    sources: [S3032, S1496]
+    checked: 2026-12-23
+  - id: step-023
+    techniques: [T1190]
+    tactic: TA0001
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: high
+    note: The agents spent most of 11 December on a server that Hunt.io classifies as almost certainly a honeypot. The operator's report claimed command execution and stored credentials there. Hunt.io counts this as an exploitation attempt, not a compromise.
+    sources: [S3032, S1496]
+    checked: 2026-12-23
+  - id: step-024
+    techniques: [T1134.001]
+    tactic: TA0004
+    performed_by: ai
+    performer_status: inferred
+    performer_confidence: high
+    outcome: failed
+    outcome_status: reported
+    outcome_by: Hunt.io
+    note: On one target the pipeline's record shows GodPotato and SigmaPotato uploaded and started, but no new process was created. The pipeline logged the stage as blocked. Hunt.io does not say what stopped it or whether this target was the decoy.
+    sources: [S3032, S1496]
+    checked: 2026-12-23
 discovery_route: vendor_telemetry
 sources:
   - ref: S1496
     role: primary
     section: Summary, How the farm is built, and the MiCollab and NemesIIS results
   - ref: S1497
+  - ref: S3032
+    section: 'A Russian-language agent pipeline: one decoy and real victims'
   - ref: S1136
     role: comparison_only
+  - ref: S2605
+    note: Catalog entries for the CVEs named here (release of 22 Dec 2026). They do not refer to this actor.
 provenance:
   added: 2026-12-21
-  last_verified: 2026-12-21
+  last_verified: 2026-12-23
   verification: source_checked
+notes: The register links Hunt.io's Russian-language pipeline to this farm. Neither company names the other's report. Both describe the same folder tree for NemesIIS cases with a folder for stalled networks, the same event log name, agent identifiers of the same form with eight digits, work packets named in the same way, and numbered stages up to domain takeover (S1496, S1497, S3032).

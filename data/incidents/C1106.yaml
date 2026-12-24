@@ -1,0 +1,264 @@
+# yaml-language-server: $schema=../../schema/incident.schema.json
+id: C1106
+schema_version: 2
+title: 'DEFION: extortionist uses Kimi Code inside a company network to collect data worth stealing'
+kind: incident
+summary: DEFION investigated the extortion of a small or medium-sized company by an intruder who had been in its network for about nine months. On the main collection day the attacker set up the coding agent Kimi Code on a machine in the network. Scripts written and tested that day searched mailboxes and a customer database for bank and identity details. About 19 GB left the machine, and the attacker later demanded 3 bitcoin. DEFION says the attacker appears to have relied on the agent to prepare and run the collection. It could not separate the agent’s work from the operator’s.
+dates:
+  activity:
+    start: 2026-01
+    note: DEFION gives months without a year, starting in January. The year is inferred from the December 2026 report. The extortion came about nine months after the first trace, and its date is not given.
+  disclosed: 2026-12-16
+ai:
+  role: attacker_operated_agent
+  evidence: DEFION found that the attacker opened Kimi Code’s device authorization page and that the agent was installed in the administrator’s profile. Network records show traffic from kimi.exe that day. DEFION reads this traffic, the “hello world” tests and the repeatedly rewritten scripts as signs that the attacker relied on Kimi Code to prepare and execute the collection.
+  harnesses:
+    - ref: kimi-code
+      reported_as: Kimi Code
+      status: reported
+      source_confidence: confirmed
+      by: DEFION Security
+      sources: [S1920]
+  models:
+    - ref: kimi
+      basis: configuration
+      status: inferred
+      confidence: medium
+      sources: [S1920]
+      note: DEFION says the authorization flow linked the agent to a Kimi account, presumably the attacker’s own. It names no model.
+  model_note: No model version is given. The family link rests on the Kimi account used by the agent.
+  tools:
+    - SoftPerfect Network Scanner
+    - SharpKatz
+    - Mimikatz
+    - LaZagne
+    - Inveigh
+    - NetExec
+    - PsExec
+    - MeshAgent
+    - AnyDesk
+    - RDP Wrapper
+  phases:
+    - phase: initial_access
+      performed_by: unknown
+      note: The attacker logged in through remote desktop on a workstation exposed to the internet. DEFION says AI was not needed for access.
+      sources: [S1920]
+    - phase: credential_access
+      performed_by: unknown
+      note: Conventional tools captured password hashes and copied the Active Directory database before the agent appears.
+      sources: [S1920]
+    - phase: lateral_movement
+      performed_by: unknown
+      note: The attacker used PsExec against three workstations and installed remote access software on several machines.
+      sources: [S1920]
+    - phase: collection
+      performed_by: both
+      note: DEFION says the attacker appears to have relied on Kimi Code to prepare and run the collection. The parts done by the agent and the operator cannot be separated.
+      sources: [S1920]
+    - phase: exfiltration
+      performed_by: unknown
+      note: curl.exe sent about 19 GB. It was started outside the logged PowerShell session.
+      sources: [S1920]
+  artifacts:
+    - value: .kimi-code
+      type: file_name
+      source: S1920
+      note: Agent folder in the administrator’s user profile, deleted before the forensic acquisition.
+    - value: kimi.exe
+      type: process_name
+      source: S1920
+      note: Seen in the Windows resource usage database (SRUM) with 29.5 MB sent and 8.1 MB received.
+victims:
+  - description: Small or medium-sized company with at least two sites
+    sector: [unknown]
+    note: DEFION does not name the company or its industry.
+victim_countries:
+  value: [ESP]
+  status: inferred
+  confidence: medium
+  sources: [S1920]
+  note: DEFION states no country. The attacker’s tool searched for Spanish bank account numbers and identity documents, and a server had a folder named after the Spanish tax agency with legitimate files in it.
+actor:
+  label: Unidentified extortionist
+  type:
+    value: criminal
+    status: reported
+    source_confidence: confirmed
+    by: DEFION Security
+    sources: [S1920]
+    note: The attacker demanded 3 bitcoin for the stolen data.
+  attribution: DEFION could not attribute the attack to a known group. It describes an independent actor who extorts with data alone.
+  origin:
+    value: [RUS]
+    cues: [language]
+    status: inferred
+    confidence: low
+    sources: [S1920]
+    note: DEFION says a Windows interface in Russian and Russian-language bots in the first phase could point to a Russian-speaking operator.
+  language:
+    value: [ru]
+    status: reported
+    source_confidence: suspected
+    by: DEFION Security
+    sources: [S1920]
+    note: DEFION says some traits could point to a Russian-speaking operator.
+outcome:
+  summary: The machine sent about 19.2 GB with curl in one hour, to an undetermined destination. The attacker emailed ten files as proof and demanded 3 bitcoin within 72 hours. Nothing was encrypted.
+  data_access: Two Outlook mailboxes, customer records with country, bank account and identity numbers, documents on file shares, a synchronized OneDrive and an ERP backup were searched or opened. The attacker also copied the Active Directory database.
+  veris:
+    confidentiality:
+      value: 'yes'
+      data: [personal, bank, credentials, internal]
+    integrity: [created_account, software_installation, modify_configuration]
+quantities:
+  - value: 19151535855
+    unit: bytes
+    description: Data sent by curl.exe from the machine where the agent ran
+    quote: 'curl.exe de Git para Windows: 19.151.535.855 bytes enviados (19,2 GB).'
+    outcome: exfiltrated
+    scope: One hour ending at 22:55 UTC on the collection day
+    source: S1920
+    source_section: 19 GB en una hora
+    source_date: 2026-12-16
+    as_of: 2026-12-16
+    step_id: step-005
+  - value: 3
+    unit: BTC
+    description: Ransom demanded
+    quote: pedía 3 bitcoin en un plazo de 72 horas
+    outcome: demanded
+    scope: First extortion email
+    source: S1920
+    source_date: 2026-12-16
+    as_of: 2026-12-16
+  - value: 5
+    unit: devices
+    description: Devices on which the attacker installed MeshAgent
+    quote: conectado por WebSocket cifrado a un servidor del atacante e instalado en cinco equipos
+    outcome: remote access software installed
+    source: S1920
+    source_date: 2026-12-16
+    as_of: 2026-12-16
+initial_access: [valid_accounts]
+steps:
+  - id: step-001
+    techniques: [T1133]
+    tactic: TA0001
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker logged in through a workstation with remote desktop exposed to the internet, using valid accounts. DEFION could not determine how the first password was obtained and says AI was not needed for this stage.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-002
+    techniques: [T1003.003]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker used NetExec to create a volume snapshot on the server and copy the Active Directory database. DEFION lists this among the conventional techniques used before the agent appears.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-003
+    techniques: [T1114.001]
+    tactic: TA0009
+    performed_by: both
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: DEFION Security
+    outcome: succeeded
+    outcome_status: inferred
+    outcome_confidence: medium
+    harness_refs: [kimi-code]
+    aggregate: true
+    note: A purpose-built program in two versions ran eight times on copies of two Outlook mailboxes. It looked for email addresses, Spanish bank account numbers, passwords and keywords, and wrote its results next to each mailbox. DEFION links this work to Kimi Code but cannot tell which parts the agent wrote. The outcome is inferred from the result files it describes.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-004
+    techniques: [T1213.006]
+    tactic: TA0009
+    performed_by: both
+    performer_status: reported
+    performer_source_confidence: assessed
+    performer_by: DEFION Security
+    harness_refs: [kimi-code]
+    note: A script queried a copy of the company’s business database for customers with their country, bank account and identity number, and counted customers by country. DEFION includes the query in the collection for which the attacker appears to have relied on the agent.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-005
+    tactic: TA0010
+    outcome: succeeded
+    outcome_status: reported
+    note: curl.exe sent about 19.2 GB from the machine in one hour. DEFION could not determine the destination. The command was started outside the logged PowerShell session, so the evidence does not show who ran it.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-006
+    techniques: [T1685.005]
+    tactic: TA0112
+    outcome: succeeded
+    outcome_status: reported
+    note: Weeks before the extortion the attacker cleared the event logs of four machines within three minutes.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-007
+    techniques: [T1657]
+    tactic: TA0040
+    note: The attacker sent two emails demanding 3 bitcoin, with stolen files attached as proof. DEFION says the bitcoin address had no transactions.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-008
+    techniques: [T1557.001]
+    tactic: TA0006
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker ran Inveigh, which impersonates other machines in local name resolution, and captured the NetNTLM password hashes of two users.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-009
+    techniques: [T1021.002]
+    tactic: TA0008
+    outcome: succeeded
+    outcome_status: reported
+    note: From the server the attacker launched PsExec with an administration account against three workstations and deployed remote access software on them.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-010
+    techniques: [T1219]
+    tactic: TA0011
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker installed MeshAgent on five machines, connected to its own server, and AnyDesk with unattended access on three workstations.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-011
+    techniques: [T1136.001]
+    tactic: TA0003
+    outcome: succeeded
+    outcome_status: reported
+    note: The attacker created local administrator accounts with a name one letter different from “Administrator”.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-012
+    techniques: [T1135]
+    tactic: TA0007
+    outcome: succeeded
+    outcome_status: reported
+    note: On the collection day a script listed the server’s shared folders and counted accounting files, customer databases, scanned documents and recordings. DEFION does not say whether the agent or the operator ran it.
+    sources: [S1920]
+    checked: 2026-12-23
+  - id: step-013
+    techniques: [T1070.004]
+    tactic: TA0005
+    outcome: succeeded
+    outcome_status: reported
+    note: The day after the collection the attacker deleted the working folder and checked that it was gone.
+    sources: [S1920]
+    checked: 2026-12-23
+discovery_route: incident_response
+detection:
+  method: The company learned of the theft from the extortion email. In July staff had photographed one of the attacker’s tools on a screen, but an antivirus scan found nothing.
+sources:
+  - ref: S1920
+    role: primary
+provenance:
+  added: 2026-12-23
+  last_verified: 2026-12-23
+  verification: source_checked

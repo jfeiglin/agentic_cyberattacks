@@ -11,6 +11,7 @@ dates:
     note: Forensics found the attacker's first signups and dummy accounts on 18 October; probing of the build infrastructure began at 06:50 UTC and the initial exploit at 07:28 UTC on 20 October; the attacker was evicted at 09:24 UTC on 21 October (S016).
   discovered: 2026-10-20
   disclosed: 2026-11-10
+  contained: 2026-10-21
 ai:
   role: attacker_operated_agent
   evidence: Railway describes "a contest of agent speed, with Railway defending against abliterated models and a harness similar to ARTEX, according to Wiz", says the copied monorepo let the attacker "run agent fanouts, find any exploit, and move laterally with significant speed", and states that "evidence indicates that the malicious actor was using abliterated models with no safeguards". It does not confirm the exact harness.
@@ -111,7 +112,7 @@ outcome:
       value: 'yes'
       data: [copyrighted, credentials, secrets, internal]
     integrity: [misappropriation]
-  note: The monorepo was copied and customer secrets/tokens decrypted. Confirmed stolen-key consumption incurred about $740,000; the described isolation escape alone does not establish configuration modification.
+  note: The monorepo was copied and customer secrets/tokens decrypted. Railway estimated unauthorized spend on the stolen keys at about $740,000; the described isolation escape alone does not establish configuration modification. Railway filed a complaint with the FBI's IC3, and its 10 November report says the outside forensic investigation was still running (S016). On 12 November it said it would pay from its own funds for unauthorized AI use that providers do not refund (S2467).
 quantities:
   - value: 100000
     comparator: approx
@@ -143,7 +144,29 @@ quantities:
     source: S016
     source_section: Incident report and relevant case sections
     source_date: 2026-11-10
-quantities_note: Gambit links the operator in C346 to the Railway attacker's IP and, in its 6 Dec 2026 post, calls that operator's tool 'Ling', a rebranded ARTEX; the link to Railway is through shared infrastructure, and no source shows Ling in the Railway intrusion itself. Recorded as a separate operation.
+  - value: 740000
+    comparator: ge
+    qualifier: at least approximately
+    unit: USD stolen-key usage
+    description: AI tokens lost by Railway customers
+    quote: resulted in a security incident with our customers losing at least ~$740K in AI tokens
+    outcome: spent by unauthorized users
+    scope: Railway's statement of 12 November. It restates the 10 November estimate as a lower bound.
+    source: S2467
+    source_date: 2026-11-12
+    as_of: 2026-11-12
+  - value: 353
+    unit: builds
+    description: Builds whose stored histories the attacker read
+    quote: The attacker also read the stored histories of 353 builds between 13:50 and 15:30 UTC on October 20th, sealed variables included.
+    outcome: read
+    scope: Railway build histories read on 20 October 2026
+    source: S016
+    source_section: Customer impact
+    source_date: 2026-11-10
+    as_of: 2026-11-10
+    step_id: step-006
+quantities_note: The two USD figures describe the same loss and must not be added. Railway called it an estimate on 10 November and gave the same amount as a minimum on 12 November. Gambit links the operator in C346 to the Railway attacker's IP and, in its 6 Dec 2026 post, calls that operator's tool 'Ling', a rebranded ARTEX; the link to Railway is through shared infrastructure, and no source shows Ling in the Railway intrusion itself. Recorded as a separate operation.
 steps:
   - id: step-001
     techniques: [T1585.003]
@@ -152,7 +175,7 @@ steps:
     outcome_status: reported
     note: Railway traces the creation of multiple accounts to October 18 without identifying who created them. Its automated protections stopped the subsequent early probes.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-002
     techniques: [T1078]
     tactic: TA0001
@@ -160,7 +183,7 @@ steps:
     outcome_status: reported
     note: The build credential was accepted by Railway's internal Temporal instance as a trusted client, letting the attacker call Temporal client APIs.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-003
     techniques: [T1078.004]
     tactic: TA0001
@@ -168,7 +191,7 @@ steps:
     outcome_status: reported
     note: After scanning the codebase, the attacker exploited an erroneous OIDC binding configuration to obtain short-lived cloud credentials from Railway's CI/CD path (03:26 UTC, 21 October).
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-004
     techniques: [T1611]
     tactic: TA0004
@@ -176,7 +199,7 @@ steps:
     outcome_status: reported
     note: At 07:28 UTC on 20 October, Railway observed a partial escape from build isolation that allowed limited access to files on the host.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-012
     techniques: [T1611]
     tactic: TA0004
@@ -184,7 +207,7 @@ steps:
     outcome_status: reported
     note: Railway reports that another attempt to leave build isolation was unsuccessful after remediation and the resumption of builds.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-005
     techniques: [T1552.001]
     tactic: TA0006
@@ -192,7 +215,7 @@ steps:
     outcome_status: reported
     note: Railway confirms that an internal access secret was recovered from the build host on 20 October.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-013
     techniques: [T1552.001]
     tactic: TA0006
@@ -200,7 +223,7 @@ steps:
     outcome_status: reported
     note: Railway confirms that a second, longer-lived secret was found on an orchestration machine and used on 21 October.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-006
     techniques: [T1552]
     tactic: TA0006
@@ -208,7 +231,7 @@ steps:
     outcome_status: reported
     note: Railway reports that the attacker read histories of 353 builds, including sealed variables, between 13:50 and 15:30 UTC on 20 October.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-007
     techniques: [T1555.006]
     tactic: TA0006
@@ -216,7 +239,7 @@ steps:
     outcome_status: reported
     note: The short-lived cloud credential was used to retrieve internal credentials from Railway's cloud environment, including a longer-lived database-access credential and an SSH private key. Railway does not name the store they were held in.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-008
     techniques: [T1021.004]
     tactic: TA0008
@@ -224,7 +247,7 @@ steps:
     outcome_status: reported
     note: The attacker connected over SSH, with the stolen CD key, to a machine that runs orchestration tasks for Railway's fleet.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-009
     techniques: [T1213.003]
     tactic: TA0009
@@ -232,7 +255,7 @@ steps:
     outcome_status: reported
     note: Using the build credential's access to cached repository snapshots, the attacker retrieved a copy of Railway's internal monorepo.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-010
     techniques: [T1213.006, T1528]
     tactic: TA0009
@@ -240,7 +263,7 @@ steps:
     outcome_status: reported
     note: Between 04:07 and 05:21 UTC on 21 October the attacker retrieved encrypted variable envelopes from a production database, selecting AI provider keys with regular expressions and favouring customers with many variables; it then decrypted some through the key management service.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-011
     techniques: [T1496.004, T1078.004, AML.T0012]
     tactic: TA0040
@@ -249,7 +272,7 @@ steps:
     aggregate: true
     note: Stolen AI provider keys were used for coding-agent requests and training-related workloads, with unauthorized spend estimated at about $740,000. Railway assesses the keys were passed to relay or resale services and has not established whether the attacker operated them.
     sources: [S016]
-    checked: 2026-12-21
+    checked: 2026-12-23
   - id: step-014
     techniques: [T1588.007, AML.T0016.002]
     tactic: TA0042
@@ -272,8 +295,12 @@ sources:
   - ref: S017
   - ref: S018
   - ref: S1003
+  - ref: S2467
   - ref: S086
   - ref: S342
     role: model_evidence
   - ref: S1048
     role: model_evidence
+provenance:
+  last_verified: 2026-12-23
+  verification: source_checked
