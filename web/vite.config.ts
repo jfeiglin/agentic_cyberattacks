@@ -8,6 +8,5 @@ export default defineConfig({
   build: {
     outDir: '../build/site',
     emptyOutDir: true,
-    rollupOptions: { output: { manualChunks: { cytoscape: ['cytoscape'] } } },
   },
 })

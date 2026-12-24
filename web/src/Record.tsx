@@ -1,6 +1,6 @@
-import { ArrowUpRight, Waypoints, X } from 'lucide-react'
+import { ArrowUpRight, X } from 'lucide-react'
 import type { Atlas, Incident, Evidence } from './types'
-import { openNetwork, openRecord } from './store'
+import { openRecord } from './store'
 import { human } from './data'
 import { Modal } from './Modal'
 
@@ -41,10 +41,6 @@ export function RecordPanel({ atlas, row }: { atlas: Atlas; row: Incident }) {
         <span>
           {row.id} · {human(row.kind)}
         </span>
-        <button className="blue-btn" onClick={() => openNetwork(row.id)}>
-          <Waypoints />
-          Network
-        </button>
         <button className="icon-btn" onClick={close} aria-label="Close record">
           <X />
         </button>

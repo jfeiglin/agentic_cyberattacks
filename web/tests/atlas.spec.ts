@@ -1,100 +1,146 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import type { Atlas } from '../src/types'
+import type { Atlas, DashboardData, World } from '../src/types'
 
-const data: Atlas = JSON.parse(readFileSync('../build/site/atlas.json', 'utf8'))
+const read = (file: string) => readFileSync('../build/site/' + file, 'utf8')
+const atlas: Atlas = JSON.parse(read('atlas.json'))
+const { findings, sections }: DashboardData = JSON.parse(read('dashboard.json'))
+const world: World = JSON.parse(read('world.json'))
 const numbers = (n: number) => n.toLocaleString('en-US')
+const operations = (page: Page) => page.locator('.search-modes button').first()
+const fits = (page: Page) => page.locator('#root').evaluate((e) => e.scrollWidth <= e.clientWidth)
 
-test('the two country layers agree with the downloadable chart tables', async ({ page }) => {
+test('the first load is light and shows every section', async ({ page }) => {
+  const errors: string[] = []
+  const files: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => {
+    files.push(r.url().split('/').at(-1)!)
+    if (!r.ok() && r.status() !== 304) errors.push(r.url())
+  })
   await page.goto('./')
-  await expect(page.locator('.geo-world path').first()).toBeVisible()
-  for (const [layer, file] of [
-    ['Victims', 'victim-map.csv'],
-    ['Origins', 'origin-map.csv'],
-  ]) {
-    await page.getByRole('button', { name: layer, exact: true }).click()
-    const rows = readFileSync('../build/site/' + file, 'utf8')
-      .trim()
-      .split('\n')
-      .slice(1)
-    const expected = new Map(rows.map((r) => [r.slice(0, 3), Number(r.split(',').at(-1))]))
-    await expect(page.locator('.geo-ranking')).toHaveCount(expected.size)
-    const ranks = await page.locator('.geo-ranking').allTextContents()
-    for (const [id, n] of expected) expect(ranks).toContain(data.countries[id] + n)
+  await expect(page.locator('.dash-world path').first()).toBeVisible()
+  for (const s of sections) await expect(page.getByRole('heading', { name: s.question })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(files).toContain('dashboard.json')
+  expect(files).not.toContain('atlas.json')
+  expect(errors).toEqual([])
+  await page.screenshot({ path: '../build/preview/dashboard.png' })
+})
+
+test('every finding counts the operations its records belong to', async () => {
+  const operation = new Map(atlas.records.map((r) => [r.id, r.operation]))
+  for (const [id, f] of Object.entries(findings)) {
+    const found = f.records.map((r) => operation.get(r))
+    expect(found, id).not.toContain(undefined)
+    expect(new Set(found).size, id).toBe(f.count)
   }
-  await page.getByRole('button', { name: 'Zoom in' }).click()
-  await expect(page.locator('.geo-world > g')).toHaveAttribute('transform', /scale\(1.6\)/)
-  await page.getByRole('button', { name: 'Reset zoom' }).click()
-  await expect(page.locator('.geo-world > g')).toHaveAttribute('transform', /scale\(1\)/)
 })
 
-test('every arc runs from attacker to defender with a permanent arrow', async ({ page }) => {
-  await page.goto('./?layer=flows')
-  await expect(page.locator('.geo-arrow')).toHaveCount(16)
-  await expect(page.locator('.geo-trace').first()).toBeHidden()
-  await page.getByRole('button', { name: 'All flows' }).click()
-  await expect(page.locator('.geo-arrow')).toHaveCount(await page.locator('.geo-ranking').count())
-  const invalid = await page.locator('.geo-route').evaluateAll((routes) =>
-    routes.flatMap((route) => {
-      const id = route.getAttribute('data-flow')!
-      const [from, to] = id.split('-')
-      const path = route.querySelector<SVGPathElement>('.geo-arc')!
-      const start = path.getPointAtLength(0)
-      const end = path.getPointAtLength(path.getTotalLength())
-      const arrow = route.querySelector<SVGPathElement>('.geo-arrow')!.getCTM()!
-      const tip = end.matrixTransform(path.getCTM()!)
-      const forward = (tip.x - arrow.e) * arrow.a + (tip.y - arrow.f) * arrow.b
-      const matches = (point: DOMPoint, code: string, role: string) => {
-        const marker = document.querySelector<SVGCircleElement>(`[data-endpoint="${code}"] .geo-${role}`)!
-        const center = marker.getCTM()!
-        const pos = point.matrixTransform(path.getCTM()!)
-        return Math.hypot(pos.x - center.e, pos.y - center.f) < 0.01
-      }
-      return matches(start, from, 'attacker') && matches(end, to, 'defender') && forward > 0 ? [] : [id]
-    }),
+// One mark from each chart, and a number from a sentence.
+for (const [name, selector] of [
+  ['a sentence', '.dash-hero .dash-count'],
+  ['a month', '.dash-column:nth-child(10) .dash-stack'],
+  ['the month table', '.dash-months tbody tr:nth-child(3) td .dash-count'],
+  ['ways in', '[data-finding="access:valid_accounts"].dash-bar'],
+  ['AI steps', '[data-finding="ai:TA0043"].dash-bar'],
+  ['damage', '[data-finding="damage:exposed"].dash-bar'],
+  ['blocked steps', '[data-finding="blocked:model_refusal"].dash-bar'],
+  ['the country list', '[data-finding="victim:KOR"].dash-place'],
+  ['sectors', '[data-finding="sector:education"].dash-bar'],
+  ['agents', '[data-finding="runner:individual_user"].dash-bar'],
+  ['agent damage', '[data-finding="agent-damage:destroyed"].dash-bar'],
+  ['unknowns', '[data-finding="unknown:origin"].dash-bar'],
+]) {
+  test(`${name}: a number opens exactly the records it counts`, async ({ page }) => {
+    await page.goto('./')
+    const summary = page.getByText('Show as a table')
+    if (selector.includes('months tbody')) await summary.click()
+    const mark = page.locator(selector).first()
+    const id = (await mark.getAttribute('data-finding'))!
+    await mark.click()
+    await expect(operations(page)).toHaveText('Operations ' + numbers(findings[id].count))
+    await expect(page.locator('.search-modes button').last()).toHaveText(
+      'Records ' + numbers(findings[id].records.length),
+    )
+    await expect(page.locator('.filter-chip')).toContainText(findings[id].label)
+    await page.reload()
+    await expect(operations(page)).toContainText(numbers(findings[id].count))
+    await page.locator('.filter-chip').click()
+    await expect(page.locator('.search-modes button').last()).toContainText(numbers(atlas.records.length))
+  })
+}
+
+test('the map switches sides and its countries open their records', async ({ page }) => {
+  await page.goto('./')
+  const map = page.locator('.dash-world svg')
+  // Aim at the label point: an outline that crosses the date line has its center elsewhere.
+  const at = async (id: string) => {
+    await expect(map).toBeVisible()
+    const { x, y } = world.shapes.find((s) => s.id === id)!
+    const { width } = (await map.boundingBox())!
+    return { position: { x: (x * width) / world.width, y: (y * width) / world.width } }
+  }
+  await map.hover(await at('USA'))
+  await expect(page.locator('.dash-world .dash-tooltip')).toContainText(
+    'United States' + numbers(findings['victim:USA'].count),
   )
-  expect(invalid).toEqual([])
-  await expect(page.locator('[data-flow="CHN-CHN"] .geo-arrow')).toBeVisible()
+  await page.getByRole('button', { name: 'Attackers', exact: true }).click()
+  await page.getByRole('button', { name: /^Show all \d+ countries$/ }).click()
+  await expect(page.locator('.dash-place')).toHaveCount(
+    Object.keys(findings).filter((id) => /^origin:[A-Z]{3}$/.test(id)).length,
+  )
+  await map.click(await at('CHN'))
+  await expect(operations(page)).toContainText(numbers(findings['origin:CHN'].count))
+  await expect(page.locator('.filter-chip')).toContainText('Attackers from · China')
 })
 
-test('phone flows support pause, zoom and route selection', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
+test('returning from the records keeps the place on the dashboard', async ({ page }) => {
+  await page.goto('./')
+  const mark = page.locator('[data-finding="sector:education"]')
+  await mark.scrollIntoViewIfNeeded()
+  const top = await page.locator('.dash').evaluate((e) => e.scrollTop)
+  expect(top).toBeGreaterThan(500)
+  await mark.click()
+  await expect(page.locator('.search-view')).toBeVisible()
+  await page.goBack()
+  await expect.poll(() => page.locator('.dash').evaluate((e) => e.scrollTop)).toBeCloseTo(top, -1)
+})
+
+test('the dashboard works by keyboard', async ({ page }) => {
+  await page.goto('./')
+  const month = page.locator('.dash-column .dash-stack').last()
+  await month.focus()
+  await expect(page.locator('.dash-columns .dash-tooltip')).toBeVisible()
+  await page.locator('.dash-cases button').first().focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('C1031 details')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.locator('[data-finding="access:phishing"]').focus()
+  await page.keyboard.press('Enter')
+  await expect(operations(page)).toContainText(numbers(findings['access:phishing'].count))
+})
+
+test('phone layout, filters and tabs', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('./?layer=flows')
-  const route = page.locator('[data-flow="CHN-USA"]')
-  const pulse = route.locator('.geo-trace')
-  await expect(pulse).toHaveCSS('animation-play-state', 'running')
-  await page.getByRole('button', { name: 'Pause flows' }).click()
-  await expect(pulse).toHaveCSS('animation-play-state', 'paused')
-  const arrow = route.locator('.geo-arrow')
-  const box = await arrow.boundingBox()
-  await page.getByRole('button', { name: 'Zoom in' }).click()
-  await expect(page.locator('.geo-world > g')).toHaveAttribute('transform', /scale\(1.6\)/)
-  expect((await arrow.boundingBox())!.width).toBeCloseTo(box!.width, 1)
-  await page.getByRole('button', { name: 'Play flows' }).click()
-  await expect(pulse).toHaveCSS('animation-play-state', 'running')
-  await page.getByText('China → United States', { exact: true }).click()
-  await expect(page.locator('[data-endpoint="CHN"] .geo-attacker')).toBeVisible()
-  await expect(page.locator('[data-endpoint="CHN"] .geo-defender')).toHaveCount(0)
-  await expect(page.locator('[data-endpoint="USA"] .geo-defender')).toBeVisible()
-})
-
-test('flow selections persist in Search and stay within country filters', async ({ page }) => {
-  await page.goto('./?layer=flows&origin=CHN&country=USA')
-  await expect(page.locator('.geo-ranking')).toHaveCount(1)
-  await expect(page.locator('.geo-route')).toHaveCount(1)
-  await page.locator('.geo-ranking').first().click()
-  const n = await page.locator('.geo-counts b').first().innerText()
-  await page.locator('.geo-actions').getByText('Search').click()
-  await expect(page.locator('.search-modes button').first()).toContainText(n)
-  await page.reload()
-  await expect(page.locator('.search-modes button').first()).toContainText(n)
-  await page.getByRole('button', { name: 'Reset', exact: true }).click()
-  await expect(page.locator('.search-modes button').last()).toContainText(numbers(data.records.length))
+  await page.goto('./')
+  await expect(page.locator('.dash-world path').first()).toBeAttached()
+  expect(await fits(page)).toBe(true)
+  expect(await page.locator('.dash').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  await page.screenshot({ path: '../build/preview/dashboard-phone.png' })
+  await page.getByRole('navigation', { name: 'Atlas' }).getByText('Records').click()
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await page.getByRole('combobox', { name: 'Filter category' }).selectOption('country')
+  await page.getByRole('checkbox', { name: 'Australia', exact: true }).check()
+  await page.getByText('Apply', { exact: true }).click()
+  await expect(page.locator('.filter-chip')).toContainText('Australia')
+  expect(await fits(page)).toBe(true)
+  await page.screenshot({ path: '../build/preview/records-phone.png' })
 })
 
 test('exact ID, source, record and CSV', async ({ page }) => {
-  await page.goto('./?view=search')
+  await page.goto('./?view=records')
   const input = page.getByRole('searchbox', { name: 'Search records' })
   await input.fill('c100')
   await page.locator('.search-modes button').last().click()
@@ -110,74 +156,19 @@ test('exact ID, source, record and CSV', async ({ page }) => {
   await page.keyboard.press('Escape')
   await input.fill('PocketOS')
   await expect(page.locator('.search-table')).toContainText('C1031')
-  await page.getByRole('button', { name: 'Show C1031 in network' }).click()
-  await expect(page.locator('.network-overview')).toContainText('C1031')
+  await page.screenshot({ path: '../build/preview/records.png' })
 })
 
-test('guided network, keyboard navigation, evidence and URL', async ({ page }) => {
-  await page.goto('./?view=network')
-  await expect(page.locator('.network-canvas canvas').first()).toBeAttached()
-  await expect(page.locator('.network-overview')).toContainText('C268')
-  await page.locator('.network-inspect').first().click()
-  await expect(page.getByRole('heading', { name: 'Evidence' })).toBeVisible()
-  await page.getByRole('switch', { name: 'Reported only' }).click()
-  await page.reload()
-  await expect(page.getByRole('switch')).toBeChecked()
-  await page.getByRole('switch').click()
-  const find = page.getByRole('combobox', { name: 'Find a record or entity' })
-  await find.fill('Claude Code')
-  await find.press('Enter')
-  await expect(page.locator('.network-overview')).toContainText('Claude Code')
-  await page.getByRole('button', { name: 'Collapse', exact: true }).click()
-  await expect(page.locator('.network-overview')).toContainText('1 node · 0 edges')
-  await page.getByRole('button', { name: 'Expand', exact: true }).click()
-  await page.getByText('Show 25 more').click()
-  await expect(page.locator('.network-overview')).toContainText('51 nodes')
-})
-
-test('phone filters, tab navigation and resizing', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('./')
-  await page.getByRole('button', { name: 'Filters' }).click()
-  await page.getByRole('checkbox', { name: 'Australia', exact: true }).check()
-  await page.getByText('Apply', { exact: true }).click()
-  await expect(page.locator('.geo-ranking')).toHaveCount(1)
-  for (const tab of ['Search', 'Network', 'Map']) {
-    await page.getByRole('navigation', { name: 'Atlas' }).getByText(tab).click()
-    await expect(
-      page.locator({ Search: '.search-view', Network: '.network', Map: '.geo-page' }[tab]!),
-    ).toBeVisible()
-    await expect(page.locator('.filter-chip')).toContainText('Australia')
-    expect(await page.locator('#root').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
-  }
-})
-
-test('previous chart bookmarks and assets remain reachable', async ({ page, request }) => {
-  await page.goto('./#victim-map')
-  await expect(page).toHaveURL(/charts\.html#victim-map$/)
-  await expect(page.locator('#victim-map')).toBeVisible()
+test('links to the former views and charts still lead somewhere useful', async ({ page, request }) => {
+  await page.goto('./charts.html#victim-map')
+  await expect(page).toHaveURL(/agentic_cyberattacks\/#victim-map$/)
+  await expect(page.getByRole('heading', { name: 'Who is hit, and by whom?' })).toBeInViewport()
   for (const ext of ['svg', 'csv', 'png']) expect((await request.get('victim-map.' + ext)).ok()).toBe(true)
-})
-
-test('review atlas views at the project URL', async ({ page }) => {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('response', (r) => {
-    if (!r.ok() && r.status() !== 304) errors.push(r.url())
-  })
-  for (const [view, selector] of [
-    ['map', '.geo-world path'],
-    ['flows', '.geo-arrow'],
-    ['search', '.search-title'],
-    ['network', '.network-canvas canvas'],
-  ]) {
-    await page.goto(view === 'flows' ? './?layer=flows' : './?view=' + view)
-    await expect(page.locator(selector).first()).toBeAttached()
-    await page.evaluate(() => document.fonts.ready)
-    await page.waitForLoadState('networkidle')
-    await page.screenshot({ path: '../build/preview/' + view + '.png' })
-    const timing = await page.evaluate(() => performance.now())
-    expect(timing).toBeLessThan(15000)
-  }
-  expect(errors).toEqual([])
+  await page.goto('./?layer=flows&place=CHN-USA')
+  await expect(page.locator('.filter-chip')).toHaveCount(2)
+  await expect(page.locator('.search-title').first()).toBeVisible()
+  await page.goto('./?view=network&focus=C268')
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('C268 details')
+  await page.goto('./?view=search')
+  await expect(page.locator('.search-title').first()).toBeVisible()
 })

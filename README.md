@@ -19,17 +19,17 @@ The [December discovery review](docs/discovery-2026-12-21.md) explains the addit
 
 The [safeguard migration](docs/safeguard-migration/README.md) separates evidence about model behavior, agent controls, access routes and blocked attempts.
 
-## Interactive atlas
+## The atlas
 
-[Map](https://jfeiglin.github.io/agentic_cyberattacks/) · [Search](https://jfeiglin.github.io/agentic_cyberattacks/?view=search) · [Network](https://jfeiglin.github.io/agentic_cyberattacks/?view=network)
+The [dashboard](https://jfeiglin.github.io/agentic_cyberattacks/) answers five questions from the data: what is changing, how attacks work and what stops them, who is hit and by whom, what happens when AI agents go wrong on their own, and what the reports leave out. Select any number to see the records it counts.
 
-Select a country or flow to explore its records. Filters follow you between tabs. Copy the link to share a view or export the matching records as CSV.
+[Records](https://jfeiglin.github.io/agentic_cyberattacks/?view=records) is the full list, with search, filters and CSV export. Copy the link to share a selection.
 
 ## Charts and maps
 
 [Step outcomes](docs/step-charts/README.md) are shown by tactic, separately for [individual actions](https://jfeiglin.github.io/agentic_cyberattacks/step-outcomes.svg) and [grouped attempts](https://jfeiglin.github.io/agentic_cyberattacks/aggregate-outcomes.svg). [Interventions](https://jfeiglin.github.io/agentic_cyberattacks/step-interventions.svg) show what stopped blocked attempts. The charts report unknowns alongside known counts.
 
-The [Chart Library](https://jfeiglin.github.io/agentic_cyberattacks/charts.html) includes 35 visuals and their data tables.
+These static charts cover more ground than the dashboard. The victim map below includes cases of unsanctioned agents, which the dashboard counts separately from attacks.
 
 ![Where the victims were](https://jfeiglin.github.io/agentic_cyberattacks/victim-map.svg)
 
@@ -125,7 +125,7 @@ schema/                      JSON Schema for each file type, and the controlled 
 schema/mitre/                pinned ATT&CK and ATLAS IDs, tactics, relationships and names
 src/acr/                     the `acr` command: validate, lint, build, viz, new, fmt
 src/acr/viz/                 charts and maps including the basemap
-web/                         interactive atlas and browser tests
+web/                         dashboard, record list and browser tests
 docs/                        field reference and design notes
 tests/
 ```

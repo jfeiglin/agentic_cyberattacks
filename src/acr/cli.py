@@ -118,7 +118,7 @@ def _cmd_viz(args: argparse.Namespace) -> int:
         from .viz.atlas import write_site_data
 
         write_site_data(ds, tables, out, stamp)
-        print(f"Wrote atlas.json and world.json in {args.out}")
+        print(f"Wrote atlas.json, dashboard.json and world.json in {args.out}")
     return 0
 
 
@@ -176,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", default=str(ROOT / "build" / "visuals"))
     output = p.add_mutually_exclusive_group()
     output.add_argument("--only", nargs="+", metavar="SLUG", help="draw only these visuals (no index page)")
-    output.add_argument("--site-data", action="store_true", help="also export atlas.json and world.json for the interactive site")
+    output.add_argument("--site-data", action="store_true", help="also export atlas.json, dashboard.json and world.json for the interactive site")
     p.add_argument("--refresh-basemap", metavar="ZIP", help="rebuild the basemap from a Natural Earth admin-0 zip")
     p.add_argument("--refresh-attack-names", metavar="JSON",
                    help="refresh the pinned Enterprise ATT&CK catalog from a MITRE STIX bundle")

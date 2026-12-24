@@ -4,14 +4,13 @@ import {
   facets,
   facetName,
   human,
-  placeName,
   values,
   type Facet,
   type Filters as Selection,
   type Period,
 } from './data'
 import { defaults, navigate, useRoute } from './store'
-import type { Atlas } from './types'
+import type { Atlas, Finding } from './types'
 import { Modal } from './Modal'
 
 type Group = Facet | 'dates'
@@ -143,13 +142,7 @@ function ChoicePanel({ atlas, initial, close }: { atlas: Atlas; initial: Group; 
           className="blue-btn"
           disabled={invalid}
           onClick={() => {
-            const [first, second] = route.place.split('-')
-            const origin = route.layer === 'victims' ? '' : first
-            const country = route.layer === 'origins' ? '' : second || first
-            const conflict =
-              (origin && filters.origin && !filters.origin.includes(origin)) ||
-              (country && filters.country && !filters.country.includes(country))
-            navigate({ filters, ...period, place: conflict ? '' : route.place })
+            navigate({ filters, ...period })
             close()
           }}
         >
@@ -170,12 +163,12 @@ function Chip({ children, remove }: { children: ReactNode; remove: () => void })
   )
 }
 
-export function Filters({ atlas }: { atlas: Atlas }) {
+export function Filters({ atlas, finding }: { atlas: Atlas; finding?: Finding }) {
   const route = useRoute()
-  const { view, layer, place, q, from, to, date, filters, evidence } = route
+  const { from, to, date, filters } = route
   const [panel, setPanel] = useState<Group>()
   const count = Object.values(filters).flat().length + Number(!!(from || to))
-  const chips = count || (q && view !== 'search') || (view !== 'map' && (place || evidence))
+  const chips = count || route.finding
   return (
     <div className="filter-bar">
       <button className="filter-button" onClick={() => setPanel('country')}>
@@ -194,20 +187,14 @@ export function Filters({ atlas }: { atlas: Atlas }) {
               </button>
             )
           })}
+        {route.finding && (
+          <Chip remove={() => navigate({ finding: '' })}>
+            {finding ? finding.group + ' · ' + finding.label : 'Selection no longer available'}
+          </Chip>
+        )}
         {!!(from || to) && (
           <Chip remove={() => navigate({ from: '', to: '' })}>
             {date === 'start' ? 'Activity' : 'Disclosure'} {from || '…'} – {to || '…'}
-          </Chip>
-        )}
-        {q && view !== 'search' && <Chip remove={() => navigate({ q: '' })}>“{q}”</Chip>}
-        {view !== 'map' && place && (
-          <Chip remove={() => navigate({ place: '' })}>
-            {human(layer)} · {placeName(place, atlas.countries)}
-          </Chip>
-        )}
-        {view !== 'map' && evidence && (
-          <Chip remove={() => navigate({ evidence: '' })}>
-            {human(layer)} · {human(evidence)}
           </Chip>
         )}
         {(Object.keys(filters) as Facet[]).flatMap((k) =>
@@ -228,7 +215,7 @@ export function Filters({ atlas }: { atlas: Atlas }) {
       {!!chips && (
         <button
           className="clear-btn"
-          onClick={() => navigate({ ...defaults, view, layer, mode: route.mode, focus: route.focus })}
+          onClick={() => navigate({ ...defaults, view: 'records', mode: route.mode })}
         >
           Reset
         </button>
