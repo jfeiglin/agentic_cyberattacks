@@ -13,6 +13,7 @@ from ..models import Incident
 from ..models.common import Assessed
 from ..validate import Dataset
 from .basemap import ALIASES, load_basemap
+from .dashboard import dashboard_data
 from .tables import ISO3, country_name
 
 VOCABS = {"role": "ai_role", "sector": "sector", "autonomy": "autonomy", "kind": "kind", "outcome": "step_outcome"}
@@ -138,7 +139,8 @@ def world_data() -> tuple[dict, dict[str, str]]:
 def write_site_data(ds: Dataset, tables: dict, out: Path, stamp: tuple[str, str]) -> None:
     world, names = world_data()
     atlas = atlas_data(ds, tables, names, stamp)
+    dashboard = dashboard_data(tables, {r["id"]: r["operation"] for r in atlas["records"]}, stamp)
     out.mkdir(parents=True, exist_ok=True)
-    for filename, data in (("world.json", world), ("atlas.json", atlas)):
+    for filename, data in (("world.json", world), ("atlas.json", atlas), ("dashboard.json", dashboard)):
         text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         (out / filename).write_text(text + "\n", encoding="utf-8")

@@ -24,7 +24,6 @@ import {
   ExternalLink,
   Search as SearchIcon,
   SearchX,
-  Waypoints,
   X,
 } from 'lucide-react'
 import { number } from './data'
@@ -124,7 +123,6 @@ function makeColumns(
   atlas: Atlas,
   mode: SearchMode,
   openRecord: ViewProps['openRecord'],
-  openNetwork: ViewProps['openNetwork'],
 ): ColumnDef<SearchRow>[] {
   const { labels, countries, iso2 } = atlas
 
@@ -222,26 +220,6 @@ function makeColumns(
     list('autonomy', 'Autonomy', (record) => [record.autonomy]),
     list('models', 'Model', (record) => linkedNames(atlas, record, 'model'), 210),
     list('harnesses', 'Harness', (record) => linkedNames(atlas, record, 'harness'), 210),
-    {
-      id: 'network',
-      header: '',
-      size: 48,
-      enableHiding: false,
-      cell: ({ row }) => {
-        const { record, matched, latest } = row.original
-        const id = matched ? record.id : latest.id
-        return (
-          <button
-            className="search-icon search-network"
-            aria-label={`Show ${id} in network`}
-            title="Show in network"
-            onClick={() => openNetwork(id)}
-          >
-            <Waypoints size={17} />
-          </button>
-        )
-      },
-    },
   ]
 }
 
@@ -388,7 +366,6 @@ export default function Search({
   atlas,
   rows,
   openRecord,
-  openNetwork,
   query,
   setQuery,
   mode,
@@ -397,10 +374,7 @@ export default function Search({
   const input = useRef<HTMLInputElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const results = useMemo(() => searchRows(atlas.records, rows, mode), [atlas.records, rows, mode])
-  const columns = useMemo(
-    () => makeColumns(atlas, mode, openRecord, openNetwork),
-    [atlas, mode, openRecord, openNetwork],
-  )
+  const columns = useMemo(() => makeColumns(atlas, mode, openRecord), [atlas, mode, openRecord])
   const table = useReactTable({
     data: results.data,
     columns,
@@ -460,7 +434,9 @@ export default function Search({
           )}
         </div>
         <div className="search-modes" role="group" aria-label="Group results">
-          <button aria-pressed={mode === 'operations'} onClick={() => setMode('operations')}>
+          <button
+            title="Related records grouped and counted once, as on the dashboard"
+            aria-pressed={mode === 'operations'} onClick={() => setMode('operations')}>
             Operations <span>{number(results.operations)}</span>
           </button>
           <button aria-pressed={mode === 'records'} onClick={() => setMode('records')}>

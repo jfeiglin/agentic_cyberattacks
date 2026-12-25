@@ -18,8 +18,6 @@ export const facets = {
 export type Facet = keyof typeof facets
 export type Filters = Partial<Record<Facet, string[]>>
 export type Period = { date: 'disclosed' | 'start'; from: string; to: string }
-export type Layer = 'victims' | 'origins' | 'flows'
-export type Geo = { layer: Layer; place: string; evidence: '' | 'reported' | 'inferred' }
 export const number = (n: number) => n.toLocaleString('en-US')
 export const human = (s: string) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 export const operations = (rows: Incident[]) => new Set(rows.map((r) => r.operation)).size
@@ -104,61 +102,3 @@ export function filterRows(rows: Incident[], filters: Filters, { from, to, date 
     return keys.every((key) => values(row, key).some((value) => filters[key]!.includes(value)))
   })
 }
-
-export function geographicRows(rows: Incident[], { layer, evidence, place }: Geo) {
-  const [first, second] = place.split('-')
-  return rows.filter((r) => {
-    if (r.role === 'none' || r.role === 'unconfirmed') return false
-    if (layer !== 'victims' && r.role === 'unsanctioned_agent') return false
-    if (layer === 'victims')
-      return (
-        !!r.countries.length &&
-        (!first || r.countries.includes(first)) &&
-        (!evidence || r.countryEvidence.status === evidence)
-      )
-    if (!r.origins.length || (first && !r.origins.includes(first))) return false
-    if (layer === 'origins') return !evidence || r.originEvidence.status === evidence
-    if (!r.countries.length || (second && !r.countries.includes(second))) return false
-    const inferred = r.originEvidence.status === 'inferred' || r.countryEvidence.status === 'inferred'
-    return (
-      !evidence ||
-      (evidence === 'inferred'
-        ? inferred
-        : r.originEvidence.status === 'reported' && r.countryEvidence.status === 'reported')
-    )
-  })
-}
-
-export type Ranking = { id: string; count: number; name: string }
-export function rankPlaces(
-  rows: Incident[],
-  layer: Layer,
-  names: Atlas['countries'],
-  filters: Filters = {},
-): Ranking[] {
-  // Build pairs on the same record, then deduplicate operations within each pair.
-  const ids = new Map<string, Set<string>>()
-  for (const r of rows) {
-    const victims = r.countries.filter((c) => !filters.country || filters.country.includes(c))
-    const origins = r.origins.filter((o) => !filters.origin || filters.origin.includes(o))
-    const keys =
-      layer === 'victims'
-        ? victims
-        : layer === 'origins'
-          ? origins
-          : origins.flatMap((o) => victims.map((c) => o + '-' + c))
-    for (const key of keys) {
-      if (!ids.has(key)) ids.set(key, new Set())
-      ids.get(key)!.add(r.operation)
-    }
-  }
-  return Array.from(ids, ([id, set]) => ({ id, count: set.size, name: placeName(id, names) })).sort(
-    (a, b) => b.count - a.count || a.name.localeCompare(b.name, 'en'),
-  )
-}
-
-export const placeName = (id: string, names: Atlas['countries']) =>
-  id
-    .split('-')
-    .map((k) => names[k] ?? k)
-    .join(' → ')

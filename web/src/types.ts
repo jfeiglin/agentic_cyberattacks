@@ -56,5 +56,27 @@ export type ViewProps = {
   atlas: Atlas
   rows: Incident[]
   openRecord: (id: string) => void
-  openNetwork: (node: string) => void
+}
+
+export type Finding = { group: string; label: string; count: number; records: string[] }
+export type Text = (string | { finding: string })[]
+export type Month = { month: string; partial: boolean; total: string; highlight: string; other: string }
+export type Layer = { id: string; label: string; answer: Text; note: Text; places: string[] }
+type PanelBase = { title: string; answer?: Text; note?: Text }
+export type Panel = PanelBase &
+  (
+    | { kind: 'months'; highlight: string; months: Month[] }
+    | { kind: 'bars'; bars: string[]; of?: string }
+    | { kind: 'map'; layers: Layer[] }
+    | { kind: 'cases'; cases: { id: string; title: string; disclosed?: string }[] }
+  )
+export type Section = { id: string; question: string; answer: Text; panels: Panel[] }
+export type DashboardData = {
+  version: 1
+  commit: string
+  date: string
+  countries: number
+  iso2: Record<string, string>
+  sections: Section[]
+  findings: Record<string, Finding>
 }

@@ -4,7 +4,7 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
-- Added the [interactive atlas](https://jfeiglin.github.io/agentic_cyberattacks/) with geographic layers, searchable records, CSV downloads and a relationship graph. Existing charts and downloads remain in the [Chart Library](https://jfeiglin.github.io/agentic_cyberattacks/charts.html).
+- The [atlas](https://jfeiglin.github.io/agentic_cyberattacks/) now opens on a dashboard that answers five questions from the data. Every number opens the records it counts, and the sentences are rewritten from the counts on each build. The new `dashboard.json` holds the counts and record IDs. Records keeps the search, filters and CSV export. The Map, Search, Network and Chart Library pages are gone; their links lead to the matching section or records, and every chart image and CSV keeps its address.
 
 - The [December register sweep](docs/discovery-2026-12-23.md) adds 286 records, 1,207 sources and 433 leads, and updates 548 existing records. It records 133 pending leads, scope decisions to review and the limits on verification.
 
