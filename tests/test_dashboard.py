@@ -14,8 +14,8 @@ from test_viz import incident, synthetic
 STAMP = ("123abcd", "2026-12-23")
 
 
-def build(tables, date="2026-12-23"):
-    return dashboard_data(tables, {r["id"]: r["operation"] for r in tables["incidents"]}, ("123abcd", date))
+def build(tables, stamp=STAMP):
+    return dashboard_data(tables, {r["id"]: r["operation"] for r in tables["incidents"]}, stamp)
 
 
 def section(data, id_):
@@ -140,7 +140,7 @@ def test_monthly_answer_follows_complete_months(counts, expected):
 
 
 def test_highlighted_tool_has_its_own_trend():
-    data = build(months(1, 2, 3, artex=(0, 1, 2)))
+    data = build(months(1, 2, 3, 9, artex=(0, 1, 2, 9)))
     assert "Those using ARTEX, an open-source AI hacking tool, rose from 0 in September to 1 in October and 2 in " \
            "November." in text(data, section(data, "changing")["answer"])
 
@@ -158,6 +158,16 @@ def test_leaders_and_ties():
     assert text(data, section(data, "working")["panels"][0]["answer"]) == (
         "The most common way in was a tie between coming through a supplier or dependency and phishing: "
         "1 each, of the 2 attacks where it is known.")
+
+
+def test_date_follows_the_data_not_the_commit():
+    tables = months(1, 2, 3, 9)
+    before, after = build(tables), build(tables, ("abc1234", "2027-02-01"))
+    assert before["date"] == after["date"] == "2026-12-05"
+    assert before["sections"] == after["sections"] and before["findings"] == after["findings"]
+    rows = section(after, "changing")["panels"][0]["months"]
+    assert [r["month"] for r in rows if r["partial"]] == ["2026-12"]
+    assert build(months())["date"] == STAMP[1]
 
 
 def test_empty_data_still_builds():

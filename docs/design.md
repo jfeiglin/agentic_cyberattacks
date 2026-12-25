@@ -108,7 +108,7 @@ Model links add `basis`, saying what an inference rests on, and `alternative`, f
 
 - **Findings.** Every number on the dashboard is a finding: a list of record IDs and the count of distinct operations among them (`src/acr/viz/dashboard.py`). Selecting it filters the record list by the same IDs, so the two can't disagree.
 - **Scope.** Sections about attacks use the attacker scope, which leaves out unsanctioned agents, unconfirmed AI use and manual activity. Unsanctioned agents have their own section. The static victim map includes them, so its counts are higher.
-- **Sentences** are written from the counts at build time. Trends compare the last three complete months, by the month an operation was first disclosed.
+- **Sentences** are written from the counts at build time. Trends compare the last three complete months, by the month an operation was first disclosed. The date shown is the latest disclosure in the register, and its month counts as incomplete.
 - **Loading.** The dashboard loads without `atlas.json`, which is fetched when a record or the record list is opened.
 - **Records** are indexed for search in the browser. Filters combine values within a field with OR and different fields with AND, before grouping by operation. Month filters accept dates with at least month precision. The finding, filters, search terms and record ID are stored in the URL.
 - **Earlier links** to the map, search and network views become record filters. `charts.html` and chart anchors lead to the section that covers the chart (`web/src/anchors.ts`).

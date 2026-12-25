@@ -354,16 +354,21 @@ def _unknown(d: T.Data, f: Findings) -> dict:
 
 
 def dashboard_data(tables: dict, public: dict[str, str], stamp: tuple[str, str]) -> dict:
-    """Build the dashboard from public records. ``public`` maps each record ID to its operation."""
+    """Build the dashboard from public records. ``public`` maps each record ID to its operation.
+
+    The date is the latest disclosure, not the commit's: a commit that adds no records must not
+    move the date forward or make the last month look complete.
+    """
     d = T.Data({**tables, "incidents": [{**r, "operation": public[r["id"]]} for r in tables["incidents"]
                                         if r["id"] in public]})
+    date = max((r["disclosed"] for r in d.inc if len(r["disclosed"] or "") == 10), default=stamp[1])
     f = Findings(d)
     f.add("attacks", "Attacks", "All attacks involving AI", (r["id"] for r in d.records("attacker")))
-    sections = [_changing(d, f, stamp[1]), _working(d, f), _victims(d, f), _agents(d, f), _unknown(d, f)]
+    sections = [_changing(d, f, date), _working(d, f), _victims(d, f), _agents(d, f), _unknown(d, f)]
     codes = {k.split(":")[1] for k in f.items if k.startswith(("victim:", "origin:"))}
     iso2 = {c: p.alpha_2 for c in sorted(codes) if (p := pycountry.countries.get(alpha_3=c))}
     if "XKX" in codes:
         iso2["XKX"] = "XK"
     countries = sum(k.startswith("victim:") and T.ISO3.match(k[7:]) is not None for k in f.items)
-    return {"version": 1, "commit": stamp[0], "date": stamp[1], "countries": countries, "iso2": iso2,
+    return {"version": 1, "commit": stamp[0], "date": date, "countries": countries, "iso2": iso2,
             "sections": sections, "findings": f.items}
