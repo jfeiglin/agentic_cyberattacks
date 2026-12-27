@@ -686,6 +686,7 @@ Operator and source languages (ISO 639-1 codes).
 | `sl` | Slovenian |  |
 | `et` | Estonian |  |
 | `hr` | Croatian |  |
+| `ne` | Nepali |  |
 
 ### lead_verdict
 
