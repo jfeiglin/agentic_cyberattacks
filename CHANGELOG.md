@@ -4,6 +4,8 @@ Releases are dated tags (`vYYYY.MM.DD`). Each one attaches the built CSV, XLSX a
 
 ## Unreleased
 
+- The [December 27 review](docs/discovery-2026-12-27.md) adds 59 records across 52 new operations and seven child records. It updates eight earlier records, adds 74 sources and 90 leads, and adds Nepali to the source language vocabulary. The review includes a source ledger and a comparison of 154 previously unresolved leads.
+
 - The [atlas](https://jfeiglin.github.io/agentic_cyberattacks/) now opens on a dashboard that answers five questions from the data. Every number opens the records it counts, and the sentences are rewritten from the counts on each build. The new `dashboard.json` holds the counts and record IDs. Records keeps the search, filters and CSV export. The Map, Search, Network and Chart Library pages are gone; their links lead to the matching section or records, and every chart image and CSV keeps its address.
 
 - The [December register sweep](docs/discovery-2026-12-23.md) adds 286 records, 1,207 sources and 433 leads, and updates 548 existing records. It records 133 pending leads, scope decisions to review and the limits on verification.
