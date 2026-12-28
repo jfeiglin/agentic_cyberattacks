@@ -111,6 +111,7 @@ export function recordsCSV(atlas: Atlas, records: Incident[]) {
     'primary_source',
     'primary_source_url',
     'source_ids',
+    'ai_involvement_confidence',
   ]
   const body = records.map((record) => {
     const source = primarySource(atlas, record)
@@ -139,6 +140,7 @@ export function recordsCSV(atlas: Atlas, records: Incident[]) {
       source?.title,
       source?.url,
       record.sources.map((ref) => ref.id).join('; '),
+      record.aiInvolvementConfidence,
     ]
   })
   return [header, ...body].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n'

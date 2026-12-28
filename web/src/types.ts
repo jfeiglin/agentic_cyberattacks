@@ -24,6 +24,7 @@ export type Incident = {
   end?: string
   dateNote?: string
   role: string
+  aiInvolvementConfidence?: 'low' | 'medium' | 'high'
   autonomy: string
   evidence: string
   countries: string[]

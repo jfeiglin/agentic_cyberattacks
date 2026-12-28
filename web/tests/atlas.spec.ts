@@ -139,6 +139,17 @@ test('phone layout, filters and tabs', async ({ page }) => {
   await page.screenshot({ path: '../build/preview/records-phone.png' })
 })
 
+test('record details distinguish low confidence in AI involvement from unrated cases', async ({ page }) => {
+  const rated = atlas.records.find((r) => r.aiInvolvementConfidence === 'low')!
+  const unrated = atlas.records.find((r) => !r.aiInvolvementConfidence)!
+  for (const record of [rated, unrated]) {
+    await page.goto('./?view=records&record=' + record.id)
+    const dialog = page.getByRole('dialog', { name: record.id + ' details' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByText('Low confidence in AI involvement')).toHaveCount(record === rated ? 1 : 0)
+  }
+})
+
 test('exact ID, source, record and CSV', async ({ page }) => {
   await page.goto('./?view=records')
   const input = page.getByRole('searchbox', { name: 'Search records' })

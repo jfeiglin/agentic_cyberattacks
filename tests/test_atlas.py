@@ -79,6 +79,16 @@ def test_public_records_keep_precision_and_boundaries(dataset):
     assert all(hidden not in json.dumps(data) for hidden in ("C003", "S003", "Private", "Step detail."))
 
 
+def test_involvement_confidence_is_separate_from_tool_confidence(dataset):
+    ai = dataset.objects["incident"]["C001"].ai
+    ai.involvement_confidence = "low"
+    ai.evidence = "The investigator found the tool but could only speculate about its use."
+    root, child = atlas_data(dataset, all_tables(dataset), {}, STAMP)["records"]
+    assert root["aiInvolvementConfidence"] == "low"
+    assert "aiInvolvementConfidence" not in child
+    assert next(link for link in root["links"] if link["type"] == "harness")["source_confidence"] == "confirmed"
+
+
 def test_graph_preserves_case_specific_evidence(dataset):
     data = atlas_data(dataset, all_tables(dataset), {}, STAMP)
     root, child = data["records"]

@@ -23,6 +23,20 @@ def test_fixture_validates(incident):
     assert inc.outcome.veris.confidentiality.value == "yes"
 
 
+def test_ai_involvement_confidence_is_optional_and_explained(incident):
+    ai = incident["ai"]
+    assert Incident.model_validate(incident).ai.involvement_confidence is None
+    ai.update(involvement_confidence="low", evidence="  ")
+    with pytest.raises(pydantic.ValidationError, match="ai.evidence"):
+        Incident.model_validate(incident)
+    ai["evidence"] = "The owner suspects AI based on timing alone."
+    saved = loads(dumps(Incident.model_validate(incident), "incident"))
+    assert saved["ai"]["involvement_confidence"] == "low"
+    ai["involvement_confidence"] = "suspected"
+    with pytest.raises(pydantic.ValidationError, match="involvement_confidence"):
+        Incident.model_validate(incident)
+
+
 def test_canonical_yaml_is_stable(incident):
     out = dumps(Incident.model_validate(incident), "incident")
     assert dumps(Incident.model_validate(loads(out)), "incident") == out

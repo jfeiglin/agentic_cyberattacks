@@ -34,6 +34,7 @@ One file per incident: `data/incidents/C123.yaml`.
 | `dates.note` | text |  |
 | `ai` (required) | object |  |
 | `ai.role` (required) | [ai_role](#ai_role) |  |
+| `ai.involvement_confidence` | [confidence](#confidence) | The register’s confidence that AI took part in this activity. Omit if unrated. |
 | `ai.autonomy` | [autonomy](#autonomy) |  |
 | `ai.evidence` | text | What shows that AI or an agent was used, and who says so. |
 | `ai.harnesses` | list of object | An agent harness or framework the attacker (or the hijacked agent) ran. |
@@ -686,6 +687,7 @@ Operator and source languages (ISO 639-1 codes).
 | `sl` | Slovenian |  |
 | `et` | Estonian |  |
 | `hr` | Croatian |  |
+| `ne` | Nepali |  |
 
 ### lead_verdict
 

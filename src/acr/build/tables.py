@@ -110,6 +110,7 @@ def incidents(ds: Dataset) -> list[dict]:
                 "safeguard_sources": _j(safeguards.sources),
                 "safeguard_note": safeguards.note,
                 "safeguard_checked": safeguards.checked,
+                "ai_involvement_confidence": inc.ai.involvement_confidence,
             }
         )
     return rows
@@ -281,6 +282,7 @@ def operations(ds: Dataset, incident_rows: list[dict] | None = None) -> list[dic
                 "confidentiality": conf,
                 "discovery_route": root["discovery_route"],
                 "primary_source_url": root["primary_source_url"],
+                "root_ai_involvement_confidence": root["ai_involvement_confidence"],
             }
         )
     return rows

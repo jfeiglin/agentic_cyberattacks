@@ -75,6 +75,7 @@ A lead is matched against existing records by source URL, victim, date and actor
   - `unconfirmed`: listed in a source's account of a wider AI-driven campaign, with no source tying AI to this intrusion;
   - `none`: manual activity recorded within a campaign.
 - `ai.evidence` states the observed artifacts or the investigator's assessment, and who makes it.
+- `ai.involvement_confidence` is an optional assessment by the register of whether AI took part in this activity. Use `low` for indirect evidence with plausible alternatives, `medium` for reasonable evidence with gaps and `high` for strong, specific evidence. Explain the assessment in `ai.evidence`. Omission means unrated. The rating applies only to this record. A well-documented breach can have low confidence in AI involvement. The rating leaves the source’s own wording, individual step assessments and inclusion in counts unchanged.
 - `ai.autonomy` records how much a human directed the agent. `ai.phases` records the phases described in the case and who carried them out. The phase chart and performer coverage count only phases with an identified performer.
 - Harnesses or platforms examined as targets go in `ai.targeted_platforms`, separate from the attacker's own harnesses.
 
