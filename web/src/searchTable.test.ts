@@ -89,10 +89,16 @@ describe('search results', () => {
         title: ' =SUM(2,3)',
         actor: '\t+foo',
         summary: 'one "quote"\nand more',
+        aiInvolvementConfidence: 'low',
         sources: [{ id: 'S1', role: 'primary' }],
       },
+      { ...root, sources: [{ id: 'S1', role: 'primary' }] },
     ])
-    expect(csv.split('\r\n')).toHaveLength(3)
+    const lines = csv.split('\r\n')
+    expect(lines).toHaveLength(4)
+    expect(lines[0]).toMatch(/"source_ids","ai_involvement_confidence"$/)
+    expect(lines[1]).toMatch(/"S1","low"$/)
+    expect(lines[2]).toMatch(/"S1",""$/)
     expect(csv).toContain('"C","A","B","\' =SUM(2,3)"')
     expect(csv).toContain('"\'\t+foo"')
     expect(csv).toContain('"one ""quote""\nand more"')

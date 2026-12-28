@@ -133,6 +133,9 @@ class Artifact(Strict):
 
 class AI(Strict):
     role: term("ai_role")
+    involvement_confidence: term("confidence") | None = Field(
+        None, description="The register’s confidence that AI took part in this activity. Omit if unrated."
+    )
     autonomy: term("autonomy") = "unknown"
     evidence: str | None = Field(None, description="What shows that AI or an agent was used, and who says so.")
     harnesses: list[HarnessLink] = []
@@ -158,6 +161,8 @@ class AI(Strict):
 
     @model_validator(mode="after")
     def _check(self):
+        if self.involvement_confidence and not (self.evidence and self.evidence.strip()):
+            raise ValueError("involvement_confidence requires an explanation in ai.evidence")
         if self.unnamed_harnesses and not self.harnesses:
             raise ValueError("unnamed_harnesses is for records that also list a harness; leave harnesses empty instead")
         return self

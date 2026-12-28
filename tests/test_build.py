@@ -54,6 +54,20 @@ def test_build_rolls_children_into_operations(tmp_path):
     assert "Records: 3" in (out / "summary.md").read_text()
 
 
+def test_ai_involvement_confidence_is_record_specific(tmp_path):
+    data = make_dataset(tmp_path)
+    add_child(data, "C1000", "C999", ["USA"], "unknown")
+    ds = load(data)
+    ai = ds.objects["incident"]["C999"].ai
+    ai.involvement_confidence = "low"
+    ai.evidence = "The owner suspects AI based on timing alone."
+    tables = all_tables(ds)
+    root, child = tables["incidents"]
+    assert root["ai_involvement_confidence"] == "low"
+    assert child["ai_involvement_confidence"] is None
+    assert tables["operations"][0]["root_ai_involvement_confidence"] == "low"
+
+
 def test_export_keeps_link_evidence_and_versions(tmp_path):
     from acr.models.incident import HarnessLink, ModelLink
 

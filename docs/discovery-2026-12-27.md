@@ -13,6 +13,17 @@ An operation is a record without a parent. The 52 additions comprise 42 incident
 
 [Newer disclosures](#operations-disclosed-after-december-23) · [Earlier disclosures](#operations-disclosed-on-or-before-december-23) · [Month only](#operations-with-only-a-disclosure-month) · [Children](#new-child-records) · [Existing cases](#updates-to-existing-records)
 
+## December 28 decision on AI involvement
+
+Four reports remain in the register with `ai.involvement_confidence: low`. This assessment concerns the evidence of attacker AI use. Counts and source verification dates are unchanged. The December 27 ledger records the data as reviewed before this decision.
+
+| Record | Reason for low confidence |
+| --- | --- |
+| [NHG Health](../data/incidents/C1357.yaml) | The minister raised AI as a possibility. The unauthorized access is documented separately. |
+| [ZeroSettle](../data/incidents/C1400.yaml) | The owner suggested an agent. The named model helped the defender. |
+| [Cryptopolitan](../data/incidents/C1402.yaml) | Rapid changes in traffic also fit ordinary automation. The publisher used Claude for defense. |
+| [StackBlitz](../data/incidents/C1407.yaml) | The notice compares the activity to offensive AI tools. Targeting AI credentials does not identify the attacker’s tools. |
+
 ## Decisions for review
 
 - **Attribution.** Across the 59 records, 31 describe attacker-operated agents, 23 state or suspect AI use without establishing its precise role, four describe agents acting outside authorization and one describes misuse of a victim’s agent. The 23 records include [South Korean customs](../data/incidents/C1350.yaml), [NHG Health](../data/incidents/C1357.yaml) and [StackBlitz](../data/incidents/C1407.yaml). StackBlitz compares the activity to offensive AI tools.

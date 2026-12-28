@@ -56,6 +56,7 @@ def _record(ds: Dataset, row: dict, public: set[str]) -> dict:
         disclosed=inc.dates.disclosed, start=row["activity_start"], end=row["activity_end"],
         dateNote=" ".join(n for n in notes if n) or None,
         role=inc.ai.role, autonomy=inc.ai.autonomy, evidence=inc.ai.evidence or "",
+        aiInvolvementConfidence=inc.ai.involvement_confidence,
         countries=split_cell(row["victim_countries"]),
         origins=[c for c in split_cell(row["attacker_origin"]) if ISO3.fullmatch(c)],
         regions=[country_name(r) for r in split_cell(row["victim_regions"])],

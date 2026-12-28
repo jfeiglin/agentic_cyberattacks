@@ -90,7 +90,14 @@ export function RecordPanel({ atlas, row }: { atlas: Atlas; row: Incident }) {
             </>
           )}
           <dt>AI role</dt>
-          <dd>{atlas.labels.role[row.role]}</dd>
+          <dd>
+            {atlas.labels.role[row.role]}{' '}
+            {row.aiInvolvementConfidence && (
+              <span className="evidence-badge" data-kind={row.aiInvolvementConfidence}>
+                {human(row.aiInvolvementConfidence)} confidence in AI involvement
+              </span>
+            )}
+          </dd>
           {row.autonomy !== 'unknown' && (
             <>
               <dt>Autonomy</dt>
